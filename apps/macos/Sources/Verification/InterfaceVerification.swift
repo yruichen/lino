@@ -175,54 +175,6 @@ func verifyInterface(_ controller: EditorWindowController) async throws -> [Stri
     try check("search-instructions-hide-when-results-arrive", label.isHidden)
     navigation.contentSearch.changeQuery("")
     try check("clearing-search-restores-instructions", !label.isHidden)
-    let anchor = NSButton(title: "Sidebar", target: nil, action: nil)
-    window.contentView = anchor
-    let customization = SidebarCustomizationController(navigation: navigation)
-    customization.show(relativeTo: anchor)
-    guard
-        let panel = NSApp.windows.first(where: {
-            $0 !== window
-                && $0.contentView.map { views($0).contains { $0.identifier?.rawValue == "sidebar-group-favorites" } }
-                    == true
-        }), let root = panel.contentView
-    else { throw CocoaError(.coderInvalidValue) }
-    root.layoutSubtreeIfNeeded()
-    let buttons = views(root).compactMap { $0 as? NSButton }
-    let firstGroup = buttons.first { $0.identifier?.rawValue == "sidebar-group-favorites" }!
-    try check(
-        "sidebar-customization-content-is-visible-below-header",
-        root.bounds.contains(root.convert(firstGroup.bounds, from: firstGroup)))
-    try check(
-        "sidebar-customization-explains-visible-groups-and-disables-boundary-actions",
-        buttons.first { $0.identifier?.rawValue == "group-up-favorites" }?.isEnabled == false
-            && buttons.first { $0.identifier?.rawValue == "group-down-recents" }?.isEnabled == false
-            && buttons.first { $0.identifier?.rawValue == "remove-location" }?.isEnabled == false)
-    let before = navigation.values.show_favorites
-    buttons.first { $0.identifier?.rawValue == "sidebar-group-favorites" }?.performClick(nil)
-    try await wait { navigation.values.show_favorites != before }
-    try check("sidebar-checkbox-updates-shared-preferences", navigation.values.show_favorites != before)
-    views(root).compactMap { $0 as? NSButton }.first { $0.identifier?.rawValue == "group-down-favorites" }?
-        .performClick(nil)
-    try await wait { navigation.values.sections.first == "locations" }
-    let secondLocation = directory.appendingPathComponent("Second")
-    try FileManager.default.createDirectory(at: secondLocation, withIntermediateDirectories: true)
-    let canonicalSecond = await navigation.addLocation(secondLocation.path)!
-    guard let locationTable = views(root).compactMap({ $0 as? NSTableView }).first else {
-        throw CocoaError(.coderInvalidValue)
-    }
-    locationTable.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
-    views(root).compactMap { $0 as? NSButton }.first { $0.identifier?.rawValue == "location-up" }?.performClick(nil)
-    try await wait { navigation.values.locations.first == canonicalSecond }
-    views(root).compactMap { $0 as? NSButton }.first { $0.identifier?.rawValue == "remove-location" }?.performClick(nil)
-    try await wait { !navigation.values.locations.contains(canonicalSecond) }
-    try check(
-        "sidebar-location-reorder-and-removal-never-delete-files",
-        FileManager.default.fileExists(atPath: secondLocation.path))
-    try capture(root, "sidebar-customization")
-    views(root).compactMap { $0 as? NSButton }.first { $0.identifier?.rawValue == "sidebar-customization-done" }?
-        .performClick(nil)
-    try await wait { !panel.isVisible }
-
     let releaseJSON = "[{\"tag_name\":\"v9.0.0\",\"prerelease\":true,\"draft\":false}]"
     let updates = UpdateCoordinator(
         backend: controller.bridge.backend, defaults: nil, currentVersion: "0.0.4", fetch: { _ in releaseJSON })

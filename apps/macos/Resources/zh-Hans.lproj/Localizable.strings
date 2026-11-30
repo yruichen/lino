@@ -536,3 +536,4 @@
 "settings.fileNames" = "文件名";
 "settings.showExtensions" = "显示文件扩展名";
 "navigation.headingInDocument" = "%d 级标题 · 当前文档";
+"navigation.folderMenu" = "文件夹";

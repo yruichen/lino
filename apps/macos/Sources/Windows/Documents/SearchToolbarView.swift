@@ -10,7 +10,11 @@ final class SearchToolbarItem: NSSearchToolbarItem {
         field.sendsSearchStringImmediately = false
         field.sendsWholeSearchString = true
         searchField = field
-        preferredWidthForSearchField = 260
+        // Compact like Notes and Mail: present, but not competing with the page.
+        preferredWidthForSearchField = 180
+        // The toolbar can stretch a search item to fill free space; keep it compact.
+        field.translatesAutoresizingMaskIntoConstraints = false
+        field.widthAnchor.constraint(lessThanOrEqualToConstant: 180).isActive = true
         resignsFirstResponderWithCancel = false
     }
     required init(coder: NSCoder) { fatalError("Use init()") }

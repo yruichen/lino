@@ -536,3 +536,4 @@
 "settings.fileNames" = "File names";
 "settings.showExtensions" = "Show file extensions";
 "navigation.headingInDocument" = "Heading %d · this document";
+"navigation.folderMenu" = "Folder";

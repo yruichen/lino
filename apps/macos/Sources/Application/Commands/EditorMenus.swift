@@ -135,14 +135,10 @@ func installEditorMenus(target: AnyObject) {
     _ = action(sidebar, localized("workspace.sidebar"), #selector(EditorApplication.toggleWorkspace), "\\")
     sidebar.addItem(.separator())
     for (key, label) in [
-        ("favorites", "navigation.showFavorites"), ("locations", "navigation.showLocations"),
-        ("recents", "navigation.showRecents"), ("follow", "navigation.follow"), ("name", "workspace.byName"),
-        ("modified", "workspace.byDate"),
+        ("follow", "navigation.follow"), ("name", "workspace.byName"), ("modified", "workspace.byDate"),
     ] {
         action(sidebar, localized(label), #selector(EditorApplication.sidebarOption(_:))).representedObject = key
     }
-    sidebar.addItem(.separator())
-    _ = action(sidebar, localized("navigation.customize"), #selector(EditorApplication.customizeSidebar))
     _ = action(view, localized("workspace.cancelSearch"), #selector(EditorApplication.cancelWorkspaceSearch))
     view.addItem(
         withTitle: localized("writing.fullscreen"), action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f"

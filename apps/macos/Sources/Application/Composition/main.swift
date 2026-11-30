@@ -288,15 +288,11 @@ final class EditorApplication: NSObject, NSApplicationDelegate, NSMenuItemValida
     @objc func quickOpen() { currentController?.workspace.quickOpen() }
     @objc func searchWorkspace() { currentController?.workspace.searchWorkspace() }
     @objc func cancelWorkspaceSearch() { currentController?.quickOpen.dismiss() }
-    @objc func customizeSidebar() { currentController?.showSidebarCustomization() }
     @objc func sidebarOption(_ item: NSMenuItem) {
         guard let key = item.representedObject as? String else { return }
         Task {
             await windows.navigation.change { values in
                 switch key {
-                case "favorites": values.show_favorites.toggle()
-                case "locations": values.show_locations.toggle()
-                case "recents": values.show_recents.toggle()
                 case "follow": values.follow_active.toggle()
                 case "name": values.sort = "name"
                 case "modified": values.sort = "modified"
@@ -449,8 +445,7 @@ final class EditorApplication: NSObject, NSApplicationDelegate, NSMenuItemValida
         }
         let values = windows.navigation.values
         let selected = [
-            "favorites": values.show_favorites, "locations": values.show_locations,
-            "recents": values.show_recents, "follow": values.follow_active,
+            "follow": values.follow_active,
             "name": values.sort == "name", "modified": values.sort == "modified",
         ]
         menuItem.state = selected[key] == true ? .on : .off

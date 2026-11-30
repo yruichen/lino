@@ -536,41 +536,6 @@ func verifyNavigationPresentation(_ windows: DocumentWindows) async throws -> [S
         }
     }
     source.workspace.setOutline(false)
-    source.showSidebarCustomization()
-    func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(descendants) }
-    func customizationWindow() -> NSWindow? {
-        NSApp.windows.first { candidate in
-            candidate.contentView.map {
-                descendants($0).contains { $0.identifier?.rawValue == "sidebar-customization-done" }
-            } == true
-        }
-    }
-    try await wait { customizationWindow()?.isVisible == true }
-    if let popoverWindow = customizationWindow(), let content = popoverWindow.contentView {
-        content.layoutSubtreeIfNeeded()
-        let controls = descendants(content)
-        let checkbox = controls.first { $0.identifier?.rawValue == "sidebar-group-recents" } as? NSButton
-        let before = windows.navigation.values.show_recents
-        checkbox?.performClick(nil)
-        try await wait { windows.navigation.values.show_recents != before && checkbox?.isEnabled == true }
-        try check(
-            "customization-keeps-the-active-native-control-after-persisting",
-            descendants(content).contains { $0 === checkbox })
-        try check(
-            "customization-has-four-groups-and-folder-list",
-            controls.filter { $0.identifier?.rawValue.hasPrefix("sidebar-group-") == true }.count == 4
-                && controls.contains { $0.identifier?.rawValue == "sidebar-locations" })
-        if let bitmap = content.bitmapImageRepForCachingDisplay(in: content.bounds) {
-            content.cacheDisplay(in: content.bounds, to: bitmap)
-            if let png = bitmap.representation(using: .png, properties: [:]) {
-                try png.write(
-                    to: URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(
-                        ".local/validation/sidebar-customization.png"))
-            }
-        }
-        (controls.first { $0.identifier?.rawValue == "sidebar-customization-done" } as? NSButton)?.performClick(nil)
-        await windows.navigation.change { $0.show_recents = before }
-    }
     return passed
 }
 
