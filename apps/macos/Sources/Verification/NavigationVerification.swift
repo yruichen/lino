@@ -51,7 +51,12 @@ func verifyNavigationFlow(_ controller: EditorWindowController, navigation: Navi
         while fixtureResults().count != count && ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(20))
         }
-        try check("native-quick-open-result-count-\(count)", fixtureResults().count == count)
+        let found = fixtureResults()
+        let detail =
+            found.count == count
+            ? ""
+            : " (query \"\(controller.quickOpen.field.stringValue)\": \(found.map { URL(fileURLWithPath: $0).pathComponents.suffix(2).joined(separator: "/") }))"
+        try check("native-quick-open-result-count-\(count)\(detail)", found.count == count)
     }
     let before = try await controller.bridge.call("snapshot") as? [String: Any] ?? [:]
     let selection = try JSONSerialization.data(withJSONObject: before["selection"] ?? [], options: [.sortedKeys])
