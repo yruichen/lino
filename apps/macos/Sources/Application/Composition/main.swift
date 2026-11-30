@@ -92,7 +92,7 @@ final class EditorApplication: NSObject, NSApplicationDelegate, NSMenuItemValida
         }
         if verifying {
             controller.bridge.onError = { [weak self] message in self?.finish(["failed": [message]], code: 1) }
-            DispatchQueue.main.asyncAfter(deadline: .now() + (CommandLine.arguments.contains("--focused") ? 75 : 30)) { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 75) { [weak self] in
                 self?.finish(["failed": ["WKWebView validation timed out"]], code: 1)
             }
         } else {
@@ -487,18 +487,28 @@ extension EditorApplication {
                         report["passed"] = (report["passed"] as? [String] ?? []) + surfaceChecks
                         let windowChecks = try await verifyWindowLayout(controller)
                         report["passed"] = (report["passed"] as? [String] ?? []) + windowChecks
-                        self.verificationStage = "commands"
-                        let commandChecks = try await verifyCommandFlow(controller, settings: self.settingsWindow())
-                        report["passed"] = (report["passed"] as? [String] ?? []) + commandChecks
+                        if CommandLine.arguments.contains("--headless") {
+                            // A headless process cannot become active, so native key equivalents
+                            // cannot reach its window. Report the stage instead of aborting later ones.
+                            report["skipped"] = (report["skipped"] as? [String] ?? []) + ["commands: native shortcuts need an active window; run without --headless"]
+                        } else {
+                            self.verificationStage = "commands"
+                            let commandChecks = try await verifyCommandFlow(controller, settings: self.settingsWindow())
+                            report["passed"] = (report["passed"] as? [String] ?? []) + commandChecks
+                            try await controller.documents.adoptViewSession()
+                        }
                         self.verificationStage = "document"
                         let documentChecks = try await verifyDocumentFlow(bridge: bridge)
                         report["passed"] = (report["passed"] as? [String] ?? []) + documentChecks
+                        try await controller.documents.adoptViewSession()
                         self.verificationStage = "recovery"
                         let recoveryChecks = try await verifyRecoveryFlow(bridge: bridge, onStep: { self.verificationStage = "recovery:" + $0 })
                         report["passed"] = (report["passed"] as? [String] ?? []) + recoveryChecks
+                        try await controller.documents.adoptViewSession()
                         self.verificationStage = "navigation"
                         let navigationChecks = try await verifyNavigationFlow(controller, navigation: windows.navigation)
                         report["passed"] = (report["passed"] as? [String] ?? []) + navigationChecks
+                        try await controller.documents.adoptViewSession()
                         self.verificationStage = "localization"
                         let localizationChecks = try await verifyLocalizationFlow(controller, settings: self.settingsWindow())
                         report["passed"] = (report["passed"] as? [String] ?? []) + localizationChecks

@@ -25,16 +25,21 @@ func verifyNavigationFlow(_ controller: EditorWindowController, navigation: Navi
     try Data("# Reading List\n".utf8).write(to: first.appendingPathComponent("Reading List.md"))
     await navigation.addLocation(first.path); await navigation.addLocation(second.path)
     await navigation.noteFile(one.path); await navigation.noteFile(two.path)
+    // Earlier stages leave their own files in Recents; count this stage's fixtures.
+    func fixtureResults() -> [String] {
+        let root = directory.resolvingSymlinksInPath().path + "/"
+        return controller.quickOpen.results.map(\.path).filter { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path.hasPrefix(root) }
+    }
     func waitResults(_ count: Int) async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(3))
-        while controller.quickOpen.results.count != count && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
-        try check("native-quick-open-result-count-\(count)", controller.quickOpen.results.count == count)
+        while fixtureResults().count != count && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        try check("native-quick-open-result-count-\(count)", fixtureResults().count == count)
     }
     let before = try await controller.bridge.call("snapshot") as? [String: Any] ?? [:]
     let selection = try JSONSerialization.data(withJSONObject: before["selection"] ?? [], options: [.sortedKeys])
     controller.quickOpen.show(); controller.quickOpen.field.stringValue = ""; controller.quickOpen.refreshSearch()
     try await waitResults(2)
-    try check("native-quick-open-recents-cross-workspaces", Set(controller.quickOpen.results.map { $0.path }).count == 2)
+    try check("native-quick-open-recents-cross-workspaces", Set(fixtureResults()).count == 2)
     try check("native-quick-open-input-focus", controller.quickOpen.field.window?.firstResponder === controller.quickOpen.field.window?.fieldEditor(false, for: controller.quickOpen.field))
     let path = controller.quickOpen.results[0].path
     var opened: String?
@@ -50,7 +55,10 @@ func verifyNavigationFlow(_ controller: EditorWindowController, navigation: Navi
     controller.setWorkspaceVisible(true)
     let originalSize = window.frame; defer { window.setFrame(originalSize, display: false); controller.setWorkspaceVisible(false) }
     window.setContentSize(NSSize(width: 640, height: 480)); window.contentView?.layoutSubtreeIfNeeded(); try await Task.sleep(for: .milliseconds(220))
-    try check("native-narrow-sidebar-occupies-space-and-preserves-writing-width", (controller.webView.superview?.frame.width ?? 0) >= 320 && (controller.webView.superview?.frame.minX ?? 0) >= 230)
+    // Measure in window coordinates; the editor sits inside its own split pane.
+    let narrowEditor = controller.webView.superview.map { $0.convert($0.bounds, to: nil) } ?? .zero
+    try check("native-narrow-sidebar-occupies-space-and-preserves-writing-width\(narrowEditor.width >= 320 && narrowEditor.minX >= 230 ? "" : " (editor x=\(narrowEditor.minX) width=\(narrowEditor.width), window content width=\(window.contentView?.frame.width ?? 0))")",
+              narrowEditor.width >= 320 && narrowEditor.minX >= 230)
     window.setContentSize(NSSize(width: 1080, height: 780)); window.contentView?.layoutSubtreeIfNeeded()
     let roots = (0..<controller.workspace.outline.numberOfRows).compactMap { controller.workspace.outline.item(atRow: $0) as? NavigationItem }.filter { $0.directory }
     for root in roots { controller.workspace.outline.expandItem(root) }

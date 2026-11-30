@@ -257,6 +257,13 @@ final class DocumentActions: DocumentCloseParticipant {
         _ = try? await bridge.call("cancelReplacement")
     }
 
+    /// Verification stages attach documents through the bridge directly. Adopt the
+    /// session the view now shows, as the product replacement path does.
+    func adoptViewSession() async throws {
+        let state = try await bridge.call("snapshot") as? [String: Any]
+        guard let id = (state?["document"] as? [String: Any])?["session_id"] as? String else { throw unavailable(localized("error.replacementContext")) }
+        sessionId = id; bridge.sessionId = id; initialized = true
+    }
     private func rememberSession(_ json: String) {
         let opened = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any]
         sessionId = (opened?["status"] as? [String: Any])?["session_id"] as? String

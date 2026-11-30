@@ -51,6 +51,9 @@ export async function verifyTheme(): Promise<{ passed: string[]; failed: string[
       check(`${dark ? 'dark' : 'light'}-heading-contrast`, !!heading
         && contrast(getComputedStyle(heading).color, surface.backgroundColor) >= 4.5);
       check(`${dark ? 'dark' : 'light'}-panel-input-button-contrast`, [panel, input, button].every(element => {
+        // Buttons transition their colors; an off-screen view never advances time,
+        // so measure the state the transition ends in.
+        for (const animation of element.getAnimations()) animation.finish();
         const style = getComputedStyle(element);
         return contrast(style.color, style.backgroundColor) >= 4.5;
       }));

@@ -41,6 +41,7 @@ func verifyLocalizationFlow(_ controller: EditorWindowController, settings: Sett
     let previous = try await bridge.call("replacementIntent", arguments: [true]) as? String
     let opened = try await bridge.backend.perform { try $0.openFile(path: path, replaceJson: previous) }
     _ = try await bridge.call("attachDocument", arguments: [opened])
+    try await controller.documents.adoptViewSession()
     _ = try await bridge.call("verifyDocumentEdit")
     _ = try await bridge.call("checkpointDocument")
     let before = try await snapshot()
@@ -98,6 +99,7 @@ func verifyLocalizationFlow(_ controller: EditorWindowController, settings: Sett
     let discard = try await bridge.call("replacementIntent", arguments: [true]) as? String
     let clean = try await bridge.backend.perform { try $0.newDocument(replaceJson: discard) }
     _ = try await bridge.call("attachDocument", arguments: [clean])
+    try await controller.documents.adoptViewSession()
     try await select(.system)
     try check("native-language-system-memory-preference", LanguagePreferences.shared.preference == .system && LanguagePreferences.shared.locale == "en")
     return passed

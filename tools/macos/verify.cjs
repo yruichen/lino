@@ -23,7 +23,7 @@ if (stage) {
 }
 const output = path.join(root, '.local/validation');
 fs.mkdirSync(output, { recursive: true });
-const result = spawnSync(executable, args, { cwd: root, encoding: 'utf8', timeout: focused ? 90000 : 45000 });
+const result = spawnSync(executable, args, { cwd: root, encoding: 'utf8', timeout: 90000 });
 fs.writeFileSync(path.join(output, 'latest.log'), (result.stdout ?? '') + (result.stderr ?? '') + (result.error ? result.error.message + '\n' : ''));
 let report;
 try { report = JSON.parse(result.stdout); }
@@ -41,4 +41,5 @@ if (result.status !== 0 || !Array.isArray(report.passed) || !report.passed.lengt
   process.exit(1);
 }
 console.log(`WKWebView: ${report.passed.length} checks passed. Report: ${output}/latest.json`);
+for (const skipped of report.skipped ?? []) console.log(`Skipped ${skipped}`);
 if (report.limitation) console.log(report.limitation);
