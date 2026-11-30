@@ -16,9 +16,16 @@ final class WorkspaceController: NSObject, NSOutlineViewDataSource, NSOutlineVie
     let outline = NavigationOutlineView()
     let scroll = NSScrollView()
     private let navigationContent = NSView()
-    private let switcher = NSSegmentedControl()
-    private let locationPicker = NSPopUpButton(frame: .zero, pullsDown: true)
-    private let searchButton = NSButton()
+    private lazy var searchRow = SidebarActionButton(
+        symbol: "magnifyingglass", shortcut: "⌘P", target: self, action: #selector(openQuickOpen))
+    private lazy var filesRow = SidebarActionButton(symbol: "folder", target: self, action: #selector(showFiles))
+    private lazy var outlineRow = SidebarActionButton(
+        symbol: "list.bullet.indent", target: self, action: #selector(showOutlinePage))
+    private lazy var folderButton = SidebarFolderButton(target: self, action: #selector(showFolderMenu))
+    private let composeButton = NSButton()
+    private let wordmark = NSTextField(labelWithString: "Lino")
+    private let sectionLabel = NSTextField(labelWithString: "")
+    private var folderMenu = NSMenu()
     private var selectedRoot: String?
     private var searching = false
     private var browseOrigin = NSPoint.zero
@@ -27,7 +34,6 @@ final class WorkspaceController: NSObject, NSOutlineViewDataSource, NSOutlineVie
     private var scrollObserver: NSObjectProtocol?
     private let footer = NSStackView()
     private lazy var contentSearch = SidebarSearchController(navigation: navigation)
-    private let addButton = NSButton()
     private let continueButton = NSButton()
     var onContinueOutline: (() -> Void)?
     private let notice = NSTextField(wrappingLabelWithString: "")
@@ -92,43 +98,48 @@ final class WorkspaceController: NSObject, NSOutlineViewDataSource, NSOutlineVie
         self.window = window
         self.verifying = verifying
         super.init()
-        switcher.segmentCount = 2
-        switcher.segmentStyle = .rounded
-        switcher.controlSize = .small
-        // A neutral selected segment; the accent colour is reserved for selection in the list.
-        switcher.selectedSegmentBezelColor = .controlBackgroundColor
-        switcher.trackingMode = .selectOne
-        switcher.segmentDistribution = .fillEqually
-        switcher.selectedSegment = 0
-        switcher.target = self
-        switcher.action = #selector(switchSection)
-        addButton.image = NSImage(systemSymbolName: "plus", accessibilityDescription: nil)
-        addButton.bezelStyle = .accessoryBarAction
-        addButton.isBordered = false
-        addButton.target = self
-        addButton.action = #selector(addContextFile)
-        // The folder name is a menu: switch folders, add one, reveal or remove the current one.
-        locationPicker.isBordered = false
-        locationPicker.font = .systemFont(ofSize: 13, weight: .semibold)
-        locationPicker.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        locationPicker.identifier = NSUserInterfaceItemIdentifier("folder-menu")
-        searchButton.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)
-        searchButton.isBordered = false
-        searchButton.target = self
-        searchButton.action = #selector(searchContents)
-        let header = NSStackView(views: [locationPicker, NSView(), searchButton])
-        header.spacing = 5
-        header.edgeInsets = NSEdgeInsets(top: 12, left: 10, bottom: 8, right: 12)
-        footer.addArrangedSubview(switcher)
-        footer.addArrangedSubview(addButton)
-        footer.spacing = 8
-        footer.edgeInsets = NSEdgeInsets(top: 8, left: 12, bottom: 10, right: 10)
-        switcher.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        addButton.setContentHuggingPriority(.required, for: .horizontal)
+        // Name and a quiet compose action on top, then rows for Search, Files and Outline,
+        // the list, and the current folder at the foot.
+        wordmark.font = NSFont(name: "Georgia-Bold", size: 20) ?? .systemFont(ofSize: 20, weight: .semibold)
+        wordmark.textColor = SidebarStyle.text
+        composeButton.image = NSImage(systemSymbolName: "square.and.pencil", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 15, weight: .regular))
+        composeButton.isBordered = false
+        composeButton.contentTintColor = SidebarStyle.muted
+        composeButton.target = self
+        composeButton.action = #selector(addContextFile)
+        let top = NSStackView(views: [wordmark, NSView(), composeButton])
+        top.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 6)
+        let rows = NSStackView(views: [searchRow, filesRow, outlineRow])
+        rows.orientation = .vertical
+        rows.spacing = 2
+        for row in [searchRow, filesRow, outlineRow] {
+            row.widthAnchor.constraint(equalTo: rows.widthAnchor).isActive = true
+        }
+        sectionLabel.font = SidebarStyle.sectionFont
+        sectionLabel.textColor = SidebarStyle.muted
+        sectionLabel.lineBreakMode = .byTruncatingTail
+        let section = NSStackView(views: [sectionLabel, NSView()])
+        section.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 10)
+        let header = NSStackView(views: [top, rows, section])
+        header.orientation = .vertical
+        header.alignment = .leading
+        header.spacing = 14
+        header.setCustomSpacing(22, after: rows)
+        header.edgeInsets = NSEdgeInsets(top: 8, left: 10, bottom: 6, right: 10)
+        for view in [top, rows, section] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            view.widthAnchor.constraint(equalTo: header.widthAnchor, constant: -20).isActive = true
+        }
+        folderButton.identifier = NSUserInterfaceItemIdentifier("folder-menu")
+        footer.addArrangedSubview(folderButton)
+        footer.edgeInsets = NSEdgeInsets(top: 4, left: 10, bottom: 8, right: 10)
+        folderButton.widthAnchor.constraint(equalTo: footer.widthAnchor, constant: -20).isActive = true
         outline.headerView = nil
-        outline.style = .sourceList
+        outline.style = .plain
+        outline.selectionHighlightStyle = .regular
         outline.backgroundColor = .clear
-        outline.indentationPerLevel = 12
+        outline.indentationPerLevel = 14
         outline.intercellSpacing = NSSize(width: 0, height: 2)
         outline.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("navigation"))
@@ -258,7 +269,8 @@ final class WorkspaceController: NSObject, NSOutlineViewDataSource, NSOutlineVie
             rebuild()
             if searching { contentSearch.rebind(root: currentRoot) }
         }
-        switcher.selectedSegment = value.outline ? 1 : 0
+        filesRow.chosen = !value.outline
+        outlineRow.chosen = value.outline
         if changedPage { onOutlineVisibility?(showingOutline) }
         if !searching {
             scroll.contentView.scroll(to: pageOrigins[showingOutline] ?? .zero)
@@ -284,14 +296,12 @@ final class WorkspaceController: NSObject, NSOutlineViewDataSource, NSOutlineVie
         }
     }
     func relocalize() {
-        switcher.setLabel(localized("navigation.files"), forSegment: 0)
-        switcher.setLabel(localized("writing.outline"), forSegment: 1)
-        switcher.setAccessibilityLabel(localized("navigation.section"))
-        searchButton.toolTip = localized("workspace.searchContents")
-        searchButton.setAccessibilityLabel(searchButton.toolTip)
-        addButton.toolTip = localized(currentRoot == nil ? "navigation.addFolder" : "workspace.newFile")
-        addButton.setAccessibilityLabel(addButton.toolTip)
-        locationPicker.setAccessibilityLabel(localized("navigation.folderMenu"))
+        searchRow.label = localized("workspace.quickSearch")
+        filesRow.label = localized("navigation.files")
+        outlineRow.label = localized("writing.outline")
+        composeButton.toolTip = localized("workspace.newNote")
+        composeButton.setAccessibilityLabel(composeButton.toolTip)
+        updateSectionLabel()
         emptyLabel.stringValue = localized("navigation.empty")
         outlineEmpty.stringValue = localized("analysis.empty")
         openButton.title = localized("menu.open")
@@ -346,9 +356,6 @@ final class WorkspaceController: NSObject, NSOutlineViewDataSource, NSOutlineVie
             item.target = self
             return item
         }
-        let title = entry(
-            currentRoot.map { URL(fileURLWithPath: $0).lastPathComponent } ?? localized("navigation.files"), nil)
-        title.image = NSImage(systemSymbolName: "folder", accessibilityDescription: nil)
         for root in navigation.values.locations {
             let item = entry(URL(fileURLWithPath: root).lastPathComponent, #selector(changeLocation(_:)))
             item.representedObject = root
@@ -358,15 +365,34 @@ final class WorkspaceController: NSObject, NSOutlineViewDataSource, NSOutlineVie
         if !navigation.values.locations.isEmpty { menu.addItem(.separator()) }
         _ = entry(localized("navigation.addFolder"), #selector(chooseFolder))
         if currentRoot != nil {
+            _ = entry(localized("workspace.searchContents"), #selector(searchContents))
             _ = entry(localized("workspace.reveal"), #selector(revealRoot))
             _ = entry(localized("navigation.removeLocation"), #selector(removeCurrentLocation))
         }
-        locationPicker.menu = menu
-        locationPicker.toolTip = currentRoot
+        folderMenu = menu
+        folderButton.name =
+            currentRoot.map { URL(fileURLWithPath: $0).lastPathComponent } ?? localized("navigation.addFolder")
+        folderButton.detail =
+            currentRoot.map { ((($0 as NSString).deletingLastPathComponent) as NSString).abbreviatingWithTildeInPath }
+            ?? ""
+        folderButton.toolTip = currentRoot
+        updateSectionLabel()
     }
+    /// The list's title: the folder on the Files page, the document on the Outline page.
+    private func updateSectionLabel() {
+        sectionLabel.stringValue =
+            showingOutline
+            ? localized("navigation.onThisPage")
+            : currentRoot.map { URL(fileURLWithPath: $0).lastPathComponent } ?? ""
+    }
+    @objc private func showFolderMenu() {
+        folderMenu.popUp(positioning: nil, at: NSPoint(x: 8, y: 0), in: folderButton)
+    }
+    @objc private func openQuickOpen() { onQuickOpen?() }
+    @objc private func showFiles() { setOutline(false) }
+    @objc private func showOutlinePage() { setOutline(true) }
     @objc private func chooseFolder() { Task { await chooseRoot() } }
     @objc private func openDocument() { onOpenDialog?() }
-    @objc private func switchSection() { setOutline(switcher.selectedSegment == 1) }
     func setOutline(_ value: Bool) {
         guard value != showingOutline else { return }
         pageOrigins[showingOutline] = scroll.contentView.bounds.origin
@@ -375,7 +401,9 @@ final class WorkspaceController: NSObject, NSOutlineViewDataSource, NSOutlineVie
         // Publish and perform native layout only after the outline's cached
         // rows match its new data source, including a zero-heading page.
         rebuild()
-        switcher.selectedSegment = value ? 1 : 0
+        filesRow.chosen = !value
+        outlineRow.chosen = value
+        updateSectionLabel()
         onOutlineVisibility?(value)
         saveWindowState()
         scroll.contentView.scroll(to: pageOrigins[value] ?? .zero)
@@ -604,9 +632,8 @@ final class WorkspaceController: NSObject, NSOutlineViewDataSource, NSOutlineVie
         }
         applyingExpansion = false
         outline.selectionHighlightStyle = .regular
-        outline.rowHeight = showingOutline ? 29 : values.compact ? 24 : 29
+        outline.rowHeight = SidebarStyle.rowHeight
         rebuildFolderMenu()
-        searchButton.isEnabled = currentRoot != nil
         if !showingOutline {
             continueButton.isHidden = true
             notice.isHidden = true
@@ -707,6 +734,13 @@ final class WorkspaceController: NSObject, NSOutlineViewDataSource, NSOutlineVie
     func outlineView(_ outlineView: NSOutlineView, shouldSelectItem item: Any) -> Bool {
         (item as? NavigationItem)?.section == nil
     }
+    func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { SidebarRowView() }
+    /// Folder rows draw their own chevron, so its state follows expansion.
+    private func refreshChevron(_ notification: Notification) {
+        guard let item = notification.userInfo?["NSObject"] as? NavigationItem else { return }
+        let row = outline.row(forItem: item)
+        if row >= 0 { outline.reloadData(forRowIndexes: IndexSet(integer: row), columnIndexes: IndexSet(integer: 0)) }
+    }
     func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
         if let item = item as? NavigationItem, item.section != nil {
             let label = NSTextField(labelWithString: item.title.uppercased())
@@ -728,8 +762,12 @@ final class WorkspaceController: NSObject, NSOutlineViewDataSource, NSOutlineVie
             let name =
                 navigation.values.show_extensions || item.directory
                 ? item.title : (item.title as NSString).deletingPathExtension
-            cell.configure(name: name, directory: item.directory)
-            cell.toolTip = item.path
+            let file =
+                outlineView.makeView(withIdentifier: SidebarFileCell.reuseIdentifier, owner: self) as? SidebarFileCell
+                ?? SidebarFileCell(frame: .zero)
+            file.configure(
+                name: name, directory: item.directory, expanded: outlineView.isItemExpanded(item), path: item.path)
+            return file
         }
         return cell
     }
@@ -743,6 +781,7 @@ final class WorkspaceController: NSObject, NSOutlineViewDataSource, NSOutlineVie
         expand(headings)
     }
     func outlineViewItemDidExpand(_ notification: Notification) {
+        refreshChevron(notification)
         if !applyingExpansion, let heading = notification.userInfo?["NSObject"] as? NavigationHeading {
             collapsedHeadings.remove(heading.id)
             return
@@ -757,6 +796,7 @@ final class WorkspaceController: NSObject, NSOutlineViewDataSource, NSOutlineVie
         saveWindowState()
     }
     func outlineViewItemDidCollapse(_ notification: Notification) {
+        refreshChevron(notification)
         if !applyingExpansion, let heading = notification.userInfo?["NSObject"] as? NavigationHeading {
             collapsedHeadings.insert(heading.id)
             return
@@ -783,6 +823,9 @@ final class WorkspaceController: NSObject, NSOutlineViewDataSource, NSOutlineVie
             onHeading?(heading.from, headingToken)
         } else if let item = item as? NavigationItem, !item.directory, let path = item.path {
             onOpen?(path, nil)
+        } else if let item = item as? NavigationItem, item.directory, explicitRow == nil {
+            // Folders have no disclosure triangle; a click opens or closes them.
+            if outline.isItemExpanded(item) { outline.collapseItem(item) } else { outline.expandItem(item) }
         }
     }
     func quickOpen() { onQuickOpen?() }

@@ -537,3 +537,6 @@
 "settings.showExtensions" = "Show file extensions";
 "navigation.headingInDocument" = "Heading %d · this document";
 "navigation.folderMenu" = "Folder";
+"workspace.newNote" = "New note";
+"workspace.quickSearch" = "Search";
+"navigation.onThisPage" = "On this page";

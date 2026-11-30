@@ -114,8 +114,9 @@ func verifyNavigationFlow(_ controller: EditorWindowController, navigation: Navi
         try await Task.sleep(for: .milliseconds(20))
     }
     try check(
-        "native-locations-use-source-list",
-        controller.workspace.outline.style == .sourceList && controller.workspace.outline.numberOfRows >= 1)
+        "sidebar-lists-the-folder-with-theme-rows",
+        controller.workspace.outline.style == .plain && controller.workspace.outline.numberOfRows >= 1
+            && controller.workspace.outline.rowView(atRow: 0, makeIfNecessary: true) is SidebarRowView)
     controller.quickOpen.show()
     controller.quickOpen.field.stringValue = "Ideas"
     controller.quickOpen.refreshSearch()

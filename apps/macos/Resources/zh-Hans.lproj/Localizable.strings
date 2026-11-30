@@ -537,3 +537,6 @@
 "settings.showExtensions" = "显示文件扩展名";
 "navigation.headingInDocument" = "%d 级标题 · 当前文档";
 "navigation.folderMenu" = "文件夹";
+"workspace.newNote" = "新建笔记";
+"workspace.quickSearch" = "搜索";
+"navigation.onThisPage" = "本页";
