@@ -538,3 +538,17 @@
 "workspace.newNote" = "New note";
 "workspace.quickSearch" = "Search";
 "navigation.onThisPage" = "On this page";
+
+/* Built-in theme names */
+"theme.paper.light" = "Paper White";
+"theme.paper.dark" = "Graphite";
+"theme.book.light" = "Book Ivory";
+"theme.book.dark" = "Espresso";
+"theme.mist.light" = "Morning Mist";
+"theme.mist.dark" = "Deep Ocean";
+"theme.grove.light" = "Sage Grove";
+"theme.grove.dark" = "Evergreen";
+"theme.slate.light" = "Soft Slate";
+"theme.slate.dark" = "Dusk Plum";
+"theme.type.light" = "Typewriter";
+"theme.type.dark" = "Night Manuscript";

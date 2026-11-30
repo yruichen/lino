@@ -64,10 +64,10 @@ test('every native resource matches the English keys and format arguments', () =
   }
 });
 
-test('every editor translation keeps the English placeholders', () => {
+test('every editor translation keeps the English {placeholders} and CodeMirror $ markers', () => {
   for (const locale of locales) {
     for (const key of Object.keys(en) as MessageKey[]) {
-      const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map(match => match[1]).sort();
+      const placeholders = (text: string) => [...text.matchAll(/\{\w+\}|\$/g)].map(match => match[0]).sort();
       const translation = translations[locale][key];
       assert.ok(translation, `${locale} ${key}`);
       assert.deepEqual(placeholders(translation), placeholders(en[key]), `${locale} ${key}`);

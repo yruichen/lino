@@ -18,7 +18,7 @@ final class ThemeChoiceButton: NSButton {
         self.action = action
         isBordered = false
         title = ""
-        let name = definition.light.displayName + " / " + definition.dark.displayName
+        let name = definition.displayName(dark: false) + " / " + definition.displayName(dark: true)
         setAccessibilityLabel(name)
         toolTip = name
         translatesAutoresizingMaskIntoConstraints = false

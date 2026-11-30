@@ -4,7 +4,6 @@ struct ThemeVariant: Codable, Sendable, Equatable {
     var name: String
     var name_en: String
     var colors: [String: String]
-    @MainActor var displayName: String { LanguagePreferences.shared.locale == "zh-Hans" ? name : name_en }
 }
 struct ThemeDefinition: Codable, Sendable, Equatable {
     var schema_version: UInt32
@@ -16,6 +15,12 @@ struct ThemeDefinition: Codable, Sendable, Equatable {
     var reading_width: UInt32
     var light: ThemeVariant
     var dark: ThemeVariant
+    /// Built-in names follow the interface language; custom themes carry their own Chinese and English names.
+    @MainActor func displayName(dark: Bool) -> String {
+        if !id.hasPrefix("custom-") { return localized("theme.\(id).\(dark ? "dark" : "light")") }
+        let variant = dark ? self.dark : light
+        return LanguagePreferences.shared.locale.hasPrefix("zh") ? variant.name : variant.name_en
+    }
 }
 
 /// Immutable bundled catalog + read-only projection of confirmed preferences.

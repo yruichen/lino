@@ -199,7 +199,7 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
             let tile = ThemeChoiceButton(theme, target: self, action: #selector(themeSelected(_:)))
             tile.chosen = theme.id == value.theme_family
             tile.isEnabled = !applyingLanguage
-            let name = NSTextField(labelWithString: theme.light.displayName)
+            let name = NSTextField(labelWithString: theme.displayName(dark: false))
             name.font = .systemFont(ofSize: 11)
             name.textColor = tile.chosen ? .labelColor : .secondaryLabelColor
             name.lineBreakMode = .byTruncatingTail
@@ -670,8 +670,8 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
         guard let value = values(), let window else { return }
         var definition = ThemePalette.selected(value)
         if !definition.id.hasPrefix("custom-") {
+            definition.name = definition.displayName(dark: false) + " / " + definition.displayName(dark: true)
             definition.id = "custom-" + definition.id
-            definition.name = definition.light.displayName + " / " + definition.dark.displayName
         }
         let panel = NSSavePanel()
         panel.nameFieldStringValue = definition.id + ".json"

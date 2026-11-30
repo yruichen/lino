@@ -538,3 +538,17 @@
 "workspace.newNote" = "新建笔记";
 "workspace.quickSearch" = "搜索";
 "navigation.onThisPage" = "本页";
+
+/* Built-in theme names */
+"theme.paper.light" = "原纸";
+"theme.paper.dark" = "石墨";
+"theme.book.light" = "暖书";
+"theme.book.dark" = "夜咖";
+"theme.mist.light" = "晨雾";
+"theme.mist.dark" = "深海";
+"theme.grove.light" = "苔青";
+"theme.grove.dark" = "松夜";
+"theme.slate.light" = "云石";
+"theme.slate.dark" = "暮紫";
+"theme.type.light" = "打字纸";
+"theme.type.dark" = "打字夜";

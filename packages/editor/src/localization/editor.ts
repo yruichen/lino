@@ -1,38 +1,41 @@
 import { Compartment, EditorState, Facet, Transaction, type Extension } from '@codemirror/state';
 import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { compositionState } from '../features/source-mode/state.ts';
-import { currentLocale, onLocaleChange, tFor, type Locale } from './index.ts';
+import { currentLocale, onLocaleChange, tFor, type Locale, type MessageKey } from './index.ts';
 
 export const localeFacet = Facet.define<Locale, Locale>({ combine: values => values[0] ?? 'en' });
-const chinesePhrases: Record<string, string> = {
-  'Go to line': '跳转到行',
-  go: '跳转',
-  Cancel: '取消',
-  close: '关闭',
-  'Selection deleted': '选区已删除',
-  'Control character': '控制字符',
-  'current match': '当前匹配',
-  'on line': '所在行',
-  'replaced $ matches': '已替换 $ 个匹配',
-  'replaced match on line $': '已替换第 $ 行的匹配',
-  Find: '查找',
-  Replace: '替换',
-  next: '下一个',
-  previous: '上一个',
-  all: '全部',
-  'match case': '区分大小写',
-  regexp: '正则表达式',
-  'by word': '整词匹配',
-  replace: '替换',
-  'replace all': '全部替换',
-  'folded code': '已折叠代码',
-  to: '至',
-  unfold: '展开',
-};
+/** CodeMirror's own phrases, translated through the message catalog. */
+const codeMirrorPhrases = {
+  'Go to line': 'codemirror.goToLine',
+  go: 'codemirror.go',
+  Cancel: 'codemirror.cancel',
+  close: 'codemirror.close',
+  'Selection deleted': 'codemirror.selectionDeleted',
+  'Control character': 'codemirror.controlCharacter',
+  'current match': 'codemirror.currentMatch',
+  'on line': 'codemirror.onLine',
+  'replaced $ matches': 'codemirror.replacedMatches',
+  'replaced match on line $': 'codemirror.replacedMatchOnLine',
+  Find: 'codemirror.find',
+  Replace: 'codemirror.replace',
+  next: 'codemirror.next',
+  previous: 'codemirror.previous',
+  all: 'codemirror.all',
+  'match case': 'codemirror.matchCase',
+  regexp: 'codemirror.regexp',
+  'by word': 'codemirror.byWord',
+  replace: 'codemirror.replaceLower',
+  'replace all': 'codemirror.replaceAll',
+  'folded code': 'codemirror.foldedCode',
+  to: 'codemirror.to',
+  unfold: 'codemirror.unfold',
+} as const satisfies Record<string, MessageKey>;
 export function localeConfiguration(locale: Locale): Extension {
   return [
     localeFacet.of(locale),
-    EditorState.phrases.of(locale === 'zh-Hans' ? chinesePhrases : {}),
+    EditorState.phrases.of(
+      Object.fromEntries(Object.entries(codeMirrorPhrases).map(([phrase, key]) => [phrase, tFor(locale, key)])),
+    ),
     EditorView.contentAttributes.of({ 'aria-label': tFor(locale, 'editor.label') }),
   ];
 }
