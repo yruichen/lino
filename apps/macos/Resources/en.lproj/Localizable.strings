@@ -287,9 +287,7 @@
 "format.imageReveal" = "Show Image in Finder";
 "format.imageCopy" = "Copy Image";
 
-"language.english" = "English";
 
-"language.chinese" = "Simplified Chinese";
 "failure.unknown_session" = "This document is no longer open. Open it again to continue.";
 "failure.old_epoch" = "The editor needs to be restored before you can continue. Recent typing may not have been saved.";
 "failure.sequence_gap" = "Your latest changes could not be saved. Keep this window open and try saving again.";

@@ -130,6 +130,12 @@ run('xcrun', [
   '-o',
   path.join(contents, 'MacOS/Lino'),
 ]);
+// The bundle declares exactly the languages it ships, one .lproj folder each.
+const localizations = fs
+  .readdirSync(path.join(root, 'apps/macos/Resources'))
+  .filter(entry => entry.endsWith('.lproj'))
+  .map(entry => `<string>${entry.slice(0, -'.lproj'.length)}</string>`)
+  .join('');
 fs.writeFileSync(
   path.join(contents, 'Info.plist'),
   `<?xml version="1.0" encoding="UTF-8"?>
@@ -140,7 +146,7 @@ fs.writeFileSync(
 <key>CFBundleName</key><string>Lino</string>
 <key>CFBundleIconFile</key><string>AppIcon.icns</string>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
-<key>CFBundleLocalizations</key><array><string>en</string><string>zh-Hans</string></array>
+<key>CFBundleLocalizations</key><array>${localizations}</array>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>${version}</string>
 <key>CFBundleVersion</key><string>1</string>

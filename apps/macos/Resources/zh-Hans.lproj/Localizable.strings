@@ -287,9 +287,7 @@
 "format.imageReveal" = "在 Finder 中显示图片";
 "format.imageCopy" = "复制图片";
 
-"language.english" = "英语";
 
-"language.chinese" = "简体中文";
 "failure.unknown_session" = "此文档已关闭，请重新打开后继续。";
 "failure.old_epoch" = "请恢复编辑器后继续，最近输入的内容可能尚未保存。";
 "failure.sequence_gap" = "最近的修改尚未保存。请保留此窗口并重试保存。";

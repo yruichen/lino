@@ -1,19 +1,25 @@
-import { catalog } from './catalog.ts';
+import { en, type MessageKey, type Messages } from './messages/en.ts';
+import { zhHans } from './messages/zh-Hans.ts';
 
-export type Locale = 'en' | 'zh-Hans';
-export type MessageKey = keyof typeof catalog;
+/** Interface languages. The native app offers the same list; English is the fallback. */
+export const translations = { en, 'zh-Hans': zhHans } as const satisfies Record<string, Messages>;
+export type Locale = keyof typeof translations;
+export const locales = Object.keys(translations) as Locale[];
+export type { MessageKey };
 type Slots<T extends string> = T extends `${string}{${infer Key}}${infer Rest}` ? Key | Slots<Rest> : never;
-export type MessageArguments<K extends MessageKey> = [Slots<(typeof catalog)[K][0]>] extends [never]
+export type MessageArguments<K extends MessageKey> = [Slots<(typeof en)[K]>] extends [never]
   ? []
-  : [parameters: Record<Slots<(typeof catalog)[K][0]>, string | number>];
+  : [parameters: Record<Slots<(typeof en)[K]>, string | number>];
 const listeners = new Set<(locale: Locale) => void>();
 const localizedErrors = new WeakSet<Error>();
-const numberFormats = { en: new Intl.NumberFormat('en'), 'zh-Hans': new Intl.NumberFormat('zh-Hans') };
+const numberFormats = new Map<Locale, Intl.NumberFormat>();
 export function formatNumber(language: Locale, value: number): string {
-  return numberFormats[language].format(value);
+  let format = numberFormats.get(language);
+  if (!format) numberFormats.set(language, (format = new Intl.NumberFormat(language)));
+  return format.format(value);
 }
 export function normalizeLocale(value: unknown): Locale {
-  return value === 'zh-Hans' ? value : 'en';
+  return locales.includes(value as Locale) ? (value as Locale) : 'en';
 }
 let locale = normalizeLocale(
   typeof window === 'undefined' ? undefined : (window as Window & { __linoLocale?: unknown }).__linoLocale,
@@ -35,10 +41,9 @@ export function onLocaleChange(listener: (locale: Locale) => void): () => void {
   return () => listeners.delete(listener);
 }
 export function tFor<K extends MessageKey>(language: Locale, key: K, ...args: MessageArguments<K>): string {
-  const pair = catalog[key];
   // Runtime guards also cover stale callers; a missing key or parameter remains
   // identifiable instead of displaying undefined or silently removing content.
-  const template: string = pair?.[language === 'zh-Hans' ? 1 : 0] || pair?.[0] || key;
+  const template: string = translations[language]?.[key] || en[key] || key;
   const parameters = args[0] as Record<string, string | number> | undefined;
   return template.replace(/\{([^}]+)\}/g, (token, name: string) => {
     if (!parameters || !Object.hasOwn(parameters, name)) return token;

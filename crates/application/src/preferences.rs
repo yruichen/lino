@@ -1,5 +1,8 @@
 //! Platform-independent effective editor preferences. No filesystem or wire types.
 
+/// Interface languages the hosts offer, plus "system" to follow the operating system.
+pub const LANGUAGES: [&str; 3] = ["system", "en", "zh-Hans"];
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Preferences {
     pub language: String,
@@ -60,7 +63,7 @@ impl Default for Preferences {
 }
 impl Preferences {
     pub fn validate(&self) -> Result<(), &'static str> {
-        if !["system", "en", "zh-Hans"].contains(&self.language.as_str()) {
+        if !LANGUAGES.contains(&self.language.as_str()) {
             return Err("Unsupported interface language");
         }
         if !["system", "light", "dark"].contains(&self.theme.as_str()) {

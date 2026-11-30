@@ -119,9 +119,9 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
 
     func relocalize() {
         languageControl.removeAllItems()
-        for (key, raw) in [("language.system", "system"), ("language.english", "en"), ("language.chinese", "zh-Hans")] {
-            languageControl.addItem(withTitle: localized(key))
-            languageControl.lastItem?.representedObject = raw
+        for language in InterfaceLanguage.allCases {
+            languageControl.addItem(withTitle: language == .system ? localized("language.system") : language.endonym)
+            languageControl.lastItem?.representedObject = language.rawValue
         }
         languageControl.selectItem(
             at: languageControl.itemArray.firstIndex { $0.representedObject as? String == values()?.language } ?? 0)
