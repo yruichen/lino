@@ -47,3 +47,6 @@ __pycache__/
 .env
 .env.*
 !.env.example
+
+# Private development-docs repository (git --git-dir=.docs.git --work-tree=.)
+/.docs.git/
