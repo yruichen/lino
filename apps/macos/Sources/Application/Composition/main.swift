@@ -16,6 +16,7 @@ final class EditorApplication: NSObject, NSApplicationDelegate, NSMenuItemValida
     private var commandPaletteKeyMonitor: Any?
     private var finished = false
     private var verificationStage = "startup"
+    private var appliedLayout: String?
     private var changingLanguage = false
     private var starting = true
     private var pendingOpenPaths: [String] = []
@@ -156,6 +157,12 @@ final class EditorApplication: NSObject, NSApplicationDelegate, NSMenuItemValida
     }
     private func applyNativePreferences() {
         guard let values = preferences.snapshot?.values else { return }
+        // The layout is a preset: choosing it shows or hides the sidebar in every
+        // window, and the sidebar button can still change that afterwards.
+        if let appliedLayout, appliedLayout != values.window_layout {
+            windows.navigation.sidebar.change { $0.visible = values.window_layout == "project" }
+        }
+        appliedLayout = values.window_layout
         LanguagePreferences.shared.select(InterfaceLanguage(rawValue: values.language) ?? .system)
         NSApp.appearance =
             values.theme == "system" ? nil : NSAppearance(named: values.theme == "dark" ? .darkAqua : .aqua)

@@ -152,6 +152,11 @@ func verifySettingsFlow(
     project.performClick(nil)
     try await settle()
     try check("settings-window-layout-choice-persists", values()?.window_layout == "project")
+    try check("project-layout-shows-the-sidebar", editor.workspaceVisible)
+    let focus = views(root).compactMap { $0 as? NSButton }.first { $0.identifier?.rawValue == "layout-focus" }!
+    focus.performClick(nil)
+    try await settle()
+    try check("focus-layout-hides-the-sidebar", values()?.window_layout == "focus" && !editor.workspaceVisible)
     settings.selectCategory("appearance")
     root.layoutSubtreeIfNeeded()
     let cards = views(root).compactMap { $0 as? ThemeChoiceButton }

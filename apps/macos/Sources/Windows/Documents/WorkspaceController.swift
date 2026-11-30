@@ -41,6 +41,18 @@ final class WorkspaceController: NSObject, NSOutlineViewDataSource, NSOutlineVie
     private var items: [NavigationItem] = []
     private var nodes: [String: NavigationItem] = [:]
     private var headings: [NavigationHeading] = []
+    /// The active document's headings in document order, with the token that addresses them.
+    var documentHeadings: (token: String, entries: [NavigationHeading]) {
+        var flat: [NavigationHeading] = []
+        func visit(_ list: [NavigationHeading]) {
+            for heading in list {
+                flat.append(heading)
+                visit(heading.children)
+            }
+        }
+        visit(headings)
+        return (headingToken, flat)
+    }
     private var headingToken = ""
     private var headingCurrent: Int?
     private var observer: UUID?

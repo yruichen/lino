@@ -145,6 +145,20 @@ func verifyNavigationFlow(_ controller: EditorWindowController, navigation: Navi
         try await Task.sleep(for: .milliseconds(20))
     }
     try check("native-outline-restores-on-first-document-open", source.workspace.outline.numberOfRows == 3)
+    // Quick Open offers the document's headings, so Focus layout can navigate without the sidebar.
+    source.quickOpen.show()
+    source.quickOpen.field.stringValue = "room"
+    source.quickOpen.refreshSearch()
+    let headingDeadline = ContinuousClock.now.advanced(by: .seconds(3))
+    while source.quickOpen.headingResults.first?.title != "Make room for a thought"
+        && ContinuousClock.now < headingDeadline
+    {
+        try await Task.sleep(for: .milliseconds(20))
+    }
+    try check(
+        "native-quick-open-lists-matching-document-headings",
+        source.quickOpen.headingResults.map(\.title) == ["Make room for a thought"])
+    source.quickOpen.dismiss()
     source.setWorkspaceVisible(true)
     let beforeFind = try await source.bridge.call("snapshot") as? [String: Any] ?? [:]
     source.searchControls.open()

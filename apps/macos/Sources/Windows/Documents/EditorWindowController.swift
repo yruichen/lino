@@ -168,6 +168,18 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, NSTool
         customization = SidebarCustomizationController(navigation: self.navigation)
         workspace.onQuickOpen = { [weak self] in self?.quickOpen.show() }
         quickOpen.currentWorkspace = { [weak self] in self?.workspace.currentRoot }
+        quickOpen.documentHeadings = { [weak self] in
+            self?.workspace.documentHeadings.entries.map {
+                QuickHeading(from: $0.from, title: $0.title, level: $0.level)
+            }
+                ?? []
+        }
+        quickOpen.onHeading = { [weak self] from in
+            guard let self else { return }
+            workspace.onHeading?(from, workspace.documentHeadings.token)
+        }
+        // Headings are only published while someone shows them: the outline or Quick Open.
+        quickOpen.onVisibilityChanged = { [weak self] in self?.synchronizeOutline() }
         quickOpen.onOpenFolder = { [weak self] in Task { await self?.workspace.chooseRoot() } }
         workspace.onContentSearch = { [weak self] in
             self?.setWorkspaceVisible(true)
@@ -188,7 +200,10 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, NSTool
             guard let self else { return }
             Task { _ = try? await bridge.call("continueOutline") }
         }
-        bridge.onOutline = { [weak self] projection in self?.workspace.applyHeadings(projection) }
+        bridge.onOutline = { [weak self] projection in
+            self?.workspace.applyHeadings(projection)
+            self?.quickOpen.refreshHeadings()
+        }
         bridge.onStatistics = { [weak self] projection in self?.updateStatistics(projection) }
         workspace.onError = { [weak self] message in self?.showError(message) }
         workspace.onVisibility = { [weak self] visible in self?.setWorkspaceVisible(visible) }
@@ -413,7 +428,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, NSTool
             outlineRequest = nil
             return
         }
-        let generation = bridge.generation, visible = workspace.showingOutline
+        let generation = bridge.generation, visible = workspace.showingOutline || quickOpen.visible
         if let request = outlineRequest, request.generation == generation, request.session == session,
             request.visible == visible
         {
