@@ -51,7 +51,8 @@ import { taskPresentation, toggleTasks } from '../features/markdown/tasks.ts';
 import { localImageSources } from '../features/media/resources.ts';
 import { contextualViewport } from '../controls/contextual.ts';
 import { selectionToolbar } from '../controls/selection-toolbar.ts';
-import { htmlToMarkdown } from '../features/markdown/paste.ts';
+import { htmlHasText, htmlToMarkdown } from '../features/markdown/paste.ts';
+import { guardTextBlocks } from '../features/markdown/selection.ts';
 import { componentMenus } from '../controls/components.ts';
 import { pointerPresentation } from '../controls/pointer.ts';
 import '../controls/contextual.css';
@@ -68,6 +69,10 @@ import '../features/navigation/navigation.css';
 // instead expands a two-item tight list by inserting an extra blank line.
 const continuingMarkdownKeymap = markdownKeymap.map(binding => binding.key === 'Enter'
   ? { ...binding, run: insertNewlineContinueMarkupCommand({ nonTightLists: false }) } : binding);
+
+function acceptsRichText(state: EditorState): boolean {
+  try { guardTextBlocks(state); return true; } catch { return false; }
+}
 
 export class MarkdownEditor {
   readonly view: EditorView;
@@ -140,12 +145,13 @@ export class MarkdownEditor {
             event.preventDefault(); view.dispatch({ selection: { anchor: from }, effects: view.scrollSnapshot() }); view.focus(); return true;
           },
           paste: (event, view) => {
-            const image = Array.from(event.clipboardData?.items ?? []).some(item => item.kind === 'file' && item.type.startsWith('image/'));
-            if (image && !view.state.readOnly && !this.composing()) {
-              event.preventDefault(); runMediaCommand(view, 'image-paste'); return true;
-            }
             if (view.state.readOnly || this.composing()) return false;
             const html = event.clipboardData?.getData('text/html') ?? '';
+            // Office apps also put a rendered picture of copied text on the clipboard; the text wins.
+            const image = !htmlHasText(html) && Array.from(event.clipboardData?.items ?? []).some(item => item.kind === 'file' && item.type.startsWith('image/'));
+            if (image) { event.preventDefault(); runMediaCommand(view, 'image-paste'); return true; }
+            // Source mode and literal blocks (code, math, tables, front matter) take the plain clipboard text.
+            if (view.state.field(modeState) === 'source' || !acceptsRichText(view.state)) return false;
             const markdownText = htmlToMarkdown(html);
             if (!markdownText) return false;
             event.preventDefault();
@@ -212,7 +218,7 @@ export class MarkdownEditor {
     this.view.dispatch({ effects: [this.preferences.reconfigure([
       preferredAppearance.of(values.theme),
       themePreferences.of(values),
-      ...(values.continue_lists ? [Prec.high(keymap.of(continuingMarkdownKeymap))] : []),
+      Prec.high(keymap.of(values.continue_lists ? continuingMarkdownKeymap : markdownKeymap.filter(binding => binding.key !== 'Enter'))),
       EditorView.contentAttributes.of({ spellcheck: String(values.spell_check) }),
       EditorView.theme({ '& > .cm-scroller > .cm-content': { fontFamily: bodyFont(values), fontSize: `calc(${size}px * var(--ot-editor-scale, 1))`, lineHeight: String(height / 100), maxWidth: values.content_width === 'fixed' ? `${values.page_width}px` : 'var(--ot-reading-width)' } }),
     ]), changeCodeOptions.of({ wrap: values.code_wrap, numbers: values.code_numbers })] });

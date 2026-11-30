@@ -26,6 +26,7 @@ export class DocumentSession {
   private disposed = false;
   private pending = false;
   private saving = false;
+  private saveFinished: Promise<void> | undefined;
   private replacing = false;
   private exportCapture = false;
   readonly persistence: SessionPersistence;
@@ -127,12 +128,16 @@ export class DocumentSession {
     this.pending = false; this.publish();
   }
   async save(target: SaveTarget | null): Promise<void> {
+    // A save requested while another runs (for example Cmd-S during autosave)
+    // waits for it, then saves whatever revision is current at that point.
+    while (this.saveFinished) await this.saveFinished;
     if (this.exportCapture) throw localizeError(new Error(), 'document.saving');
     if (this.disposed) throw localizeError(new TransportError(), 'document.closed');
-    if (this.saving) throw localizeError(new Error(), 'document.saving');
     if (target && this.preparation && target.file_ref !== (this.preparation.target?.file_ref ?? this.status.file_ref)) {
       throw localizeError(new Error(), 'document.unresolvedSave');
     }
+    let finished!: () => void;
+    this.saveFinished = new Promise(resolve => { finished = resolve; });
     this.saving = true; this.publish();
     try {
       if (!this.ticket) {
@@ -171,7 +176,10 @@ export class DocumentSession {
       if (error instanceof ProtocolError && error.detail.code !== 'busy') { this.ticket = undefined; this.preparation = undefined; this.resourcesPrepared = false; }
       this.persistence.saveFailed(error);
       throw error;
-    } finally { this.saving = false; this.status = {...this.status, saving: false}; this.paused = false; this.schedule(); this.persistence.changed(); }
+    } finally {
+      this.saving = false; this.saveFinished = undefined; finished();
+      this.status = {...this.status, saving: false}; this.paused = false; this.schedule(); this.persistence.changed();
+    }
   }
   async checkpoint(): Promise<void> { await this.flush(); await this.persistence.checkpoint(); }
   async retryPersistence(): Promise<void> {

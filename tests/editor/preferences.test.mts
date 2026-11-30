@@ -69,6 +69,10 @@ test('list continuation follows the effective preference without changing ordina
     await editor.applyPreferences({ ...values, continue_lists: false }); editor.select(editor.view.state.doc.length);
     editor.view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
     assert.equal(editor.read(), '- item\n');
+    // The setting only governs Return; Backspace still removes list and quote markup.
+    editor.view.dispatch({ changes: { from: 0, to: editor.view.state.doc.length, insert: '> quoted' }, selection: { anchor: 2 } });
+    editor.view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', code: 'Backspace', bubbles: true, cancelable: true }));
+    assert.equal(editor.read(), 'quoted');
   } finally { editor.destroy(); mount.remove(); }
 });
 test('cancelling a temporary freeze cannot unlock a document lock or change its text/history', () => {

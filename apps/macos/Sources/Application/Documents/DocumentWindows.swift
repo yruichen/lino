@@ -180,9 +180,16 @@ final class DocumentWindows {
         if let window { alert.beginSheetModal(for: window) } else { alert.runModal() }
     }
     func reopenClosed() async { if let path = reopening.popLast() { await open(path: path) } }
+    /// Saves modified documents only. A cancelled panel or failed save reports
+    /// in its own window and does not skip the remaining documents.
     func saveAll() async {
-        for controller in controllers where controller.documents.ready && !controller.documents.closed {
-            if !(await controller.documents.save()) { return }
+        for controller in controllers where controller.documents.ready && !controller.documents.closed && controller.documents.dirty {
+            if !controller.documents.hasFile, let window = controller.window {
+                // The Save panel is a sheet; show the window it belongs to.
+                window.tabGroup?.selectedWindow = window
+                controller.showWindow(nil); window.makeKeyAndOrderFront(nil)
+            }
+            await controller.documents.save()
         }
     }
     func terminate() async -> Bool {

@@ -356,3 +356,26 @@ test('explicit persistence retry resolves the authorized old save before protect
     assert.equal(h.session.persistence.status.recoveryRevision,'2'); assert(h.session.dirty);
   } finally { h.dispose(); }
 });
+
+test('a save requested during another save waits for it, then commits the newer revision', async () => {
+  const h = harness();
+  try {
+    h.setText('R'); const first = h.session.save(null);
+    const apply = await h.request(); h.reply(apply, applied('1', '1', {file_ref:'9', label:'a.md'}));
+    const prepare = await h.request(); assert.equal(prepare.operation.kind, 'prepare_save');
+    h.setText('R+1'); const second = h.session.save(null);
+    h.reply(prepare, {kind:'prepared', ticket:{ticket_id:'1', revision:'1'}});
+    const commit = await h.request(); assert.equal(commit.operation.kind, 'commit_save');
+    const later = await h.request(); assert.equal(later.operation.kind, 'apply_changes');
+    h.reply(commit, {kind:'saved', receipt:{ticket_id:'1', revision:'1', durable:true}, status:{...base, revision:'1', saved_revision:'1', file_ref:'9', label:'a.md'}});
+    h.reply(later, applied('2', '2', {saved_revision:'1', file_ref:'9', label:'a.md'}));
+    await first;
+    const secondPrepare = await h.request();
+    assert.equal(secondPrepare.operation.kind, 'prepare_save'); assert.equal((secondPrepare.operation as {revision: string}).revision, '2');
+    h.reply(secondPrepare, {kind:'prepared', ticket:{ticket_id:'2', revision:'2'}});
+    const secondCommit = await h.request();
+    h.reply(secondCommit, {kind:'saved', receipt:{ticket_id:'2', revision:'2', durable:true}, status:{...base, revision:'2', saved_revision:'2', file_ref:'9', label:'a.md'}});
+    await second;
+    assert.equal(h.session.status.saved_revision, '2'); assert(!h.session.dirty);
+  } finally { h.dispose(); }
+});

@@ -21,6 +21,7 @@ final class DocumentActions: DocumentCloseParticipant {
     var onOperationStarted: (() -> Void)?
     var onReattached: (() -> Void)?
     var hasFile = false
+    var dirty = false
     var label: String?
     var fileRef: String?
     var readOnly = false

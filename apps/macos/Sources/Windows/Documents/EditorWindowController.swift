@@ -300,6 +300,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, NSTool
         let dirty = status["dirty"] as? Bool == true
         let saving = status["saving"] as? Bool == true
         documents.hasFile = status["hasFile"] as? Bool == true
+        documents.dirty = dirty
         documents.label = status["label"] as? String
         documents.fileRef = status["fileRef"] as? String
         documents.readOnly = status["readOnly"] as? Bool == true
