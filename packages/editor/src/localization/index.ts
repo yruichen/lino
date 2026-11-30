@@ -1,9 +1,13 @@
 import { en, type MessageKey, type Messages } from './messages/en.ts';
 import { zhHans } from './messages/zh-Hans.ts';
 import { zhHant } from './messages/zh-Hant.ts';
+import { ja } from './messages/ja.ts';
 
 /** Interface languages. The native app offers the same list; English is the fallback. */
-export const translations = { en, 'zh-Hans': zhHans, 'zh-Hant': zhHant } as const satisfies Record<string, Messages>;
+export const translations = { en, 'zh-Hans': zhHans, 'zh-Hant': zhHant, ja: ja } as const satisfies Record<
+  string,
+  Messages
+>;
 export type Locale = keyof typeof translations;
 export const locales = Object.keys(translations) as Locale[];
 export type { MessageKey };
