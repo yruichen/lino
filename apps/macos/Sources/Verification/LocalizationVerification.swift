@@ -50,6 +50,7 @@ func verifyLocalizationFlow(_ controller: EditorWindowController, settings: Sett
             && LanguagePreferences.resolve(.system, preferredLanguages: ["ja-JP"]) == "ja"
             && LanguagePreferences.resolve(.system, preferredLanguages: ["ko-KR"]) == "ko"
             && LanguagePreferences.resolve(.system, preferredLanguages: ["es-MX"]) == "es"
+            && LanguagePreferences.resolve(.system, preferredLanguages: ["fr-CA"]) == "fr"
             && LanguagePreferences.resolve(.english, preferredLanguages: ["zh-CN"]) == "en")
 
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent(

@@ -4,6 +4,7 @@ import { zhHant } from './messages/zh-Hant.ts';
 import { ja } from './messages/ja.ts';
 import { ko } from './messages/ko.ts';
 import { es } from './messages/es.ts';
+import { fr } from './messages/fr.ts';
 
 /** Interface languages. The native app offers the same list; English is the fallback. */
 export const translations = {
