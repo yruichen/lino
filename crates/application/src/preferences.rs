@@ -1,7 +1,7 @@
 //! Platform-independent effective editor preferences. No filesystem or wire types.
 
 /// Interface languages the hosts offer, plus "system" to follow the operating system.
-pub const LANGUAGES: [&str; 3] = ["system", "en", "zh-Hans"];
+pub const LANGUAGES: [&str; 4] = ["system", "en", "zh-Hans", "zh-Hant"];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Preferences {

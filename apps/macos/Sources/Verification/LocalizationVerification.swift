@@ -43,8 +43,10 @@ func verifyLocalizationFlow(_ controller: EditorWindowController, settings: Sett
     }
     try check(
         "native-language-system-resolution",
-        LanguagePreferences.resolve(.system, preferredLanguages: ["fr-FR", "zh-CN"]) == "zh-Hans"
-            && LanguagePreferences.resolve(.system, preferredLanguages: ["de-DE", "en-GB"]) == "en"
+        LanguagePreferences.resolve(.system, preferredLanguages: ["pt-BR", "zh-CN"]) == "zh-Hans"
+            && LanguagePreferences.resolve(.system, preferredLanguages: ["ru-RU", "en-GB"]) == "en"
+            && LanguagePreferences.resolve(.system, preferredLanguages: ["zh-TW"]) == "zh-Hant"
+            && LanguagePreferences.resolve(.system, preferredLanguages: ["zh-Hant-HK"]) == "zh-Hant"
             && LanguagePreferences.resolve(.english, preferredLanguages: ["zh-CN"]) == "en")
 
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent(
