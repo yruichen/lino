@@ -18,7 +18,8 @@
     "app:verify:navigation": "node tools/macos/verify.cjs --navigation",
     "macos:check": "node tools/macos/check.cjs",
     "protocol:generate": "node tools/protocol/types.cjs",
-    "protocol:check": "node tools/protocol/types.cjs --check"
+    "protocol:check": "node tools/protocol/types.cjs --check",
+    "fixtures:clipboard": "node tools/fixtures/capture-clipboard.cjs"
   },
   "devDependencies": {
     "@types/jsdom": "30.0.0",
