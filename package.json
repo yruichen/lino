@@ -19,12 +19,16 @@
     "macos:check": "node tools/macos/check.cjs",
     "protocol:generate": "node tools/protocol/types.cjs",
     "protocol:check": "node tools/protocol/types.cjs --check",
-    "fixtures:clipboard": "node tools/fixtures/capture-clipboard.cjs"
+    "fixtures:clipboard": "node tools/fixtures/capture-clipboard.cjs",
+    "format": "prettier --write \"packages/*/{src,tests}/**/*.{ts,mts,css}\" \"tests/**/*.{ts,mts,cjs}\" \"tools/**/*.cjs\" && xcrun swift-format format --in-place --recursive --parallel apps/macos/Sources tests/macos",
+    "format:check": "prettier --check \"packages/*/{src,tests}/**/*.{ts,mts,css}\" \"tests/**/*.{ts,mts,cjs}\" \"tools/**/*.cjs\"",
+    "format:check:swift": "xcrun swift-format lint --recursive --parallel apps/macos/Sources tests/macos"
   },
   "devDependencies": {
     "@types/jsdom": "30.0.0",
     "@types/node": "26.6.5",
-    "jsdom": "30.1.2"
+    "jsdom": "30.1.2",
+    "prettier": "3.6.2"
   },
   "workspaces": [
     "packages/editor",

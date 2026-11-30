@@ -26,6 +26,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: npm run format:check
       - run: npm run editor:check
       - run: npm run build --workspace @lino/editor
   macos-host:
@@ -37,6 +38,8 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: xcrun swift-format --version
+      - run: npm run format:check:swift
       - run: npm run app:build
       - run: npm run macos:check
       # Native shortcuts need an active window; headless runs report that stage as skipped.
