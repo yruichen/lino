@@ -22,7 +22,10 @@
     "fixtures:clipboard": "node tools/fixtures/capture-clipboard.cjs",
     "format": "prettier --write \"packages/*/{src,tests}/**/*.{ts,mts,css}\" \"tests/**/*.{ts,mts,cjs}\" \"tools/**/*.cjs\" && xcrun swift-format format --in-place --recursive --parallel apps/macos/Sources tests/macos",
     "format:check": "prettier --check \"packages/*/{src,tests}/**/*.{ts,mts,css}\" \"tests/**/*.{ts,mts,cjs}\" \"tools/**/*.cjs\"",
-    "format:check:swift": "xcrun swift-format lint --recursive --parallel apps/macos/Sources tests/macos"
+    "format:check:swift": "xcrun swift-format lint --recursive --parallel apps/macos/Sources tests/macos",
+    "shell:check": "npm run typecheck --workspace @lino/shell",
+    "desktop:build": "node tools/desktop/build.cjs",
+    "desktop:run": "node tools/desktop/build.cjs --run"
   },
   "devDependencies": {
     "@types/jsdom": "30.0.0",
@@ -32,6 +35,7 @@
   },
   "workspaces": [
     "packages/editor",
-    "packages/protocol"
+    "packages/protocol",
+    "packages/shell"
   ]
 }

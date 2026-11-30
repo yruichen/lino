@@ -1,0 +1,332 @@
+//! Images, links and appearance files the editor asks the host for. The runtime decides
+//! where images live and what a document may read; this host adds dialogs, the clipboard
+//! and the file manager.
+use crate::{
+    files::open_externally,
+    host::{script_string, Host},
+};
+use lino_protocol::ThemeDefinition;
+use serde_json::{json, Value};
+use std::{io::Cursor, path::Path, path::PathBuf};
+use tao::window::WindowId;
+
+const IMAGE_TYPES: &[&str] = &[
+    "png", "jpg", "jpeg", "gif", "webp", "tif", "tiff", "bmp", "svg", "heic", "heif", "avif",
+];
+
+fn is_image(path: &Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| IMAGE_TYPES.contains(&extension.to_lowercase().as_str()))
+}
+
+fn clipboard_png() -> Result<Vec<u8>, String> {
+    let image = arboard::Clipboard::new()
+        .and_then(|mut clipboard| clipboard.get_image())
+        .map_err(|_| "The clipboard has no image.".to_string())?;
+    let buffer = image::RgbaImage::from_raw(
+        image.width as u32,
+        image.height as u32,
+        image.bytes.into_owned(),
+    )
+    .ok_or("The clipboard image cannot be read.")?;
+    let mut png = Cursor::new(Vec::new());
+    buffer
+        .write_to(&mut png, image::ImageFormat::Png)
+        .map_err(|error| error.to_string())?;
+    Ok(png.into_inner())
+}
+
+fn copy_image_to_clipboard(bytes: &[u8]) -> Result<(), String> {
+    let decoded = image::load_from_memory(bytes)
+        .map_err(|_| "This image cannot be copied.".to_string())?
+        .to_rgba8();
+    let (width, height) = decoded.dimensions();
+    arboard::Clipboard::new()
+        .and_then(|mut clipboard| {
+            clipboard.set_image(arboard::ImageData {
+                width: width as usize,
+                height: height as usize,
+                bytes: decoded.into_raw().into(),
+            })
+        })
+        .map_err(|error| error.to_string())
+}
+
+impl Host {
+    fn window_ref(&self, id: WindowId) -> Option<&tao::window::Window> {
+        self.windows.get(&id).map(|doc| &doc.window)
+    }
+    fn pick_image(&self, id: WindowId) -> Option<PathBuf> {
+        let dialog = rfd::FileDialog::new().add_filter("Images", IMAGE_TYPES);
+        match self.window_ref(id) {
+            Some(window) => dialog.set_parent(window).pick_file(),
+            None => dialog.pick_file(),
+        }
+    }
+    fn save_file(&self, id: WindowId, name: &str, filter: (&str, &[&str])) -> Option<PathBuf> {
+        let dialog = rfd::FileDialog::new()
+            .add_filter(filter.0, filter.1)
+            .set_file_name(name);
+        match self.window_ref(id) {
+            Some(window) => dialog.set_parent(window).save_file(),
+            None => dialog.save_file(),
+        }
+    }
+
+    /// One resource request from the editor, answered with `receiveAsset(id, value, error)`.
+    pub fn asset_operation(&mut self, id: WindowId, message: &Value) {
+        let request = message["requestId"].as_str().unwrap_or_default().to_owned();
+        let operation = message["operation"].as_str().unwrap_or_default();
+        let payload = message["payload"].as_str().unwrap_or_default().to_owned();
+        let file_ref = message["fileRef"].as_str().map(str::to_owned);
+        let file = file_ref.as_deref();
+        let result = (|| -> Result<Option<String>, String> {
+            let doc = self.windows.get(&id).ok_or("The window has closed.")?;
+            let session = doc
+                .document
+                .session
+                .clone()
+                .filter(|session| message["sessionId"].as_str() == Some(session.as_str()))
+                .ok_or("This belongs to a document that is no longer open.")?;
+            let copying = self.preferences.values.image_insertion == "copy";
+            let needs_file = || {
+                if copying && !doc.document.has_file {
+                    Err(
+                        "Save the document first, so the image can be copied next to it."
+                            .to_string(),
+                    )
+                } else {
+                    Ok(())
+                }
+            };
+            let runtime = &self.runtime;
+            match operation {
+                "copy-save-images" => {
+                    let request =
+                        serde_json::from_str(&payload).map_err(|error| error.to_string())?;
+                    runtime
+                        .copy_save_images(&session, file, request)
+                        .map_err(|error| error.message)?;
+                    Ok(Some("copied".into()))
+                }
+                "open-link" => {
+                    let lower = payload.to_lowercase();
+                    if ["http://", "https://", "mailto:"]
+                        .iter()
+                        .any(|scheme| lower.starts_with(scheme))
+                    {
+                        open_externally(Path::new(&payload), false);
+                        return Ok(Some("requested".into()));
+                    }
+                    let target = payload.split('#').next().unwrap_or_default();
+                    let path = runtime
+                        .document_link_path(&session, file, target)
+                        .map_err(|error| error.message)?;
+                    Ok(Some(format!("open:{path}")))
+                }
+                "import-image-path" => {
+                    needs_file()?;
+                    runtime
+                        .import_image_file(&session, file, Path::new(&payload))
+                        .map(Some)
+                        .map_err(|error| error.message)
+                }
+                "import-file" => {
+                    needs_file()?;
+                    match self.pick_image(id) {
+                        Some(path) => runtime
+                            .import_image_file(&session, file, &path)
+                            .map(Some)
+                            .map_err(|error| error.message),
+                        None => Ok(None),
+                    }
+                }
+                "paste-image" => {
+                    needs_file()?;
+                    let png = clipboard_png()?;
+                    if copying {
+                        return runtime
+                            .import_image(&session, file, "image.png", &png)
+                            .map(Some)
+                            .map_err(|error| error.message);
+                    }
+                    let Some(path) = self.save_file(id, "Image.png", ("PNG image", &["png"]))
+                    else {
+                        return Ok(None);
+                    };
+                    std::fs::write(&path, &png).map_err(|error| error.to_string())?;
+                    runtime
+                        .import_image_file(&session, file, &path)
+                        .map(Some)
+                        .map_err(|error| error.message)
+                }
+                "reveal-image" => {
+                    let path = runtime
+                        .image_path(&session, file, &payload)
+                        .map_err(|error| error.message)?;
+                    open_externally(Path::new(&path), true);
+                    Ok(Some("revealed".into()))
+                }
+                "copy-image" => {
+                    let image = runtime
+                        .read_image(&session, file, &payload)
+                        .map_err(|error| error.message)?;
+                    copy_image_to_clipboard(&image.bytes)?;
+                    Ok(Some("copied".into()))
+                }
+                "save-svg" => {
+                    if payload.len() > 4 * 1024 * 1024 || !payload.contains("<svg") {
+                        return Err("This is not a diagram image.".into());
+                    }
+                    let Some(path) = self.save_file(id, "diagram.svg", ("SVG image", &["svg"]))
+                    else {
+                        return Ok(None);
+                    };
+                    std::fs::write(&path, &payload).map_err(|error| error.to_string())?;
+                    Ok(path
+                        .file_name()
+                        .map(|name| name.to_string_lossy().into_owned()))
+                }
+                _ => Err("Unknown resource request.".into()),
+            }
+        })();
+        // A link to another document opens it after answering, the way a click would.
+        let (value, open) = match &result {
+            Ok(Some(value)) if value.starts_with("open:") => {
+                (Some("requested".to_owned()), Some(value[5..].to_owned()))
+            }
+            Ok(value) => (value.clone(), None),
+            Err(_) => (None, None),
+        };
+        self.eval(
+            id,
+            &format!(
+                "window.lino.receiveAsset({}, {}, {})",
+                script_string(&request),
+                value
+                    .as_deref()
+                    .map(script_string)
+                    .unwrap_or_else(|| "null".into()),
+                result
+                    .err()
+                    .as_deref()
+                    .map(script_string)
+                    .unwrap_or_else(|| "null".into()),
+            ),
+        );
+        if let Some(path) = open {
+            self.open_path(Some(id), PathBuf::from(path));
+        }
+    }
+
+    /// Files dropped on a window: pictures go into the document where they land,
+    /// documents open as if chosen in the sidebar.
+    pub fn drop_files(&mut self, id: WindowId, paths: Vec<PathBuf>, position: (i32, i32)) {
+        let scale = self
+            .window_ref(id)
+            .map(|window| window.scale_factor())
+            .unwrap_or(1.0);
+        let (images, documents): (Vec<_>, Vec<_>) =
+            paths.into_iter().partition(|path| is_image(path));
+        for path in documents {
+            self.open_path(Some(id), path);
+        }
+        if images.is_empty() {
+            return;
+        }
+        let x = position.0 as f64 / scale;
+        let y = position.1 as f64 / scale;
+        let paths: Vec<String> = images
+            .iter()
+            .take(32)
+            .map(|path| path.to_string_lossy().into_owned())
+            .collect();
+        self.call(
+            id,
+            "prepareImageDrop",
+            vec![json!(x), json!(y)],
+            move |host, id, result| {
+                if result.as_ref().ok() == Some(&json!(true)) {
+                    host.call(
+                        id,
+                        "commitImageDrop",
+                        vec![json!(paths)],
+                        |host, id, result| {
+                            if let Err(error) = result {
+                                host.report(id, &error);
+                            }
+                        },
+                    );
+                }
+            },
+        );
+    }
+
+    // MARK: Appearance files
+
+    pub fn choose_background(&mut self, id: WindowId, remove: bool) {
+        let path = if remove {
+            String::new()
+        } else {
+            match self.pick_image(id) {
+                Some(path) => path.to_string_lossy().into_owned(),
+                None => return,
+            }
+        };
+        let mut values = self.preferences.values.clone();
+        values.background_image = path;
+        self.set_preferences(id, values);
+    }
+    pub fn import_theme(&mut self, id: WindowId) {
+        let dialog = rfd::FileDialog::new().add_filter("Lino theme", &["json"]);
+        let Some(path) = (match self.window_ref(id) {
+            Some(window) => dialog.set_parent(window).pick_file(),
+            None => dialog.pick_file(),
+        }) else {
+            return;
+        };
+        let theme = std::fs::read(&path)
+            .map_err(|error| error.to_string())
+            .and_then(|bytes| {
+                serde_json::from_slice::<ThemeDefinition>(&bytes)
+                    .map_err(|_| "This file is not a Lino theme.".to_string())
+            });
+        match theme {
+            Ok(theme) => {
+                let mut values = self.preferences.values.clone();
+                values
+                    .custom_themes
+                    .retain(|existing| existing.id != theme.id);
+                values.theme_family = theme.id.clone();
+                values.custom_themes.push(theme);
+                self.set_preferences(id, values);
+            }
+            Err(error) => self.report(id, &error),
+        }
+    }
+    pub fn export_theme(&mut self, id: WindowId) {
+        let values = &self.preferences.values;
+        let builtins: Vec<Value> = serde_json::from_str(crate::theme::CATALOG).unwrap_or_default();
+        let theme = values
+            .custom_themes
+            .iter()
+            .find(|theme| theme.id == values.theme_family)
+            .and_then(|theme| serde_json::to_value(theme).ok())
+            .or_else(|| {
+                builtins
+                    .into_iter()
+                    .find(|theme| theme["id"] == values.theme_family.as_str())
+            });
+        let Some(theme) = theme else {
+            return;
+        };
+        let name = format!("{}.json", theme["id"].as_str().unwrap_or("theme"));
+        if let Some(path) = self.save_file(id, &name, ("Lino theme", &["json"])) {
+            let bytes = serde_json::to_vec_pretty(&theme).unwrap_or_default();
+            if let Err(error) = std::fs::write(path, bytes) {
+                self.report(id, &error.to_string());
+            }
+        }
+    }
+}

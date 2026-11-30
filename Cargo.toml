@@ -7,6 +7,7 @@ members = [
     "crates/protocol",
     "crates/runtime",
     "crates/ffi",
+    "apps/desktop",
 ]
 resolver = "2"
 

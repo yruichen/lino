@@ -1,0 +1,60 @@
+// A list that creates DOM only for rows in view, so a folder of any size costs
+// the same to render and scroll as a short one. Rows have one fixed height.
+export interface Row {
+  key: string;
+  render(element: HTMLElement): void;
+  activate?(event: MouseEvent): void;
+}
+
+export class RowList {
+  readonly element = document.createElement('div');
+  private readonly spacer = document.createElement('div');
+  private rows: Row[] = [];
+  private height = 32;
+  private frame = 0;
+  constructor() {
+    this.element.className = 'rows';
+    this.spacer.className = 'rows-spacer';
+    this.element.append(this.spacer);
+    this.element.addEventListener('scroll', () => this.schedule());
+    new ResizeObserver(() => this.schedule()).observe(this.element);
+    this.element.addEventListener('click', event => {
+      const target = (event.target as HTMLElement).closest<HTMLElement>('[data-index]');
+      if (target) this.rows[Number(target.dataset.index)]?.activate?.(event);
+    });
+  }
+  set(rows: Row[], height: number): void {
+    this.rows = rows;
+    this.height = height;
+    this.spacer.style.height = `${rows.length * height}px`;
+    this.paint();
+  }
+  scrollToRow(index: number): void {
+    const top = index * this.height,
+      bottom = top + this.height;
+    if (top < this.element.scrollTop) this.element.scrollTop = top;
+    else if (bottom > this.element.scrollTop + this.element.clientHeight)
+      this.element.scrollTop = bottom - this.element.clientHeight;
+  }
+  private schedule(): void {
+    if (!this.frame) this.frame = requestAnimationFrame(() => this.paint());
+  }
+  private paint(): void {
+    this.frame = 0;
+    const first = Math.max(0, Math.floor(this.element.scrollTop / this.height) - 4);
+    const last = Math.min(
+      this.rows.length,
+      Math.ceil((this.element.scrollTop + this.element.clientHeight) / this.height) + 4,
+    );
+    const fragment = document.createDocumentFragment();
+    for (let index = first; index < last; index++) {
+      const element = document.createElement('div');
+      element.className = 'row';
+      element.dataset.index = String(index);
+      element.style.transform = `translateY(${index * this.height}px)`;
+      this.rows[index].render(element);
+      fragment.append(element);
+    }
+    this.spacer.replaceChildren(fragment);
+  }
+}
