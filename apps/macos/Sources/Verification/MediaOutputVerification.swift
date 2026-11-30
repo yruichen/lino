@@ -302,7 +302,7 @@ private func verifyWideTableOutput(_ windows: DocumentWindows, directory: URL) a
               const tables=[...document.querySelectorAll('.markdown-table')];
               if(tables.length===2){
                 const preview=tables[0].querySelectorAll('td .table-cell-preview')[1];
-                const style=getComputedStyle(preview), wide=tables[1];
+                const style=getComputedStyle(preview), wide=tables[1].querySelector('.markdown-table-scroll');
                 return {wrap:preview.getBoundingClientRect().height>parseFloat(style.lineHeight)*2,
                   scroll:wide.scrollWidth>wide.clientWidth,
                   contained:wide.getBoundingClientRect().width<=document.querySelector('.cm-content').getBoundingClientRect().width+1};
