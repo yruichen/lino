@@ -38,6 +38,39 @@ fn old_width_settings_gain_adaptive_mode_without_losing_the_saved_numeric_width(
 }
 
 #[test]
+fn new_installs_start_focused_while_older_settings_keep_the_project_sidebar() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("settings.json");
+    let fresh = DocumentRuntime::default()
+        .configure_preferences(&path, None, None)
+        .unwrap();
+    assert_eq!(fresh.values.window_layout, "focus");
+    let mut old = serde_json::to_value(&fresh).unwrap();
+    old["values"]
+        .as_object_mut()
+        .unwrap()
+        .remove("window_layout");
+    fs::write(&path, serde_json::to_vec(&old).unwrap()).unwrap();
+    let restored = DocumentRuntime::default();
+    let current = restored.configure_preferences(&path, None, None).unwrap();
+    assert_eq!(current.values.window_layout, "project");
+    let mut invalid = current.values.clone();
+    invalid.window_layout = "workbench".into();
+    assert!(restored
+        .update_preferences(&current.revision, invalid)
+        .is_err());
+    let mut focused = current.values;
+    focused.window_layout = "focus".into();
+    restored
+        .update_preferences(&current.revision, focused)
+        .unwrap();
+    let reloaded = DocumentRuntime::default()
+        .configure_preferences(&path, None, None)
+        .unwrap();
+    assert_eq!(reloaded.values.window_layout, "focus");
+}
+
+#[test]
 fn preferences_migrate_once_persist_and_reject_stale_or_invalid_changes() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("settings.json");

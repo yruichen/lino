@@ -31,6 +31,7 @@ const values = {
   continue_lists: true,
   code_wrap: false,
   code_numbers: true,
+  window_layout: 'focus',
 };
 test('host viewport changes preserve text, selection and history', () => {
   const mount = fixture.mount(),

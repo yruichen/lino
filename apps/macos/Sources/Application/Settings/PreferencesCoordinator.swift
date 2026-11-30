@@ -25,6 +25,7 @@ struct EditorPreferences: Codable, Sendable, Equatable {
     var continue_lists: Bool
     var code_wrap: Bool
     var code_numbers: Bool
+    var window_layout: String
 }
 struct PreferenceSnapshot: Codable, Sendable {
     let storage_warning: String?
