@@ -39,6 +39,8 @@ jobs:
       - run: npm ci
       - run: npm run app:build
       - run: npm run macos:check
+      # Native shortcuts need an active window; headless runs report that stage as skipped.
+      - run: npm run app:verify -- --headless
   shared-rust:
     strategy:
       fail-fast: false
@@ -55,6 +57,7 @@ jobs:
           node-version: '24'
       - run: node tools/check-architecture.cjs
       - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
       - run: cargo build --workspace --locked
       - run: npm run protocol:check
