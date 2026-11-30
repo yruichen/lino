@@ -2,7 +2,15 @@ import Foundation
 
 /// Interface languages, in menu order. The editor and Rust validation offer the same list.
 enum InterfaceLanguage: String, CaseIterable {
-    case system, english = "en", simplifiedChinese = "zh-Hans", traditionalChinese = "zh-Hant", japanese = "ja", korean = "ko", spanish = "es", french = "fr"
+    case system
+    case english = "en"
+    case simplifiedChinese = "zh-Hans"
+    case traditionalChinese = "zh-Hant"
+    case japanese = "ja"
+    case korean = "ko"
+    case spanish = "es"
+    case french = "fr"
+    case german = "de"
     /// The language's own name, shown untranslated in the language menu.
     var endonym: String {
         switch self {
@@ -14,6 +22,7 @@ enum InterfaceLanguage: String, CaseIterable {
         case .korean: "한국어"
         case .spanish: "Español"
         case .french: "Français"
+        case .german: "Deutsch"
         }
     }
     /// Maps a system language tag such as "zh-Hant-TW", "ja-JP" or "pt_BR" to an interface language.
