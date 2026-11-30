@@ -509,6 +509,9 @@
 "settings.layoutFocus" = "Concentration";
 "settings.layoutProject" = "Projet";
 "settings.layoutDetail" = "Concentration masque la barre latérale ; appuyez sur ⌘P pour changer de fichier ou aller à un titre. Projet garde les fichiers et le plan à côté de la page, et le PDF à côté du LaTeX.";
+"settings.density" = "Densité";
+"settings.densityComfortable" = "Confortable";
+"settings.densityCompact" = "Compacte";
 "settings.defaultApp" = "Application par défaut";
 "settings.appearanceAuto" = "Automatique";
 "settings.theme" = "Thème";

@@ -54,6 +54,7 @@ fn model(value: EditorPreferences) -> Preferences {
         code_wrap: value.code_wrap,
         code_numbers: value.code_numbers,
         window_layout: value.window_layout,
+        interface_density: value.interface_density,
     }
 }
 fn theme_model(value: lino_protocol::ThemeDefinition) -> lino_application::themes::ThemeDefinition {
@@ -124,6 +125,7 @@ fn snapshot(state: &PreferenceState) -> PreferenceSnapshot {
             code_wrap: value.code_wrap,
             code_numbers: value.code_numbers,
             window_layout: value.window_layout.clone(),
+            interface_density: value.interface_density.clone(),
         },
     }
 }

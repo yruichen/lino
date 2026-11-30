@@ -32,6 +32,8 @@ pub struct Preferences {
     pub code_numbers: bool,
     /// "focus" hides the sidebar and switches with Cmd-P; "project" keeps files and outline beside the page.
     pub window_layout: String,
+    /// "comfortable" or "compact": how tightly native chrome such as the sidebar is spaced.
+    pub interface_density: String,
 }
 impl Default for Preferences {
     fn default() -> Self {
@@ -60,6 +62,7 @@ impl Default for Preferences {
             code_wrap: true,
             code_numbers: false,
             window_layout: "focus".into(),
+            interface_density: "comfortable".into(),
         }
     }
 }
@@ -95,6 +98,9 @@ impl Preferences {
         }
         if !["focus", "project"].contains(&self.window_layout.as_str()) {
             return Err("Unsupported window layout");
+        }
+        if !["comfortable", "compact"].contains(&self.interface_density.as_str()) {
+            return Err("Unsupported interface density");
         }
         if !["adaptive", "fixed"].contains(&self.content_width.as_str()) {
             return Err("Unsupported content width mode");

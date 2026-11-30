@@ -21,10 +21,12 @@ final class WorkspaceController: NSObject, NSOutlineViewDataSource, NSOutlineVie
     private lazy var filesRow = SidebarActionButton(symbol: "folder", target: self, action: #selector(showFiles))
     private lazy var outlineRow = SidebarActionButton(
         symbol: "list.bullet.indent", target: self, action: #selector(showOutlinePage))
+    private lazy var newRow = SidebarActionButton(
+        symbol: "plus", target: self, action: #selector(addContextFile))
     private lazy var folderButton = SidebarFolderButton(target: self, action: #selector(showFolderMenu))
-    private let composeButton = NSButton()
-    private let wordmark = NSTextField(labelWithString: "Lino")
     private let sectionLabel = NSTextField(labelWithString: "")
+    private let header = NSStackView()
+    private let actionRows = NSStackView()
     private var folderMenu = NSMenu()
     private var selectedRoot: String?
     private var searching = false
@@ -59,6 +61,8 @@ final class WorkspaceController: NSObject, NSOutlineViewDataSource, NSOutlineVie
         return (headingToken, flat)
     }
     private var headingToken = ""
+    /// Parents ("root" for the top level) whose headings keep a chevron slot because one can open.
+    private var headingChevronGroups = Set<String>()
     private var headingCurrent: Int?
     private var observer: UUID?
     private var tasks: [String: Task<Void, Never>] = [:]
@@ -98,48 +102,46 @@ final class WorkspaceController: NSObject, NSOutlineViewDataSource, NSOutlineVie
         self.window = window
         self.verifying = verifying
         super.init()
-        // Name and a quiet compose action on top, then rows for Search, Files and Outline,
-        // the list, and the current folder at the foot.
-        wordmark.font = NSFont(name: "Georgia-Bold", size: 20) ?? .systemFont(ofSize: 20, weight: .semibold)
-        wordmark.textColor = SidebarStyle.text
-        composeButton.image = NSImage(systemSymbolName: "square.and.pencil", accessibilityDescription: nil)?
-            .withSymbolConfiguration(.init(pointSize: 15, weight: .regular))
-        composeButton.isBordered = false
-        composeButton.contentTintColor = SidebarStyle.muted
-        composeButton.target = self
-        composeButton.action = #selector(addContextFile)
-        let top = NSStackView(views: [wordmark, NSView(), composeButton])
-        top.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 6)
-        let rows = NSStackView(views: [searchRow, filesRow, outlineRow])
-        rows.orientation = .vertical
-        rows.spacing = 2
-        for row in [searchRow, filesRow, outlineRow] {
-            row.widthAnchor.constraint(equalTo: rows.widthAnchor).isActive = true
+        // Rows for New, Search, Files and Outline, the list, and the current folder at the
+        // foot. Icons, names and section titles share one left edge.
+        actionRows.orientation = .vertical
+        actionRows.spacing = 0
+        for row in [newRow, searchRow, filesRow, outlineRow] {
+            actionRows.addArrangedSubview(row)
+            row.widthAnchor.constraint(equalTo: actionRows.widthAnchor).isActive = true
         }
-        sectionLabel.font = SidebarStyle.sectionFont
+        sectionLabel.identifier = SidebarStyle.textIdentifier
         sectionLabel.textColor = SidebarStyle.muted
         sectionLabel.lineBreakMode = .byTruncatingTail
+        // A long folder name truncates instead of pushing past the shared left edge.
+        sectionLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let section = NSStackView(views: [sectionLabel, NSView()])
-        section.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 10)
-        let header = NSStackView(views: [top, rows, section])
+        section.edgeInsets = NSEdgeInsets(top: 0, left: SidebarStyle.rowPadding, bottom: 0, right: 0)
         header.orientation = .vertical
         header.alignment = .leading
-        header.spacing = 14
-        header.setCustomSpacing(22, after: rows)
-        header.edgeInsets = NSEdgeInsets(top: 8, left: 10, bottom: 6, right: 10)
-        for view in [top, rows, section] {
+        header.edgeInsets = NSEdgeInsets(
+            top: 4, left: SidebarStyle.rowInset, bottom: 4, right: SidebarStyle.rowInset)
+        for view in [actionRows, section] {
+            header.addArrangedSubview(view)
             view.translatesAutoresizingMaskIntoConstraints = false
-            view.widthAnchor.constraint(equalTo: header.widthAnchor, constant: -20).isActive = true
+            view.widthAnchor.constraint(equalTo: header.widthAnchor, constant: -2 * SidebarStyle.rowInset)
+                .isActive = true
         }
         folderButton.identifier = NSUserInterfaceItemIdentifier("folder-menu")
+        let divider = SidebarDivider()
+        footer.orientation = .vertical
+        footer.spacing = 2
+        footer.addArrangedSubview(divider)
         footer.addArrangedSubview(folderButton)
-        footer.edgeInsets = NSEdgeInsets(top: 4, left: 10, bottom: 8, right: 10)
-        folderButton.widthAnchor.constraint(equalTo: footer.widthAnchor, constant: -20).isActive = true
+        footer.edgeInsets = NSEdgeInsets(top: 0, left: 0, bottom: 4, right: 0)
+        divider.translatesAutoresizingMaskIntoConstraints = false
+        divider.widthAnchor.constraint(equalTo: footer.widthAnchor).isActive = true
+        folderButton.widthAnchor.constraint(equalTo: footer.widthAnchor, constant: -2 * SidebarStyle.rowInset)
+            .isActive = true
         outline.headerView = nil
         outline.style = .plain
         outline.selectionHighlightStyle = .regular
         outline.backgroundColor = .clear
-        outline.indentationPerLevel = 14
         outline.intercellSpacing = NSSize(width: 0, height: 2)
         outline.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("navigation"))
@@ -296,11 +298,12 @@ final class WorkspaceController: NSObject, NSOutlineViewDataSource, NSOutlineVie
         }
     }
     func relocalize() {
+        newRow.label = localized("menu.new")
+        newRow.toolTip = localized("workspace.newNote")
         searchRow.label = localized("workspace.quickSearch")
         filesRow.label = localized("navigation.files")
         outlineRow.label = localized("writing.outline")
-        composeButton.toolTip = localized("workspace.newNote")
-        composeButton.setAccessibilityLabel(composeButton.toolTip)
+        applyDensity()
         updateSectionLabel()
         emptyLabel.stringValue = localized("navigation.empty")
         outlineEmpty.stringValue = localized("analysis.empty")
@@ -309,6 +312,15 @@ final class WorkspaceController: NSObject, NSOutlineViewDataSource, NSOutlineVie
         outline.setAccessibilityLabel(localized(showingOutline ? "writing.outline" : "navigation.files"))
         contentSearch.relocalize()
         rebuild()
+    }
+    /// Fonts, row heights and spacing for the current interface density; colours resolve on draw.
+    private func applyDensity() {
+        let compact = SidebarStyle.compact
+        sectionLabel.font = SidebarStyle.sectionFont
+        header.spacing = compact ? 14 : 22
+        for row in [newRow, searchRow, filesRow, outlineRow] { row.applyDensity() }
+        folderButton.applyDensity()
+        outline.indentationPerLevel = SidebarStyle.indentation
     }
     func chooseRoot() async {
         guard let window else { return }
@@ -372,10 +384,7 @@ final class WorkspaceController: NSObject, NSOutlineViewDataSource, NSOutlineVie
         folderMenu = menu
         folderButton.name =
             currentRoot.map { URL(fileURLWithPath: $0).lastPathComponent } ?? localized("navigation.addFolder")
-        folderButton.detail =
-            currentRoot.map { ((($0 as NSString).deletingLastPathComponent) as NSString).abbreviatingWithTildeInPath }
-            ?? ""
-        folderButton.toolTip = currentRoot
+        folderButton.toolTip = currentRoot.map { ($0 as NSString).abbreviatingWithTildeInPath }
         updateSectionLabel()
     }
     /// The list's title: the folder on the Files page, the document on the Outline page.
@@ -482,6 +491,10 @@ final class WorkspaceController: NSObject, NSOutlineViewDataSource, NSOutlineVie
             for id in live { relationships[id] = relationships[id] ?? [] }
             structureChanged = structureChanged || relationships != oldRelationships
             headings = next
+            headingChevronGroups = Set(
+                relationships.compactMap { parent, children in
+                    children.contains { !(relationships[$0] ?? []).isEmpty } ? parent : nil
+                })
             collapsedHeadings.formIntersection(live)
         }
         if showingOutline && !searching {
@@ -735,9 +748,9 @@ final class WorkspaceController: NSObject, NSOutlineViewDataSource, NSOutlineVie
         (item as? NavigationItem)?.section == nil
     }
     func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { SidebarRowView() }
-    /// Folder rows draw their own chevron, so its state follows expansion.
+    /// Rows draw their own chevron, so its state follows expansion.
     private func refreshChevron(_ notification: Notification) {
-        guard let item = notification.userInfo?["NSObject"] as? NavigationItem else { return }
+        guard let item = notification.userInfo?["NSObject"] else { return }
         let row = outline.row(forItem: item)
         if row >= 0 { outline.reloadData(forRowIndexes: IndexSet(integer: row), columnIndexes: IndexSet(integer: 0)) }
     }
@@ -754,9 +767,12 @@ final class WorkspaceController: NSObject, NSOutlineViewDataSource, NSOutlineVie
         if let heading = item as? NavigationHeading {
             let headingCell =
                 outlineView.makeView(withIdentifier: OutlineHeadingCell.reuseIdentifier, owner: self)
-                as? OutlineHeadingCell ?? OutlineHeadingCell(frame: .zero)
+                as? OutlineHeadingCell ?? OutlineHeadingCell()
             headingCell.configure(
-                title: heading.title.isEmpty ? localized("analysis.untitled") : heading.title, level: heading.level)
+                title: heading.title.isEmpty ? localized("analysis.untitled") : heading.title, level: heading.level,
+                expandable: !heading.children.isEmpty, expanded: outlineView.isItemExpanded(heading),
+                reserved: headingChevronGroups.contains(
+                    (outlineView.parent(forItem: heading) as? NavigationHeading)?.id ?? "root"))
             return headingCell
         } else if let item = item as? NavigationItem {
             let name =
@@ -764,9 +780,13 @@ final class WorkspaceController: NSObject, NSOutlineViewDataSource, NSOutlineVie
                 ? item.title : (item.title as NSString).deletingPathExtension
             let file =
                 outlineView.makeView(withIdentifier: SidebarFileCell.reuseIdentifier, owner: self) as? SidebarFileCell
-                ?? SidebarFileCell(frame: .zero)
+                ?? SidebarFileCell()
             file.configure(
-                name: name, directory: item.directory, expanded: outlineView.isItemExpanded(item), path: item.path)
+                name: name, directory: item.directory, expanded: outlineView.isItemExpanded(item),
+                // Folders sort first, so the first sibling says whether any can open.
+                reserved: ((outlineView.parent(forItem: item) as? NavigationItem)?.children ?? items)
+                    .first?.directory == true,
+                path: item.path)
             return file
         }
         return cell

@@ -71,6 +71,39 @@ fn new_installs_start_focused_while_older_settings_keep_the_project_sidebar() {
 }
 
 #[test]
+fn older_settings_load_comfortable_and_only_known_densities_are_accepted() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("settings.json");
+    let fresh = DocumentRuntime::default()
+        .configure_preferences(&path, None, None)
+        .unwrap();
+    assert_eq!(fresh.values.interface_density, "comfortable");
+    let mut old = serde_json::to_value(&fresh).unwrap();
+    old["values"]
+        .as_object_mut()
+        .unwrap()
+        .remove("interface_density");
+    fs::write(&path, serde_json::to_vec(&old).unwrap()).unwrap();
+    let restored = DocumentRuntime::default();
+    let current = restored.configure_preferences(&path, None, None).unwrap();
+    assert_eq!(current.values.interface_density, "comfortable");
+    let mut invalid = current.values.clone();
+    invalid.interface_density = "dense".into();
+    assert!(restored
+        .update_preferences(&current.revision, invalid)
+        .is_err());
+    let mut compact = current.values;
+    compact.interface_density = "compact".into();
+    restored
+        .update_preferences(&current.revision, compact)
+        .unwrap();
+    let reloaded = DocumentRuntime::default()
+        .configure_preferences(&path, None, None)
+        .unwrap();
+    assert_eq!(reloaded.values.interface_density, "compact");
+}
+
+#[test]
 fn preferences_migrate_once_persist_and_reject_stale_or_invalid_changes() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("settings.json");

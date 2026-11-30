@@ -26,6 +26,7 @@ struct EditorPreferences: Codable, Sendable, Equatable {
     var code_wrap: Bool
     var code_numbers: Bool
     var window_layout: String
+    var interface_density: String
 }
 struct PreferenceSnapshot: Codable, Sendable {
     let storage_warning: String?

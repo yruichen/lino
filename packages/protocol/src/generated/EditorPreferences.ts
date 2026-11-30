@@ -17,4 +17,4 @@ content_width: string, spell_check: boolean, continue_lists: boolean, code_wrap:
 /**
  * Settings written before the layout choice keep the sidebar they had.
  */
-window_layout: string, };
+window_layout: string, interface_density: string, };

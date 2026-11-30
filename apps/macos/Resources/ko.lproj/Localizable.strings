@@ -509,6 +509,9 @@
 "settings.layoutFocus" = "집중";
 "settings.layoutProject" = "프로젝트";
 "settings.layoutDetail" = "집중은 사이드바를 가리며, ⌘P로 파일을 전환하거나 헤딩으로 이동합니다. 프로젝트는 페이지 옆에 파일과 개요를, LaTeX 옆에 PDF를 표시합니다.";
+"settings.density" = "화면 밀도";
+"settings.densityComfortable" = "기본";
+"settings.densityCompact" = "조밀하게";
 "settings.defaultApp" = "기본 앱";
 "settings.appearanceAuto" = "자동";
 "settings.theme" = "테마";

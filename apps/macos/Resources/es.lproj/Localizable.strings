@@ -509,6 +509,9 @@
 "settings.layoutFocus" = "Concentración";
 "settings.layoutProject" = "Proyecto";
 "settings.layoutDetail" = "Concentración oculta la barra lateral; pulsa ⌘P para cambiar de archivo o saltar a un encabezado. Proyecto mantiene los archivos y el esquema junto a la página, y el PDF junto a LaTeX.";
+"settings.density" = "Densidad";
+"settings.densityComfortable" = "Cómoda";
+"settings.densityCompact" = "Compacta";
 "settings.defaultApp" = "App predeterminada";
 "settings.appearanceAuto" = "Automática";
 "settings.theme" = "Tema";

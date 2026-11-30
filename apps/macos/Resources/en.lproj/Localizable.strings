@@ -509,6 +509,9 @@
 "settings.layoutFocus" = "Focus";
 "settings.layoutProject" = "Project";
 "settings.layoutDetail" = "Focus hides the sidebar; press ⌘P to switch files or jump to a heading. Project keeps files and the outline beside the page, and the PDF beside LaTeX.";
+"settings.density" = "Density";
+"settings.densityComfortable" = "Comfortable";
+"settings.densityCompact" = "Compact";
 "settings.defaultApp" = "Default app";
 "settings.appearanceAuto" = "Auto";
 "settings.theme" = "Theme";

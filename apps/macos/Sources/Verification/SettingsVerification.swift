@@ -102,7 +102,7 @@ func verifySettingsFlow(
         try await Task.sleep(for: .milliseconds(220))
         try check(
             "sidebar-selection-controls-use-theme-presentation",
-            views(editor.workspace.view).contains { $0 is NSSegmentedControl })
+            views(editor.workspace.view).filter { $0 is SidebarActionButton }.count == 4)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
             "lino-appearance-fixture-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -124,16 +124,42 @@ func verifySettingsFlow(
         try check(
             "sidebar-selected-file-uses-native-selection",
             editor.workspace.outline.selectedRow >= 0 && editor.workspace.outline.selectionHighlightStyle == .regular)
-        if let frame = editor.window?.contentView?.superview,
-            let bitmap = frame.bitmapImageRepForCachingDisplay(in: frame.bounds)
-        {
-            frame.cacheDisplay(in: frame.bounds, to: bitmap)
-            if let png = bitmap.representation(using: .png, properties: [:]) {
-                try png.write(
-                    to: URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(
-                        ".local/validation/quiet-navigation.png"))
+        func captureNavigation(_ name: String) throws {
+            editor.window?.contentView?.layoutSubtreeIfNeeded()
+            if let frame = editor.window?.contentView?.superview,
+                let bitmap = frame.bitmapImageRepForCachingDisplay(in: frame.bounds)
+            {
+                frame.cacheDisplay(in: frame.bounds, to: bitmap)
+                if let png = bitmap.representation(using: .png, properties: [:]) {
+                    try png.write(
+                        to: URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(
+                            ".local/validation/\(name).png"))
+                }
             }
         }
+        try captureNavigation("quiet-navigation")
+        let comfortableRow = editor.workspace.outline.rowHeight
+        settings.selectCategory("general")
+        root.layoutSubtreeIfNeeded()
+        func chooseDensity(_ index: Int) async throws {
+            let control = views(root).compactMap { $0 as? NSSegmentedControl }.first {
+                $0.identifier?.rawValue == "interface-density"
+            }!
+            control.selectedSegment = index
+            _ = control.sendAction(control.action, to: control.target)
+            try await settle()
+        }
+        try await chooseDensity(1)
+        try check(
+            "compact-density-persists-and-tightens-sidebar-rows",
+            values()?.interface_density == "compact" && editor.workspace.outline.rowHeight < comfortableRow)
+        try captureNavigation("quiet-navigation-compact")
+        settings.selectCategory("general")
+        root.layoutSubtreeIfNeeded()
+        try await chooseDensity(0)
+        try check(
+            "comfortable-density-restores-sidebar-rows",
+            values()?.interface_density == "comfortable" && editor.workspace.outline.rowHeight == comfortableRow)
         settings.selectCategory("general")
         root.layoutSubtreeIfNeeded()
         window.makeKeyAndOrderFront(nil)

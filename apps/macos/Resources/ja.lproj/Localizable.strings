@@ -509,6 +509,9 @@
 "settings.layoutFocus" = "フォーカス";
 "settings.layoutProject" = "プロジェクト";
 "settings.layoutDetail" = "フォーカスではサイドバーを隠し、⌘P でファイルの切り替えや見出しへの移動ができます。プロジェクトではページの横にファイルとアウトラインを表示し、LaTeX の横に PDF を表示します。";
+"settings.density" = "表示密度";
+"settings.densityComfortable" = "標準";
+"settings.densityCompact" = "コンパクト";
 "settings.defaultApp" = "デフォルトのアプリ";
 "settings.appearanceAuto" = "自動";
 "settings.theme" = "テーマ";

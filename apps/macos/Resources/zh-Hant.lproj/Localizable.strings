@@ -509,6 +509,9 @@
 "settings.layoutFocus" = "專注";
 "settings.layoutProject" = "專案";
 "settings.layoutDetail" = "專注佈局會隱藏側邊欄，按 ⌘P 切換檔案或跳到標題。專案佈局會在內文旁保留檔案與大綱，並在 LaTeX 旁顯示 PDF。";
+"settings.density" = "介面密度";
+"settings.densityComfortable" = "舒適";
+"settings.densityCompact" = "緊湊";
 "settings.defaultApp" = "預設應用程式";
 "settings.appearanceAuto" = "自動";
 "settings.theme" = "主題";

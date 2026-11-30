@@ -509,6 +509,9 @@
 "settings.layoutFocus" = "Fokus";
 "settings.layoutProject" = "Projekt";
 "settings.layoutDetail" = "„Fokus“ blendet die Seitenleiste aus; mit ⌘P wechselst du die Datei oder springst zu einer Überschrift. „Projekt“ zeigt Dateien und Gliederung neben der Seite und das PDF neben LaTeX.";
+"settings.density" = "Dichte";
+"settings.densityComfortable" = "Großzügig";
+"settings.densityCompact" = "Kompakt";
 "settings.defaultApp" = "Standard-App";
 "settings.appearanceAuto" = "Automatisch";
 "settings.theme" = "Thema";

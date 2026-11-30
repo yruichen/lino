@@ -59,17 +59,19 @@ enum ThemePalette {
             srgbRed: CGFloat((value >> 16) & 255) / 255, green: CGFloat((value >> 8) & 255) / 255,
             blue: CGFloat(value & 255) / 255, alpha: 1)
     }
-    static func color(_ role: String) -> NSColor {
+    static func color(_ role: String, alpha: CGFloat = 1) -> NSColor {
         return NSColor(name: nil) { appearance in
             MainActor.assumeIsolated {
                 let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
                 let theme = current, palette = dark ? theme.dark : theme.light
-                return hex(palette.colors[role] ?? "#000000")
+                return hex(palette.colors[role] ?? "#000000").withAlphaComponent(alpha)
             }
         }
     }
     static func refresh(_ view: NSView) {
-        if let field = view as? NSTextField, field.identifier?.rawValue != "theme-preview" {
+        if let field = view as? NSTextField, field.identifier?.rawValue != "theme-preview",
+            field.identifier != SidebarStyle.textIdentifier
+        {
             let role =
                 field.identifier?.rawValue == "theme-error"
                 ? "error" : (field.font?.pointSize ?? 13) < 12 ? "muted" : "text"

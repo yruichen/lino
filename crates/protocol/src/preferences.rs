@@ -68,6 +68,11 @@ pub struct EditorPreferences {
     /// Settings written before the layout choice keep the sidebar they had.
     #[serde(default = "project_layout")]
     pub window_layout: String,
+    #[serde(default = "comfortable_density")]
+    pub interface_density: String,
+}
+fn comfortable_density() -> String {
+    "comfortable".into()
 }
 fn project_layout() -> String {
     "project".into()

@@ -7,14 +7,29 @@ final class NavigationOutlineView: NSOutlineView {
 
     override func mouseDown(with event: NSEvent) {
         let doubleClick = event.clickCount >= 2
-        let row = row(at: convert(event.locationInWindow, from: nil))
+        let point = convert(event.locationInWindow, from: nil)
+        let row = row(at: point)
+        // A heading's chevron opens or closes it; the rest of the row jumps to the heading.
+        if row >= 0, let heading = item(atRow: row) as? NavigationHeading, !heading.children.isEmpty,
+            let cell = view(atColumn: 0, row: row, makeIfNecessary: false) as? SidebarTreeCell,
+            cell.chevronContains(cell.convert(point, from: self))
+        {
+            if isItemExpanded(heading) { collapseItem(heading) } else { expandItem(heading) }
+            return
+        }
         super.mouseDown(with: event)
         if doubleClick, row >= 0 { onDoubleClick?(row) }
     }
 
-    /// File rows draw their own chevron; headings keep the standard disclosure control.
-    override func frameOfOutlineCell(atRow row: Int) -> NSRect {
-        item(atRow: row) is NavigationItem ? .zero : super.frameOfOutlineCell(atRow: row)
+    /// Rows draw their own chevrons, so no space is kept for the standard disclosure control.
+    override func frameOfOutlineCell(atRow row: Int) -> NSRect { .zero }
+
+    /// Cells start at the sidebar edge plus their depth, so every level shares the left edge
+    /// of the rows above the list.
+    override func frameOfCell(atColumn column: Int, row: Int) -> NSRect {
+        let frame = super.frameOfCell(atColumn: column, row: row)
+        let indent = CGFloat(max(0, level(forRow: row))) * indentationPerLevel
+        return NSRect(x: indent, y: frame.minY, width: max(0, bounds.width - indent), height: frame.height)
     }
 
     override func keyDown(with event: NSEvent) {
@@ -60,28 +75,20 @@ final class NavigationHeading {
     }
 }
 
+/// A heading row: the same chevron slot as file rows, top-level headings slightly heavier.
 @MainActor
-final class OutlineHeadingCell: NSTableCellView {
+final class OutlineHeadingCell: SidebarTreeCell {
     static let reuseIdentifier = NSUserInterfaceItemIdentifier("outline-heading")
-    private let label = NSTextField(labelWithString: "")
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        identifier = Self.reuseIdentifier
-        label.lineBreakMode = .byTruncatingTail
-        label.textColor = .labelColor
-        label.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(label)
-        textField = label
-        NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 5),
-            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
-            label.centerYAnchor.constraint(equalTo: centerYAnchor),
-        ])
+    init() {
+        super.init(identifier: Self.reuseIdentifier)
+        title.lineBreakMode = .byTruncatingTail
     }
-    required init?(coder: NSCoder) { fatalError("Use init(frame:)") }
-    func configure(title: String, level: Int) {
-        label.stringValue = title
-        label.font = .systemFont(ofSize: 13, weight: level == 1 ? .medium : .regular)
+    required init?(coder: NSCoder) { fatalError("Use init()") }
+    func configure(title: String, level: Int, expandable: Bool, expanded: Bool, reserved: Bool) {
+        self.title.stringValue = title
+        self.title.font = .systemFont(ofSize: SidebarStyle.rowFont.pointSize, weight: level == 1 ? .medium : .regular)
+        self.title.textColor = SidebarStyle.text
+        setChevron(visible: expandable, expanded: expanded, reserved: reserved)
         toolTip = title
         setAccessibilityLabel(title)
     }

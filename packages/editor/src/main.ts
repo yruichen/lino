@@ -44,6 +44,8 @@ let exportPresentation: ExportPresentation = {};
 // Window geometry belongs to the host view, and survives document replacement.
 let viewportWidth = (window as Window & { __linoViewportWidth?: number }).__linoViewportWidth;
 let viewportSequence = -1n;
+// The macOS host draws its own find field; a host that leaves it to the page uses the editor's panel.
+const nativeSearch = (window as Window & { __linoNativeSearch?: boolean }).__linoNativeSearch !== false;
 type EditorProfile = MarkdownEditor | LatexEditor;
 let editor: EditorProfile = new MarkdownEditor(
   root,
@@ -52,7 +54,7 @@ let editor: EditorProfile = new MarkdownEditor(
   changed => session?.changed(changed),
   text => clipboard.write(text),
   assets,
-  { nativeSearch: true, nativeAnalysis: true },
+  { nativeSearch, nativeAnalysis: true },
 );
 if (viewportWidth !== undefined) editor.setViewportWidth(viewportWidth);
 editor.setReadOnly(true);
@@ -295,7 +297,7 @@ const api = {
             changed => session?.changed(changed),
             text => clipboard.write(text),
             assets,
-            { nativeSearch: true, nativeAnalysis: true },
+            { nativeSearch, nativeAnalysis: true },
           );
     if (viewportWidth !== undefined) next.setViewportWidth(viewportWidth);
     session?.destroy();

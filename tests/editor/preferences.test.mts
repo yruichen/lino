@@ -32,6 +32,7 @@ const values = {
   code_wrap: false,
   code_numbers: true,
   window_layout: 'focus',
+  interface_density: 'comfortable',
 };
 test('host viewport changes preserve text, selection and history', () => {
   const mount = fixture.mount(),

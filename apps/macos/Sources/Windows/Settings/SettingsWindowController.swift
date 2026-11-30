@@ -168,6 +168,16 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
         let layouts = NSStackView(views: options)
         layouts.spacing = 12
         layouts.alignment = .top
+        let densities = ["comfortable", "compact"]
+        let density = NSSegmentedControl(
+            labels: [localized("settings.densityComfortable"), localized("settings.densityCompact")],
+            trackingMode: .selectOne, target: nil, action: nil)
+        density.identifier = .init("interface-density")
+        density.selectedSegment = densities.firstIndex(of: value.interface_density) ?? 0
+        bind(density) { control, next in
+            let index = (control as! NSSegmentedControl).selectedSegment
+            if densities.indices.contains(index) { next.interface_density = densities[index] }
+        }
         let installation = InstallationServices()
         let defaultApp = NSButton(
             title: localized("setup.makeDefault"), target: self, action: #selector(makeDefaultApplication))
@@ -179,6 +189,7 @@ final class SettingsWindowController: NSWindowController, NSToolbarDelegate {
                 : installation.isDefault ? "setup.defaultAlready" : "setup.defaultOptional")
         return [
             ("settings.windowLayout", stack([layouts, note("settings.layoutDetail")], spacing: 8)),
+            ("settings.density", density),
             ("settings.language", languageControl),
             ("settings.defaultApp", stack([status, defaultApp], spacing: 8)),
         ]

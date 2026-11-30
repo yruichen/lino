@@ -509,6 +509,9 @@
 "settings.layoutFocus" = "专注";
 "settings.layoutProject" = "项目";
 "settings.layoutDetail" = "专注布局隐藏侧栏，按 ⌘P 切换文件或跳到标题。项目布局在正文旁保留文件与大纲，LaTeX 旁显示 PDF。";
+"settings.density" = "界面密度";
+"settings.densityComfortable" = "舒适";
+"settings.densityCompact" = "紧凑";
 "settings.defaultApp" = "默认应用";
 "settings.appearanceAuto" = "自动";
 "settings.theme" = "主题";
