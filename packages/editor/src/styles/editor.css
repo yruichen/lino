@@ -44,13 +44,29 @@ html, body, #editor { margin: 0; height: 100%; background: var(--ot-background);
 .cm-content { caret-color: var(--ot-caret); }
 .cm-cursor { border-left-color: var(--ot-caret); }
 .cm-selectionBackground, .cm-content ::selection { background: var(--ot-selection) !important; }
-.markdown-table { margin: 0; padding: 20px 0; min-width: 0; max-width: 100%; overflow-x: auto; }
+.markdown-table { margin: 0; padding: 20px 0; min-width: 0; max-width: 100%; }
+.markdown-table-frame { position: relative; }
+.markdown-table-scroll { overflow-x: auto; overflow-y: hidden; }
+.markdown-table-frame::before, .markdown-table-frame::after { content: ""; position: absolute; z-index: 4; top: 0; bottom: 0; width: 14px; pointer-events: none; opacity: 0; transition: opacity 120ms ease; }
+.markdown-table-frame::before { left: 0; background: linear-gradient(to right, color-mix(in srgb, var(--ot-text) 14%, transparent), transparent); }
+.markdown-table-frame::after { right: 0; background: linear-gradient(to left, color-mix(in srgb, var(--ot-text) 14%, transparent), transparent); }
+.markdown-table-frame.overflow-start::before, .markdown-table-frame.overflow-end::after { opacity: 1; }
 .markdown-table table { width: auto; max-width: 100%; border-collapse: collapse; table-layout: auto; }
-.markdown-table th, .markdown-table td { position: relative; border: 1px solid var(--ot-border); padding: 0; }
-.markdown-table th { background: var(--ot-panel); }
-.markdown-table input { position: absolute; inset: 0; opacity: 0; box-sizing: border-box; width: 100%; min-width: 0; height: 100%; padding: 9px 12px; color: inherit; background: transparent; border: 0; border-radius: 0; font: inherit; }
-.markdown-table th input { font-weight: 600; }
-.markdown-table input:focus { outline: 2px solid var(--ot-focus); outline-offset: -2px; }
+.markdown-table th, .markdown-table td { position: relative; border: 1px solid var(--ot-border); padding: 0; vertical-align: top; }
+.markdown-table th { background: var(--ot-panel); font-weight: 600; }
+.markdown-table textarea { position: absolute; inset: 0; opacity: 0; box-sizing: border-box; display: block; width: 100%; min-width: 0; height: 100%; margin: 0; padding: 9px 12px; color: inherit; background: transparent; border: 0; border-radius: 0; font: inherit; line-height: inherit; text-align: inherit; resize: none; overflow: hidden; white-space: pre-wrap; overflow-wrap: break-word; }
+.markdown-table textarea:focus { outline: 2px solid var(--ot-focus); outline-offset: -2px; }
+.markdown-table-summary { margin-top: 6px; color: var(--ot-muted); font: 12px/1.4 -apple-system, BlinkMacSystemFont, sans-serif; }
+.markdown-table-summary[hidden] { display: none; }
+.markdown-table.is-large .markdown-table-scroll { max-height: min(70vh, 42rem); overflow: auto; overscroll-behavior: auto; }
+.markdown-table.is-large table { max-width: none; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+.markdown-table.is-large th, .markdown-table.is-large td { border-width: 0 1px 1px 0; }
+.markdown-table.is-large tr > :first-child { border-left-width: 1px; }
+.markdown-table.is-large thead th { position: sticky; top: 0; z-index: 2; border-top-width: 1px; }
+.markdown-table.is-large .table-spacer td { padding: 0; border: 0; }
+.markdown-table.is-large .table-cell-preview { min-width: 0; max-width: none; height: calc(1lh + 18px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+.markdown-table.is-large .is-editing { z-index: 3; }
+.markdown-table.is-large .is-editing textarea { bottom: auto; min-height: 100%; background: var(--ot-background); box-shadow: 0 6px 18px color-mix(in srgb, var(--ot-text) 18%, transparent); }
 .ot-highlight { background: var(--ot-match); color: var(--ot-text); }
 .ot-superscript { vertical-align: super; font-size: .8em; }
 .ot-subscript { vertical-align: sub; font-size: .8em; }
@@ -79,9 +95,9 @@ html, body, #editor { margin: 0; height: 100%; background: var(--ot-background);
 .ot-html-block a, .ot-html-inline a { color: var(--ot-link); text-decoration: underline; text-decoration-thickness: .08em; text-underline-offset: .14em; }
 .ot-html-suppressed { display: inline-block; padding: .15em .4em; color: var(--ot-muted); background: var(--ot-panel); border: 1px solid var(--ot-border); border-radius: 4px; font: .85em ui-monospace, monospace; white-space: pre-wrap; }
 
-.markdown-table .table-cell-preview { box-sizing: border-box; min-width: 90px; padding: 9px 12px; white-space: normal; overflow-wrap: anywhere; }
+.markdown-table .table-cell-preview { box-sizing: border-box; min-width: 3.5em; max-width: 32em; padding: 9px 12px; white-space: normal; overflow-wrap: break-word; }
 .markdown-table .is-editing .table-cell-preview { visibility: hidden; }
-.markdown-table .is-editing input { opacity: 1; }
+.markdown-table .is-editing textarea { opacity: 1; }
 .markdown-table .table-cell-preview code { font-family: ui-monospace, monospace; }
 
 .cm-editor[data-background-image="true"]::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: var(--ot-background-image) center / cover no-repeat; opacity: var(--ot-background-image-opacity, .2); }

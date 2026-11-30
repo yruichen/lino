@@ -125,6 +125,7 @@
 "format.alignLeft" = "列左对齐";
 "format.alignCenter" = "列居中";
 "format.alignRight" = "列右对齐";
+"format.formatTable" = "整理表格源码";
 "format.deleteTable" = "删除整表";
 "button.cancel" = "取消";
 "button.save" = "保存";

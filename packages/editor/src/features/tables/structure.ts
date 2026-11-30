@@ -1,5 +1,5 @@
 import type { ChangeSpec } from '@codemirror/state';
-import { hasTrailingPipe, parseRow, type MarkdownTable, type TableRow } from './model.ts';
+import { displayWidth, hasTrailingPipe, parseRow, type MarkdownTable, type TableRow } from './model.ts';
 import { TableError } from './errors.ts';
 
 export type ColumnAlignment = 'left' | 'center' | 'right';
@@ -67,3 +67,25 @@ export function alignColumn(table: MarkdownTable, column: number, alignment: Col
   return { from: cell.from, to: cell.to, insert: (alignment === 'right' ? '' : ':') + dashes + (alignment === 'left' ? '' : ':') };
 }
 export function deleteTable(table: MarkdownTable): ChangeSpec { topLevel(table); return { from: table.from, to: table.to }; }
+/** Align the pipes of a top-level table. Cell text, escapes, extra source cells and alignment are kept. */
+export function formatTable(table: MarkdownTable): ChangeSpec | undefined {
+  topLevel(table);
+  const columns = table.header.cells.length, rows = [table.header, ...table.rows];
+  const widths: number[] = Array(columns).fill(3);
+  for (const row of rows) row.cells.forEach((cell, column) => { widths[column] = Math.max(widths[column] ?? 0, displayWidth(cell.text)); });
+  const alignments = table.header.cells.map((_, column) => {
+    const text = table.delimiter.cells[column]?.text ?? '';
+    return { start: text.startsWith(':'), end: text.endsWith(':') };
+  });
+  const pad = (text: string, column: number) => {
+    const space = widths[column] - displayWidth(text), alignment = alignments[column];
+    if (alignment?.end && !alignment.start) return ' '.repeat(space) + text;
+    if (alignment?.end && alignment.start) return ' '.repeat(Math.floor(space / 2)) + text + ' '.repeat(Math.ceil(space / 2));
+    return text + ' '.repeat(space);
+  };
+  const line = (cells: string[]) => `| ${cells.map(pad).join(' | ')} |`;
+  const delimiter = alignments.map(({ start, end }, column) => (start ? ':' : '') + '-'.repeat(widths[column] - (start ? 1 : 0) - (end ? 1 : 0)) + (end ? ':' : ''));
+  const body = table.rows.map(row => line(Array.from({ length: Math.max(columns, row.cells.length) }, (_, column) => row.cells[column]?.text ?? '')));
+  const source = [line(table.header.cells.map(cell => cell.text)), `| ${delimiter.join(' | ')} |`, ...body].join('\n');
+  return source === table.source ? undefined : { from: table.from, to: table.to, insert: source };
+}

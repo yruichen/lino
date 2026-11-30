@@ -11,7 +11,7 @@ import { sourceDocument } from '../transactions/line-endings.ts';
 import { changeComposition, changeMode, compositionState, modeState, type EditorMode } from '../features/source-mode/state.ts';
 import { htmlBlockPresentation, markdownPresentation } from '../features/markdown/presentation.ts';
 import { applyFormat, formatCommands, type FormatCommand } from '../features/markdown/commands.ts';
-import { tableView } from '../features/tables/view.ts';
+import { tableNavigation, tableView } from '../features/tables/view.ts';
 import { runTableCommand, tableCommands, tableControls, type TableCommand } from '../features/tables/commands.ts';
 import { restoreCellFocus, tableCellFocus } from '../features/tables/state.ts';
 import { documentSearch } from '../features/search/panel.ts';
@@ -117,7 +117,7 @@ export class MarkdownEditor {
           ...historyKeymap, ...defaultKeymap.filter(binding => binding.key !== 'Mod-/')]),
         this.preferences.of([Prec.high(keymap.of(continuingMarkdownKeymap)), EditorView.contentAttributes.of({ spellcheck: 'false' })]),
         markdown({ base: markdownLanguage, addKeymap: false, codeLanguages: codeLanguageForMarkdown, extensions: [mathSyntax, referenceSyntax] }), editorTheme(),
-        modeState, compositionState, pointerPresentation, editorLocalization(), contextualViewport, selectionToolbar, documentSearch, lineNavigation, tableControls, tableView, htmlBlockPresentation, markdownPresentation,
+        modeState, compositionState, pointerPresentation, editorLocalization(), contextualViewport, selectionToolbar, documentSearch, lineNavigation, tableControls, tableView, tableNavigation, htmlBlockPresentation, markdownPresentation,
         codeOptions, codeControls, codePresentation, importAnchor, imageSizes, mediaControls, mediaPresentation, writingOptions, zoomLayout(), capabilities.nativeAnalysis ? [statistics, nativeAnalysisUI.of(true), analysisEmitter.of(emit), nativeAnalysisView] : documentAnalysis, writingPresentation, highlightActiveLine(), EditorView.lineWrapping,
         referenceIndex, referenceControls, referencePanels, referencePresentation, referenceInteraction, taskPresentation,
         componentMenus.of((context, x, y, imageScale) => this.emit({ kind: 'context-menu', context, x, y, imageScale })),

@@ -10,7 +10,7 @@ registerHooks({ load(url, context, next) {
 export function setupDOM() {
   const dom = new JSDOM('<!doctype html><body></body>', { pretendToBeVisual: true });
   const win = dom.window;
-  for (const name of ['window', 'Window', 'document', 'navigator', 'HTMLElement', 'HTMLInputElement', 'HTMLTextAreaElement', 'HTMLSelectElement', 'Element', 'Node', 'Text', 'MutationObserver', 'DOMRect', 'KeyboardEvent', 'Event', 'Range'] as const) {
+  for (const name of ['window', 'Window', 'document', 'navigator', 'HTMLElement', 'HTMLInputElement', 'HTMLTextAreaElement', 'HTMLSelectElement', 'Element', 'Node', 'Text', 'MutationObserver', 'DOMRect', 'KeyboardEvent', 'Event', 'CustomEvent', 'Range'] as const) {
     Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: name === 'window' ? win : win[name] });
   }
   const media = () => ({ matches: false, media: '', onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent() { return true; } });

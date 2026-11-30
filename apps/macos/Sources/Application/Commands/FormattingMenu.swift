@@ -75,7 +75,8 @@ func formattingMenu(
         ("format.moveRowUp", "move-row-up"), ("format.moveRowDown", "move-row-down"),
         ("format.moveColumnLeft", "move-column-left"), ("format.moveColumnRight", "move-column-right"),
         ("format.alignLeft", "align-column-left"), ("format.alignCenter", "align-column-center"),
-        ("format.alignRight", "align-column-right"), ("format.deleteTable", "delete-table")
+        ("format.alignRight", "align-column-right"), ("format.formatTable", "format-table"),
+        ("format.deleteTable", "delete-table")
     ] { add(table, l(key), command) }
     let tableItem = NSMenuItem(title: l("format.table"), action: nil, keyEquivalent: "")
     tableItem.submenu = table; menu.addItem(tableItem)

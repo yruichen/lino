@@ -125,6 +125,7 @@
 "format.alignLeft" = "Align Column Left";
 "format.alignCenter" = "Center Column";
 "format.alignRight" = "Align Column Right";
+"format.formatTable" = "Format Table Source";
 "format.deleteTable" = "Delete Table";
 "button.cancel" = "Cancel";
 "button.save" = "Save";

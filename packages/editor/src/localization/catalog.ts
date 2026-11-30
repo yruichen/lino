@@ -176,6 +176,7 @@ export const catalog = {
   'navigation.close': ['Close', '关闭'],
   'navigation.invalid': ['Enter a line number between 1 and {max}.', '请输入 1 到 {max} 之间的行号。'],
   'table.cell': ['Table row {row}, column {column}', '表格第 {row} 行第 {column} 列'],
+  'table.summary': ['{rows} rows × {columns} columns · scroll inside the table', '{rows} 行 × {columns} 列 · 在表格内滚动查看'],
   'table.newColumn': ['New column', '新列'],
   'table.invalidStructure': ['This table is incomplete. Check its header and rows in source mode.', '表格不完整，请在源码模式中检查表头和各行。'],
   'table.invalidCell': ['The table cell position is no longer valid.', '表格单元格坐标已失效。'],

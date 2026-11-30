@@ -581,7 +581,7 @@ extension EditorWindowController {
         case "table": commands = [
             "add-row", "add-column", "delete-row", "delete-column", "move-row-up", "move-row-down",
             "move-column-left", "move-column-right", "align-column-left", "align-column-center",
-            "align-column-right", "delete-table"
+            "align-column-right", "format-table", "delete-table"
         ]
         default: return
         }

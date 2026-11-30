@@ -92,13 +92,14 @@ export function editCell(table: MarkdownTable, rowIndex: number, column: number,
   return { from: target.from + end, insert };
 }
 
+// Creation limits bound the insert dialog. Growing an existing table by one row is a
+// one-line change at any size, so only the column count stays bounded.
 export function appendRow(table: MarkdownTable): ChangeSpec {
-  validateDimensions(table.rows.length + 1, table.header.cells.length);
   return { from: table.to, insert: `\n${table.rowPrefix}| ${table.header.cells.map(() => ' ').join(' | ')} |` };
 }
 
 export function appendColumn(table: MarkdownTable, label = ''): ChangeSpec[] {
-  validateDimensions(table.rows.length, table.header.cells.length + 1, true);
+  if (table.header.cells.length >= maxColumns) throw new TableError('limit');
   return [table.header, table.delimiter, ...table.rows].map((target, index) => {
     if (index >= 2 && target.cells.length > table.header.cells.length) {
       // Extra source cells are ignored by GFM. Insert before them so adding
@@ -113,8 +114,9 @@ export function appendColumn(table: MarkdownTable, label = ''): ChangeSpec[] {
   });
 }
 
-export function validateDimensions(rows: number, columns: number, allowEmptyBody = false): void {
-  if (!Number.isInteger(rows) || !Number.isInteger(columns) || rows < (allowEmptyBody ? 0 : 1) || rows > 1000 || columns < 1 || columns > 100 || (rows + 1) * columns > 10000) throw new TableError('limit');
+const maxColumns = 100;
+export function validateDimensions(rows: number, columns: number): void {
+  if (!Number.isInteger(rows) || !Number.isInteger(columns) || rows < 1 || rows > 1000 || columns < 1 || columns > maxColumns || (rows + 1) * columns > 10000) throw new TableError('limit');
 }
 export function tableSource(rows: number, columns: number, label: string): string {
   validateDimensions(rows, columns);
@@ -122,4 +124,15 @@ export function tableSource(rows: number, columns: number, label: string): strin
   const delimiter = '| ' + Array(columns).fill('---').join(' | ') + ' |';
   const body = '| ' + Array(columns).fill(' ').join(' | ') + ' |';
   return [header, delimiter, ...Array(rows).fill(body)].join('\n');
+}
+
+const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+// East Asian wide/fullwidth characters and emoji occupy two monospace columns.
+const wide = /^(?:[ᄀ-ᅟ⺀-〾ぁ-㏿㐀-䶿一-鿿ꀀ-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]|[\u{1f300}-\u{1f64f}\u{1f900}-\u{1f9ff}\u{20000}-\u{3fffd}]|\p{Extended_Pictographic})/u;
+/** Monospace display width of cell source, counting grapheme clusters rather than code units. */
+export function displayWidth(text: string): number {
+  if (/^[\x20-\x7e]*$/.test(text)) return text.length;
+  let width = 0;
+  for (const { segment } of segmenter.segment(text)) width += wide.test(segment) ? 2 : /^\p{Mn}+$|^[​-‏]$/u.test(segment) ? 0 : 1;
+  return width;
 }

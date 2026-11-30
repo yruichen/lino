@@ -4,13 +4,13 @@ import type { EditorView } from '@codemirror/view';
 import { tFor } from '../../localization/index.ts';
 import { localeFacet } from '../../localization/editor.ts';
 import { appendColumn, appendRow, tableFromNode, type MarkdownTable } from './model.ts';
-import { alignColumn, deleteColumn, deleteRow, deleteTable, moveColumn, moveRow } from './structure.ts';
+import { alignColumn, deleteColumn, deleteRow, deleteTable, formatTable, moveColumn, moveRow } from './structure.ts';
 import { TableError, type TableErrorCode } from './errors.ts';
 import { showTableInsertion } from './controls.ts';
 import { focusContext } from '../../controls/contextual.ts';
 import { restoreCellFocus, tableCellFocus, tableTransaction, tableWritable, type TableCellFocus } from './state.ts';
 
-export const tableCommands = ['insert-table', 'add-row', 'add-column', 'delete-row', 'delete-column', 'move-row-up', 'move-row-down', 'move-column-left', 'move-column-right', 'align-column-left', 'align-column-center', 'align-column-right', 'delete-table'] as const;
+export const tableCommands = ['insert-table', 'add-row', 'add-column', 'delete-row', 'delete-column', 'move-row-up', 'move-row-down', 'move-column-left', 'move-column-right', 'align-column-left', 'align-column-center', 'align-column-right', 'format-table', 'delete-table'] as const;
 export type TableCommand = typeof tableCommands[number];
 function tableAt(state: EditorState, position: number): MarkdownTable | undefined {
   const tree = ensureSyntaxTree(state, position, 50);
@@ -46,6 +46,11 @@ export function tableCommandTransaction(state: EditorState, command: Exclude<Tab
       case 'align-column-left': changes = alignColumn(table, column, 'left'); break;
       case 'align-column-center': changes = alignColumn(table, column, 'center'); break;
       case 'align-column-right': changes = alignColumn(table, column, 'right'); break;
+      case 'format-table': {
+        const formatted = formatTable(table);
+        if (!formatted) return undefined;
+        changes = formatted; break;
+      }
       case 'delete-table': changes = deleteTable(table); break;
     }
     const transaction = state.update({ changes });

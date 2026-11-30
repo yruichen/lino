@@ -15,13 +15,13 @@ export async function verifyEditor() {
   try {
     await settle();
     editor.setReadOnly(true);
-    check('lifecycle-table-readonly', Array.from(mount.querySelectorAll<HTMLInputElement>('.markdown-table input')).every(input => input.readOnly));
-    const frozen = mount.querySelector<HTMLInputElement>('.markdown-table input');
+    check('lifecycle-table-readonly', Array.from(mount.querySelectorAll<HTMLTextAreaElement>('.markdown-table textarea')).every(input => input.readOnly));
+    const frozen = mount.querySelector<HTMLTextAreaElement>('.markdown-table textarea');
     if (frozen) { frozen.value = '不应提交'; frozen.dispatchEvent(new InputEvent('input', {bubbles: true})); }
     check('lifecycle-table-blocks-stale-input', editor.read() === raw);
     check('lifecycle-structure-command-blocked', !editor.command('add-row'));
     editor.setReadOnly(false);
-    check('lifecycle-table-unfreezes', Array.from(mount.querySelectorAll<HTMLInputElement>('.markdown-table input')).every(input => !input.readOnly));
+    check('lifecycle-table-unfreezes', Array.from(mount.querySelectorAll<HTMLTextAreaElement>('.markdown-table textarea')).every(input => !input.readOnly));
     check('mixed-line-endings-round-trip', editor.snapshot().text === raw);
     editor.select(editor.view.state.doc.length);
     await settle();
@@ -45,7 +45,7 @@ export async function verifyEditor() {
     check('command-slash-restores-visual-without-edit', editor.snapshot().mode === 'visual' && editor.read() === beforeShortcut
       && JSON.stringify(editor.snapshot().selection) === selected);
     await settle();
-    const input = mount.querySelectorAll<HTMLInputElement>('.markdown-table input')[2];
+    const input = mount.querySelectorAll<HTMLTextAreaElement>('.markdown-table textarea')[2];
     check('table-widget-created', !!input);
     if (input) {
       input.focus(); input.value = '已编辑';
@@ -62,7 +62,7 @@ export async function verifyEditor() {
     }
     editor.command('visual');
     await settle();
-    const historyInput = mount.querySelectorAll<HTMLInputElement>('.markdown-table input')[2];
+    const historyInput = mount.querySelectorAll<HTMLTextAreaElement>('.markdown-table textarea')[2];
     if (historyInput) {
       historyInput.focus();
       for (const value of ['新', '新内容']) {
@@ -74,7 +74,7 @@ export async function verifyEditor() {
     }
     editor.command('visual');
     await settle();
-    const compositionInput = mount.querySelectorAll<HTMLInputElement>('.markdown-table input')[2];
+    const compositionInput = mount.querySelectorAll<HTMLTextAreaElement>('.markdown-table textarea')[2];
     if (compositionInput) {
       compositionInput.focus();
       compositionInput.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
@@ -133,7 +133,7 @@ export async function verifyDocumentEdit(editor: MarkdownEditor): Promise<string
   editor.command('visual');
   editor.view.dispatch({ changes: {from: 0, insert: '新🙂\n'} });
   await new Promise(resolve => setTimeout(resolve, 40));
-  const inputs = editor.view.dom.querySelectorAll<HTMLInputElement>('.markdown-table input');
+  const inputs = editor.view.dom.querySelectorAll<HTMLTextAreaElement>('.markdown-table textarea');
   const cell = inputs[3];
   if (!cell) throw new Error('Document fixture table widget missing');
   cell.focus(); cell.value = '二🙂';

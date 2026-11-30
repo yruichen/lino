@@ -22,13 +22,17 @@ export function tableTransaction(changes: ChangeSpec, focus?: TableCellFocus, an
   return { changes, ...(anchor === undefined ? {} : { selection: EditorSelection.cursor(anchor) }), effects: focusTableCell.of(focus),
     annotations: [Transaction.userEvent.of('input.table'), isolateHistory.of('full')] };
 }
+// Large tables render only visible rows; this event asks a table to render a row before focusing it.
+export const revealTableRow = 'lino-table-reveal-row';
 export function restoreCellFocus(view: EditorView, focus: TableCellFocus): void {
   const snapshot = view.state.doc;
   queueMicrotask(() => {
     if (!view.dom.isConnected || view.state.doc !== snapshot) return;
     const current = view.state.field(tableCellFocus, false);
     if (!current || current.tableFrom !== focus.tableFrom || current.row !== focus.row || current.column !== focus.column) return;
-    const input = view.dom.querySelector<HTMLInputElement>(`.markdown-table[data-table-from="${focus.tableFrom}"] input[data-row="${focus.row}"][data-column="${focus.column}"]`);
-    if (input) { input.focus(); input.select(); }
+    const table = view.dom.querySelector<HTMLElement>(`.markdown-table[data-table-from="${focus.tableFrom}"]`);
+    table?.dispatchEvent(new CustomEvent(revealTableRow, { detail: focus.row }));
+    const editor = table?.querySelector<HTMLTextAreaElement>(`textarea[data-row="${focus.row}"][data-column="${focus.column}"]`);
+    if (editor) { editor.focus(); editor.select(); }
   });
 }

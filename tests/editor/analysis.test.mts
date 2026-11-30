@@ -87,7 +87,7 @@ test('workspace-style line navigation reveals table source and focus mode also h
   try {
     editor.command('focus-mode'); await settleDOM();
     assert(mount.querySelector('.markdown-table.ot-unfocused'));
-    const input = mount.querySelector<HTMLInputElement>('.markdown-table input')!; input.focus(); await settleDOM();
+    const input = mount.querySelector<HTMLTextAreaElement>('.markdown-table textarea')!; input.focus(); await settleDOM();
     assert(!mount.querySelector('.markdown-table.ot-unfocused'));
     assert(navigateSourcePosition(editor.view, editor.view.state.doc.line(5).from));
     assert.equal(editor.status().mode, 'source'); assert.equal(editor.view.state.doc.lineAt(editor.view.state.selection.main.head).number, 5);

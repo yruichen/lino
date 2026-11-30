@@ -14,18 +14,18 @@ test('table reading renders Markdown, underline and safe HTML without changing c
     assert.equal(mount.querySelector('.table-cell-preview u')!.textContent, '37.5');
     assert.equal(mount.querySelector('.table-cell-preview code')!.textContent, '**code**');
     assert.equal(mount.querySelector('script'), null); assert.equal(e.read(), source);
-    const input = mount.querySelector<HTMLInputElement>('input[data-row="1"][data-column="0"]')!;
+    const input = mount.querySelector<HTMLTextAreaElement>('textarea[data-row="1"][data-column="0"]')!;
     input.focus(); assert.equal(input.value, '**Ours**'); assert(input.parentElement!.classList.contains('is-editing'));
     input.value = '**Better**'; input.dispatchEvent(new Event('input', { bubbles: true }));
     e.view.focus(); assert.equal(input.parentElement!.classList.contains('is-editing'), false);
     assert.equal(input.parentElement!.querySelector('strong')!.textContent, 'Better');
     e.command('undo'); await settleDOM(); assert.equal(e.read(), source);
-    assert.equal(mount.querySelector<HTMLInputElement>('input[data-row="1"][data-column="0"]')!.value, '**Ours**');
+    assert.equal(mount.querySelector<HTMLTextAreaElement>('textarea[data-row="1"][data-column="0"]')!.value, '**Ours**');
   } finally { e.destroy(); mount.remove(); }
 });
 test('moving rows/columns updates active cell contents, transfers focus and undo/redo restore coherent cells', async () => {
   const mount = fixture.mount(), e = new MarkdownEditor(mount, raw, () => {});
-  const cell = (row: number, column: number) => mount.querySelector<HTMLInputElement>(`input[data-row="${row}"][data-column="${column}"]`)!;
+  const cell = (row: number, column: number) => mount.querySelector<HTMLTextAreaElement>(`textarea[data-row="${row}"][data-column="${column}"]`)!;
   const run = (command: Parameters<typeof e.command>[0]) => { assert(e.command(command)); };
   try {
     await settleDOM(); cell(1, 0).focus(); run('move-row-down'); await settleDOM();
@@ -41,7 +41,7 @@ test('moving rows/columns updates active cell contents, transfers focus and undo
 });
 test('Tab reaches the next cell and appends one row at the final cell; Shift-Tab returns without changing content', async () => {
   const mount = fixture.mount(), e = new MarkdownEditor(mount, raw, () => {});
-  const cell = (row: number, column: number) => mount.querySelector<HTMLInputElement>(`input[data-row="${row}"][data-column="${column}"]`)!;
+  const cell = (row: number, column: number) => mount.querySelector<HTMLTextAreaElement>(`textarea[data-row="${row}"][data-column="${column}"]`)!;
   try {
     await settleDOM(); cell(1, 0).focus(); cell(1, 0).dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
     assert.equal(document.activeElement, cell(1, 1));
