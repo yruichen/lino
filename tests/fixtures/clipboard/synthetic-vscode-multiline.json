@@ -1,0 +1,11 @@
+{
+  "source": "Synthetic: VS Code style multi-line copy",
+  "capturedAt": "2026-11-30",
+  "synthetic": true,
+  "types": [
+    "public.html",
+    "public.utf8-plain-text"
+  ],
+  "html": "<meta charset=\"utf-8\"><div style=\"color: #d4d4d4;background-color: #1e1e1e;font-family: Menlo, Monaco, monospace;white-space: pre;\"><div><span style=\"color: #569cd6;\">function</span><span> total(items) {</span></div><div><span>    return items.reduce((sum, item) =&gt; sum + item.price_usd, 0);</span></div><div><span>}</span></div></div>",
+  "text": "function total(items) {\n    return items.reduce((sum, item) => sum + item.price_usd, 0);\n}"
+}

@@ -33,12 +33,17 @@ test('a real timed-out save request shows an unconfirmed result and same-file re
     setLocale('zh-Hans');
     assert.match(error.message, /尚未确认.*同一文件/);
     assert.match(error.diagnostic, /timed out/);
-  } finally { client.destroy(); }
+  } finally {
+    client.destroy();
+  }
 });
 
 test('native English and Chinese resources have matching keys and format arguments', () => {
   const resources = ['en', 'zh-Hans'].map(locale => {
-    const source = readFileSync(new URL(`../../apps/macos/Resources/${locale}.lproj/Localizable.strings`, import.meta.url), 'utf8');
+    const source = readFileSync(
+      new URL(`../../apps/macos/Resources/${locale}.lproj/Localizable.strings`, import.meta.url),
+      'utf8',
+    );
     const entries = [...source.matchAll(/^"([^"]+)" = "(.*)";$/gm)];
     assert.equal(new Set(entries.map(entry => entry[1])).size, entries.length);
     return new Map(entries.map(entry => [entry[1], entry[2]]));

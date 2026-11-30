@@ -11,7 +11,9 @@ protocol DocumentCloseParticipant: AnyObject {
 /// Confirm all participants before destroying any input owner. Cancellation
 /// only touches participants prepared by this group, never unrelated saves.
 @MainActor
-func closeDocumentGroup(_ documents: [any DocumentCloseParticipant], beforeCommit: () async -> Bool = { true }) async -> Bool {
+func closeDocumentGroup(_ documents: [any DocumentCloseParticipant], beforeCommit: () async -> Bool = { true }) async
+    -> Bool
+{
     var prepared: [any DocumentCloseParticipant] = []
     for document in documents where !document.closed {
         guard await document.prepareClose() else {

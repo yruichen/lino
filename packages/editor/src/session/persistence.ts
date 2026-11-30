@@ -8,7 +8,10 @@ interface PersistenceSource {
   saving: boolean;
   pending: boolean;
 }
-interface CheckpointReceipt { revision: string; durable: boolean }
+interface CheckpointReceipt {
+  revision: string;
+  durable: boolean;
+}
 // Input composition or another save barrier can temporarily defer a flush.
 // This is not a storage failure and must not disable future automatic saves.
 export class PersistenceDeferred extends Error {}
@@ -47,17 +50,29 @@ export class SessionPersistence {
   private autosaveTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(actions: PersistenceActions, checkpointDelay = 1000, autosaveDelay = 2000) {
-    this.actions = actions; this.checkpointDelay = checkpointDelay; this.autosaveDelay = autosaveDelay;
+    this.actions = actions;
+    this.checkpointDelay = checkpointDelay;
+    this.autosaveDelay = autosaveDelay;
   }
   get status(): PersistenceStatus {
-    return { recoveryRevision: this.recoveryRevision, recoveryError: this.recoveryError === null ? null : formatError(this.recoveryError),
-      recoveryState: this.recoveryError ? 'error' : this.checkpointing ? 'saving'
-        : this.requested !== this.completed || this.actions.state().pending ? 'pending' : 'saved',
-      autosave: this.autosave, autosaveError: this.autosaveError === null ? null : formatError(this.autosaveError) };
+    return {
+      recoveryRevision: this.recoveryRevision,
+      recoveryError: this.recoveryError === null ? null : formatError(this.recoveryError),
+      recoveryState: this.recoveryError
+        ? 'error'
+        : this.checkpointing
+          ? 'saving'
+          : this.requested !== this.completed || this.actions.state().pending
+            ? 'pending'
+            : 'saved',
+      autosave: this.autosave,
+      autosaveError: this.autosaveError === null ? null : formatError(this.autosaveError),
+    };
   }
   accepted(): void {
     if (this.disposed) return;
-    ++this.requested; this.changed();
+    ++this.requested;
+    this.changed();
   }
   saved(): void {
     this.autosaveError = null;
@@ -68,16 +83,24 @@ export class SessionPersistence {
   saveFailed(error: unknown): void {
     if (!this.autosave || this.disposed || error instanceof PersistenceDeferred) return;
     this.autosaveError = error;
-    if (this.autosaveTimer) { clearTimeout(this.autosaveTimer); this.autosaveTimer = undefined; }
+    if (this.autosaveTimer) {
+      clearTimeout(this.autosaveTimer);
+      this.autosaveTimer = undefined;
+    }
   }
   setAutosave(enabled: boolean): void {
-    this.autosave = enabled; this.autosaveError = null;
-    if (!enabled && this.autosaveTimer) { clearTimeout(this.autosaveTimer); this.autosaveTimer = undefined; }
+    this.autosave = enabled;
+    this.autosaveError = null;
+    if (!enabled && this.autosaveTimer) {
+      clearTimeout(this.autosaveTimer);
+      this.autosaveTimer = undefined;
+    }
     this.changed();
   }
   changed(): void {
     if (this.disposed) return;
-    this.actions.publish(); this.schedule();
+    this.actions.publish();
+    this.schedule();
   }
   private schedule(): void {
     if (this.suspended || this.disposed) return;
@@ -90,10 +113,19 @@ export class SessionPersistence {
       }, this.checkpointDelay);
     }
     const state = this.actions.state();
-    if (this.autosave && !this.autosaveError && !this.autosaving && !this.autosaveTimer
-      && state.hasFile && state.dirty && !state.composing && !state.saving) {
+    if (
+      this.autosave &&
+      !this.autosaveError &&
+      !this.autosaving &&
+      !this.autosaveTimer &&
+      state.hasFile &&
+      state.dirty &&
+      !state.composing &&
+      !state.saving
+    ) {
       this.autosaveTimer = setTimeout(() => {
-        this.autosaveTimer = undefined; this.startAutosave();
+        this.autosaveTimer = undefined;
+        this.startAutosave();
       }, this.autosaveDelay);
     }
   }
@@ -108,41 +140,64 @@ export class SessionPersistence {
         if (this.disposed) return;
         if (BigInt(receipt.revision) < BigInt(revision)) throw localizeError(new Error(), 'recovery.oldRevision');
         if (!receipt.durable) throw localizeError(new Error(), 'recovery.notDurable');
-        this.recoveryRevision = receipt.revision; this.completed = generation; this.recoveryError = null;
+        this.recoveryRevision = receipt.revision;
+        this.completed = generation;
+        this.recoveryError = null;
       } catch (error) {
         if (!this.disposed) {
           this.recoveryError = error;
-          this.actions.report(t('recovery.failed', {reason: formatError(error)}));
+          this.actions.report(t('recovery.failed', { reason: formatError(error) }));
         }
         throw error;
       } finally {
         this.checkpointing = undefined;
-        if (!this.disposed) { this.actions.publish(); this.schedule(); }
+        if (!this.disposed) {
+          this.actions.publish();
+          this.schedule();
+        }
       }
     })();
-    this.checkpointing = operation; this.actions.publish();
+    this.checkpointing = operation;
+    this.actions.publish();
     return operation;
   }
   private startAutosave(): void {
     const state = this.actions.state();
-    if (this.disposed || this.suspended || !this.autosave || this.autosaveError || this.autosaving
-      || !state.hasFile || !state.dirty || state.composing || state.saving) return;
+    if (
+      this.disposed ||
+      this.suspended ||
+      !this.autosave ||
+      this.autosaveError ||
+      this.autosaving ||
+      !state.hasFile ||
+      !state.dirty ||
+      state.composing ||
+      state.saving
+    )
+      return;
     const operation = (async () => {
-      try { await Promise.resolve().then(() => this.actions.save()); }
-      catch (error) {
+      try {
+        await Promise.resolve().then(() => this.actions.save());
+      } catch (error) {
         if (!this.disposed && !(error instanceof PersistenceDeferred)) {
           this.autosaveError = error;
-          this.actions.report(t('autosave.failed', {reason: formatError(error)}));
+          this.actions.report(t('autosave.failed', { reason: formatError(error) }));
         }
       } finally {
         this.autosaving = undefined;
-        if (!this.disposed) { this.actions.publish(); this.schedule(); }
+        if (!this.disposed) {
+          this.actions.publish();
+          this.schedule();
+        }
       }
     })();
     this.autosaving = operation;
   }
   async checkpoint(): Promise<void> {
-    if (this.checkpointTimer) { clearTimeout(this.checkpointTimer); this.checkpointTimer = undefined; }
+    if (this.checkpointTimer) {
+      clearTimeout(this.checkpointTimer);
+      this.checkpointTimer = undefined;
+    }
     if (this.checkpointing) await this.checkpointing.catch(() => {});
     this.recoveryError = null;
     ++this.requested;
@@ -150,17 +205,26 @@ export class SessionPersistence {
   }
   async retry(): Promise<void> {
     this.autosaveError = null;
-    await this.checkpoint(); this.schedule();
+    await this.checkpoint();
+    this.schedule();
   }
   async suspend(): Promise<void> {
-    this.suspended = true; this.clearTimers();
+    this.suspended = true;
+    this.clearTimers();
     await Promise.allSettled([this.checkpointing, this.autosaving]);
   }
-  resume(): void { this.suspended = false; this.schedule(); }
-  destroy(): void { this.disposed = true; this.clearTimers(); }
+  resume(): void {
+    this.suspended = false;
+    this.schedule();
+  }
+  destroy(): void {
+    this.disposed = true;
+    this.clearTimers();
+  }
   private clearTimers(): void {
     if (this.checkpointTimer) clearTimeout(this.checkpointTimer);
     if (this.autosaveTimer) clearTimeout(this.autosaveTimer);
-    this.checkpointTimer = undefined; this.autosaveTimer = undefined;
+    this.checkpointTimer = undefined;
+    this.autosaveTimer = undefined;
   }
 }

@@ -1,0 +1,3 @@
+# Generated protocol files are compared byte-for-byte by protocol:check.
+packages/protocol/src/generated/
+packages/*/dist/

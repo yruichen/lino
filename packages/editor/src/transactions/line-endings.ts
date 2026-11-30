@@ -7,15 +7,22 @@ class LineEnding extends RangeValue {
   override endSide = 1;
   override point = true;
   readonly text: string;
-  constructor(text: string) { super(); this.text = text; }
-  override eq(other: LineEnding): boolean { return this.text === other.text; }
+  constructor(text: string) {
+    super();
+    this.text = text;
+  }
+  override eq(other: LineEnding): boolean {
+    return this.text === other.text;
+  }
 }
 
 // The engine edits LF coordinates; original line endings are mapped through
 // the same transactions. Formatting metadata is not a second document/undo.
 export function sourceDocument(raw: string) {
   const endings: ReturnType<LineEnding['range']>[] = [];
-  let source = '', offset = 0, preferred = '\n';
+  let source = '',
+    offset = 0,
+    preferred = '\n';
   for (const match of raw.matchAll(/\r\n|\r|\n/g)) {
     source += raw.slice(offset, match.index);
     if (!endings.length) preferred = match[0];
@@ -42,23 +49,32 @@ export function sourceDocument(raw: string) {
       // TrackDel retains a point at a deletion's leading boundary. A removed
       // newline must be discarded before mapping, or it can collide with a
       // surviving newline and serialize twice at the same position.
-      if (removed.length) value = value.update({
-        filterFrom: removed[0].from, filterTo: removed.at(-1)!.to,
-        filter: from => {
-          let low = 0, high = removed.length;
-          while (low < high) {
-            const middle = (low + high) >>> 1;
-            if (removed[middle].to <= from) low = middle + 1; else high = middle;
-          }
-          return low === removed.length || from < removed[low].from;
-        },
-      });
+      if (removed.length)
+        value = value.update({
+          filterFrom: removed[0].from,
+          filterTo: removed.at(-1)!.to,
+          filter: from => {
+            let low = 0,
+              high = removed.length;
+            while (low < high) {
+              const middle = (low + high) >>> 1;
+              if (removed[middle].to <= from) low = middle + 1;
+              else high = middle;
+            }
+            return low === removed.length || from < removed[low].from;
+          },
+        });
       return value.map(transaction.changes).update({ add, sort: true });
     },
   });
   return {
     doc: Text.of(source.split('\n')),
-    extension: [field, invertedEffects.of(transaction => transaction.docChanged ? [restore.of(transaction.startState.field(field))] : [])],
+    extension: [
+      field,
+      invertedEffects.of(transaction =>
+        transaction.docChanged ? [restore.of(transaction.startState.field(field))] : [],
+      ),
+    ],
     read(state: EditorState): string {
       const pieces: string[] = [];
       const ledger = state.field(field);

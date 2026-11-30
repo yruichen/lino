@@ -21,13 +21,19 @@ final class DocumentActions: DocumentCloseParticipant {
     var onOperationStarted: (() -> Void)?
     var onReattached: (() -> Void)?
     var hasFile = false
+    var dirty = false
     var label: String?
     var fileRef: String?
     var readOnly = false
 
-    init(bridge: EditorBridge, window: NSWindow, verifying: Bool, initialPath: String? = nil, offerRecovery: Bool = true) {
-        self.initialPath = initialPath; self.offerRecovery = offerRecovery
-        self.bridge = bridge; self.window = window; self.verifying = verifying
+    init(
+        bridge: EditorBridge, window: NSWindow, verifying: Bool, initialPath: String? = nil, offerRecovery: Bool = true
+    ) {
+        self.initialPath = initialPath
+        self.offerRecovery = offerRecovery
+        self.bridge = bridge
+        self.window = window
+        self.verifying = verifying
         recovery = RecoveryCoordinator(backend: bridge.backend, verifying: verifying)
         autosave = false
     }
@@ -35,7 +41,8 @@ final class DocumentActions: DocumentCloseParticipant {
     func initialize() async throws {
         guard !ready && !closed else { return }
         guard !busy else { throw unavailable(localized("error.busy")) }
-        busy = true; defer { busy = false }
+        busy = true
+        defer { busy = false }
         let generation = bridge.generation
         onOperationStarted?()
         try await recovery.configure()
@@ -46,10 +53,16 @@ final class DocumentActions: DocumentCloseParticipant {
             guard let sessionId else { throw unavailable(localized("error.replacementContext")) }
             json = try await bridge.backend.perform { try $0.reattachDocument(sessionId: sessionId) }
         } else {
-            let selected = offerRecovery && initialPath == nil && !verifying && window != nil ? try await recovery.choose(in: window!, announceEmpty: false) : nil
-            if let initialPath { json = try await bridge.backend.perform { try $0.openFile(path: initialPath, replaceJson: nil) } }
-            else if let selected { json = try await bridge.backend.perform { try $0.restoreRecovery(key: selected, replaceJson: nil) } }
-            else { json = try await bridge.backend.perform { try $0.newDocument(replaceJson: nil) } }
+            let selected =
+                offerRecovery && initialPath == nil && !verifying && window != nil
+                ? try await recovery.choose(in: window!, announceEmpty: false) : nil
+            if let initialPath {
+                json = try await bridge.backend.perform { try $0.openFile(path: initialPath, replaceJson: nil) }
+            } else if let selected {
+                json = try await bridge.backend.perform { try $0.restoreRecovery(key: selected, replaceJson: nil) }
+            } else {
+                json = try await bridge.backend.perform { try $0.newDocument(replaceJson: nil) }
+            }
             // A failed view attachment must reconnect this session, not create another.
             rememberSession(json)
         }
@@ -108,13 +121,16 @@ final class DocumentActions: DocumentCloseParticipant {
             let change = try await bridge.backend.perform { try $0.externalChange(sessionId: session, fileRef: file) }
             try requireGeneration(generation)
             if change != "unchanged" {
-                guard let window, let path = try await bridge.backend.perform({ try $0.documentPath(sessionId: session) }) else { return false }
+                guard let window,
+                    let path = try await bridge.backend.perform({ try $0.documentPath(sessionId: session) })
+                else { return false }
                 // Capture the version before asking. A second external write while
                 // the sheet is open must still fail the ordinary checked commit.
                 let observed = try await bridge.backend.perform { try $0.saveTarget(path: path) }
                 do {
                     try requireGeneration(generation)
-                    let decision = await DocumentDialogs.conflict(in: window, label: label ?? localized("document.untitled"))
+                    let decision = await DocumentDialogs.conflict(
+                        in: window, label: label ?? localized("document.untitled"))
                     try requireGeneration(generation)
                     switch decision {
                     case .overwrite: target = observed
@@ -132,14 +148,15 @@ final class DocumentActions: DocumentCloseParticipant {
         }
         if chooseTarget {
             let resourceNote = (try await bridge.call("hasLocalImages")) as? Bool == true
-            guard let window, let path = await DocumentDialogs.save(in: window, label: label, resourceNote: resourceNote)?.path else { return false }
+            guard let window,
+                let path = await DocumentDialogs.save(in: window, label: label, resourceNote: resourceNote)?.path
+            else { return false }
             target = try await bridge.backend.perform { try $0.saveTarget(path: path) }
         }
         do {
             try requireGeneration(generation)
             _ = try await bridge.call("saveDocument", arguments: [target as Any? ?? NSNull()])
-        }
-        catch {
+        } catch {
             if let target { try? await bridge.backend.perform { try $0.releaseSaveTarget(targetJson: target) } }
             throw error
         }
@@ -149,19 +166,26 @@ final class DocumentActions: DocumentCloseParticipant {
     @discardableResult
     func save(asNew: Bool = false) async -> Bool {
         guard ready && !busy && !closed else { return false }
-        busy = true; defer { busy = false }
+        busy = true
+        defer { busy = false }
         onOperationStarted?()
-        do { return try await saveCurrent(asNew: asNew) } catch { show(error); return false }
+        do { return try await saveCurrent(asNew: asNew) } catch {
+            show(error)
+            return false
+        }
     }
 
     private func replacementIntent(closing: Bool = false) async throws -> String? {
         let value = try await bridge.call("prepareReplacement")
         guard let context = value as? [String: Any], let original = context["intentJson"] as? String else {
-            throw NSError(domain: "Lino", code: 3, userInfo: [NSLocalizedDescriptionKey: localized("error.replacementContext")])
+            throw NSError(
+                domain: "Lino", code: 3, userInfo: [NSLocalizedDescriptionKey: localized("error.replacementContext")])
         }
         guard context["dirty"] as? Bool == true else { return original }
         guard let window else { return nil }
-        switch await DocumentDialogs.unsaved(in: window, label: label ?? localized("document.untitled"), closing: closing) {
+        switch await DocumentDialogs.unsaved(
+            in: window, label: label ?? localized("document.untitled"), closing: closing)
+        {
         case .cancel: return nil
         case .discard: return try await bridge.call("replacementIntent", arguments: [true]) as? String
         case .save:
@@ -180,23 +204,29 @@ final class DocumentActions: DocumentCloseParticipant {
             let value = try await bridge.call("prepareReplacement")
             try requireGeneration(generation)
             guard let context = value as? [String: Any], context["dirty"] as? Bool == false,
-                  context["hasFile"] as? Bool == false, context["replaceableEmpty"] as? Bool == true,
-                  let intent = context["intentJson"] as? String else {
-                _ = try? await bridge.call("cancelReplacement"); busy = false; return false
+                context["hasFile"] as? Bool == false, context["replaceableEmpty"] as? Bool == true,
+                let intent = context["intentJson"] as? String
+            else {
+                _ = try? await bridge.call("cancelReplacement")
+                busy = false
+                return false
             }
             let json = try await bridge.backend.perform { try $0.openFile(path: path, replaceJson: intent) }
             try await attachReplacement(json, generation: generation)
-            _ = try? await bridge.call("cancelReplacement"); busy = false
+            _ = try? await bridge.call("cancelReplacement")
+            busy = false
             return true
         } catch {
-            _ = try? await bridge.call("cancelReplacement"); busy = false
+            _ = try? await bridge.call("cancelReplacement")
+            busy = false
             throw error
         }
     }
 
     func replace(open: Bool) async {
         guard ready && !busy && !closed else { return }
-        busy = true; defer { busy = false }
+        busy = true
+        defer { busy = false }
         onOperationStarted?()
         var path: String?
         if open {
@@ -207,8 +237,11 @@ final class DocumentActions: DocumentCloseParticipant {
             if let intent = try await replacementIntent() {
                 let generation = bridge.generation
                 let json: String
-                if let path { json = try await bridge.backend.perform { try $0.openFile(path: path, replaceJson: intent) } }
-                else { json = try await bridge.backend.perform { try $0.newDocument(replaceJson: intent) } }
+                if let path {
+                    json = try await bridge.backend.perform { try $0.openFile(path: path, replaceJson: intent) }
+                } else {
+                    json = try await bridge.backend.perform { try $0.newDocument(replaceJson: intent) }
+                }
                 try await attachReplacement(json, generation: generation)
             }
         } catch { show(error) }
@@ -217,11 +250,16 @@ final class DocumentActions: DocumentCloseParticipant {
 
     func restoreDraft() async {
         guard ready && !busy && !closed, let window else { return }
-        busy = true; defer { busy = false }
+        busy = true
+        defer { busy = false }
         onOperationStarted?()
         do {
             guard let selected = try await recovery.choose(in: window, announceEmpty: true),
-                  let intent = try await replacementIntent() else { _ = try? await bridge.call("cancelReplacement"); return }
+                let intent = try await replacementIntent()
+            else {
+                _ = try? await bridge.call("cancelReplacement")
+                return
+            }
             let generation = bridge.generation
             let json = try await bridge.backend.perform { try $0.restoreRecovery(key: selected, replaceJson: intent) }
             try await attachReplacement(json, generation: generation)
@@ -230,7 +268,8 @@ final class DocumentActions: DocumentCloseParticipant {
     }
     func reloadFile() async {
         guard ready && !busy && !closed, let file = fileRef else { return }
-        busy = true; defer { busy = false }
+        busy = true
+        defer { busy = false }
         onOperationStarted?()
         do {
             if let intent = try await replacementIntent() {
@@ -243,19 +282,38 @@ final class DocumentActions: DocumentCloseParticipant {
     }
     func toggleReadOnly() async {
         guard ready && !busy && !closed else { return }
-        busy = true; defer { busy = false }
+        busy = true
+        defer { busy = false }
         var committed = false
         do {
             guard let intent = try await bridge.call("prepareDocumentReadOnly") as? [String: Any],
-                  let id = intent["session_id"] as? String, let epoch = intent["epoch"] as? String, let revision = intent["revision"] as? String else { throw unavailable(localized("error.replacementContext")) }
+                let id = intent["session_id"] as? String, let epoch = intent["epoch"] as? String,
+                let revision = intent["revision"] as? String
+            else { throw unavailable(localized("error.replacementContext")) }
             let value = !readOnly
-            let updated = try await bridge.backend.perform { try $0.setDocumentReadOnly(sessionId: id, epoch: epoch, revision: revision, value: value) }
+            let updated = try await bridge.backend.perform {
+                try $0.setDocumentReadOnly(sessionId: id, epoch: epoch, revision: revision, value: value)
+            }
             committed = true
             _ = try await bridge.call("applyDocumentReadOnly", arguments: [updated])
-        } catch { if committed { ready = false }; show(error) }
+        } catch {
+            if committed { ready = false }
+            show(error)
+        }
         _ = try? await bridge.call("cancelReplacement")
     }
 
+    /// Verification stages attach documents through the bridge directly. Adopt the
+    /// session the view now shows, as the product replacement path does.
+    func adoptViewSession() async throws {
+        let state = try await bridge.call("snapshot") as? [String: Any]
+        guard let id = (state?["document"] as? [String: Any])?["session_id"] as? String else {
+            throw unavailable(localized("error.replacementContext"))
+        }
+        sessionId = id
+        bridge.sessionId = id
+        initialized = true
+    }
     private func rememberSession(_ json: String) {
         let opened = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any]
         sessionId = (opened?["status"] as? [String: Any])?["session_id"] as? String
@@ -267,8 +325,7 @@ final class DocumentActions: DocumentCloseParticipant {
         do {
             try requireGeneration(generation)
             _ = try await bridge.call("attachDocument", arguments: [json])
-        }
-        catch {
+        } catch {
             // Rust has already replaced the session. Prevent stale view operations;
             // explicit reconnect acquires its snapshot through a new epoch.
             ready = false
@@ -281,18 +338,29 @@ final class DocumentActions: DocumentCloseParticipant {
         guard !busy else { return false }
         busy = true
         if !ready {
-            guard let window, await DocumentDialogs.closeUnavailable(in: window) else { busy = false; return false }
+            guard let window, await DocumentDialogs.closeUnavailable(in: window) else {
+                busy = false
+                return false
+            }
             abandonOnClose = true
             return true
         }
         do {
-            guard let intent = try await replacementIntent(closing: true) else { await cancelClose(); return false }
+            guard let intent = try await replacementIntent(closing: true) else {
+                await cancelClose()
+                return false
+            }
             closeIntent = intent
             return true
-        } catch { show(error); await cancelClose(); return false }
+        } catch {
+            show(error)
+            await cancelClose()
+            return false
+        }
     }
     func cancelClose() async {
-        closeIntent = nil; abandonOnClose = false
+        closeIntent = nil
+        abandonOnClose = false
         if ready { _ = try? await bridge.call("cancelReplacement") }
         busy = false
     }
@@ -302,11 +370,20 @@ final class DocumentActions: DocumentCloseParticipant {
             if abandonOnClose {
                 if let sessionId { try await bridge.backend.perform { try $0.abandonDocument(sessionId: sessionId) } }
             } else {
-                guard let closeIntent else { await cancelClose(); return false }
+                guard let closeIntent else {
+                    await cancelClose()
+                    return false
+                }
                 _ = try await bridge.call("closeDocument", arguments: [closeIntent])
             }
-            closed = true; busy = false; return true
-        } catch { show(error); await cancelClose(); return false }
+            closed = true
+            busy = false
+            return true
+        } catch {
+            show(error)
+            await cancelClose()
+            return false
+        }
     }
     func close() async -> Bool {
         guard await prepareClose() else { return false }

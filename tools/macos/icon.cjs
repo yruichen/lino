@@ -28,5 +28,7 @@ exports.writeAppIcon = function writeAppIcon(source, output) {
       }
     }
     run('/usr/bin/iconutil', ['-c', 'icns', '-o', output, iconset]);
-  } finally { fs.rmSync(temporary, { recursive: true, force: true }); }
+  } finally {
+    fs.rmSync(temporary, { recursive: true, force: true });
+  }
 };

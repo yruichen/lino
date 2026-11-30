@@ -13,21 +13,36 @@ const arrival = StateField.define<SelectionRange | null>({
 
 // Presentation follows an accepted search selection; it never changes text,
 // matching, selection or undo. Geometry is read after CodeMirror lays out.
-const arrivalFeedback = ViewPlugin.fromClass(class {
-  private readonly view: EditorView;
-  constructor(view: EditorView) { this.view = view; }
-  update(update: import('@codemirror/view').ViewUpdate) {
-    if (!update.transactions.some(tr => tr.isUserEvent('select.search')) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const target = update.state.field(arrival);
-    if (!target) return;
-    if (target.eq(update.startState.selection.main)) return;
-    this.view.requestMeasure({ read: view => {
-      if (!view.state.selection.main.eq(target)) return null;
-      return view.dom.querySelector('.cm-searchMatch-selected');
-    }, write: node => { node?.animate?.([{ opacity: .4 }, { opacity: 1 }], { duration: 180 }); } });
-  }
-});
-export const searchMotion = [arrival, arrivalFeedback,
+const arrivalFeedback = ViewPlugin.fromClass(
+  class {
+    private readonly view: EditorView;
+    constructor(view: EditorView) {
+      this.view = view;
+    }
+    update(update: import('@codemirror/view').ViewUpdate) {
+      if (
+        !update.transactions.some(tr => tr.isUserEvent('select.search')) ||
+        matchMedia('(prefers-reduced-motion: reduce)').matches
+      )
+        return;
+      const target = update.state.field(arrival);
+      if (!target) return;
+      if (target.eq(update.startState.selection.main)) return;
+      this.view.requestMeasure({
+        read: view => {
+          if (!view.state.selection.main.eq(target)) return null;
+          return view.dom.querySelector('.cm-searchMatch-selected');
+        },
+        write: node => {
+          node?.animate?.([{ opacity: 0.4 }, { opacity: 1 }], { duration: 180 });
+        },
+      });
+    }
+  },
+);
+export const searchMotion = [
+  arrival,
+  arrivalFeedback,
   EditorState.transactionExtender.of(tr => {
     const effect = tr.effects.find(effect => effect.is(searchArrival));
     return effect ? { effects: EditorView.scrollIntoView(effect.value, { y: 'center' }) } : null;
@@ -35,9 +50,13 @@ export const searchMotion = [arrival, arrivalFeedback,
   EditorView.scrollHandler.of((view, range) => {
     const target = view.state.field(arrival);
     if (!target?.eq(range) || matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-    const rect = view.coordsAtPos(range.head), frame = view.scrollDOM.getBoundingClientRect();
+    const rect = view.coordsAtPos(range.head),
+      frame = view.scrollDOM.getBoundingClientRect();
     if (!rect || !frame.height) return false;
-    view.scrollDOM.scrollTo({ top: Math.max(0, view.scrollDOM.scrollTop + rect.top - frame.top - frame.height / 2), behavior: 'smooth' });
+    view.scrollDOM.scrollTo({
+      top: Math.max(0, view.scrollDOM.scrollTop + rect.top - frame.top - frame.height / 2),
+      behavior: 'smooth',
+    });
     return true;
   }),
 ];

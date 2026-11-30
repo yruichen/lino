@@ -46,17 +46,24 @@ final class NavigationCoordinator {
     var values: NavigationPreferences { snapshot?.values ?? NavigationPreferences() }
     var recent: [String] { snapshot?.recent ?? [] }
     init(backend: DocumentBackend) { self.backend = backend }
-    func observe(_ action: @escaping (String?) -> Void) -> UUID { let id = UUID(); listeners[id] = action; return id }
+    func observe(_ action: @escaping (String?) -> Void) -> UUID {
+        let id = UUID()
+        listeners[id] = action
+        return id
+    }
     func removeObserver(_ id: UUID) { listeners.removeValue(forKey: id) }
     private func publish(_ root: String? = nil) { for listener in Array(listeners.values) { listener(root) } }
     func configure(verifying: Bool) async throws {
         sidebar.configure(verifying: verifying)
         let directory: URL
         if verifying {
-            directory = FileManager.default.temporaryDirectory.appendingPathComponent("lino-navigation-\(UUID().uuidString)")
+            directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+                "lino-navigation-\(UUID().uuidString)")
             temporaryDirectory = directory
         } else {
-            directory = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("Lino", isDirectory: true)
+            directory = try FileManager.default.url(
+                for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
+            ).appendingPathComponent("Lino", isDirectory: true)
         }
         let path = directory.appendingPathComponent("navigation.json").path
         let legacy = verifying ? [] : UserDefaults.standard.stringArray(forKey: "pinnedWorkspaceRoots") ?? []
@@ -71,10 +78,13 @@ final class NavigationCoordinator {
     func change(_ edit: @escaping @MainActor (inout NavigationPreferences) -> Void) async {
         await enqueue { [self] in
             let current = try decode(await backend.perform { try $0.navigation() })
-            var values = current.values; edit(&values)
+            var values = current.values
+            edit(&values)
             let json = String(decoding: try JSONEncoder().encode(values), as: UTF8.self)
-            snapshot = try decode(await backend.perform { try $0.updateNavigation(revision: current.revision, valuesJson: json) })
-            await reconcileServices(); publish()
+            snapshot = try decode(
+                await backend.perform { try $0.updateNavigation(revision: current.revision, valuesJson: json) })
+            await reconcileServices()
+            publish()
             if snapshot?.storage_warning == true { onError?(localized("settings.notDurable")) }
         }
     }
@@ -82,10 +92,10 @@ final class NavigationCoordinator {
         let previous = tail
         let task = Task { [weak self] in
             await previous?.value
-            do { try await operation() }
-            catch { self?.onError?(userFacingError(error)) }
+            do { try await operation() } catch { self?.onError?(userFacingError(error)) }
         }
-        tail = task; await task.value
+        tail = task
+        await task.value
     }
     @discardableResult
     func addLocation(_ path: String) async -> String? {
@@ -94,7 +104,10 @@ final class NavigationCoordinator {
             let canonical = service.root()
             await change { if !$0.locations.contains(canonical) { $0.locations.append(canonical) } }
             return values.locations.contains(canonical) ? canonical : nil
-        } catch { onError?(userFacingError(error)); return nil }
+        } catch {
+            onError?(userFacingError(error))
+            return nil
+        }
     }
     @discardableResult
     func noteFile(_ path: String) async -> String? {
@@ -103,14 +116,21 @@ final class NavigationCoordinator {
             let next = try decode(await backend.perform { try $0.noteNavigationFile(path: path) })
             canonical = next.recent.first
             let changed = next.revision != snapshot?.revision
-            snapshot = next; if changed { publish() }
+            snapshot = next
+            if changed { publish() }
         }
         return canonical
     }
-    func updateOpenFiles(_ paths: [String]) { if paths != openFiles { openFiles = paths; publish() } }
+    func updateOpenFiles(_ paths: [String]) {
+        if paths != openFiles {
+            openFiles = paths
+            publish()
+        }
+    }
     private func reconcileServices() async {
         for root in Array(services.keys) where !values.locations.contains(root) && !values.favorites.contains(root) {
-            let removed = services.removeValue(forKey: root); watchers.removeValue(forKey: root)
+            let removed = services.removeValue(forKey: root)
+            watchers.removeValue(forKey: root)
             directoryUpdates.removeValue(forKey: root)?.cancel()
             if let removed { Task.detached { removed.unwatch() } }
         }
@@ -120,8 +140,9 @@ final class NavigationCoordinator {
                 services[root] = service
                 let watcher = NavigationObserver { [weak self] in Task { @MainActor in self?.directoryChanged(root) } }
                 watchers[root] = watcher
-                do { try await Task.detached { try service.watch(listener: watcher) }.value }
-                catch { onError?(userFacingError(error)) }
+                do { try await Task.detached { try service.watch(listener: watcher) }.value } catch {
+                    onError?(userFacingError(error))
+                }
             } catch { if values.locations.contains(root) { onError?(userFacingError(error)) } }
         }
     }
@@ -135,15 +156,22 @@ final class NavigationCoordinator {
             await Task.detached { service.acknowledgeChanges() }.value
             try? await backend.perform { $0.invalidateNavigation() }
             guard !Task.isCancelled else { return }
-            publish(root); directoryUpdates.removeValue(forKey: root)
+            publish(root)
+            directoryUpdates.removeValue(forKey: root)
         }
     }
-    func refresh() async { await reconcileServices(); try? await backend.perform { $0.invalidateNavigation() }; publish("") }
+    func refresh() async {
+        await reconcileServices()
+        try? await backend.perform { $0.invalidateNavigation() }
+        publish("")
+    }
     func detach() {
         contentSearch.cancel()
         for task in directoryUpdates.values { task.cancel() }
         for service in services.values { Task.detached { service.unwatch() } }
-        services.removeAll(); watchers.removeAll(); listeners.removeAll()
+        services.removeAll()
+        watchers.removeAll()
+        listeners.removeAll()
         if let temporaryDirectory { try? FileManager.default.removeItem(at: temporaryDirectory) }
     }
 }

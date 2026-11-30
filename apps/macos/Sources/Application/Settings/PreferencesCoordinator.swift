@@ -41,7 +41,10 @@ final class PreferencesCoordinator {
     init(backend: DocumentBackend) { self.backend = backend }
     static func decode(_ json: String) throws -> PreferenceSnapshot {
         let value = try JSONDecoder().decode(PreferenceSnapshot.self, from: Data(json.utf8))
-        guard value.schema_version == 1 else { throw NSError(domain: "Lino", code: 1, userInfo: [NSLocalizedDescriptionKey: "Unsupported preferences schema"] ) }
+        guard value.schema_version == 1 else {
+            throw NSError(
+                domain: "Lino", code: 1, userInfo: [NSLocalizedDescriptionKey: "Unsupported preferences schema"])
+        }
         return value
     }
     func configure(verifying: Bool) async throws {
@@ -49,15 +52,23 @@ final class PreferencesCoordinator {
         snapshot = try Self.decode(await backend.perform { try $0.preferences() })
         let directory: URL
         if verifying {
-            directory = FileManager.default.temporaryDirectory.appendingPathComponent("lino-settings-verify-\(UUID().uuidString)")
+            directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+                "lino-settings-verify-\(UUID().uuidString)")
             verificationDirectory = directory
         } else {
-            directory = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("Lino", isDirectory: true)
+            directory = try FileManager.default.url(
+                for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
+            ).appendingPathComponent("Lino", isDirectory: true)
         }
         let path = directory.appendingPathComponent("settings.json").path
         let language = verifying ? nil : UserDefaults.standard.string(forKey: "interfaceLanguage")
-        let autosave: Bool? = verifying || UserDefaults.standard.object(forKey: "automaticallySaveDocuments") == nil ? nil : UserDefaults.standard.bool(forKey: "automaticallySaveDocuments")
-        snapshot = try Self.decode(await backend.perform { try $0.configurePreferences(path: path, legacyLanguage: language, legacyAutosave: autosave) })
+        let autosave: Bool? =
+            verifying || UserDefaults.standard.object(forKey: "automaticallySaveDocuments") == nil
+            ? nil : UserDefaults.standard.bool(forKey: "automaticallySaveDocuments")
+        snapshot = try Self.decode(
+            await backend.perform {
+                try $0.configurePreferences(path: path, legacyLanguage: language, legacyAutosave: autosave)
+            })
         // Migration is complete only after a valid shared file was loaded/written.
         if !verifying {
             UserDefaults.standard.removeObject(forKey: "interfaceLanguage")
@@ -69,8 +80,11 @@ final class PreferencesCoordinator {
         if current.values == values { return current }
         let json = String(decoding: try JSONEncoder().encode(values), as: UTF8.self)
         do {
-            let next = try Self.decode(await backend.perform { try $0.updatePreferences(expectedRevision: current.revision, valuesJson: json) })
-            snapshot = next; return next
+            let next = try Self.decode(
+                await backend.perform { try $0.updatePreferences(expectedRevision: current.revision, valuesJson: json) }
+            )
+            snapshot = next
+            return next
         } catch {
             snapshot = try? Self.decode(await backend.perform { try $0.preferences() })
             throw error

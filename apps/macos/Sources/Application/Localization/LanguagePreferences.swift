@@ -43,7 +43,8 @@ final class LanguagePreferences {
 
     func string(_ key: String, arguments: [CVarArg]) -> String {
         let format = bundle.localizedString(forKey: key, value: key, table: "Localizable")
-        return arguments.isEmpty ? format : String(format: format, locale: Locale(identifier: locale), arguments: arguments)
+        return arguments.isEmpty
+            ? format : String(format: format, locale: Locale(identifier: locale), arguments: arguments)
     }
 }
 
@@ -60,7 +61,9 @@ func userFacingError(_ error: Error) -> String {
         let native = error as NSError
         if native.domain == "Lino" || native.domain == "Lino.Resources" { return native.localizedDescription }
         NSLog("Lino operation failed [%@]: %@", native.domain, native.localizedDescription)
-        return localized(native.domain == NSCocoaErrorDomain || native.domain == NSURLErrorDomain ? "failure.io" : "failure.internal")
+        return localized(
+            native.domain == NSCocoaErrorDomain || native.domain == NSURLErrorDomain ? "failure.io" : "failure.internal"
+        )
     }
     NSLog("Lino operation failed [%@]: %@", failure.code, failure.message)
     let key = "failure." + failure.code
