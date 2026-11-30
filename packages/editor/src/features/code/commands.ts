@@ -4,11 +4,17 @@ import { isolateHistory } from '@codemirror/commands';
 import { compositionState } from '../source-mode/state.ts';
 import { codeBlockAt, codeLineStart, selectedCodeLines, CodeError } from './model.ts';
 
-function writable(state: EditorState): boolean { return !state.readOnly && !state.field(compositionState, false); }
+function writable(state: EditorState): boolean {
+  return !state.readOnly && !state.field(compositionState, false);
+}
 function editing(state: EditorState, changes: TransactionSpec['changes']): TransactionSpec {
   const set = state.changes(changes!);
-  return { changes: set, selection: state.selection.map(set, 1), scrollIntoView: true,
-    annotations: [Transaction.userEvent.of('input.code'), isolateHistory.of('full')] };
+  return {
+    changes: set,
+    selection: state.selection.map(set, 1),
+    scrollIntoView: true,
+    annotations: [Transaction.userEvent.of('input.code'), isolateHistory.of('full')],
+  };
 }
 export function codeLanguageTransaction(state: EditorState, language: string): TransactionSpec | undefined {
   if (!writable(state)) return undefined;
@@ -33,10 +39,12 @@ export function codeIndentTransaction(state: EditorState, direction: 1 | -1): Tr
   if (!selected) throw new CodeError('selection');
   const { first, last } = selected;
   if (last - first >= 10000) throw new CodeError('limit');
-  const unit = getIndentUnit(state), insert = indentString(state, unit);
+  const unit = getIndentUnit(state),
+    insert = indentString(state, unit);
   const changes = [];
   for (let number = first; number <= last; number++) {
-    const line = state.doc.line(number), from = codeLineStart(block, line);
+    const line = state.doc.line(number),
+      from = codeLineStart(block, line);
     if (direction === 1) changes.push({ from, insert });
     else {
       const prefix = /^[ \t]*/.exec(state.doc.sliceString(from, line.to))![0];

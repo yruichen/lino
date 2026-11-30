@@ -19,7 +19,12 @@ final class NativeMaterialSurface: NSView {
     required init?(coder: NSCoder) { fatalError("Use init(radius:)") }
     private func fill(_ child: NSView, in parent: NSView) -> [NSLayoutConstraint] {
         child.translatesAutoresizingMaskIntoConstraints = false
-        return [child.leadingAnchor.constraint(equalTo: parent.leadingAnchor), child.trailingAnchor.constraint(equalTo: parent.trailingAnchor), child.topAnchor.constraint(equalTo: parent.topAnchor), child.bottomAnchor.constraint(equalTo: parent.bottomAnchor)]
+        return [
+            child.leadingAnchor.constraint(equalTo: parent.leadingAnchor),
+            child.trailingAnchor.constraint(equalTo: parent.trailingAnchor),
+            child.topAnchor.constraint(equalTo: parent.topAnchor),
+            child.bottomAnchor.constraint(equalTo: parent.bottomAnchor),
+        ]
     }
     func install(_ view: NSView) {
         content.addSubview(view)
@@ -34,20 +39,32 @@ final class NativeMaterialSurface: NSView {
         }
         let opacity = CGFloat(values?.surface_opacity ?? 100) / 100
         if style != installedStyle {
-            NSLayoutConstraint.deactivate(installation); installation = []
+            NSLayoutConstraint.deactivate(installation)
+            installation = []
             if #available(macOS 26, *), let glass = material as? NSGlassEffectView { glass.contentView = nil }
-            content.removeFromSuperview(); material?.removeFromSuperview(); paint.removeFromSuperview(); material = nil
+            content.removeFromSuperview()
+            material?.removeFromSuperview()
+            paint.removeFromSuperview()
+            material = nil
             if style == "solid" {
-                addSubview(paint); addSubview(content)
+                addSubview(paint)
+                addSubview(content)
                 installation = fill(paint, in: self) + fill(content, in: self)
             } else if #available(macOS 26, *) {
-                let glass = NSGlassEffectView(); glass.cornerRadius = radius
-                glass.contentView = content; material = glass; addSubview(glass)
+                let glass = NSGlassEffectView()
+                glass.cornerRadius = radius
+                glass.contentView = content
+                material = glass
+                addSubview(glass)
                 installation = fill(glass, in: self)
             } else {
-                let effect = NSVisualEffectView(); effect.material = .sidebar
-                effect.blendingMode = .behindWindow; effect.state = .followsWindowActiveState
-                effect.addSubview(content); material = effect; addSubview(effect)
+                let effect = NSVisualEffectView()
+                effect.material = .sidebar
+                effect.blendingMode = .behindWindow
+                effect.state = .followsWindowActiveState
+                effect.addSubview(content)
+                material = effect
+                addSubview(effect)
                 installation = fill(effect, in: self) + fill(content, in: effect)
             }
             NSLayoutConstraint.activate(installation)
@@ -60,6 +77,12 @@ final class NativeMaterialSurface: NSView {
         }
         needsDisplay = true
     }
-    override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); refreshAppearance() }
-    override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance(); refreshAppearance() }
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        refreshAppearance()
+    }
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        refreshAppearance()
+    }
 }

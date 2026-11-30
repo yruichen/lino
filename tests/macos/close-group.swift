@@ -7,9 +7,19 @@ final class DocumentFixture: DocumentCloseParticipant {
     var commitSucceeds = true
     var prepared = false
     var cancelCount = 0
-    func prepareClose() async -> Bool { prepared = prepareSucceeds; return prepared }
-    func commitClose() async -> Bool { guard prepared, commitSucceeds else { return false }; closed = true; return true }
-    func cancelClose() async { prepared = false; cancelCount += 1 }
+    func prepareClose() async -> Bool {
+        prepared = prepareSucceeds
+        return prepared
+    }
+    func commitClose() async -> Bool {
+        guard prepared, commitSucceeds else { return false }
+        closed = true
+        return true
+    }
+    func cancelClose() async {
+        prepared = false
+        cancelCount += 1
+    }
 }
 @main struct Checks {
     @MainActor static func main() async {

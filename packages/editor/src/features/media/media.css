@@ -1,42 +1,192 @@
-.ot-preview { display: inline-flex; flex-direction: column; vertical-align: middle; max-width: 100%; color: var(--ot-text); background: var(--ot-background); padding: .15em .3em; border: 1px solid var(--ot-border); border-radius: 6px; }
-.ot-preview-content { display: block; max-width: 100%; overflow-x: auto; }
-.ot-preview img { max-width: 100%; max-height: 70vh; object-fit: contain; }
-.ot-preview-diagram, .ot-preview-math:has(.katex-display) { display: flex; margin: 0; padding: .6em; }
-.ot-preview svg { display: block; max-width: 100%; height: auto; }
-.ot-preview output { font: 12px system-ui; color: var(--ot-muted); white-space: normal; overflow-wrap: anywhere; }
-.ot-preview button, .ot-media-panel button { color: var(--ot-text); background: var(--ot-panel); border: 1px solid var(--ot-border); border-radius: 4px; padding: 3px 7px; }
-.ot-media-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; font: 12px system-ui; }
-.ot-media-panel label { display: flex; align-items: center; gap: 4px; }
-.ot-media-panel input { color: var(--ot-text); background: var(--ot-background); border: 1px solid var(--ot-border); border-radius: 4px; padding: 4px; }
-.ot-media-panel output { color: var(--ot-error); overflow-wrap: anywhere; }
-.ot-preview-math:has(.katex-display), .ot-preview-diagram { background: var(--ot-panel); border-radius: 10px; padding: 18px; }
-.ot-preview-image { border: 0; background: transparent; padding: 0; margin: 16px 0 24px; }
+.ot-preview {
+  display: inline-flex;
+  flex-direction: column;
+  vertical-align: middle;
+  max-width: 100%;
+  color: var(--ot-text);
+  background: var(--ot-background);
+  padding: 0.15em 0.3em;
+  border: 1px solid var(--ot-border);
+  border-radius: 6px;
+}
+.ot-preview-content {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.ot-preview img {
+  max-width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+}
+.ot-preview-diagram,
+.ot-preview-math:has(.katex-display) {
+  display: flex;
+  margin: 0;
+  padding: 0.6em;
+}
+.ot-preview svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.ot-preview output {
+  font: 12px system-ui;
+  color: var(--ot-muted);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ot-preview button,
+.ot-media-panel button {
+  color: var(--ot-text);
+  background: var(--ot-panel);
+  border: 1px solid var(--ot-border);
+  border-radius: 4px;
+  padding: 3px 7px;
+}
+.ot-media-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  font: 12px system-ui;
+}
+.ot-media-panel label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.ot-media-panel input {
+  color: var(--ot-text);
+  background: var(--ot-background);
+  border: 1px solid var(--ot-border);
+  border-radius: 4px;
+  padding: 4px;
+}
+.ot-media-panel output {
+  color: var(--ot-error);
+  overflow-wrap: anywhere;
+}
+.ot-preview-math:has(.katex-display),
+.ot-preview-diagram {
+  background: var(--ot-panel);
+  border-radius: 10px;
+  padding: 18px;
+}
+.ot-preview-image {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  margin: 16px 0 24px;
+}
 /* Scroll containment on the common preview surface clips an image's shadow.
    Images already fit the reading width; only math/diagrams need that scroller. */
-.ot-preview-image .ot-preview-content { overflow: visible; }
-.ot-preview-inline.ot-preview-math { border: 0; border-radius: 0; padding: 0; background: transparent; }
-.ot-preview-inline.ot-preview-math .ot-preview-content { overflow: visible; }
-.ot-preview { cursor: text; }
-.ot-preview:focus-visible { outline: 2px solid var(--ot-focus); outline-offset: 3px; }
-.ot-preview-image img { display: block; border-radius: 8px; box-shadow: 0 2px 5px light-dark(#0003, #0006), 0 12px 28px light-dark(#0003, #0008); }
-.ot-preview output:empty { display: none; }
+.ot-preview-image .ot-preview-content {
+  overflow: visible;
+}
+.ot-preview-inline.ot-preview-math {
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+}
+.ot-preview-inline.ot-preview-math .ot-preview-content {
+  overflow: visible;
+}
+.ot-preview {
+  cursor: text;
+}
+.ot-preview:focus-visible {
+  outline: 2px solid var(--ot-focus);
+  outline-offset: 3px;
+}
+.ot-preview-image img {
+  display: block;
+  border-radius: 8px;
+  box-shadow:
+    0 2px 5px light-dark(#0003, #0006),
+    0 12px 28px light-dark(#0003, #0008);
+}
+.ot-preview output:empty {
+  display: none;
+}
 
-.ot-preview[data-preview-state="error"] output { color: var(--ot-error); }
+.ot-preview[data-preview-state='error'] output {
+  color: var(--ot-error);
+}
 
-.ot-preview-diagram .ot-preview-content { display: flex; justify-content: safe center; }
-.ot-preview-image { display: flex; align-items: center; position: relative; width: 100%; }
-.ot-preview-image img { max-height: none; }
-.ot-image-caption { display: block; margin-top: 10px; color: var(--ot-muted); font-size: .85em; line-height: 1.5; white-space: normal; text-align: center; }
-.ot-image-caption:empty { display: none; }
-.ot-preview { transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease; }
-.ot-preview:hover { border-color: color-mix(in srgb, var(--ot-focus) 58%, var(--ot-border)); }
-.ot-preview-block { width: min(100%, 720px); box-sizing: border-box; }
-.ot-preview-math { min-height: 1.4em; }
-.ot-preview[data-preview-state="loading"] { cursor: progress; }
-.ot-preview[data-preview-state="error"] output { padding: 3px 0; }
-.ot-media-panel { border-radius: var(--ot-radius-medium); box-shadow: var(--ot-shadow-panel); backdrop-filter: blur(16px); }
-.ot-media-panel input { min-width: 150px; }
-.ot-media-panel button { transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease; }
-.ot-media-panel button:hover:not(:disabled) { border-color: var(--ot-focus); background: var(--ot-active); }
-.ot-media-panel button:active:not(:disabled) { transform: translateY(1px); }
-@media (prefers-reduced-motion: reduce) { .ot-preview, .ot-media-panel button { transition: none; } }
+.ot-preview-diagram .ot-preview-content {
+  display: flex;
+  justify-content: safe center;
+}
+.ot-preview-image {
+  display: flex;
+  align-items: center;
+  position: relative;
+  width: 100%;
+}
+.ot-preview-image img {
+  max-height: none;
+}
+.ot-image-caption {
+  display: block;
+  margin-top: 10px;
+  color: var(--ot-muted);
+  font-size: 0.85em;
+  line-height: 1.5;
+  white-space: normal;
+  text-align: center;
+}
+.ot-image-caption:empty {
+  display: none;
+}
+.ot-preview {
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease,
+    box-shadow 120ms ease;
+}
+.ot-preview:hover {
+  border-color: color-mix(in srgb, var(--ot-focus) 58%, var(--ot-border));
+}
+.ot-preview-block {
+  width: min(100%, 720px);
+  box-sizing: border-box;
+}
+.ot-preview-math {
+  min-height: 1.4em;
+}
+.ot-preview[data-preview-state='loading'] {
+  cursor: progress;
+}
+.ot-preview[data-preview-state='error'] output {
+  padding: 3px 0;
+}
+.ot-media-panel {
+  border-radius: var(--ot-radius-medium);
+  box-shadow: var(--ot-shadow-panel);
+  backdrop-filter: blur(16px);
+}
+.ot-media-panel input {
+  min-width: 150px;
+}
+.ot-media-panel button {
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    transform 120ms ease;
+}
+.ot-media-panel button:hover:not(:disabled) {
+  border-color: var(--ot-focus);
+  background: var(--ot-active);
+}
+.ot-media-panel button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ot-preview,
+  .ot-media-panel button {
+    transition: none;
+  }
+}

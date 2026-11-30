@@ -20,9 +20,17 @@ const board = $.NSPasteboard.generalPasteboard;
 const read = type => { const value = board.stringForType(type); return value.isNil() ? null : value.js; };
 JSON.stringify({ types: ObjC.deepUnwrap(board.types), html: read('public.html'), text: read('public.utf8-plain-text') });`;
 const result = spawnSync('osascript', ['-l', 'JavaScript', '-e', script], { encoding: 'utf8' });
-if (result.status !== 0) { console.error(result.stderr || 'Could not read the clipboard.'); process.exit(1); }
+if (result.status !== 0) {
+  console.error(result.stderr || 'Could not read the clipboard.');
+  process.exit(1);
+}
 const board = JSON.parse(result.stdout);
-if (!board.html && !board.text) { console.error('The clipboard has no HTML or plain text.'); process.exit(1); }
+if (!board.html && !board.text) {
+  console.error('The clipboard has no HTML or plain text.');
+  process.exit(1);
+}
 const capture = { source, capturedAt: new Date().toISOString().slice(0, 10), synthetic: false, ...board };
 fs.writeFileSync(target, JSON.stringify(capture, null, 2) + '\n');
-console.log(`Saved ${path.relative(process.cwd(), target)} (${board.types.length} types). Review it for personal content before committing.`);
+console.log(
+  `Saved ${path.relative(process.cwd(), target)} (${board.types.length} types). Review it for personal content before committing.`,
+);

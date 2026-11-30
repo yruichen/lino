@@ -13,13 +13,21 @@ final class EditorViewport {
     init(bridge: EditorBridge) { self.bridge = bridge }
     func resize(_ value: CGFloat) {
         guard value.isFinite, value > 0, value != width else { return }
-        width = value; revision += 1; deliver()
+        width = value
+        revision += 1
+        deliver()
     }
     func setAvailable(_ value: Bool) {
         guard value != available else { return }
         available = value
-        if !value { lifetime += 1; delivered = nil; task?.cancel(); task = nil }
-        else { deliver() }
+        if !value {
+            lifetime += 1
+            delivered = nil
+            task?.cancel()
+            task = nil
+        } else {
+            deliver()
+        }
     }
     private func deliver() {
         guard available, task == nil, delivered != revision, width > 0 else { return }
@@ -30,8 +38,10 @@ final class EditorViewport {
             defer { if lifetime == owner { task = nil } }
             while available, !Task.isCancelled, bridge.generation == generation, delivered != revision {
                 let requested = revision, requestedWidth = width
-                do { _ = try await bridge.call("setViewportWidth", arguments: [requestedWidth, String(requested), generation]) }
-                catch {
+                do {
+                    _ = try await bridge.call(
+                        "setViewportWidth", arguments: [requestedWidth, String(requested), generation])
+                } catch {
                     if !Task.isCancelled, bridge.generation == generation { bridge.onError?(userFacingError(error)) }
                     return
                 }

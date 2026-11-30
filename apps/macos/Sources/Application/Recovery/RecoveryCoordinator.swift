@@ -16,7 +16,10 @@ final class RecoveryCoordinator {
     private var temporaryDirectory: URL?
     var verificationPath: String? { temporaryDirectory?.path }
 
-    init(backend: DocumentBackend, verifying: Bool) { self.backend = backend; self.verifying = verifying }
+    init(backend: DocumentBackend, verifying: Bool) {
+        self.backend = backend
+        self.verifying = verifying
+    }
 
     func configure() async throws {
         guard !configured else { return }
@@ -27,8 +30,10 @@ final class RecoveryCoordinator {
         } else {
             // Keep the published storage location across the Lino rename so
             // existing protected drafts remain available without relocation.
-            directory = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-                .appendingPathComponent("OpenTypora/Recovery", isDirectory: true)
+            directory = try FileManager.default.url(
+                for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
+            )
+            .appendingPathComponent("OpenTypora/Recovery", isDirectory: true)
         }
         let path = directory.path
         try await backend.perform { try $0.configureRecovery(path: path) }

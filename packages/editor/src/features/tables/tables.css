@@ -1,17 +1,87 @@
-.ot-table-insert button { border: 1px solid var(--ot-border); border-radius: 5px; background: var(--ot-button); color: inherit; padding: 4px 9px; font: inherit; }
-.ot-table-insert :disabled { opacity: .45; }
-.ot-table-insert { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding: 12px 18px; background: var(--ot-panel); font: 12px/1.4 -apple-system, BlinkMacSystemFont, sans-serif; }
-.ot-table-insert label { display: flex; flex-direction: column; gap: 3px; }
-.ot-table-insert label::before { content: attr(data-label); }
-.ot-table-insert input { box-sizing: border-box; width: 80px; border: 1px solid var(--ot-border); border-radius: 5px; padding: 5px 8px; font: inherit; color: inherit; background: var(--ot-input); }
-.ot-table-insert output { flex-basis: 100%; color: var(--ot-error); }
-.ot-table-insert :focus-visible { outline: 2px solid var(--ot-focus); outline-offset: 1px; }
-.markdown-table > output:empty { display: none; }
-.markdown-table { border-radius: var(--ot-radius-medium); }
-.markdown-table th, .markdown-table td { transition: background-color 100ms ease, border-color 100ms ease; }
-.markdown-table td:hover { background: color-mix(in srgb, var(--ot-active) 42%, transparent); }
-.markdown-table th:hover { background: color-mix(in srgb, var(--ot-active) 42%, var(--ot-panel)); }
-.markdown-table td:has(textarea:focus) { background: color-mix(in srgb, var(--ot-active) 60%, transparent); border-color: var(--ot-focus); }
-.markdown-table th:has(textarea:focus) { background: color-mix(in srgb, var(--ot-active) 60%, var(--ot-panel)); border-color: var(--ot-focus); }
-.markdown-table > output:not(:empty) { display: block; margin-top: 8px; color: var(--ot-error); font: 12px/1.4 system-ui; }
-@media (prefers-reduced-motion: reduce) { .markdown-table th, .markdown-table td { transition: none; } }
+.ot-table-insert button {
+  border: 1px solid var(--ot-border);
+  border-radius: 5px;
+  background: var(--ot-button);
+  color: inherit;
+  padding: 4px 9px;
+  font: inherit;
+}
+.ot-table-insert :disabled {
+  opacity: 0.45;
+}
+.ot-table-insert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  padding: 12px 18px;
+  background: var(--ot-panel);
+  font:
+    12px/1.4 -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+}
+.ot-table-insert label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.ot-table-insert label::before {
+  content: attr(data-label);
+}
+.ot-table-insert input {
+  box-sizing: border-box;
+  width: 80px;
+  border: 1px solid var(--ot-border);
+  border-radius: 5px;
+  padding: 5px 8px;
+  font: inherit;
+  color: inherit;
+  background: var(--ot-input);
+}
+.ot-table-insert output {
+  flex-basis: 100%;
+  color: var(--ot-error);
+}
+.ot-table-insert :focus-visible {
+  outline: 2px solid var(--ot-focus);
+  outline-offset: 1px;
+}
+.markdown-table > output:empty {
+  display: none;
+}
+.markdown-table {
+  border-radius: var(--ot-radius-medium);
+}
+.markdown-table th,
+.markdown-table td {
+  transition:
+    background-color 100ms ease,
+    border-color 100ms ease;
+}
+.markdown-table td:hover {
+  background: color-mix(in srgb, var(--ot-active) 42%, transparent);
+}
+.markdown-table th:hover {
+  background: color-mix(in srgb, var(--ot-active) 42%, var(--ot-panel));
+}
+.markdown-table td:has(textarea:focus) {
+  background: color-mix(in srgb, var(--ot-active) 60%, transparent);
+  border-color: var(--ot-focus);
+}
+.markdown-table th:has(textarea:focus) {
+  background: color-mix(in srgb, var(--ot-active) 60%, var(--ot-panel));
+  border-color: var(--ot-focus);
+}
+.markdown-table > output:not(:empty) {
+  display: block;
+  margin-top: 8px;
+  color: var(--ot-error);
+  font: 12px/1.4 system-ui;
+}
+@media (prefers-reduced-motion: reduce) {
+  .markdown-table th,
+  .markdown-table td {
+    transition: none;
+  }
+}

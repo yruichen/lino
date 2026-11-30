@@ -31,7 +31,9 @@ final class LatexCompileCoordinator {
         }
         do {
             let profile = String(decoding: try JSONSerialization.data(withJSONObject: "latexmk_xelatex"), as: UTF8.self)
-            let current = try await bridge.backend.perform { try $0.beginCompile(sessionId: sessionId, epoch: epoch, profileJson: profile) }
+            let current = try await bridge.backend.perform {
+                try $0.beginCompile(sessionId: sessionId, epoch: epoch, profileJson: profile)
+            }
             job = current
             onNotice?("latex.compiling")
             try await bridge.backend.perform { _ in try current.run() }
@@ -39,7 +41,9 @@ final class LatexCompileCoordinator {
             let status = try await decodeStatus(try await bridge.backend.perform { _ in try current.status() })
             guard status["state"] as? String == "succeeded", status["stale"] as? Bool != true else {
                 if status["state"] as? String == "failed" {
-                    throw NSError(domain: "Lino.Latex", code: 2, userInfo: [NSLocalizedDescriptionKey: (status["log"] as? String) ?? localized("latex.failed")])
+                    throw NSError(
+                        domain: "Lino.Latex", code: 2,
+                        userInfo: [NSLocalizedDescriptionKey: (status["log"] as? String) ?? localized("latex.failed")])
                 }
                 return
             }
@@ -78,7 +82,8 @@ final class LatexCompileCoordinator {
 
     private func decodeStatus(_ json: String) async throws -> [String: Any] {
         guard let value = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any] else {
-            throw NSError(domain: "Lino.Latex", code: 3, userInfo: [NSLocalizedDescriptionKey: localized("latex.failed")])
+            throw NSError(
+                domain: "Lino.Latex", code: 3, userInfo: [NSLocalizedDescriptionKey: localized("latex.failed")])
         }
         return value
     }

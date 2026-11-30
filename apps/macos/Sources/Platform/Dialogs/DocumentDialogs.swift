@@ -5,18 +5,26 @@ import UniformTypeIdentifiers
 enum DocumentDialogs {
     static func open(in window: NSWindow?) async -> URL? {
         let panel = NSOpenPanel()
-        panel.title = localized("dialog.openTitle"); panel.prompt = localized("dialog.openPrompt")
-        panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
+        panel.title = localized("dialog.openTitle")
+        panel.prompt = localized("dialog.openPrompt")
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
         panel.allowedContentTypes = [.plainText, .text, .image, .pdf]
         panel.allowsOtherFileTypes = true
         let response: NSApplication.ModalResponse
-        if let window { response = await panel.beginSheetModal(for: window) }
-        else { response = await withCheckedContinuation { continuation in panel.begin { continuation.resume(returning: $0) } } }
+        if let window {
+            response = await panel.beginSheetModal(for: window)
+        } else {
+            response = await withCheckedContinuation { continuation in
+                panel.begin { continuation.resume(returning: $0) }
+            }
+        }
         return response == .OK ? panel.url : nil
     }
     static func save(in window: NSWindow, label: String?, resourceNote: Bool = false) async -> URL? {
         let panel = NSSavePanel()
-        panel.title = localized("dialog.saveTitle"); panel.prompt = localized("button.save")
+        panel.title = localized("dialog.saveTitle")
+        panel.prompt = localized("button.save")
         panel.nameFieldLabel = localized("dialog.saveName")
         panel.nameFieldStringValue = label ?? localized("document.defaultFilename")
         panel.allowedContentTypes = [UTType(filenameExtension: "md") ?? .plainText]
@@ -24,7 +32,8 @@ enum DocumentDialogs {
         if resourceNote {
             let note = NSTextField(wrappingLabelWithString: localized("media.saveLocationNote"))
             note.frame = NSRect(x: 0, y: 0, width: 380, height: 44)
-            note.textColor = .secondaryLabelColor; panel.accessoryView = note
+            note.textColor = .secondaryLabelColor
+            panel.accessoryView = note
         }
         let response = await panel.beginSheetModal(for: window)
         return response == .OK ? panel.url : nil
@@ -94,7 +103,8 @@ extension DocumentDialogs {
             confirmation.informativeText = localized("recovery.discardDetail")
             confirmation.addButton(withTitle: localized("button.keep"))
             confirmation.addButton(withTitle: localized("recovery.discardCopy"))
-            return await confirmation.beginSheetModal(for: window) == .alertSecondButtonReturn ? .discard(entry.key) : .later
+            return await confirmation.beginSheetModal(for: window) == .alertSecondButtonReturn
+                ? .discard(entry.key) : .later
         default: return .later
         }
     }
@@ -110,17 +120,25 @@ private final class RecoverySelection: NSObject {
     var selectedIndex: Int { max(0, popup.indexOfSelectedItem) }
 
     init(entries: [RecoveryEntry], restoreButton: NSButton) {
-        self.entries = entries; self.restoreButton = restoreButton
+        self.entries = entries
+        self.restoreButton = restoreButton
         super.init()
         for entry in entries {
-            popup.addItem(withTitle: "\(entry.label ?? localized("document.untitled"))\(entry.problem == nil ? "" : localized("recovery.unreadableSuffix"))")
+            popup.addItem(
+                withTitle:
+                    "\(entry.label ?? localized("document.untitled"))\(entry.problem == nil ? "" : localized("recovery.unreadableSuffix"))"
+            )
         }
-        popup.target = self; popup.action = #selector(changed)
+        popup.target = self
+        popup.action = #selector(changed)
         popup.setAccessibilityLabel(localized("recovery.selectionLabel"))
         detail.textColor = .secondaryLabelColor
         detail.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        view.orientation = .vertical; view.alignment = .leading; view.spacing = 10
-        view.addArrangedSubview(popup); view.addArrangedSubview(detail)
+        view.orientation = .vertical
+        view.alignment = .leading
+        view.spacing = 10
+        view.addArrangedSubview(popup)
+        view.addArrangedSubview(detail)
         view.frame = NSRect(x: 0, y: 0, width: 360, height: 72)
         popup.widthAnchor.constraint(equalTo: view.widthAnchor).isActive = true
         detail.widthAnchor.constraint(equalTo: view.widthAnchor).isActive = true
@@ -129,7 +147,8 @@ private final class RecoverySelection: NSObject {
     @objc private func changed() {
         let entry = entries[selectedIndex]
         restoreButton.isEnabled = entry.problem == nil
-        detail.stringValue = entry.problem == nil ? localized("recovery.durabilityDetail") : localized("recovery.readError")
+        detail.stringValue =
+            entry.problem == nil ? localized("recovery.durabilityDetail") : localized("recovery.readError")
         detail.toolTip = entry.problem
     }
 }

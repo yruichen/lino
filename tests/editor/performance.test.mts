@@ -14,9 +14,20 @@ after(() => fixture.dom.window.close());
 const budget = { tableOpen: 1500, tableTypingOutside: 120, tableTypingInCell: 400, proseOpen: 2500, proseTyping: 300 };
 const report = process.env.LINO_PERF_REPORT ? (line: string) => console.log(line) : () => {};
 function open(raw: string) {
-  const mount = fixture.mount(), started = performance.now(), editor = new MarkdownEditor(mount, raw, () => {});
-  ensureSyntaxTree(editor.view.state, editor.view.state.doc.length, 20000); editor.view.dispatch({});
-  return { mount, editor, opened: performance.now() - started, close() { editor.destroy(); mount.remove(); } };
+  const mount = fixture.mount(),
+    started = performance.now(),
+    editor = new MarkdownEditor(mount, raw, () => {});
+  ensureSyntaxTree(editor.view.state, editor.view.state.doc.length, 20000);
+  editor.view.dispatch({});
+  return {
+    mount,
+    editor,
+    opened: performance.now() - started,
+    close() {
+      editor.destroy();
+      mount.remove();
+    },
+  };
 }
 function average(times: number, action: (index: number) => void): number {
   const started = performance.now();
@@ -25,21 +36,40 @@ function average(times: number, action: (index: number) => void): number {
 }
 
 test('a 5000-row table opens and edits within budget', () => {
-  const rows = Array.from({ length: 5000 }, (_, i) => `| r${i} | **bold** ${i} | text with some words | ${i * 3} | \`code\` | last |`);
-  const { mount, editor, opened, close } = open(['intro', '', '| a | b | c | d | e | f |', '|---|---|---|---|---|---|', ...rows, '', 'after'].join('\n'));
+  const rows = Array.from(
+    { length: 5000 },
+    (_, i) => `| r${i} | **bold** ${i} | text with some words | ${i * 3} | \`code\` | last |`,
+  );
+  const { mount, editor, opened, close } = open(
+    ['intro', '', '| a | b | c | d | e | f |', '|---|---|---|---|---|---|', ...rows, '', 'after'].join('\n'),
+  );
   try {
     const outside = average(10, () => editor.view.dispatch({ changes: { from: 0, insert: 'x' } }));
-    const cell = mount.querySelector<HTMLTextAreaElement>('textarea[data-row="1"][data-column="1"]')!; cell.focus();
-    const inCell = average(10, () => { cell.value += 'y'; cell.dispatchEvent(new Event('input', { bubbles: true })); });
-    report(`table: open ${opened.toFixed(0)} ms, typing outside ${outside.toFixed(1)} ms, in cell ${inCell.toFixed(1)} ms`);
+    const cell = mount.querySelector<HTMLTextAreaElement>('textarea[data-row="1"][data-column="1"]')!;
+    cell.focus();
+    const inCell = average(10, () => {
+      cell.value += 'y';
+      cell.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    report(
+      `table: open ${opened.toFixed(0)} ms, typing outside ${outside.toFixed(1)} ms, in cell ${inCell.toFixed(1)} ms`,
+    );
     assert(opened < budget.tableOpen, `open took ${opened.toFixed(0)} ms`);
     assert(outside < budget.tableTypingOutside, `typing outside took ${outside.toFixed(1)} ms/key`);
     assert(inCell < budget.tableTypingInCell, `typing in a cell took ${inCell.toFixed(1)} ms/key`);
-  } finally { close(); }
+  } finally {
+    close();
+  }
 });
 
 test('a 20000-line document opens and edits within budget', () => {
-  const lines = Array.from({ length: 20000 }, (_, i) => i % 40 === 0 ? `## Section ${i / 40}` : i % 7 === 0 ? '' : `Line ${i} with **bold**, *emphasis*, \`code\` and a [link](https://example.com/${i}).`);
+  const lines = Array.from({ length: 20000 }, (_, i) =>
+    i % 40 === 0
+      ? `## Section ${i / 40}`
+      : i % 7 === 0
+        ? ''
+        : `Line ${i} with **bold**, *emphasis*, \`code\` and a [link](https://example.com/${i}).`,
+  );
   const { editor, opened, close } = open(lines.join('\n'));
   try {
     const middle = Math.floor(editor.view.state.doc.length / 2);
@@ -47,5 +77,7 @@ test('a 20000-line document opens and edits within budget', () => {
     report(`prose: open ${opened.toFixed(0)} ms, typing ${typing.toFixed(1)} ms`);
     assert(opened < budget.proseOpen, `open took ${opened.toFixed(0)} ms`);
     assert(typing < budget.proseTyping, `typing took ${typing.toFixed(1)} ms/key`);
-  } finally { close(); }
+  } finally {
+    close();
+  }
 });

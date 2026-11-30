@@ -8,11 +8,19 @@ final class EditorSurfaceView: NSView {
     private weak var editor: WKWebView?
     init(editor: WKWebView) {
         self.editor = editor
-        super.init(frame: .zero); wantsLayer = true; refreshTheme()
+        super.init(frame: .zero)
+        wantsLayer = true
+        refreshTheme()
     }
     required init?(coder: NSCoder) { fatalError("Use init(editor:)") }
-    override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); refreshTheme() }
-    override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance(); refreshTheme() }
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        refreshTheme()
+    }
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        refreshTheme()
+    }
     func refreshTheme() {
         let color = ThemePalette.color("bg")
         effectiveAppearance.performAsCurrentDrawingAppearance {

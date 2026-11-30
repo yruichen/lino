@@ -6,7 +6,9 @@ import Foundation
 func verifyRecoveryFlow(bridge: EditorBridge, onStep: (String) -> Void = { _ in }) async throws -> [String] {
     var passed: [String] = []
     func check(_ name: String, _ condition: Bool) throws {
-        if !condition { throw NSError(domain: "RecoveryVerification", code: 1, userInfo: [NSLocalizedDescriptionKey: name]) }
+        if !condition {
+            throw NSError(domain: "RecoveryVerification", code: 1, userInfo: [NSLocalizedDescriptionKey: name])
+        }
         passed.append(name)
     }
     func snapshot() async throws -> [String: Any] { try await bridge.call("snapshot") as? [String: Any] ?? [:] }
@@ -24,21 +26,29 @@ func verifyRecoveryFlow(bridge: EditorBridge, onStep: (String) -> Void = { _ in 
     let source = try await bridge.call("verifyDocumentEdit") as? String
     _ = try await bridge.call("checkpointDocument")
     let durable = try await snapshot()
-    try check("rust-wk-checkpoint-durable", durable["recoveryState"] as? String == "saved" && durable["dirty"] as? Bool == true)
+    try check(
+        "rust-wk-checkpoint-durable",
+        durable["recoveryState"] as? String == "saved" && durable["dirty"] as? Bool == true)
     let before = durable["document"] as? [String: Any]
     onStep("reattach")
     _ = try await bridge.call("prepareReplacement")
     guard let sessionId = before?["session_id"] as? String else {
-        throw NSError(domain: "RecoveryVerification", code: 1, userInfo: [NSLocalizedDescriptionKey: "Missing document session"])
+        throw NSError(
+            domain: "RecoveryVerification", code: 1, userInfo: [NSLocalizedDescriptionKey: "Missing document session"])
     }
     let reattached = try await bridge.backend.perform { try $0.reattachDocument(sessionId: sessionId) }
     _ = try await bridge.call("attachDocument", arguments: [reattached])
     let recovered = try await snapshot()
     let after = recovered["document"] as? [String: Any]
-    try check("rust-wk-reattach-accepted-source", recovered["text"] as? String == source && recovered["dirty"] as? Bool == true)
-    try check("rust-wk-reattach-new-epoch", before?["epoch"] as? String != after?["epoch"] as? String && recovered["canUndo"] as? Bool == false)
+    try check(
+        "rust-wk-reattach-accepted-source",
+        recovered["text"] as? String == source && recovered["dirty"] as? Bool == true)
+    try check(
+        "rust-wk-reattach-new-epoch",
+        before?["epoch"] as? String != after?["epoch"] as? String && recovered["canUndo"] as? Bool == false)
 
-    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("lino-autosave-verify-\(UUID().uuidString)", isDirectory: true)
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(
+        "lino-autosave-verify-\(UUID().uuidString)", isDirectory: true)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: folder) }
     let path = folder.appendingPathComponent("自动保存.md").path
@@ -51,17 +61,22 @@ func verifyRecoveryFlow(bridge: EditorBridge, onStep: (String) -> Void = { _ in 
     onStep("autosave")
     _ = try await waitFor { $0["dirty"] as? Bool == false && $0["saving"] as? Bool == false }
     let bom = Data([0xef, 0xbb, 0xbf])
-    try check("rust-wk-autosave-bound-file", try Data(contentsOf: URL(fileURLWithPath: path)) == bom + Data(expected.utf8))
+    try check(
+        "rust-wk-autosave-bound-file", try Data(contentsOf: URL(fileURLWithPath: path)) == bom + Data(expected.utf8))
 
     let previousErrorHandler = bridge.onError
-    bridge.onError = { _ in } // The expected conflict is asserted through state and bytes below.
+    bridge.onError = { _ in }  // The expected conflict is asserted through state and bytes below.
     defer { bridge.onError = previousErrorHandler }
     try Data("external autosave conflict\n".utf8).write(to: URL(fileURLWithPath: path))
     let local = try await bridge.call("verifyDocumentEdit") as? String
     onStep("conflict")
     let conflicted = try await waitFor { $0["autosaveError"] as? String != nil }
-    try check("rust-wk-autosave-conflict-keeps-local", conflicted["dirty"] as? Bool == true && conflicted["text"] as? String == local)
-    try check("rust-wk-autosave-conflict-keeps-disk", try String(contentsOfFile: path, encoding: .utf8) == "external autosave conflict\n")
+    try check(
+        "rust-wk-autosave-conflict-keeps-local",
+        conflicted["dirty"] as? Bool == true && conflicted["text"] as? String == local)
+    try check(
+        "rust-wk-autosave-conflict-keeps-disk",
+        try String(contentsOfFile: path, encoding: .utf8) == "external autosave conflict\n")
     _ = try await bridge.call("setAutosave", arguments: [false])
     _ = try await bridge.call("checkpointDocument")
     _ = try await bridge.call("prepareReplacement")

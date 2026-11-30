@@ -4,7 +4,14 @@ import { applyFormat, type FormatCommand } from '../features/markdown/commands.t
 import { localeFacet } from '../localization/editor.ts';
 import { tFor, type Locale } from '../localization/index.ts';
 
-type ToolbarLabel = 'format.bold' | 'format.italic' | 'format.strikethrough' | 'format.inlineCode' | 'format.highlight' | 'format.link' | 'format.clearInline';
+type ToolbarLabel =
+  | 'format.bold'
+  | 'format.italic'
+  | 'format.strikethrough'
+  | 'format.inlineCode'
+  | 'format.highlight'
+  | 'format.link'
+  | 'format.clearInline';
 type ToolbarAction = { command: FormatCommand; label: ToolbarLabel; symbol: string };
 const actions: ToolbarAction[] = [
   { command: 'bold', label: 'format.bold', symbol: 'B' },
@@ -30,7 +37,10 @@ function createToolbar(view: EditorView, locale: Locale): TooltipView {
     button.title = translateToolbar(action.label);
     button.setAttribute('aria-label', translateToolbar(action.label));
     button.addEventListener('mousedown', event => event.preventDefault());
-    button.addEventListener('click', () => { applyFormat(view, action.command); view.focus(); });
+    button.addEventListener('click', () => {
+      applyFormat(view, action.command);
+      view.focus();
+    });
     dom.append(button);
   }
   return {
