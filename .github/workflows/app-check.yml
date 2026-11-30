@@ -44,6 +44,13 @@ jobs:
       - run: npm run macos:check
       # Native shortcuts need an active window; headless runs report that stage as skipped.
       - run: npm run app:verify -- --headless
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-verification
+          path: |
+            .local/validation/latest.json
+            .local/validation/latest.log
   shared-rust:
     strategy:
       fail-fast: false

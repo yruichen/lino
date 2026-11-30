@@ -28,6 +28,21 @@ fn io_error(error: io::Error) -> StorageError {
     }
 }
 
+/// Whether `old` is the same regular file as `metadata` under another spelling.
+#[cfg(unix)]
+fn same_file(old: &Path, metadata: Option<&fs::Metadata>) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    metadata.is_some_and(|meta| {
+        fs::symlink_metadata(old).ok().is_some_and(|other| {
+            other.is_file() && other.dev() == meta.dev() && other.ino() == meta.ino()
+        })
+    })
+}
+#[cfg(not(unix))]
+fn same_file(_old: &Path, _metadata: Option<&fs::Metadata>) -> bool {
+    false
+}
+
 impl FileStorage {
     pub fn register(&self, path: &Path) -> Result<(FileRef, String), StorageError> {
         let parent = path
@@ -52,21 +67,11 @@ impl FileStorage {
             .registry
             .lock()
             .map_err(|_| StorageError::Io("Storage lock poisoned".into()))?;
-        if let Some((id, _)) = registry.paths.iter().find(|(_, old)| {
-            if **old == path {
-                return true;
-            }
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::MetadataExt;
-                if let Some(meta) = &metadata {
-                    return fs::symlink_metadata(old).ok().is_some_and(|other| {
-                        other.is_file() && other.dev() == meta.dev() && other.ino() == meta.ino()
-                    });
-                }
-            }
-            false
-        }) {
+        if let Some((id, _)) = registry
+            .paths
+            .iter()
+            .find(|(_, old)| **old == path || same_file(old, metadata.as_ref()))
+        {
             return Ok((*id, label));
         }
         if registry.paths.len() >= 256 {
