@@ -12,6 +12,11 @@ final class NavigationOutlineView: NSOutlineView {
         if doubleClick, row >= 0 { onDoubleClick?(row) }
     }
 
+    /// File rows draw their own chevron; headings keep the standard disclosure control.
+    override func frameOfOutlineCell(atRow row: Int) -> NSRect {
+        item(atRow: row) is NavigationItem ? .zero : super.frameOfOutlineCell(atRow: row)
+    }
+
     override func keyDown(with event: NSEvent) {
         if event.keyCode == 36 || event.keyCode == 76 {
             onOpen?()

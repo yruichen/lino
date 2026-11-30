@@ -25,6 +25,8 @@ pub struct Preferences {
     pub continue_lists: bool,
     pub code_wrap: bool,
     pub code_numbers: bool,
+    /// "focus" hides the sidebar and switches with Cmd-P; "project" keeps files and outline beside the page.
+    pub window_layout: String,
 }
 impl Default for Preferences {
     fn default() -> Self {
@@ -52,6 +54,7 @@ impl Default for Preferences {
             continue_lists: true,
             code_wrap: true,
             code_numbers: false,
+            window_layout: "focus".into(),
         }
     }
 }
@@ -84,6 +87,9 @@ impl Preferences {
         }
         if self.body_font.chars().any(char::is_control) {
             return Err("Invalid body font name");
+        }
+        if !["focus", "project"].contains(&self.window_layout.as_str()) {
+            return Err("Unsupported window layout");
         }
         if !["adaptive", "fixed"].contains(&self.content_width.as_str()) {
             return Err("Unsupported content width mode");

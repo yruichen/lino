@@ -3,6 +3,7 @@ import { history, undo, undoDepth } from '@codemirror/commands';
 import { markdown } from '@codemirror/lang-markdown';
 import { EditorView } from '@codemirror/view';
 import { themeConfiguration } from './editor.ts';
+import { applyThemeTokens, selectedTheme } from './catalog.ts';
 import { MarkdownEditor } from '../engine/editor.ts';
 
 function contrast(a: string, b: string): number {
@@ -55,6 +56,9 @@ export async function verifyTheme(): Promise<{ passed: string[]; failed: string[
       depth = undoDepth(view.state);
     const colors: string[] = [];
     for (const dark of [false, true, false]) {
+      // Apply the palette the way editorTheme() does in the product; older WebKit does not
+      // refresh light-dark() fallbacks when only the colour scheme changes.
+      applyThemeTokens(view.dom, selectedTheme(), dark);
       view.dispatch({ effects: appearance.reconfigure(themeConfiguration(dark)) });
       view.focus();
       // Computed style forces style resolution even in a hidden native fixture;

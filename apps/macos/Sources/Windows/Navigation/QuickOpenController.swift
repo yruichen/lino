@@ -16,6 +16,13 @@ struct QuickResults: Decodable, Sendable {
     let cancelled: Bool
 }
 
+/// A heading in the active document, offered before files in Quick Open.
+struct QuickHeading: Sendable {
+    let from: Int
+    let title: String
+    let level: Int
+}
+
 /// A transient control inside the document window. It never edits the document,
 /// changes sidebar visibility or changes scope implicitly from a selected row.
 @MainActor
@@ -37,6 +44,10 @@ final class QuickOpenController: NSObject, NSSearchFieldDelegate, NSTableViewDat
     private let hints = NSTextField(labelWithString: "")
     private var height: NSLayoutConstraint!
     private(set) var results: [QuickFile] = []
+    private(set) var headingResults: [QuickHeading] = []
+    var documentHeadings: (() -> [QuickHeading])?
+    var onHeading: ((Int) -> Void)?
+    var onVisibilityChanged: (() -> Void)?
     private var service: QuickOpenService?
     private var generation: UInt64 = 0
     private var pending: Task<Void, Never>?
@@ -124,7 +135,9 @@ final class QuickOpenController: NSObject, NSSearchFieldDelegate, NSTableViewDat
         scope = currentWorkspace?()
         field.stringValue = ""
         results = []
+        headingResults = []
         visible = true
+        onVisibilityChanged?()
         notice.isHidden = true
         resize()
         relocalize()
@@ -141,7 +154,7 @@ final class QuickOpenController: NSObject, NSSearchFieldDelegate, NSTableViewDat
     func resize() {
         let guide = window?.contentLayoutGuide as? NSLayoutGuide
         let available = (guide?.frame.height ?? 420) - 190
-        height.constant = min(CGFloat(min(8, max(1, results.count))) * 48, max(48, available))
+        height.constant = min(CGFloat(min(10, max(1, rowCount))) * 48, max(48, available))
         let size = NSSize(
             width: min(560, max(280, (guide?.frame.width ?? 592) - 32)), height: stack.fittingSize.height + 27)
         floating.setContentSize(size)
@@ -159,6 +172,7 @@ final class QuickOpenController: NSObject, NSSearchFieldDelegate, NSTableViewDat
     private func endPresentation() {
         guard visible else { return }
         visible = false
+        onVisibilityChanged?()
         cancel()
         if let outsideMonitor {
             NSEvent.removeMonitor(outsideMonitor)
@@ -211,26 +225,48 @@ final class QuickOpenController: NSObject, NSSearchFieldDelegate, NSTableViewDat
                 let result = try JSONDecoder().decode(QuickResults.self, from: Data(json.utf8))
                 guard !Task.isCancelled, expected == generation, visible, !result.cancelled else { return }
                 results = Array(result.files.prefix(8))
+                matchHeadings(text)
                 table.reloadData()
-                if !results.isEmpty { table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false) }
+                if rowCount > 0 { table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false) }
                 notice.stringValue =
                     result.truncated
                     ? localized("navigation.partial")
                     : result.skipped > 0
                         ? localized("navigation.skipped", result.skipped)
-                        : results.isEmpty
+                        : rowCount == 0
                             ? localized(text.isEmpty ? "navigation.noRecent" : "navigation.noResults") : ""
                 notice.isHidden = notice.stringValue.isEmpty
                 resize()
             } catch {
                 guard !Task.isCancelled, expected == generation, visible else { return }
                 results = []
+                matchHeadings(text)
                 table.reloadData()
                 notice.isHidden = false
                 notice.stringValue = userFacingError(error)
                 resize()
             }
         }
+    }
+    private var rowCount: Int { headingResults.count + results.count }
+    /// Headings whose title contains the query; the first few when the query is empty.
+    private func matchHeadings(_ text: String) {
+        let query = text.trimmingCharacters(in: .whitespaces)
+        let all = documentHeadings?() ?? []
+        headingResults = Array(
+            (query.isEmpty ? all : all.filter { $0.title.localizedCaseInsensitiveContains(query) })
+                .prefix(query.isEmpty ? 4 : 6))
+    }
+    /// The document's headings arrived or changed while Quick Open is open.
+    func refreshHeadings() {
+        guard visible else { return }
+        let selected = table.selectedRow
+        matchHeadings(field.stringValue)
+        table.reloadData()
+        if rowCount > 0 {
+            table.selectRowIndexes(IndexSet(integer: min(max(0, selected), rowCount - 1)), byExtendingSelection: false)
+        }
+        resize()
     }
     func controlTextDidChange(_ obj: Notification) { refreshSearch() }
     func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
@@ -251,24 +287,38 @@ final class QuickOpenController: NSObject, NSSearchFieldDelegate, NSTableViewDat
         }
     }
     private func moveSelection(_ delta: Int) {
-        guard !results.isEmpty else { return }
-        let row = min(results.count - 1, max(0, table.selectedRow + delta))
+        guard rowCount > 0 else { return }
+        let row = min(rowCount - 1, max(0, table.selectedRow + delta))
         table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
         table.scrollRowToVisible(row)
     }
     @objc private func openClicked() { openRow(table.clickedRow) }
     private func openRow(_ row: Int) {
-        guard results.indices.contains(row) else { return }
-        let file = results[row]
+        if headingResults.indices.contains(row) {
+            let heading = headingResults[row]
+            dismiss()
+            onHeading?(heading.from)
+            return
+        }
+        guard results.indices.contains(row - headingResults.count) else { return }
+        let file = results[row - headingResults.count]
         dismiss()
         onOpen?(file.path, file.line)
     }
-    func numberOfRows(in tableView: NSTableView) -> Int { results.count }
+    func numberOfRows(in tableView: NSTableView) -> Int { rowCount }
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         let cell =
             tableView.makeView(withIdentifier: WorkspaceRowView.reuseIdentifier, owner: self) as? WorkspaceRowView
             ?? WorkspaceRowView(frame: .zero)
-        let file = results[row]
+        if headingResults.indices.contains(row) {
+            let heading = headingResults[row]
+            cell.configure(
+                name: heading.title, directory: false, excerpt: localized("navigation.headingInDocument", heading.level)
+            )
+            cell.toolTip = heading.title
+            return cell
+        }
+        let file = results[row - headingResults.count]
         let parent: String
         if !file.location.isEmpty && file.path.hasPrefix(file.location + "/") {
             let relative = String(file.path.dropFirst(file.location.count + 1))

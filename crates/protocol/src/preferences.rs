@@ -65,6 +65,12 @@ pub struct EditorPreferences {
     pub continue_lists: bool,
     pub code_wrap: bool,
     pub code_numbers: bool,
+    /// Settings written before the layout choice keep the sidebar they had.
+    #[serde(default = "project_layout")]
+    pub window_layout: String,
+}
+fn project_layout() -> String {
+    "project".into()
 }
 fn adaptive_width() -> String {
     "adaptive".into()

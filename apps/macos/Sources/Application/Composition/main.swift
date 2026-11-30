@@ -16,6 +16,7 @@ final class EditorApplication: NSObject, NSApplicationDelegate, NSMenuItemValida
     private var commandPaletteKeyMonitor: Any?
     private var finished = false
     private var verificationStage = "startup"
+    private var appliedLayout: String?
     private var changingLanguage = false
     private var starting = true
     private var pendingOpenPaths: [String] = []
@@ -156,6 +157,12 @@ final class EditorApplication: NSObject, NSApplicationDelegate, NSMenuItemValida
     }
     private func applyNativePreferences() {
         guard let values = preferences.snapshot?.values else { return }
+        // The layout is a preset: choosing it shows or hides the sidebar in every
+        // window, and the sidebar button can still change that afterwards.
+        if let appliedLayout, appliedLayout != values.window_layout {
+            windows.navigation.sidebar.change { $0.visible = values.window_layout == "project" }
+        }
+        appliedLayout = values.window_layout
         LanguagePreferences.shared.select(InterfaceLanguage(rawValue: values.language) ?? .system)
         NSApp.appearance =
             values.theme == "system" ? nil : NSAppearance(named: values.theme == "dark" ? .darkAqua : .aqua)
@@ -281,15 +288,11 @@ final class EditorApplication: NSObject, NSApplicationDelegate, NSMenuItemValida
     @objc func quickOpen() { currentController?.workspace.quickOpen() }
     @objc func searchWorkspace() { currentController?.workspace.searchWorkspace() }
     @objc func cancelWorkspaceSearch() { currentController?.quickOpen.dismiss() }
-    @objc func customizeSidebar() { currentController?.showSidebarCustomization() }
     @objc func sidebarOption(_ item: NSMenuItem) {
         guard let key = item.representedObject as? String else { return }
         Task {
             await windows.navigation.change { values in
                 switch key {
-                case "favorites": values.show_favorites.toggle()
-                case "locations": values.show_locations.toggle()
-                case "recents": values.show_recents.toggle()
                 case "follow": values.follow_active.toggle()
                 case "name": values.sort = "name"
                 case "modified": values.sort = "modified"
@@ -442,8 +445,7 @@ final class EditorApplication: NSObject, NSApplicationDelegate, NSMenuItemValida
         }
         let values = windows.navigation.values
         let selected = [
-            "favorites": values.show_favorites, "locations": values.show_locations,
-            "recents": values.show_recents, "follow": values.follow_active,
+            "follow": values.follow_active,
             "name": values.sort == "name", "modified": values.sort == "modified",
         ]
         menuItem.state = selected[key] == true ? .on : .off

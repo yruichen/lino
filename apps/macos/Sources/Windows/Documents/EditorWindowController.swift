@@ -38,7 +38,6 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, NSTool
     private var restoreEditorAfterSidebar = false
     private let footer = NSVisualEffectView()
     private(set) var quickOpen: QuickOpenController!
-    private var customization: SidebarCustomizationController!
     var onFileBindingChanged: ((String?) -> Void)?
     private var boundFileRef: String?
     private var bindingTask: Task<Void, Never>?
@@ -165,15 +164,25 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, NSTool
         }
         workspace = WorkspaceController(navigation: self.navigation, window: window, verifying: verifying)
         quickOpen = QuickOpenController(window: window, navigation: self.navigation)
-        customization = SidebarCustomizationController(navigation: self.navigation)
         workspace.onQuickOpen = { [weak self] in self?.quickOpen.show() }
         quickOpen.currentWorkspace = { [weak self] in self?.workspace.currentRoot }
+        quickOpen.documentHeadings = { [weak self] in
+            self?.workspace.documentHeadings.entries.map {
+                QuickHeading(from: $0.from, title: $0.title, level: $0.level)
+            }
+                ?? []
+        }
+        quickOpen.onHeading = { [weak self] from in
+            guard let self else { return }
+            workspace.onHeading?(from, workspace.documentHeadings.token)
+        }
+        // Headings are only published while someone shows them: the outline or Quick Open.
+        quickOpen.onVisibilityChanged = { [weak self] in self?.synchronizeOutline() }
         quickOpen.onOpenFolder = { [weak self] in Task { await self?.workspace.chooseRoot() } }
         workspace.onContentSearch = { [weak self] in
             self?.setWorkspaceVisible(true)
             self?.workspace.showContentSearch()
         }
-        workspace.onCustomize = { [weak self] in self?.showSidebarCustomization() }
         workspace.onOutlineVisibility = { [weak self] _ in self?.synchronizeOutline() }
         workspace.onHeading = { [weak self] from, token in
             guard let self else { return }
@@ -188,7 +197,10 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, NSTool
             guard let self else { return }
             Task { _ = try? await bridge.call("continueOutline") }
         }
-        bridge.onOutline = { [weak self] projection in self?.workspace.applyHeadings(projection) }
+        bridge.onOutline = { [weak self] projection in
+            self?.workspace.applyHeadings(projection)
+            self?.quickOpen.refreshHeadings()
+        }
         bridge.onStatistics = { [weak self] projection in self?.updateStatistics(projection) }
         workspace.onError = { [weak self] message in self?.showError(message) }
         workspace.onVisibility = { [weak self] visible in self?.setWorkspaceVisible(visible) }
@@ -203,6 +215,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, NSTool
         let toolbar = NSToolbar(identifier: "document")
         toolbar.delegate = self
         toolbar.displayMode = .iconOnly
+        toolbar.centeredItemIdentifiers = [.editorTitle]
         toolbar.allowsUserCustomization = false
         window.toolbar = toolbar
         configureContent(in: window)
@@ -297,8 +310,9 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, NSTool
         positionLabel.textColor = .tertiaryLabelColor
         positionLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
         positionLabel.setAccessibilityLabel(localized("navigation.positionAccessibility"))
+        // A quiet, right-aligned line: what changed from the defaults, then words and save state.
         let row = NSStackView(views: [
-            stateIcon, statusLabel, retryButton, NSView(), positionLabel, statisticsLabel, detailLabel,
+            NSView(), detailLabel, positionLabel, statisticsLabel, stateIcon, statusLabel, retryButton,
         ])
         row.spacing = 8
         row.alignment = .centerY
@@ -413,7 +427,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, NSTool
             outlineRequest = nil
             return
         }
-        let generation = bridge.generation, visible = workspace.showingOutline
+        let generation = bridge.generation, visible = workspace.showingOutline || quickOpen.visible
         if let request = outlineRequest, request.generation == generation, request.session == session,
             request.visible == visible
         {
@@ -466,10 +480,6 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, NSTool
             controller.updateChromeInsets()
         }
     }
-    func showSidebarCustomization() {
-        setWorkspaceVisible(true)
-        customization.show(relativeTo: workspace.view.arrangedSubviews.first ?? workspace.view)
-    }
     @objc func toggleWorkspace() { setWorkspaceVisible(!workspaceVisible) }
     private func updateStatistics(_ projection: [String: Any]) {
         guard let counts = projection["counts"] as? [String: Any], let words = counts["words"] as? Int else { return }
@@ -518,16 +528,17 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, NSTool
     }
     private func updateStatus() {
         let zoom = (writingStatus["zoom"] as? Double) ?? 1
-        var details =
-            isPreviewing ? [] : [documentDetail, localized(editorMode == "source" ? "editor.source" : "editor.visual")]
+        var details = !isPreviewing && editorMode == "source" ? [localized("editor.source")] : []
         if zoom != 1 { details.append("\(Int((zoom * 100).rounded()))%") }
-        detailLabel.stringValue = details.filter { !$0.isEmpty }.joined(separator: " · ")
+        detailLabel.stringValue = details.joined(separator: " · ")
+        detailLabel.isHidden = details.isEmpty
         if let line = writingStatus["cursorLine"] as? Int, let column = writingStatus["cursorColumn"] as? Int {
             positionLabel.stringValue = localized("navigation.position", line, column)
         } else {
             positionLabel.stringValue = ""
         }
-        positionLabel.isHidden = isPreviewing
+        // Line and column matter when working in source: source mode and LaTeX.
+        positionLabel.isHidden = isPreviewing || (editorMode != "source" && documentKind != "latex")
         let error = (persistenceError ?? errorMessage).map { localized("status.errorDetail", $0) }
         let notice = noticeKey.map { localized($0) }
         let external =
@@ -553,7 +564,10 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, NSTool
             quietStatus = localized(documents.hasFile ? "status.saved" : "document.untitled")
         }
         statusLabel.stringValue = quietStatus
-        statusLabel.toolTip = error ?? (documentMessage + (composing ? " · " + localized("status.composing") : ""))
+        statusLabel.toolTip =
+            error
+            ?? ([documentMessage, documentDetail] + (composing ? [localized("status.composing")] : []))
+            .filter { !$0.isEmpty }.joined(separator: " · ")
         statusLabel.textColor = error == nil ? .secondaryLabelColor : .systemOrange
         stateIcon.image = NSImage(
             systemSymbolName: error == nil
@@ -562,6 +576,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, NSTool
             accessibilityDescription: error == nil
                 ? localized("status.documentAccessibility") : localized("status.errorAccessibility"))
         stateIcon.contentTintColor = error == nil ? .secondaryLabelColor : .systemOrange
+        stateIcon.isHidden = error == nil
         retryButton.isHidden = persistenceError == nil && documents.ready
         retryButton.title = documents.ready ? localized("status.retry") : localized("status.reconnect")
     }

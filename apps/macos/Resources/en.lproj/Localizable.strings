@@ -194,7 +194,6 @@
 "error.languageBusy" = "Wait for the current operation before changing the language.";
 "error.languageApply" = "Some editor settings could not be applied. Restore Editor from the View menu. %@";
 "menu.settings" = "Settings…";
-"settings.title" = "Settings";
 "settings.general" = "General";
 "settings.notDurable" = "Your settings were applied, but could not be saved reliably. Apply them again.";
 "settings.appearance" = "Appearance";
@@ -203,13 +202,10 @@
 "settings.fontSize" = "Text size";
 "settings.lineHeight" = "Line spacing";
 "settings.pageWidth" = "Writing width";
-"settings.autosave" = "Auto Save";
-"settings.spellcheck" = "Check spelling while typing";
 "settings.continueLists" = "Continue lists and quotes on Return";
 "settings.codeWrap" = "Wrap code lines";
 "settings.codeNumbers" = "Show code line numbers";
 "settings.language" = "Language";
-"settings.languageDetail" = "Changes apply immediately. Your document content and filenames stay unchanged.";
 "settings.languageAccessibility" = "Interface language";
 "format.codeOptions" = "Code Block Options";
 "format.codeLanguage" = "Choose Language…";
@@ -276,7 +272,6 @@
 "workspace.trashTitle" = "Move %@ to Trash?";
 "workspace.trashDetail" = "You can restore it from the Trash.";
 "workspace.fileDetails" = "%llu bytes · modified %@";
-"settings.adaptiveWidth" = "Golden ratio (61.8%)";
 "format.textStyle" = "Text Style";
 "format.linkOptions" = "Link Actions";
 "format.list" = "Lists";
@@ -400,64 +395,32 @@
 
 "navigation.moveInside" = "Choose a folder inside this workspace, or drag the file into another workspace.";
 
-"settings.writing" = "Typography";
-"settings.editing" = "Editing";
+"settings.writing" = "Writing";
 "settings.files" = "Files";
-"settings.navigation" = "Navigation";
-"settings.generalDetail" = "Make Lino feel familiar.";
-"settings.appearanceDetail" = "A quiet palette for your writing space.";
-"settings.writingDetail" = "Set a comfortable rhythm for reading and writing.";
-"settings.editingDetail" = "Choose the help you want while writing.";
-"settings.filesDetail" = "Keep your Markdown files safe and up to date.";
-"settings.navigationDetail" = "Keep the things you use close at hand.";
-"settings.interface" = "Interface";
-"settings.appearanceMode" = "Light & dark";
-"settings.themeFamily" = "Theme pairs";
-"settings.customThemes" = "Your own theme";
-"settings.customThemesDetail" = "Export a theme as your template. Edit its colors and typography, then import the JSON file. Importing the same theme replaces its earlier version.";
+"settings.customThemes" = "Custom themes";
 "settings.exportTheme" = "Export Theme…";
 "settings.importTheme" = "Import Theme…";
 "settings.removeTheme" = "Remove Theme";
 "settings.themeExportFailed" = "The theme could not be saved. Choose another location and try again.";
 "settings.themeImportFailed" = "This file is not a Lino theme. Export a theme as a template, then edit and import it.";
-"settings.bodyType" = "Body text";
 "settings.bodyFont" = "Font";
 "settings.themeFont" = "Theme default";
-"settings.themeSize" = "Use the theme’s recommended text size";
-"settings.themeHeight" = "Use the theme’s recommended line spacing";
-"settings.layout" = "Writing canvas";
-"settings.fixedWidth" = "Custom width";
-"settings.fixedWidthValue" = "Maximum width (px)";
-"settings.widthDetail" = "Narrow windows keep the theme’s reading width and side padding. Wide windows use a centered maximum width of 61.8% of the document area. You can also set a pixel limit. Text size is in pixels; line spacing is a percentage.";
-"settings.input" = "While typing";
 "settings.code" = "Code blocks";
-"settings.codeDetail" = "These options change how code looks. They do not change your Markdown.";
 "settings.saving" = "Saving";
-"settings.autosaveDetail" = "Auto Save updates files you have already saved. Unsaved changes are also protected by recovery copies; you still choose where to save a new document.";
-"settings.sidebar" = "Sidebar";
-"settings.locations" = "Folders & section order";
-"settings.organizeNavigation" = "Organize Sidebar…";
-"settings.locationsDetail" = "Folder locations are shortcuts to your own files. Removing a location does not delete its contents.";
 
 "settings.themeInvalidData" = "The theme could not be imported. Use the exported template with a custom- identifier and all 19 colors for both light and dark.";
 
-"settings.glass" = "Liquid Glass";
-"settings.glassStyle" = "Navigation material";
 "settings.glassSolid" = "Solid theme";
 "settings.glassRegular" = "Tinted glass";
 "settings.glassClear" = "Clear glass";
 "settings.surfaceOpacity" = "Tint strength";
-"settings.glassDetail" = "Uses native macOS materials. Reduce Transparency uses a solid theme background.";
 "settings.background" = "Background image";
 "settings.chooseBackground" = "Choose Image…";
 "settings.removeBackground" = "Remove";
 "settings.noBackground" = "No background image";
 "settings.backgroundOpacity" = "Image opacity";
-"settings.backgroundDetail" = "The background is for the writing interface. It does not change Markdown or copy the image.";
 "settings.backgroundUnavailable" = "Background image is unavailable. Choose it again.";
 "settings.backgroundInvalid" = "This image could not be read. Choose a PNG, JPEG or another supported image.";
-"settings.images" = "Insert images";
-"settings.imageInsertion" = "When dropping or choosing images";
 "settings.imageReference" = "Link original (absolute path)";
 "settings.imageCopy" = "Copy beside the document";
 "settings.imageInsertionDetail" = "Original images are linked by default. Copying creates a document .assets folder. Clipboard images need a saved image file because they have no original path.";
@@ -466,7 +429,6 @@
 
 "export.imageUnavailable" = "An image could not be read for export: %@. Check that it exists and can be opened.";
 
-"settings.preview" = "Appearance preview";
 
 "preview.readOnly" = "Read-only preview";
 "preview.smaller" = "Zoom out";
@@ -483,7 +445,6 @@
 "navigation.removeLocationDetail" = "Select a folder to reorder or remove it. Removing a location never deletes its files.";
 "navigation.displayOptions" = "Display and behavior";
 "settings.updates" = "Updates";
-"settings.updatesDetail" = "Check published versions of Lino on GitHub.";
 "updates.version" = "Lino version";
 "updates.currentVersion" = "Installed version: %@";
 "updates.source" = "Checks use Lino’s public website. No GitHub account is needed. Downloads are hosted on GitHub Releases.";
@@ -543,3 +504,39 @@
 "dialog.overwriteFile" = "Overwrite File";
 
 "navigation.customizeScope" = "Customize the Files page. Changes are saved and apply to all windows; the outline keeps its document headings.";
+
+/* Settings window */
+"settings.field" = "%@:";
+"settings.windowLayout" = "Window layout";
+"settings.layoutFocus" = "Focus";
+"settings.layoutProject" = "Project";
+"settings.layoutDetail" = "Focus hides the sidebar; press ⌘P to switch files or jump to a heading. Project keeps files and the outline beside the page, and the PDF beside LaTeX.";
+"settings.defaultApp" = "Default app";
+"settings.appearanceAuto" = "Auto";
+"settings.theme" = "Theme";
+"settings.selected" = "Selected";
+"settings.sidebarMaterial" = "Sidebar";
+"settings.sidebarMaterialDetail" = "Used in the Project layout.";
+"settings.points" = "pt";
+"settings.useThemeSize" = "Use theme size";
+"settings.lineSpacingTheme" = "Theme";
+"settings.widthNarrow" = "Narrow";
+"settings.widthMedium" = "Medium";
+"settings.widthWide" = "Wide";
+"settings.widthFull" = "Full";
+"settings.whileTyping" = "While typing";
+"settings.checkSpelling" = "Check spelling";
+"settings.autosavePause" = "Save automatically after a pause";
+"settings.imagesLabel" = "Images";
+"settings.folders" = "Folders";
+"settings.foldersDetail" = "Folders appear in the sidebar and the ⌘P switcher. Removing one never deletes its files.";
+"settings.noFolders" = "No folders yet.";
+"settings.removeFolder" = "Remove";
+"settings.removeFolderNamed" = "Remove %@";
+"settings.fileNames" = "File names";
+"settings.showExtensions" = "Show file extensions";
+"navigation.headingInDocument" = "Heading %d · this document";
+"navigation.folderMenu" = "Folder";
+"workspace.newNote" = "New note";
+"workspace.quickSearch" = "Search";
+"navigation.onThisPage" = "On this page";

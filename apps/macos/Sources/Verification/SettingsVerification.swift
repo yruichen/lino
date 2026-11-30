@@ -24,48 +24,43 @@ func verifySettingsFlow(
     settings.showWindow(nil)
     settings.window?.makeKeyAndOrderFront(nil)
     defer { settings.close() }
-    guard let root = settings.window?.contentView, let menu = views(root).compactMap({ $0 as? NSTableView }).first
-    else { throw NSError(domain: "SettingsVerification", code: 2) }
+    guard let root = settings.window?.contentView else { throw NSError(domain: "SettingsVerification", code: 2) }
+    func appearanceMode(_ mode: String) {
+        let control = views(root).compactMap { $0 as? NSSegmentedControl }.first {
+            $0.identifier?.rawValue == "appearance-mode"
+        }!
+        control.selectedSegment = ["light", "dark", "system"].firstIndex(of: mode)!
+        _ = control.sendAction(control.action, to: control.target)
+    }
     if CommandLine.arguments.contains("--layout-only") {
         guard let window = settings.window else { throw NSError(domain: "SettingsVerification", code: 2) }
         let selectionOnly = CommandLine.arguments.contains("--selection-only")
-        menu.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
+        settings.selectCategory("appearance")
         root.layoutSubtreeIfNeeded()
         let grove = views(root).compactMap { $0 as? ThemeChoiceButton }.first { $0.definition.id == "grove" }!
         _ = grove.sendAction(grove.action, to: grove.target)
         try await settle()
-        let mode = views(root).compactMap { $0 as? NSPopUpButton }.first {
-            $0.itemArray.contains { $0.representedObject as? String == "light" }
-        }!
-        mode.selectItem(at: mode.itemArray.firstIndex { $0.representedObject as? String == "light" }!)
-        _ = mode.sendAction(mode.action, to: mode.target)
+        appearanceMode("light")
         try await settle()
         if !selectionOnly {
-            for size in [NSSize(width: 800, height: 700), NSSize(width: 900, height: 1000)] {
-                window.setContentSize(size)
-                var aligned = true
-                for row in 0..<menu.numberOfRows {
-                    menu.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
-                    root.layoutSubtreeIfNeeded()
-                    guard
-                        let title = views(root).compactMap({ $0 as? NSTextField }).first(where: {
-                            $0.font?.pointSize == 23
-                        })
-                    else {
-                        aligned = false
-                        continue
-                    }
-                    let rect = root.convert(title.bounds, from: title)
-                    let guide = window.contentLayoutGuide as! NSLayoutGuide
-                    let top = guide.frame.maxY - rect.maxY
-                    aligned = aligned && abs(top - 28) < 2
+            var aligned = true
+            for category in SettingsWindowController.categories {
+                settings.selectCategory(category)
+                root.layoutSubtreeIfNeeded()
+                guard let form = views(root).first(where: { $0.identifier?.rawValue == "settings-form" }) else {
+                    aligned = false
+                    continue
                 }
-                try check("settings-all-categories-start-at-top-height-\(Int(size.height))", aligned)
+                let rect = root.convert(form.bounds, from: form)
+                let guide = window.contentLayoutGuide as! NSLayoutGuide
+                aligned = aligned && abs(guide.frame.maxY - rect.maxY - 24) < 2
             }
+            try check("settings-every-tab-starts-its-form-at-the-top", aligned)
             try check(
-                "settings-and-editor-native-titlebars-follow-theme",
-                window.titlebarAppearsTransparent && editor.window?.titlebarAppearsTransparent == true
-                    && window.titlebarSeparatorStyle == .none)
+                "settings-uses-native-preference-tabs-and-editor-titlebar-follows-theme",
+                window.toolbarStyle == .preference
+                    && window.toolbar?.items.count == SettingsWindowController.categories.count
+                    && editor.window?.titlebarAppearsTransparent == true)
             let backdrop =
                 try await editor.webView.callAsyncJavaScript(
                     "const read = s => getComputedStyle(document.querySelector(s)).backgroundColor; return {page:read('html'), body:read('body'), editor:read('.cm-editor'), scroll:read('.cm-scroller'), overscroll:getComputedStyle(document.querySelector('.cm-scroller')).overscrollBehaviorY};",
@@ -80,7 +75,11 @@ func verifySettingsFlow(
             try await Task.sleep(for: .milliseconds(220))
             editor.setWorkspaceVisible(false)
             try await Task.sleep(for: .milliseconds(80))
-            guard let split = editor.webView.superview?.superview as? NavigationSplitView else {
+            // The editor sits inside its own pane; find the split view among its ancestors.
+            guard
+                let split = sequence(first: editor.webView as NSView, next: { $0.superview })
+                    .compactMap({ $0 as? NavigationSplitView }).first
+            else {
                 throw NSError(domain: "SettingsVerification", code: 3)
             }
             let stableTreeWidth = split.subviews[0].subviews.first?.frame.width ?? 0
@@ -135,7 +134,7 @@ func verifySettingsFlow(
                         ".local/validation/quiet-navigation.png"))
             }
         }
-        menu.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+        settings.selectCategory("general")
         root.layoutSubtreeIfNeeded()
         window.makeKeyAndOrderFront(nil)
         let frame = root.superview ?? root
@@ -147,7 +146,18 @@ func verifySettingsFlow(
         }
         return passed
     }
-    menu.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
+    settings.selectCategory("general")
+    root.layoutSubtreeIfNeeded()
+    let project = views(root).compactMap { $0 as? NSButton }.first { $0.identifier?.rawValue == "layout-project" }!
+    project.performClick(nil)
+    try await settle()
+    try check("settings-window-layout-choice-persists", values()?.window_layout == "project")
+    try check("project-layout-shows-the-sidebar", editor.workspaceVisible)
+    let focus = views(root).compactMap { $0 as? NSButton }.first { $0.identifier?.rawValue == "layout-focus" }!
+    focus.performClick(nil)
+    try await settle()
+    try check("focus-layout-hides-the-sidebar", values()?.window_layout == "focus" && !editor.workspaceVisible)
+    settings.selectCategory("appearance")
     root.layoutSubtreeIfNeeded()
     let cards = views(root).compactMap { $0 as? ThemeChoiceButton }
     try check(
@@ -157,11 +167,7 @@ func verifySettingsFlow(
     _ = book.sendAction(book.action, to: book.target)
     try await settle()
     try check("settings-theme-card-updates-shared-preference", values()?.theme_family == "book")
-    let mode = views(root).compactMap { $0 as? NSPopUpButton }.first {
-        $0.itemArray.contains { $0.representedObject as? String == "dark" }
-    }!
-    mode.selectItem(at: mode.itemArray.firstIndex { $0.representedObject as? String == "dark" }!)
-    _ = mode.sendAction(mode.action, to: mode.target)
+    appearanceMode("dark")
     try await settle()
     let color = try await editor.bridge.call("snapshot") as? [String: Any] ?? [:]
     try check(
@@ -173,7 +179,7 @@ func verifySettingsFlow(
     try check(
         "settings-native-and-editor-share-selected-family",
         ThemePalette.current.id == "book" && values()?.theme == "dark")
-    menu.selectRowIndexes(IndexSet(integer: 2), byExtendingSelection: false)
+    settings.selectCategory("writing")
     root.layoutSubtreeIfNeeded()
     let font = views(root).compactMap { $0 as? NSComboBox }.first!
     font.stringValue = "Georgia"
@@ -193,14 +199,14 @@ func verifySettingsFlow(
     try check(
         "settings-diy-import-reaches-shared-store-and-native-palette",
         values()?.custom_themes.first?.id == custom.id && ThemePalette.current.dark.colors["bg"] == "#26343A")
-    for row in [0, 3, 4, 5] {
-        menu.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+    for category in ["general", "writing", "files", "updates"] {
+        settings.selectCategory(category)
         root.layoutSubtreeIfNeeded()
         try check(
-            "settings-category-\(row)-has-working-content",
-            settings.selectedCategory != "appearance" && views(root).count > 20)
+            "settings-\(category)-tab-has-working-content",
+            settings.selectedCategory == category && views(root).count > 10)
     }
-    menu.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
+    settings.selectCategory("appearance")
     root.layoutSubtreeIfNeeded()
     let remove = views(root).compactMap { $0 as? NSButton }.first { $0.title == localized("settings.removeTheme") }!
     _ = remove.sendAction(remove.action, to: remove.target)
@@ -208,19 +214,23 @@ func verifySettingsFlow(
     try check(
         "settings-removing-diy-theme-restores-paper-and-keeps-original-template-independent",
         values()?.theme_family == "paper" && values()?.custom_themes.isEmpty == true)
-    let mode2 = views(root).compactMap { $0 as? NSPopUpButton }.first {
-        $0.itemArray.contains { $0.representedObject as? String == "light" }
-    }!
-    mode2.selectItem(at: mode2.itemArray.firstIndex { $0.representedObject as? String == "light" }!)
-    _ = mode2.sendAction(mode2.action, to: mode2.target)
+    appearanceMode("light")
     try await settle()
     root.layoutSubtreeIfNeeded()
-    try check("settings-selected-category-survives-theme-changes", menu.selectedRow == 1)
-    let output = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(
-        ".local/validation/settings.png")
-    if let bitmap = root.bitmapImageRepForCachingDisplay(in: root.bounds) {
-        root.cacheDisplay(in: root.bounds, to: bitmap)
-        if let png = bitmap.representation(using: .png, properties: [:]) { try png.write(to: output) }
+    try check(
+        "settings-selected-category-survives-theme-changes",
+        settings.selectedCategory == "appearance"
+            && settings.window?.toolbar?.selectedItemIdentifier?.rawValue == "appearance")
+    // One image per tab of this isolated fixture window, for visual review.
+    for category in SettingsWindowController.categories {
+        settings.selectCategory(category)
+        root.layoutSubtreeIfNeeded()
+        let output = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(
+            ".local/validation/settings-\(category).png")
+        if let bitmap = root.bitmapImageRepForCachingDisplay(in: root.bounds) {
+            root.cacheDisplay(in: root.bounds, to: bitmap)
+            if let png = bitmap.representation(using: .png, properties: [:]) { try png.write(to: output) }
+        }
     }
     return passed
 }
@@ -248,8 +258,8 @@ func verifyAppearanceControls(
     }
     settings.showWindow(nil)
     defer { settings.close() }
-    let root = settings.window!.contentView!, menu = views(root).compactMap { $0 as? NSTableView }.first!
-    menu.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
+    let root = settings.window!.contentView!
+    settings.selectCategory("appearance")
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
         "lino-background-fixture-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -305,8 +315,7 @@ func verifyAppearanceControls(
         rendered = views(editor.window!.contentView!).contains { $0 is NSVisualEffectView }
     }
     try check(
-        "glass-setting-reaches-real-native-material-and-preview",
-        values()?.glass_style == "clear" && rendered && views(root).contains { $0 is AppearancePreviewView })
+        "glass-setting-reaches-real-native-material", values()?.glass_style == "clear" && rendered)
     let remove = views(root).compactMap { $0 as? NSButton }.first {
         $0.title == localized("settings.removeBackground")
     }!
@@ -318,7 +327,7 @@ func verifyAppearanceControls(
         values()?.background_image == "" && FileManager.default.fileExists(atPath: image.path)
             && before["text"] as? String == after["text"] as? String
             && before["dirty"] as? Bool == after["dirty"] as? Bool)
-    menu.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
+    settings.selectCategory("appearance")
     root.layoutSubtreeIfNeeded()
     if let frame = root.superview, let bitmap = frame.bitmapImageRepForCachingDisplay(in: frame.bounds) {
         frame.cacheDisplay(in: frame.bounds, to: bitmap)

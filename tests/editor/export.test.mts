@@ -30,6 +30,7 @@ const prefs = {
   continue_lists: true,
   code_wrap: true,
   code_numbers: false,
+  window_layout: 'focus',
 };
 const source = (text: string) => ({
   job_id: '1',
