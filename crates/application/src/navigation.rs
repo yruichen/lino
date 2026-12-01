@@ -14,6 +14,9 @@ pub struct NavigationPreferences {
     pub show_extensions: bool,
     pub compact: bool,
     pub sort: String,
+    /// LaTeX files the user made the main file of their folder's documents, most
+    /// recently chosen first.
+    pub latex_main_files: Vec<String>,
 }
 impl Default for NavigationPreferences {
     fn default() -> Self {
@@ -32,15 +35,15 @@ impl Default for NavigationPreferences {
             show_extensions: true,
             compact: false,
             sort: "name".into(),
+            latex_main_files: vec![],
         }
     }
 }
 impl NavigationPreferences {
     pub fn validate(&self) -> Result<(), &'static str> {
-        if self.locations.len() > 32 || self.favorites.len() > 256 {
-            return Err("Too many navigation entries");
-        }
-        for paths in [&self.locations, &self.favorites] {
+        // No count limit: each window shows and indexes only its own folder, so the
+        // number of folders a user keeps costs a list entry each.
+        for paths in [&self.locations, &self.favorites, &self.latex_main_files] {
             let mut seen = std::collections::HashSet::new();
             if paths
                 .iter()

@@ -159,6 +159,25 @@ test('autosave only uses bound files, defers composition, and pauses after confl
   await settle();
 });
 
+test('autosave waits for the chosen pause, and a changed pause restarts the waiting save', async t => {
+  const h = harness(t);
+  h.state.hasFile = true;
+  h.state.dirty = true;
+  h.persistence.setAutosave(true, 5000);
+  await h.tick(4900);
+  assert.equal(h.saves.length, 0);
+  await h.tick(100);
+  assert.equal(h.saves.length, 1);
+  h.saves[0].resolve();
+  await settle();
+  h.persistence.setAutosave(true, 1000);
+  await h.tick(1000);
+  assert.equal(h.saves.length, 2);
+  h.state.dirty = false;
+  h.saves[1].resolve();
+  await settle();
+});
+
 test('replacement freezes pending work and waits for existing writes before discard can proceed', async t => {
   const h = harness(t);
   h.state.hasFile = true;

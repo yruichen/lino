@@ -2,8 +2,8 @@ use crate::{
     jobs::JobId,
     projects::{ProjectGeneration, ProjectId, RootFileRef},
 };
-use lino_document::{EditorEpoch, Revision, SessionId, Snapshot};
-use std::sync::Arc;
+use lino_document::{EditorEpoch, FileRef, Revision, SessionId, Snapshot};
+use std::{path::PathBuf, sync::Arc};
 
 /// Profiles are fixed: the user chooses an engine, but no arbitrary compiler
 /// arguments or shell-escape settings cross the application boundary.
@@ -208,17 +208,32 @@ pub struct ProjectSymbols {
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct ArtifactRef(pub u64);
 
+/// Where a compile runs: the main file, and where open documents' text goes in its
+/// folder. A document compiled on its own is its own main file.
+#[derive(Clone, Debug)]
+pub struct CompilePlace {
+    /// The main file on disk; its folder is the project folder.
+    pub root: PathBuf,
+    /// Where the owner document's text goes, relative to the project folder.
+    pub source_path: String,
+    /// Other open project files' text, compiled in place of what is on disk.
+    pub overlays: Vec<(String, Snapshot)>,
+}
+
 #[derive(Clone, Debug)]
 pub struct CompileRequest {
     pub job_id: JobId,
     pub owner_session: SessionId,
     pub owner_epoch: EditorEpoch,
+    /// The owner document's file: the compile is current while the session keeps it.
+    pub owner_file: FileRef,
     pub project_id: ProjectId,
     pub root_file: RootFileRef,
     pub source_revision: Revision,
     pub project_generation: ProjectGeneration,
     pub profile: CompileProfile,
     pub source: Snapshot,
+    pub place: CompilePlace,
 }
 
 impl CompileRequest {
@@ -229,22 +244,26 @@ impl CompileRequest {
         job_id: JobId,
         owner_session: SessionId,
         owner_epoch: EditorEpoch,
+        owner_file: FileRef,
         project_id: ProjectId,
         root_file: RootFileRef,
         project_generation: ProjectGeneration,
         profile: CompileProfile,
         source: Snapshot,
+        place: CompilePlace,
     ) -> Self {
         Self {
             job_id,
             owner_session,
             owner_epoch,
+            owner_file,
             project_id,
             root_file,
             source_revision: source.revision(),
             project_generation,
             profile,
             source,
+            place,
         }
     }
 
@@ -312,11 +331,17 @@ mod tests {
             JobId(3),
             SessionId(4),
             EditorEpoch(8),
+            FileRef(6),
             ProjectId(5),
             RootFileRef(FileRef(6)),
             ProjectGeneration(7),
             CompileProfile::LatexmkXelatex,
             source.clone(),
+            CompilePlace {
+                root: PathBuf::from("paper.tex"),
+                source_path: "paper.tex".into(),
+                overlays: vec![],
+            },
         );
         assert_eq!(request.revision(), source.revision());
         assert_eq!(request.owner_epoch, EditorEpoch(8));

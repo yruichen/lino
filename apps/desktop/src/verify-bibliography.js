@@ -1,0 +1,167 @@
+// `--verify` on a BibTeX file: drives the real window through the library: entries read
+// into the table, search, sorting, the form's edits written to the source and undone one
+// at a time, a taken key refused, new, duplicated and deleted entries, the switch to the
+// source and back, saving, and Cite writing into a LaTeX document in another tab.
+// Uses a fixture folder holding refs.bib (knuth1984, lamport1986, and draft2020 with no
+// journal) and paper.tex, launched on refs.bib; never run against personal documents.
+(async () => {
+  const passed = [];
+  const failed = [];
+  const check = (name, ok) => (ok ? passed : failed).push(name);
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const wait = async (condition, timeout = 6000) => {
+    const end = Date.now() + timeout;
+    while (Date.now() < end) {
+      try {
+        if (condition()) return true;
+      } catch {}
+      await sleep(60);
+    }
+    return false;
+  };
+  const shell = message => window.ipc.postMessage(JSON.stringify({ ...message, channel: 'shell' }));
+  const status = () => document.getElementById('status').textContent;
+  const rows = () => [...document.querySelectorAll('.ot-library-row')];
+  const cells = column => rows().map(row => row.querySelector(`.ot-library-cell.${column}`).textContent);
+  const field = name => document.querySelector(`.ot-library-detail [data-field="${name}"]`);
+  // The source stays laid out behind the library, so its lines are the text.
+  const source = () => [...document.querySelectorAll('.cm-line')].map(line => line.textContent).join('\n');
+  const button = name =>
+    [...document.querySelectorAll('.ot-library-actions button')].find(item => item.getAttribute('aria-label') === name);
+  const enter = target => target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  const choose = key =>
+    rows()
+      .find(row => row.querySelector('.key').textContent === key)
+      ?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  const commit = (name, value) => {
+    const input = field(name);
+    input.focus();
+    input.value = value;
+    enter(input);
+  };
+  try {
+    await wait(() => window.lino && document.querySelector('.ot-library'));
+    check('bib-opens-as-a-library', await wait(() => rows().length === 3));
+    check('status-names-bibtex', document.querySelector('.status-mode')?.textContent === 'BibTeX');
+    check(
+      'toolbar-switches-library-and-source',
+      await wait(() => document.querySelector('.view-switch .chosen')?.textContent === 'Library'),
+    );
+    check(
+      'table-reads-authors-titles-years',
+      cells('authors').join('|') === 'Knuth|Lamport|Example et al.' &&
+        cells('title')[0] === 'The TeXbook' &&
+        cells('year').join() === '1984,1986,2020',
+    );
+    // The suite switches the interface to English after the library has drawn.
+    check('count-follows-the-language', await wait(() => document.querySelector('.ot-library-count').textContent === '3 entries'));
+    check('first-entry-is-chosen', await wait(() => field('@key')?.value === 'knuth1984'));
+
+    // Every word of a search must match: an author's name and a journal from @string.
+    const search = document.querySelector('.ot-library-search');
+    search.focus();
+    search.value = 'lamport tugboat';
+    search.dispatchEvent(new Event('input'));
+    check('search-matches-every-word', await wait(() => cells('key').join() === 'lamport1986'));
+    check('search-chooses-a-shown-entry', await wait(() => field('@key')?.value === 'lamport1986'));
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    check('escape-clears-the-search', await wait(() => rows().length === 3));
+    const year = document.querySelector('.ot-library-header .year');
+    year.click();
+    year.click();
+    check('sorts-by-year', await wait(() => cells('year').join() === '2020,1986,1984'));
+    document.body.focus();
+    await window.lino.command('find');
+    check('find-searches-the-library', document.activeElement === search);
+
+    // A missing required field is named, and filling it in writes it.
+    choose('draft2020');
+    check(
+      'missing-fields-are-named',
+      await wait(() => document.querySelector('.ot-library-messages .warning')?.textContent.includes('journal')),
+    );
+    commit('journal', 'Journal of Tests');
+    check('a-required-field-is-added', await wait(() => source().includes('journal = {Journal of Tests}')));
+    check('warning-clears-when-filled', await wait(() => !document.querySelector('.ot-library-messages .warning')));
+
+    // Each edit is one step to undo.
+    commit('title', 'A Finished Paper');
+    check(
+      'a-field-edit-writes-the-source',
+      await wait(() => source().includes('title = {A Finished Paper}') && cells('title').includes('A Finished Paper')),
+    );
+    document.querySelector('.ot-library-rows').focus();
+    await window.lino.command('undo');
+    check(
+      'undo-takes-back-one-edit',
+      await wait(() => source().includes('{An Unfinished Paper}') && source().includes('Journal of Tests')),
+    );
+
+    // A key another entry has is refused; a free one is written.
+    await wait(() => field('@key')?.value === 'draft2020');
+    let key = field('@key');
+    key.focus();
+    key.value = 'knuth1984';
+    enter(key);
+    check(
+      'a-taken-key-is-refused',
+      await wait(() => document.querySelector('.ot-library-messages .error')?.textContent.includes('already')),
+    );
+    key.value = 'example2020';
+    enter(key);
+    check('renaming-writes-the-key', await wait(() => source().includes('@article{example2020,')));
+
+    // A new entry asks for its key first.
+    const create = document.querySelector('.ot-library-new');
+    create.value = 'book';
+    create.dispatchEvent(new Event('change'));
+    check('a-new-entry-is-added', await wait(() => rows().length === 4 && source().includes('@book{newentry,')));
+    check('a-new-entry-asks-for-its-key', await wait(() => document.activeElement === field('@key')));
+    key = field('@key');
+    key.value = 'new2024';
+    enter(key);
+    await wait(() => source().includes('@book{new2024,'));
+    commit('title', 'A New Book');
+    check('a-new-entry-takes-fields', await wait(() => /@book\{new2024,\n\s+title = \{A New Book\}/.test(source())));
+    button('Duplicate').click();
+    check('duplicate-adds-a-copy-with-a-free-key', await wait(() => source().includes('@book{new2024b,') && rows().length === 5));
+    await wait(() => field('@key')?.value === 'new2024b');
+    button('Delete').click();
+    check('delete-removes-the-entry', await wait(() => !source().includes('new2024b') && rows().length === 4));
+
+    // The source is a switch away, and what is typed there shows in the library.
+    await window.lino.command('toggle-source');
+    check(
+      'toggle-shows-the-source',
+      await wait(
+        () =>
+          document.querySelector('.ot-bibliography')?.dataset.view === 'source' &&
+          document.querySelector('.view-switch .chosen')?.textContent === 'Source' &&
+          status().includes('Ln '),
+      ),
+    );
+    window.lino.navigateLine(2);
+    document.execCommand('insertText', false, '@misc{typed, title = {Typed In Source}}\n');
+    document.querySelector('.view-switch button').click();
+    check('source-edits-show-in-the-library', await wait(() => cells('key').includes('typed')));
+
+    shell({ kind: 'menu', id: 'save' });
+    check('bibliography-saves', await wait(() => status().includes('Saved'), 8000));
+
+    // Cite writes into the LaTeX document last shown, which comes forward.
+    [...document.querySelectorAll('#sidebar .row')].find(row => row.querySelector('.label')?.textContent === 'paper.tex')?.click();
+    check('latex-document-opens-beside', await wait(() => document.body.classList.contains('background'), 10000));
+    await sleep(1500);
+    // Only the tab in view hears of strip changes, so the window's menu switches back.
+    shell({ kind: 'menu', id: 'previous-tab' });
+    check('bibliography-tab-returns', await wait(() => !document.body.classList.contains('background'), 6000));
+    choose('lamport1986');
+    await wait(() => field('@key')?.value === 'lamport1986');
+    button('Cite').click();
+    check('cite-brings-the-latex-tab-forward', await wait(() => document.body.classList.contains('background'), 6000));
+    await sleep(1500);
+  } catch (error) {
+    failed.push(`exception: ${error}`);
+  }
+  shell({ kind: 'verify-report', suite: 'bibliography', passed, failed });
+})();

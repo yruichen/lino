@@ -1,0 +1,598 @@
+/* A bibliography's library over its source, drawn like a settings page: a heading and
+   its tools, a borderless table ruled with hairlines, and the chosen entry in a side panel
+   whose properties read as text until they are edited. No colour of its own: buttons are
+   line icons or thin outlines, and everything is the theme's ink at lighter strengths. */
+.ot-bibliography {
+  position: relative;
+  height: 100%;
+}
+/* The source stays laid out behind the library, so it is measured and ready on a switch. */
+.ot-bibliography[data-view='library'] > .cm-editor {
+  visibility: hidden;
+}
+.ot-library {
+  --lib-muted: color-mix(in srgb, var(--ot-text) 60%, transparent);
+  --lib-faint: color-mix(in srgb, var(--ot-text) 38%, transparent);
+  --lib-line: color-mix(in srgb, var(--ot-text) 9%, transparent);
+  --lib-outline: color-mix(in srgb, var(--ot-text) 16%, transparent);
+  --lib-hover: color-mix(in srgb, var(--ot-text) 4.5%, transparent);
+  --lib-chosen: color-mix(in srgb, var(--ot-text) 7%, transparent);
+  --lib-ring: 0 0 0 1px color-mix(in srgb, var(--ot-text) 22%, transparent);
+  --lib-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --lib-size: calc(14px * var(--ot-library-scale, 1));
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 38%, 480px);
+  grid-template-rows: auto minmax(0, 1fr);
+  background: var(--ot-background);
+  color: var(--ot-text);
+  font:
+    var(--lib-size) / 1.5 -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    system-ui,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.ot-library[hidden] {
+  display: none;
+}
+.ot-library svg {
+  flex: none;
+}
+.ot-library :where(button, input, textarea, select) {
+  font: inherit;
+  color: inherit;
+}
+.ot-library :where(button) {
+  border: 0;
+  background: none;
+  cursor: default;
+}
+.ot-library :where(input, textarea, select):focus {
+  outline: none;
+}
+.ot-library ::placeholder {
+  color: var(--lib-faint);
+}
+.ot-library ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.ot-library ::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 10px;
+  background: var(--lib-line) padding-box;
+}
+
+/* The heading and its tools */
+.ot-library-top {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 28px 28px 14px;
+}
+.ot-library-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+.ot-library-name {
+  margin: 0;
+  font-size: calc(var(--lib-size) * 1.15);
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.ot-library-count {
+  color: var(--lib-muted);
+  font-size: 0.93em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ot-library-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ot-library-find {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: clamp(140px, 22vw, 260px);
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--lib-muted);
+  background: var(--lib-hover);
+  transition:
+    background 0.12s,
+    box-shadow 0.12s;
+}
+.ot-library-find:focus-within {
+  background: var(--ot-input);
+  box-shadow: var(--lib-ring);
+}
+.ot-library-search {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ot-text);
+}
+.ot-library-search::-webkit-search-cancel-button {
+  opacity: 0.5;
+}
+.ot-library-new-button,
+.ot-library-new-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ot-library-new-button,
+.ot-library .ot-library-cite {
+  box-sizing: border-box;
+  height: 30px;
+  padding: 0 12px 0 10px;
+  border: 1px solid var(--lib-outline);
+  border-radius: 8px;
+  white-space: nowrap;
+}
+.ot-library-new-button:hover,
+.ot-library .ot-library-cite:hover {
+  background: var(--lib-hover);
+}
+.ot-library-new-button[hidden],
+.ot-library-new-row[hidden] {
+  display: none;
+}
+/* The system's menu of types, laid invisibly over the button that opens it. */
+.ot-library-new-button select,
+.ot-library-new-row select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  appearance: none;
+}
+.ot-library-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 28px 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: light-dark(#9f2f2d, #ffb4ab);
+  background: light-dark(#fdebec, #4a2424);
+}
+.ot-library-notice[hidden] {
+  display: none;
+}
+.ot-library-notice span {
+  flex: 1;
+}
+.ot-library-notice button {
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-weight: 500;
+}
+.ot-library-notice button:hover {
+  background: var(--lib-hover);
+}
+
+/* The table */
+.ot-library-list {
+  grid-column: 1;
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.ot-library-table {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.ot-library-header,
+.ot-library-row {
+  display: grid;
+  grid-template-columns: minmax(84px, 1fr) minmax(90px, 1.25fr) minmax(140px, 3fr) 84px minmax(96px, 0.9fr);
+}
+.ot-library-header {
+  margin: 0 28px;
+  border-top: 1px solid var(--lib-line);
+  border-bottom: 1px solid var(--lib-line);
+}
+.ot-library-header .ot-library-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  color: var(--lib-muted);
+  font-size: 0.9em;
+  text-align: left;
+}
+.ot-library-header .ot-library-cell:hover {
+  background: var(--lib-hover);
+}
+.ot-library-header .ot-library-cell span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ot-library-header [data-sort]::after {
+  margin-left: 2px;
+  font-size: 0.75em;
+}
+.ot-library-header [data-sort='ascending']::after {
+  content: '↑';
+}
+.ot-library-header [data-sort='descending']::after {
+  content: '↓';
+}
+.ot-library-rows {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  outline: none;
+}
+.ot-library-spacer {
+  position: relative;
+  margin: 0 28px;
+}
+.ot-library-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  box-sizing: border-box;
+  align-items: center;
+  border-bottom: 1px solid var(--lib-line);
+  cursor: default;
+}
+.ot-library-row:hover {
+  background: var(--lib-hover);
+}
+.ot-library-row.selected {
+  background: var(--lib-chosen);
+}
+.ot-library-rows:focus .ot-library-row.selected {
+  background: color-mix(in srgb, var(--ot-text) 10%, transparent);
+}
+.ot-library-cell {
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 10px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ot-library-row .ot-library-cell {
+  display: block;
+  line-height: calc(var(--lib-size) * 2.4);
+}
+.ot-library-cell + .ot-library-cell {
+  border-left: 1px solid var(--lib-line);
+}
+.ot-library-row .ot-library-cell.key {
+  color: var(--lib-muted);
+  font-family: var(--lib-mono);
+  font-size: 0.86em;
+}
+.ot-library-row .ot-library-cell.repeated {
+  color: light-dark(#b3261e, #ffb4ab);
+}
+.ot-library-row .ot-library-cell.title {
+  font-weight: 500;
+}
+.ot-library-row .ot-library-cell.year {
+  color: var(--lib-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ot-library-new-row {
+  height: 34px;
+  margin: 0 28px 24px;
+  padding: 0 10px;
+  color: var(--lib-faint);
+  border-bottom: 1px solid var(--lib-line);
+}
+.ot-library-new-row:hover {
+  color: var(--lib-muted);
+  background: var(--lib-hover);
+}
+.ot-library-empty {
+  margin: 0;
+  padding: 18px 38px;
+  color: var(--lib-muted);
+}
+.ot-library-empty[hidden] {
+  display: none;
+}
+
+/* Kinds of work as soft tags, one colour each */
+.ot-library-tag,
+.ot-library-type {
+  --tag-ink: light-dark(#55524c, #d6d3cd);
+  --tag-fill: light-dark(#ecebe8, #3a3835);
+  display: inline-block;
+  max-width: 100%;
+  padding: 0 7px;
+  border-radius: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  color: var(--tag-ink);
+  background: var(--tag-fill);
+  font-size: 0.86em;
+  line-height: 1.6;
+}
+.ot-library [data-type='article'] {
+  --tag-ink: light-dark(#1f4e79, #b8d5f2);
+  --tag-fill: light-dark(#e1ecf7, #1f3a55);
+}
+.ot-library [data-type='book'] {
+  --tag-ink: light-dark(#7a4320, #f0c7a4);
+  --tag-fill: light-dark(#f6e6d8, #4a3020);
+}
+.ot-library :is([data-type='inproceedings'], [data-type='conference'], [data-type='proceedings']) {
+  --tag-ink: light-dark(#5b3a7a, #d8c2ee);
+  --tag-fill: light-dark(#ece4f3, #3b2a4d);
+}
+.ot-library :is([data-type='incollection'], [data-type='inbook']) {
+  --tag-ink: light-dark(#7d2e51, #f0bfd4);
+  --tag-fill: light-dark(#f6e1ea, #4a2636);
+}
+.ot-library :is([data-type='phdthesis'], [data-type='mastersthesis'], [data-type='thesis']) {
+  --tag-ink: light-dark(#2d5f35, #b9e0be);
+  --tag-fill: light-dark(#e1efe2, #24402a);
+}
+.ot-library :is([data-type='techreport'], [data-type='report'], [data-type='manual']) {
+  --tag-ink: light-dark(#6e5210, #ecd79b);
+  --tag-fill: light-dark(#f7ecd0, #4a3d1c);
+}
+.ot-library [data-type='online'] {
+  --tag-ink: light-dark(#1f5e5b, #aee0dc);
+  --tag-fill: light-dark(#dcefee, #1e4241);
+}
+
+/* The side panel */
+.ot-library-detail {
+  grid-column: 2;
+  grid-row: 1 / -1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 24px 40px;
+  border-left: 1px solid var(--lib-line);
+  background: var(--ot-background);
+}
+.ot-library-placeholder {
+  margin: 64px 8px;
+  color: var(--lib-faint);
+  text-align: center;
+}
+.ot-library-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 2px;
+}
+.ot-library-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  color: var(--lib-muted);
+}
+.ot-library-icon:hover:not(:disabled) {
+  color: var(--ot-text);
+  background: var(--lib-hover);
+}
+.ot-library-icon:disabled {
+  opacity: 0.4;
+}
+.ot-library .ot-library-cite {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 6px;
+}
+.ot-library :is(.ot-library-icon, .ot-library-cite, .ot-library-new-button, .ot-library-type):focus-visible {
+  outline: none;
+  box-shadow: var(--lib-ring);
+}
+.ot-library-title {
+  margin: 20px 8px 2px;
+  font-size: calc(var(--lib-size) * 1.3);
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.ot-library-byline {
+  margin: 0 8px;
+  color: var(--lib-muted);
+}
+.ot-library-byline:empty {
+  display: none;
+}
+.ot-library-messages p {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 0.93em;
+}
+.ot-library-messages p[hidden] {
+  display: none;
+}
+.ot-library-messages svg {
+  margin-top: 2px;
+}
+.ot-library-messages .warning {
+  color: light-dark(#6e5210, #ecd79b);
+  background: light-dark(#fbf3db, #3d3420);
+}
+.ot-library-messages .error {
+  color: light-dark(#9f2f2d, #ffb4ab);
+  background: light-dark(#fdebec, #4a2424);
+}
+.ot-library-fields {
+  display: flex;
+  flex-direction: column;
+  margin-top: 16px;
+  border-top: 1px solid var(--lib-line);
+}
+/* One property a line, set apart by hairlines. */
+.ot-library-property {
+  display: grid;
+  grid-template-columns: minmax(96px, 34%) minmax(0, 1fr) 26px;
+  align-items: start;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--lib-line);
+}
+.ot-library-property label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: calc(var(--lib-size) * 1.5 + 12px);
+  padding: 0 8px;
+  color: var(--lib-muted);
+}
+.ot-library-property label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ot-library-property label span::first-letter {
+  text-transform: uppercase;
+}
+.ot-library-property :is(input, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  line-height: 1.5;
+  resize: none;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  transition:
+    background 0.12s,
+    box-shadow 0.12s;
+}
+.ot-library-property :is(input, textarea):hover:not(:read-only) {
+  background: var(--lib-hover);
+}
+.ot-library-property :is(input, textarea):focus {
+  background: var(--ot-input);
+  box-shadow: var(--lib-ring);
+}
+.ot-library-property [aria-invalid='true'] {
+  box-shadow: 0 0 0 1px light-dark(#b3261e, #ffb4ab) !important;
+}
+.ot-library-key {
+  font-family: var(--lib-mono) !important;
+  font-size: 0.9em !important;
+}
+.ot-library-type-cell {
+  padding: 5px 8px;
+}
+.ot-library .ot-library-type {
+  appearance: none;
+  /* The tag is as wide as its type, not its longest choice. */
+  field-sizing: content;
+  border: 0;
+  padding: 0 8px;
+  font-size: 0.9em;
+  cursor: default;
+}
+.ot-library-remove {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: calc(var(--lib-size) * 1.5 + 12px);
+  border-radius: 6px;
+  color: var(--lib-faint);
+  opacity: 0;
+}
+.ot-library-property:hover .ot-library-remove:not(:disabled),
+.ot-library-remove:focus-visible {
+  opacity: 1;
+}
+.ot-library-remove:hover {
+  color: var(--ot-text);
+  background: var(--lib-hover);
+}
+.ot-library-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--lib-faint);
+}
+.ot-library-add[hidden] {
+  display: none;
+}
+.ot-library-add:hover,
+.ot-library-add:focus-within {
+  color: var(--lib-muted);
+  background: var(--lib-hover);
+}
+.ot-library-add input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+}
+
+/* A narrow window stacks the panel under the table and drops the type column. */
+@media (max-width: 760px) {
+  .ot-library {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .ot-library-top {
+    flex-wrap: wrap;
+    padding: 20px 16px 12px;
+  }
+  .ot-library-header,
+  .ot-library-spacer,
+  .ot-library-new-row,
+  .ot-library-notice {
+    margin-left: 16px;
+    margin-right: 16px;
+  }
+  .ot-library-header,
+  .ot-library-row {
+    grid-template-columns: minmax(70px, 1fr) minmax(70px, 1fr) minmax(100px, 2.4fr) 56px;
+  }
+  .ot-library-cell.type {
+    display: none !important;
+  }
+  .ot-library-detail {
+    grid-column: 1;
+    grid-row: 3;
+    border-left: 0;
+    border-top: 1px solid var(--lib-line);
+  }
+}

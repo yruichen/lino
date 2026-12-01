@@ -4,6 +4,7 @@
 //! Document rules stay in the runtime and the editor; the host owns windows, menus,
 //! dialogs, files and message routing.
 mod assets;
+mod bibliography;
 mod documents;
 mod export;
 mod files;
@@ -12,6 +13,7 @@ mod i18n;
 mod latex;
 mod menus;
 mod print;
+mod projects;
 mod resources;
 #[cfg(target_os = "macos")]
 mod snapshot;
@@ -27,7 +29,7 @@ use std::{
     time::Instant,
 };
 use tao::{
-    event::{Event, WindowEvent},
+    event::{Event, StartCause, WindowEvent},
     event_loop::{ControlFlow, EventLoopBuilder},
     window::WindowId,
 };
@@ -43,8 +45,10 @@ pub enum UserEvent {
     Spare(WindowId),
     /// A chosen tab did not report drawing in time; show it anyway.
     TabPainted(TabId),
-    /// A LaTeX compile ended, whether it succeeded, failed or was cancelled.
-    Compiled(TabId, Arc<lino_runtime::CompileJob>),
+    /// A LaTeX compile of a main file ended, whether it succeeded, failed or was cancelled.
+    Compiled(PathBuf, Arc<lino_runtime::CompileJob>),
+    /// A tab's LaTeX project was read; the number tells the latest read.
+    Project(TabId, u64, Result<lino_runtime::LatexProject, String>),
     FileChanged(TabId),
     ExternalState(TabId, String),
     Drop(TabId, Vec<PathBuf>, (i32, i32)),
@@ -112,8 +116,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let proxy = event_loop.create_proxy();
     let menus = menus::build(
         preferences.values.interface_density == "compact",
+        preferences.values.show_word_count,
         &host::locale(&preferences.values),
     )?;
+    if let Ok(navigation) = runtime.navigation() {
+        menus.set_recent(&navigation.recent);
+    }
     #[cfg(target_os = "macos")]
     menus.bar.init_for_nsapp();
     let menu_proxy = Mutex::new(proxy.clone());
@@ -124,6 +132,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     })));
 
     let verifying = arguments.iter().any(|argument| argument == "--verify");
+    let verify_latex = files
+        .first()
+        .is_some_and(|file| file.extension().is_some_and(|extension| extension == "tex"));
+    let verify_project = verifying
+        && verify_latex
+        && files.first().is_some_and(|file| {
+            std::fs::read_to_string(file).is_ok_and(|text| !text.contains("\\documentclass"))
+        });
+    let verify_bibliography = files
+        .first()
+        .is_some_and(|file| file.extension().is_some_and(|extension| extension == "bib"));
     let mut host = Host {
         runtime,
         proxy,
@@ -133,6 +152,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         tabs: HashMap::new(),
         next_tab: 0,
         active: None,
+        latex_recent: None,
         closing: HashSet::new(),
         data,
         presentation,
@@ -143,34 +163,40 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             snapshot: option(&arguments, "--snapshot"),
             verify: verifying,
             verifying,
-            verify_latex: files
-                .first()
-                .is_some_and(|file| file.extension().is_some_and(|extension| extension == "tex")),
+            verify_latex,
+            verify_project,
+            verify_bibliography,
         },
         pending: Vec::new(),
+        launched: false,
         prints: HashMap::new(),
         pdfs: Default::default(),
+        builds: HashMap::new(),
+        next_build: 0,
+        arrival: None,
         print_requests: Vec::new(),
         quitting: false,
         exit: false,
     };
-    // Drafts kept from an earlier session come first; automated runs leave them alone.
-    if !verifying && host.options.snapshot.is_none() {
-        host.restore_drafts(false);
-    }
-    // Files from the command line open as tabs of the first window.
-    if files.is_empty() && host.pending.is_empty() {
-        host.pending.push((Placement::Tab, Initial::New));
-    }
-    host.pending.extend(
-        files
-            .into_iter()
-            .map(|file| (Placement::Tab, Initial::Open(file))),
-    );
+    // What opens is decided once launching ends: macOS hands over files opened from Finder
+    // before then.
+    let mut launch_files = Some(files);
 
     event_loop.run(move |event, target, control_flow| {
         *control_flow = ControlFlow::Wait;
         match event {
+            Event::NewEvents(StartCause::Init) => {
+                host.launch(launch_files.take().unwrap_or_default())
+            }
+            Event::Opened { urls } => {
+                for path in urls.iter().filter_map(|url| url.to_file_path().ok()) {
+                    if host.launched {
+                        host.open_chosen(None, path);
+                    } else {
+                        host.open_at_launch(path);
+                    }
+                }
+            }
             Event::WindowEvent {
                 window_id, event, ..
             } => match event {
@@ -208,10 +234,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 UserEvent::Menu(menu) => host.menu(None, &menu),
                 UserEvent::Eval(id, script) => host.eval(id, &script),
                 UserEvent::Opened(id, opened, path) => host.attach(id, opened, path, true),
-                UserEvent::FolderChanged(frame) => host.shell_frame(frame, "refresh()"),
+                UserEvent::FolderChanged(frame) => host.folder_changed(frame),
                 UserEvent::Spare(frame) => host.prepare_spare(frame),
                 UserEvent::TabPainted(id) => host.tab_painted(id),
-                UserEvent::Compiled(id, job) => host.compiled(id, job),
+                UserEvent::Compiled(main, job) => host.compiled(main, job),
+                UserEvent::Project(id, read, project) => host.project_read(id, read, project),
                 UserEvent::FileChanged(id) => host.check_external(id),
                 UserEvent::ExternalState(id, state) => host.external_state(id, state),
                 UserEvent::Drop(id, paths, position) => host.drop_files(id, paths, position),
@@ -226,6 +253,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 UserEvent::PrintPage(id, page) => host.print_page(id, page),
             },
             _ => {}
+        }
+        if !host.launched {
+            return;
         }
         // Documents, windows and print surfaces asked for while handling the event need the loop.
         for (placement, initial) in std::mem::take(&mut host.pending) {

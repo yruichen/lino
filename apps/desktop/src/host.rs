@@ -41,6 +41,9 @@ pub enum Placement {
     /// A new tab in the active window, or a new window when there is none.
     Tab,
     Window,
+    /// A tab at the end of the active window that stays behind the shown one, so files
+    /// opened together keep their order whichever loads first.
+    Background,
 }
 
 #[derive(Default)]
@@ -49,6 +52,7 @@ pub struct DocumentState {
     pub dirty: bool,
     pub saving: bool,
     pub latex: bool,
+    pub bibliography: bool,
     pub label: Option<String>,
     pub session: Option<String>,
     pub file_ref: Option<String>,
@@ -99,8 +103,34 @@ pub struct Tab {
     /// The watched file and its watcher; replaced when the document's file changes.
     pub watch: Option<(String, String, DocumentWatch)>,
     pub external: String,
-    /// The LaTeX compile in progress or last finished; a newer one cancels it.
-    pub compile: Option<Arc<lino_runtime::CompileJob>>,
+    /// A LaTeX document's project, as last read; its compile belongs to the main file.
+    pub project: Option<TabProject>,
+    /// Counts reads of the project, so only the latest one is shown.
+    pub project_reads: u64,
+    /// A compile asked for before the project was read runs once it is.
+    pub compile_waiting: bool,
+}
+
+/// A LaTeX document's place in its project.
+pub struct TabProject {
+    /// The folder the project's paths are relative to.
+    pub folder: PathBuf,
+    /// The main file a compile typesets; none while one must be chosen.
+    pub main: Option<PathBuf>,
+    /// The main files to choose from, as the view lists them.
+    pub candidates: Vec<(String, PathBuf)>,
+    /// This document, relative to `folder`.
+    pub current: String,
+}
+
+/// One main file's compile, shared by every tab showing one of its documents.
+pub struct ProjectBuild {
+    /// Names its PDF and log for the page server.
+    pub key: u64,
+    /// The compile in progress or last finished; a newer one cancels it.
+    pub job: Option<Arc<lino_runtime::CompileJob>>,
+    /// What the preview last showed, for documents of the project opened later.
+    pub shown: Option<Value>,
 }
 
 pub struct Options {
@@ -114,6 +144,10 @@ pub struct Options {
     pub verifying: bool,
     /// `--verify` on a `.tex` file: the LaTeX compile and preview suite.
     pub verify_latex: bool,
+    /// `--verify` on a `.tex` file without `\documentclass`, a chapter: the project suite.
+    pub verify_project: bool,
+    /// `--verify` on a `.bib` file: the library suite.
+    pub verify_bibliography: bool,
 }
 
 pub struct Host {
@@ -126,6 +160,8 @@ pub struct Host {
     pub next_tab: TabId,
     /// The shown tab of the focused window.
     pub active: Option<TabId>,
+    /// The LaTeX document last shown, in any window: a bibliography's Cite writes there.
+    pub latex_recent: Option<TabId>,
     /// Windows closing tab by tab; cancelling any tab's close keeps the rest.
     pub closing: HashSet<WindowId>,
     pub data: PathBuf,
@@ -135,11 +171,20 @@ pub struct Host {
     /// Documents asked for while handling a message; the event loop places them, since a
     /// new window needs it.
     pub pending: Vec<(Placement, Initial)>,
+    /// Set once the app has finished launching; until then, files asked for wait so the
+    /// launch can decide what opens.
+    pub launched: bool,
     /// Hidden pages laying out exports for PDF and printing, and those waiting to start.
     // Printing surfaces exist only on macOS; elsewhere printing reports that it is missing.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub prints: HashMap<WindowId, crate::print::PrintSurface>,
     pub pdfs: assets::CompiledPdfs,
+    /// LaTeX compiles by main file.
+    pub builds: HashMap<PathBuf, ProjectBuild>,
+    pub next_build: u64,
+    /// A file asked for at a line (from the PDF or the project's structure): the line is
+    /// shown once the file opens.
+    pub arrival: Option<(PathBuf, u32)>,
     pub print_requests: Vec<crate::print::PrintRequest>,
     pub quitting: bool,
     pub exit: bool,
@@ -271,14 +316,19 @@ impl Host {
                 sidebar_view: Value::Null,
             },
         );
-        let tab = self.add_tab(frame, initial)?;
+        let tab = self.add_tab(frame, initial, false)?;
         self.show_folder(frame, folder);
         Ok(tab)
     }
     /// A new tab after the shown one in `frame`, from the spare page when there is one.
     /// The shown tab stays in view until the new tab's document is in place; a window's
-    /// first tab shows at once.
-    pub fn add_tab(&mut self, frame: WindowId, initial: Initial) -> Result<TabId, String> {
+    /// first tab shows at once. A background tab goes last and is never brought forward.
+    pub fn add_tab(
+        &mut self,
+        frame: WindowId,
+        initial: Initial,
+        background: bool,
+    ) -> Result<TabId, String> {
         let Some(entry) = self.frames.get_mut(&frame) else {
             return Err("The window has closed.".into());
         };
@@ -291,7 +341,7 @@ impl Host {
         let ready = match self.tabs.get_mut(&id) {
             Some(tab) => {
                 tab.initial = Some(initial);
-                tab.reveal = !first;
+                tab.reveal = !first && !background;
                 tab.editor_ready
             }
             None => return Err("The window has closed.".into()),
@@ -301,6 +351,7 @@ impl Host {
                 .tabs
                 .iter()
                 .position(|tab| *tab == entry.active)
+                .filter(|_| !background)
                 .map_or(entry.tabs.len(), |index| index + 1);
             entry.tabs.insert(at, id);
         }
@@ -423,7 +474,9 @@ impl Host {
                 reveal: false,
                 watch: None,
                 external: "unchanged".into(),
-                compile: None,
+                project: None,
+                project_reads: 0,
+                compile_waiting: false,
             },
         );
         Ok(id)
@@ -439,9 +492,9 @@ impl Host {
             .active
             .and_then(|tab| self.tabs.get(&tab))
             .map(|tab| tab.frame)
-            .filter(|_| placement == Placement::Tab);
+            .filter(|_| placement != Placement::Window);
         match frame {
-            Some(frame) => self.add_tab(frame, initial),
+            Some(frame) => self.add_tab(frame, initial, placement == Placement::Background),
             None => self.create_window(target, initial),
         }
     }
@@ -632,10 +685,7 @@ impl Host {
             return;
         };
         let frame = tab.frame;
-        if let Some(job) = &tab.compile {
-            job.cancel();
-        }
-        self.forget_compiled(id);
+        self.release_builds();
         let mut next = None;
         if let Some(entry) = self.frames.get_mut(&frame) {
             // The tab in view stays drawn until the next one has painted over it.
@@ -690,6 +740,11 @@ impl Host {
         let Some(tab) = self.frames.get(&frame).map(|frame| frame.active) else {
             return;
         };
+        // Elsewhere than macOS, closing the last window quits. Each closed tab calls this
+        // again, so only the first call, with every tab still open, takes note.
+        if !cfg!(target_os = "macos") && self.frames.len() == 1 && !self.closing.contains(&frame) {
+            self.remember_open_files();
+        }
         self.closing.insert(frame);
         self.close_tab(tab);
     }
@@ -803,6 +858,12 @@ impl Host {
                 if language_changed {
                     self.rebuild_menus();
                 }
+                // Menu checkmarks follow a change made in Settings.
+                let values = &self.preferences.values;
+                self.menus
+                    .compact
+                    .set_checked(values.interface_density == "compact");
+                self.menus.word_count.set_checked(values.show_word_count);
                 for id in self.tabs.keys().copied().collect::<Vec<_>>() {
                     self.apply_preferences(id);
                     if self.tabs[&id].editor_ready {
@@ -895,6 +956,11 @@ impl Host {
             }
             "ready" => self.editor_ready(id),
             "document" => self.document_changed(id, message),
+            "cite" => {
+                if let Some(key) = message["key"].as_str() {
+                    self.cite(id, key);
+                }
+            }
             "clipboard-write" => {
                 let request = message["requestId"].as_str().unwrap_or_default();
                 let text = message["text"].as_str().unwrap_or_default();
@@ -1009,6 +1075,19 @@ impl Host {
                     self.open_folder(id, std::path::Path::new(root));
                 }
             }
+            "get-tex" => crate::latex::open_tex_download(),
+            // The source changed in the editor; the project's structure may have too.
+            "latex-project" => self.read_project(id),
+            "choose-main" => {
+                self.choose_main(id, message["path"].as_str(), message["entry"].as_str())
+            }
+            "open-project-file" => self.open_project_file(
+                id,
+                message["path"].as_str().unwrap_or_default(),
+                message["line"]
+                    .as_u64()
+                    .and_then(|line| u32::try_from(line).ok()),
+            ),
             "reveal-folder" => {
                 if let Some(root) = self.root(id) {
                     crate::files::open_externally(std::path::Path::new(&root), true);
@@ -1041,7 +1120,11 @@ impl Host {
     /// Menus are built in the interface language, so a language change rebuilds them.
     pub fn rebuild_menus(&mut self) {
         let values = &self.preferences.values;
-        match menus::build(values.interface_density == "compact", &locale(values)) {
+        match menus::build(
+            values.interface_density == "compact",
+            values.show_word_count,
+            &locale(values),
+        ) {
             Ok(menus) => {
                 #[cfg(target_os = "macos")]
                 menus.bar.init_for_nsapp();
@@ -1053,17 +1136,33 @@ impl Host {
                 }
                 self.menus = menus;
                 self.fit_menus();
+                self.refresh_recent();
             }
             Err(error) => eprintln!("menus: {error}"),
         }
     }
-    /// The menu bar serves the active tab, so it follows that tab's kind of document.
-    pub fn fit_menus(&self) {
-        let latex = self
+    /// Open Recent and the Dock menu list the files opened most recently.
+    pub fn refresh_recent(&self) {
+        if let Ok(snapshot) = self.runtime.navigation() {
+            self.menus.set_recent(&snapshot.recent);
+        }
+    }
+    /// The menu bar serves the active tab, so it follows that tab's kind of document. A
+    /// LaTeX tab shown becomes the one a bibliography cites into.
+    pub fn fit_menus(&mut self) {
+        let document = self
             .active
             .and_then(|id| self.tabs.get(&id))
-            .is_some_and(|doc| doc.document.latex);
-        self.menus.fit(latex);
+            .map(|doc| &doc.document);
+        let tools = match document {
+            Some(document) if document.latex => menus::Tools::Latex,
+            Some(document) if document.bibliography => menus::Tools::Bibliography,
+            _ => menus::Tools::Markdown,
+        };
+        if tools == menus::Tools::Latex {
+            self.latex_recent = self.active;
+        }
+        self.menus.fit(tools);
     }
     pub fn text(&self, key: &str, fallback: &str, arguments: &[&str]) -> String {
         crate::i18n::t(&locale(&self.preferences.values), key, fallback, arguments)
@@ -1085,15 +1184,30 @@ impl Host {
                     )
                     .pick_file()
                 {
-                    self.open_path(target, path);
+                    self.open_chosen(target, path);
                 }
             }
-            "restore-draft" => self.restore_drafts(true),
+            "restore-draft" => self.restore_drafts(),
+            "clear-recent" => {
+                if let Err(error) = self.runtime.clear_navigation_recent() {
+                    eprintln!("recent: {}", error.message);
+                }
+                self.refresh_recent();
+            }
+            recent if self.menus.recent_path(recent).is_some() => {
+                if let Some(path) = self.menus.recent_path(recent) {
+                    self.open_chosen(target, PathBuf::from(path));
+                }
+            }
             _ => {}
         }
         let Some(id) = target.filter(|id| self.tabs.contains_key(id)) else {
             return;
         };
+        // Editor commands go through the page, which leaves a focused text field alone.
+        if let Some(command) = menu.strip_prefix(menus::EDITOR_PREFIX) {
+            return self.shell(id, &format!("menuCommand({})", script_string(command)));
+        }
         match menu {
             "open-folder" => self.choose_folder(id),
             "save" => self.save_command(id, false),
@@ -1106,8 +1220,14 @@ impl Host {
             "export-pdf" => self.export(id, crate::export::Format::Pdf),
             "compile" => self.compile(id),
             "print" => self.export(id, crate::export::Format::Print),
-            "quick-open" | "command-palette" | "settings" | "toggle-sidebar" => {
+            "quick-open" | "command-palette" | "settings" | "toggle-sidebar" | "show-files"
+            | "show-outline" => {
                 self.shell(id, &format!("command({})", script_string(menu)));
+            }
+            "word-count" => {
+                let mut values = self.preferences.values.clone();
+                values.show_word_count = self.menus.word_count.is_checked();
+                self.set_preferences(id, values);
             }
             "compact" => {
                 let mut values = self.preferences.values.clone();
@@ -1132,8 +1252,16 @@ impl Host {
     fn verify_report(&mut self, id: TabId, message: &Value) {
         let mut passed: Vec<Value> = message["passed"].as_array().cloned().unwrap_or_default();
         let mut failed: Vec<Value> = message["failed"].as_array().cloned().unwrap_or_default();
-        if message["suite"] == json!("latex") {
+        if message["suite"] == json!("bibliography") {
             let root = self.root(id).map(PathBuf::from).unwrap_or_default();
+            let saved = std::fs::read_to_string(root.join("refs.bib")).unwrap_or_default();
+            // Cite brought the LaTeX tab forward and wrote in it.
+            let cited = self
+                .active
+                .and_then(|active| self.tabs.get(&active))
+                .is_some_and(|doc| doc.document.latex && doc.document.dirty);
+            let latex_menus = self.menus.latex_tools();
+            self.select_tab(id);
             let mut check = |name: &str, ok: bool| {
                 if ok {
                     passed.push(json!(name))
@@ -1142,8 +1270,44 @@ impl Host {
                 }
             };
             check(
+                "saved-bibliography-has-the-edits",
+                [
+                    "@article{example2020,",
+                    "journal = {Journal of Tests}",
+                    "@book{new2024,",
+                    "@misc{typed,",
+                ]
+                .iter()
+                .all(|text| saved.contains(text))
+                    && !saved.contains("new2024b"),
+            );
+            check("cite-writes-in-the-latex-document", cited);
+            check("menus-follow-the-latex-tab", latex_menus);
+            check(
+                "menus-offer-bibliography-tools",
+                self.menus.bibliography_tools(),
+            );
+            println!("{}", json!({ "passed": passed, "failed": failed }));
+            std::process::exit(if failed.is_empty() { 0 } else { 1 });
+        }
+        if message["suite"] == json!("latex") || message["suite"] == json!("latex-project") {
+            let root = self.root(id).map(PathBuf::from).unwrap_or_default();
+            let mut check = |name: &str, ok: bool| {
+                if ok {
+                    passed.push(json!(name))
+                } else {
+                    failed.push(json!(name))
+                }
+            };
+            // A project's PDF takes its main file's name.
+            let saved = if message["suite"] == json!("latex") {
+                "Paper.pdf"
+            } else {
+                "thesis.pdf"
+            };
+            check(
                 "saved-pdf-is-a-pdf",
-                std::fs::read(root.join("Paper.pdf"))
+                std::fs::read(root.join(saved))
                     .unwrap_or_default()
                     .starts_with(b"%PDF-"),
             );

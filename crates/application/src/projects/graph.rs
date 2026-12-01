@@ -1,0 +1,452 @@
+//! A LaTeX project as its main file brings it together: the sources it reads in, in
+//! order, the databases and pictures they name, and the sections and labels along the
+//! way. Paths are relative to the main file's folder and use `/`. Each source is read
+//! once, so the walk costs one scan of every file the document uses.
+
+use super::source::{plain, SourceEventKind, SourceFacts};
+use std::{collections::HashSet, sync::Arc};
+
+/// Bounds a pathological project, not a real one.
+const MAX_FILES: usize = 4096;
+const MAX_ITEMS: usize = 20_000;
+/// What `\includegraphics` tries when the name has no extension.
+const PICTURE_EXTENSIONS: [&str; 8] = ["pdf", "png", "jpg", "jpeg", "eps", "PDF", "PNG", "JPG"];
+
+/// Where the walk reads from: the project folder, with open documents' unsaved text.
+pub trait ProjectSources {
+    /// A source's facts, or `None` when the project folder has no such file.
+    fn facts(&mut self, path: &str) -> Option<Arc<SourceFacts>>;
+    fn exists(&mut self, path: &str) -> bool;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FileRole {
+    Main,
+    Source,
+    Bibliography,
+    Picture,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProjectFile {
+    pub path: String,
+    pub role: FileRole,
+    /// How deep in the include chain: the main file 0, what it reads in 1.
+    pub depth: u16,
+    /// Named but not in the project folder; TeX may still find it in its installation.
+    pub missing: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProjectSection {
+    pub file: String,
+    pub line: u32,
+    pub level: u8,
+    pub title: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProjectLabel {
+    pub file: String,
+    pub line: u32,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ProjectGraph {
+    /// In the order the document reads them, each once.
+    pub files: Vec<ProjectFile>,
+    /// In document order across files.
+    pub sections: Vec<ProjectSection>,
+    pub labels: Vec<ProjectLabel>,
+}
+
+impl ProjectGraph {
+    /// Whether the document reads in this source.
+    pub fn reads(&self, path: &str) -> bool {
+        self.files.iter().any(|file| {
+            !file.missing
+                && matches!(file.role, FileRole::Main | FileRole::Source)
+                && file.path == path
+        })
+    }
+}
+
+/// Follows a main file through everything it brings in.
+pub fn walk(main: &str, sources: &mut impl ProjectSources) -> ProjectGraph {
+    let mut walker = Walker {
+        sources,
+        graph: ProjectGraph::default(),
+        seen: HashSet::new(),
+        picture_folders: vec![String::new()],
+    };
+    walker.source(main.to_owned(), FileRole::Main, 0);
+    walker.graph
+}
+
+struct Walker<'a, S> {
+    sources: &'a mut S,
+    graph: ProjectGraph,
+    seen: HashSet<String>,
+    picture_folders: Vec<String>,
+}
+
+impl<S: ProjectSources> Walker<'_, S> {
+    fn source(&mut self, path: String, role: FileRole, depth: u16) {
+        if self.graph.files.len() >= MAX_FILES || !self.seen.insert(path.clone()) {
+            return;
+        }
+        let facts = self.sources.facts(&path);
+        self.graph.files.push(ProjectFile {
+            path: path.clone(),
+            role,
+            depth,
+            missing: facts.is_none(),
+        });
+        let Some(facts) = facts else {
+            return;
+        };
+        let folder = parent(&path).to_owned();
+        for event in &facts.events {
+            match &event.kind {
+                SourceEventKind::Include {
+                    name,
+                    from_this_file,
+                } => {
+                    let base = if *from_this_file { folder.as_str() } else { "" };
+                    if let Some(found) = self.tex(base, name) {
+                        self.source(found, FileRole::Source, depth.saturating_add(1));
+                    }
+                }
+                SourceEventKind::Bibliography(name) => {
+                    let name = if name.ends_with(".bib") {
+                        name.clone()
+                    } else {
+                        format!("{name}.bib")
+                    };
+                    if let Some(path) = join("", &name) {
+                        self.other(path, FileRole::Bibliography, depth.saturating_add(1));
+                    }
+                }
+                SourceEventKind::Graphic(name) => {
+                    if let Some(path) = self.picture(name) {
+                        self.other(path, FileRole::Picture, depth.saturating_add(1));
+                    }
+                }
+                SourceEventKind::GraphicsPath(folder) => {
+                    let folder = folder.trim_end_matches('/').to_owned();
+                    if !self.picture_folders.contains(&folder) {
+                        self.picture_folders.push(folder);
+                    }
+                }
+                SourceEventKind::Section { level, title } => {
+                    if self.graph.sections.len() < MAX_ITEMS {
+                        self.graph.sections.push(ProjectSection {
+                            file: path.clone(),
+                            line: event.line,
+                            level: *level,
+                            title: title.clone(),
+                        });
+                    }
+                }
+                SourceEventKind::Label(name) => {
+                    if self.graph.labels.len() < MAX_ITEMS {
+                        self.graph.labels.push(ProjectLabel {
+                            file: path.clone(),
+                            line: event.line,
+                            name: name.clone(),
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    /// A source as TeX finds it: the name with `.tex` first, then as written. A name in
+    /// neither form is reported as TeX would look for it.
+    fn tex(&mut self, base: &str, name: &str) -> Option<String> {
+        let path = join(base, name)?;
+        if path.ends_with(".tex") {
+            return Some(path);
+        }
+        let with_extension = format!("{path}.tex");
+        if self.sources.exists(&with_extension) || !self.sources.exists(&path) {
+            return Some(with_extension);
+        }
+        Some(path)
+    }
+
+    /// A picture in the first folder that has it, trying the usual extensions when the
+    /// name has none.
+    fn picture(&mut self, name: &str) -> Option<String> {
+        let named = name
+            .rsplit('/')
+            .next()
+            .is_some_and(|last| last.contains('.'));
+        for folder in self.picture_folders.clone() {
+            let Some(base) = join(&folder, name) else {
+                continue;
+            };
+            if named {
+                if self.sources.exists(&base) {
+                    return Some(base);
+                }
+            } else if let Some(found) = PICTURE_EXTENSIONS
+                .iter()
+                .map(|extension| format!("{base}.{extension}"))
+                .find(|candidate| self.sources.exists(candidate))
+            {
+                return Some(found);
+            }
+        }
+        join("", name)
+    }
+
+    fn other(&mut self, path: String, role: FileRole, depth: u16) {
+        if self.graph.files.len() >= MAX_FILES || !self.seen.insert(path.clone()) {
+            return;
+        }
+        let missing = !self.sources.exists(&path);
+        self.graph.files.push(ProjectFile {
+            path,
+            role,
+            depth,
+            missing,
+        });
+    }
+}
+
+/// `base/name` with `.` and `..` resolved; `None` when it leaves the project folder or
+/// names an absolute place.
+pub fn join(base: &str, name: &str) -> Option<String> {
+    if name.starts_with(['/', '\\']) || name.contains(':') {
+        return None;
+    }
+    let mut parts: Vec<&str> = base.split('/').filter(|part| !part.is_empty()).collect();
+    for part in name.split(['/', '\\']) {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop()?;
+            }
+            part => parts.push(part),
+        }
+    }
+    (!parts.is_empty()).then(|| parts.join("/"))
+}
+
+fn parent(path: &str) -> &str {
+    path.rfind('/').map_or("", |index| &path[..index])
+}
+
+/// An entry of a `.bib` database.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BibEntry {
+    pub key: String,
+    pub title: Option<String>,
+}
+
+/// The entries of a `.bib` file, with their titles as the reader sees them.
+pub fn bib_entries(text: &str) -> Vec<BibEntry> {
+    let bytes = text.as_bytes();
+    let mut entries = Vec::new();
+    let mut index = 0;
+    while let Some(offset) = text[index..].find('@') {
+        let start = index + offset + 1;
+        let kind_end = start
+            + text[start..]
+                .find(|char: char| !char.is_ascii_alphabetic())
+                .unwrap_or(text.len() - start);
+        let kind = text[start..kind_end].to_ascii_lowercase();
+        let mut cursor = kind_end;
+        while bytes.get(cursor).is_some_and(u8::is_ascii_whitespace) {
+            cursor += 1;
+        }
+        let close = match bytes.get(cursor) {
+            Some(b'{') => b'}',
+            Some(b'(') => b')',
+            _ => {
+                index = kind_end.max(start);
+                continue;
+            }
+        };
+        let body_start = cursor + 1;
+        let body_end = balanced(bytes, body_start, close).unwrap_or(text.len());
+        index = body_end.max(body_start);
+        if kind.is_empty() || ["string", "comment", "preamble"].contains(&kind.as_str()) {
+            continue;
+        }
+        let body = &text[body_start..body_end];
+        let Some((key, fields)) = body.split_once(',') else {
+            continue;
+        };
+        let key = key.trim();
+        if key.is_empty() || key.contains(char::is_whitespace) {
+            continue;
+        }
+        entries.push(BibEntry {
+            key: key.to_owned(),
+            title: field(fields, "title").map(|title| plain(&title)),
+        });
+        if entries.len() >= MAX_ITEMS {
+            break;
+        }
+    }
+    entries
+}
+
+/// Where the group opened just before `from` closes, over nested braces.
+fn balanced(bytes: &[u8], from: usize, close: u8) -> Option<usize> {
+    let mut depth = 0usize;
+    for (offset, byte) in bytes[from..].iter().enumerate() {
+        match *byte {
+            b'{' => depth += 1,
+            b'}' if depth > 0 => depth -= 1,
+            byte if byte == close && depth == 0 => return Some(from + offset),
+            _ => {}
+        }
+    }
+    None
+}
+
+/// A field's value, braced or quoted, from an entry's fields.
+fn field(fields: &str, name: &str) -> Option<String> {
+    let lower = fields.to_ascii_lowercase();
+    let bytes = fields.as_bytes();
+    let mut search = 0;
+    while let Some(offset) = lower[search..].find(name) {
+        let at = search + offset;
+        search = at + name.len();
+        let before = lower[..at].trim_end().chars().next_back();
+        if !matches!(before, None | Some(',')) {
+            continue;
+        }
+        let rest = lower[search..].trim_start();
+        if !rest.starts_with('=') {
+            continue;
+        }
+        let mut cursor = fields.len() - rest.len() + 1;
+        while bytes.get(cursor).is_some_and(u8::is_ascii_whitespace) {
+            cursor += 1;
+        }
+        return match bytes.get(cursor) {
+            Some(b'{') => {
+                let end = balanced(bytes, cursor + 1, b'}')?;
+                Some(fields[cursor + 1..end].to_owned())
+            }
+            Some(b'"') => {
+                let end = cursor + 1 + fields[cursor + 1..].find('"')?;
+                Some(fields[cursor + 1..end].to_owned())
+            }
+            _ => None,
+        };
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::source::scan;
+    use super::*;
+    use std::collections::HashMap;
+
+    struct Folder(HashMap<&'static str, &'static str>);
+    impl ProjectSources for Folder {
+        fn facts(&mut self, path: &str) -> Option<Arc<SourceFacts>> {
+            self.0.get(path).map(|text| Arc::new(scan(text)))
+        }
+        fn exists(&mut self, path: &str) -> bool {
+            self.0.contains_key(path)
+        }
+    }
+
+    #[test]
+    fn the_main_file_brings_in_its_sources_in_document_order() {
+        let mut folder = Folder(HashMap::from([
+            (
+                "thesis.tex",
+                "\\documentclass{book}\n\\graphicspath{{figures/}}\n\\begin{document}\n\\input{chapters/intro}\n\\section{Middle}\n\\include{chapters/results}\n\\input{glyphtounicode}\n\\bibliography{refs}\n\\end{document}\n",
+            ),
+            (
+                "chapters/intro.tex",
+                "\\chapter{Intro}\\label{ch:intro}\n\\includegraphics{plot}\n\\subimport{parts/}{detail}\n",
+            ),
+            ("chapters/parts/detail.tex", "\\section{Detail}\n\\input{chapters/intro}\n"),
+            ("chapters/results.tex", "\\chapter{Results}\n\\label{ch:results}\n"),
+            ("figures/plot.pdf", ""),
+            ("refs.bib", ""),
+        ]));
+        let graph = walk("thesis.tex", &mut folder);
+        let files: Vec<_> = graph
+            .files
+            .iter()
+            .map(|file| (file.path.as_str(), file.role, file.depth, file.missing))
+            .collect();
+        assert_eq!(
+            files,
+            vec![
+                ("thesis.tex", FileRole::Main, 0, false),
+                ("chapters/intro.tex", FileRole::Source, 1, false),
+                ("figures/plot.pdf", FileRole::Picture, 2, false),
+                ("chapters/parts/detail.tex", FileRole::Source, 2, false),
+                ("chapters/results.tex", FileRole::Source, 1, false),
+                ("glyphtounicode.tex", FileRole::Source, 1, true),
+                ("refs.bib", FileRole::Bibliography, 1, false),
+            ]
+        );
+        let sections: Vec<_> = graph
+            .sections
+            .iter()
+            .map(|section| (section.title.as_str(), section.file.as_str(), section.line))
+            .collect();
+        assert_eq!(
+            sections,
+            vec![
+                ("Intro", "chapters/intro.tex", 1),
+                ("Detail", "chapters/parts/detail.tex", 1),
+                ("Middle", "thesis.tex", 5),
+                ("Results", "chapters/results.tex", 1),
+            ]
+        );
+        assert_eq!(
+            graph
+                .labels
+                .iter()
+                .map(|label| label.name.as_str())
+                .collect::<Vec<_>>(),
+            ["ch:intro", "ch:results"]
+        );
+        assert!(graph.reads("chapters/parts/detail.tex"));
+        assert!(!graph.reads("refs.bib"));
+        assert!(!graph.reads("glyphtounicode.tex"));
+    }
+
+    #[test]
+    fn names_cannot_leave_the_project_folder() {
+        assert_eq!(join("a/b", "../c.tex").as_deref(), Some("a/c.tex"));
+        assert_eq!(join("", "./x/./y").as_deref(), Some("x/y"));
+        assert_eq!(join("", "../outside.tex"), None);
+        assert_eq!(join("", "/etc/passwd"), None);
+        assert_eq!(join("", "C:\\x.tex"), None);
+    }
+
+    #[test]
+    fn bib_entries_keep_keys_and_titles_and_skip_strings() {
+        let entries = bib_entries(
+            "@string{ acm = \"ACM\" }\n@Book{knuth1984,\n  author = {Knuth},\n  title = {The {\\TeX}book},\n}\n@article(lamport, booktitle = {Not it}, Title = \"A \\LaTeX\\ guide\")\n@comment{ignored, title={x}}\n",
+        );
+        assert_eq!(
+            entries,
+            vec![
+                BibEntry {
+                    key: "knuth1984".into(),
+                    title: Some("The TeXbook".into())
+                },
+                BibEntry {
+                    key: "lamport".into(),
+                    title: Some("A LaTeX guide".into())
+                },
+            ]
+        );
+    }
+}

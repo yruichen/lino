@@ -7,34 +7,143 @@ use muda::{
     accelerator::{Accelerator, Code, Modifiers},
     CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu,
 };
+use std::cell::{Cell, RefCell};
 
 pub struct Menus {
     // macOS and Windows attach the bar to the app and window; Linux does not attach it yet.
     #[cfg_attr(target_os = "linux", allow(dead_code))]
     pub bar: Menu,
     pub compact: CheckMenuItem,
+    pub word_count: CheckMenuItem,
     /// Items that belong to one kind of document; the active tab's kind enables them.
     compile: MenuItem,
+    /// Markdown's commands; those in `LATEX_MARKUP_COMMANDS` stay on for LaTeX, which
+    /// writes them as TeX markup.
     markdown: Vec<MenuItem>,
+    /// ⌘B compiles in a LaTeX document, so Format starts with a Bold that has no
+    /// shortcut there. muda cannot clear an item's shortcut on macOS, and a menu shortcut
+    /// reaches the menu before the page, so the two items swap instead.
+    format: Submenu,
+    bold: MenuItem,
+    bold_latex: MenuItem,
+    latex_bold_shown: Cell<bool>,
     export_pdf: MenuItem,
     export_pdf_labels: [String; 2],
+    /// File ▸ Open Recent and the Dock menu list the same recent files; an item's id is
+    /// its index here.
+    recent_menu: Submenu,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    dock: Submenu,
+    dock_fixed: usize,
+    recent: RefCell<Vec<String>>,
+    clear_recent: String,
+}
+
+/// Editor commands the menus send through the page, which keeps them away from a
+/// focused text field such as Settings or Quick Open.
+pub const EDITOR_PREFIX: &str = "editor:";
+const RECENT_PREFIX: &str = "recent:";
+/// How many recent files the menus offer.
+const RECENT_SHOWN: usize = 15;
+
+/// The tools the active document's kind offers.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Tools {
+    Markdown,
+    Latex,
+    Bibliography,
 }
 
 impl Menus {
-    /// Fits the menus to the active document: LaTeX compiles and saves its PDF;
-    /// Markdown switches source mode and exports.
-    pub fn fit(&self, latex: bool) {
+    /// Fits the menus to the active document: LaTeX compiles, saves its PDF and formats
+    /// with TeX markup; Markdown formats, switches source mode and exports; a bibliography
+    /// only switches between its library and its source.
+    pub fn fit(&self, tools: Tools) {
+        let latex = tools == Tools::Latex;
         self.compile.set_enabled(latex);
         for item in &self.markdown {
-            item.set_enabled(!latex);
+            item.set_enabled(match tools {
+                Tools::Markdown => true,
+                Tools::Latex => latex_markup(item),
+                Tools::Bibliography => item.id().0 == "toggle-source",
+            });
+        }
+        self.export_pdf.set_enabled(tools != Tools::Bibliography);
+        if self.latex_bold_shown.replace(latex) != latex {
+            let (shown, hidden) = if latex {
+                (&self.bold_latex, &self.bold)
+            } else {
+                (&self.bold, &self.bold_latex)
+            };
+            let _ = self.format.remove(hidden);
+            let _ = self.format.insert(shown, 0);
         }
         self.export_pdf
             .set_text(&self.export_pdf_labels[usize::from(latex)]);
     }
+    /// Lists recent files in File ▸ Open Recent and the Dock menu, when they changed.
+    pub fn set_recent(&self, paths: &[String]) {
+        let shown: Vec<String> = paths.iter().take(RECENT_SHOWN).cloned().collect();
+        if *self.recent.borrow() == shown && !self.recent_menu.items().is_empty() {
+            return;
+        }
+        while self.recent_menu.remove_at(0).is_some() {}
+        while self.dock.remove_at(self.dock_fixed).is_some() {}
+        let entry = |index: usize, path: &str| {
+            let name = std::path::Path::new(path)
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_else(|| path.to_owned());
+            MenuItem::with_id(format!("{RECENT_PREFIX}{index}"), name, true, None)
+        };
+        for (index, path) in shown.iter().enumerate() {
+            let _ = self.recent_menu.append(&entry(index, path));
+            let _ = self.dock.append(&entry(index, path));
+        }
+        if !shown.is_empty() {
+            let _ = self.recent_menu.append(&PredefinedMenuItem::separator());
+        }
+        let _ = self.recent_menu.append(&MenuItem::with_id(
+            "clear-recent",
+            &self.clear_recent,
+            !shown.is_empty(),
+            None,
+        ));
+        *self.recent.borrow_mut() = shown;
+    }
+    /// The recent file a menu item stands for.
+    pub fn recent_path(&self, id: &str) -> Option<String> {
+        let index: usize = id.strip_prefix(RECENT_PREFIX)?.parse().ok()?;
+        self.recent.borrow().get(index).cloned()
+    }
+    /// Whether the menus are fitted to a bibliography: nothing to format, compile or
+    /// export, only the switch between library and source.
+    pub fn bibliography_tools(&self) -> bool {
+        !self.compile.is_enabled()
+            && !self.export_pdf.is_enabled()
+            && self
+                .markdown
+                .iter()
+                .all(|item| item.is_enabled() == (item.id().0 == "toggle-source"))
+    }
     /// Whether the menus are fitted to a LaTeX document.
     pub fn latex_tools(&self) -> bool {
-        self.compile.is_enabled() && self.markdown.iter().all(|item| !item.is_enabled())
+        self.compile.is_enabled()
+            && self
+                .markdown
+                .iter()
+                .all(|item| item.is_enabled() == latex_markup(item))
+            // Format's Bold is the one without ⌘B, which stays Compile.
+            && self.latex_bold_shown.get()
     }
+}
+
+/// Whether a LaTeX document carries out this Format command too.
+fn latex_markup(item: &MenuItem) -> bool {
+    item.id()
+        .0
+        .strip_prefix(EDITOR_PREFIX)
+        .is_some_and(|command| lino_protocol::LATEX_MARKUP_COMMANDS.contains(&command))
 }
 
 fn primary() -> Modifiers {
@@ -56,8 +165,93 @@ fn key(shift: bool, code: Code) -> Option<Accelerator> {
 fn alt_key(code: Code) -> Option<Accelerator> {
     Some(Accelerator::new(primary() | Modifiers::ALT, code))
 }
+/// The editor's own shortcut for a command, from the table the editor binds, so the
+/// menu shows and sends exactly what the keyboard does.
+fn editor_shortcut(command: &str) -> Option<Accelerator> {
+    let shortcut = lino_protocol::MARKDOWN_SHORTCUTS
+        .iter()
+        .find(|shortcut| shortcut.command == command)?;
+    let code = match shortcut.key {
+        "=" => Code::Equal,
+        "-" => Code::Minus,
+        "\\" => Code::Backslash,
+        "[" => Code::BracketLeft,
+        "]" => Code::BracketRight,
+        key => {
+            let character = key.chars().next()?.to_ascii_uppercase();
+            match character {
+                '0'..='9' => format!("Digit{character}").parse().ok()?,
+                'A'..='Z' => format!("Key{character}").parse().ok()?,
+                _ => return None,
+            }
+        }
+    };
+    let mut modifiers = Modifiers::empty();
+    for modifier in shortcut.modifiers {
+        modifiers |= match *modifier {
+            "command" => primary(),
+            "shift" => Modifiers::SHIFT,
+            "option" => Modifiers::ALT,
+            "control" => Modifiers::CONTROL,
+            _ => return None,
+        };
+    }
+    Some(Accelerator::new(modifiers, code))
+}
 
-pub fn build(compact: bool, locale: &str) -> muda::Result<Menus> {
+/// The Dock menu macOS asks the app delegate for. tao's delegate has no such method, so
+/// one is added that returns the current menu; each rebuild of the menus points it anew.
+#[cfg(target_os = "macos")]
+mod dock {
+    use objc2::{
+        ffi::class_addMethod,
+        msg_send,
+        runtime::{AnyClass, AnyObject, Imp, Sel},
+        sel,
+    };
+    use std::{
+        ffi::c_void,
+        sync::{
+            atomic::{AtomicPtr, Ordering},
+            Once,
+        },
+    };
+
+    static MENU: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
+
+    extern "C-unwind" fn dock_menu(_: &AnyObject, _: Sel, _: *mut AnyObject) -> *mut c_void {
+        MENU.load(Ordering::Acquire)
+    }
+
+    pub fn install(menu: *mut c_void) {
+        MENU.store(menu, Ordering::Release);
+        static ADDED: Once = Once::new();
+        ADDED.call_once(|| {
+            let Some(application) = AnyClass::get(c"NSApplication") else {
+                return;
+            };
+            // SAFETY: plain messages to the shared application on the main thread, where
+            // the menus are built; the added method only reads a pointer the menus keep
+            // alive, and its type encoding matches `-(NSMenu *)applicationDockMenu:(id)`.
+            unsafe {
+                let app: *mut AnyObject = msg_send![application, sharedApplication];
+                let delegate: *mut AnyObject = msg_send![app, delegate];
+                let Some(delegate) = delegate.as_ref() else {
+                    return;
+                };
+                let imp: Imp = std::mem::transmute(dock_menu as extern "C-unwind" fn(_, _, _) -> _);
+                class_addMethod(
+                    delegate.class() as *const AnyClass as *mut AnyClass,
+                    sel!(applicationDockMenu:),
+                    imp,
+                    c"@@:@".as_ptr(),
+                );
+            }
+        });
+    }
+}
+
+pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result<Menus> {
     let l = |key: &str, fallback: &str| t(locale, key, fallback, &[]);
     let item = |id: &str, key: &str, fallback: &str, accelerator: Option<Accelerator>| {
         MenuItem::with_id(id, l(key, fallback), true, accelerator)
@@ -107,6 +301,7 @@ pub fn build(compact: bool, locale: &str) -> muda::Result<Menus> {
         "Toggle Source Mode",
         key(false, Code::Slash),
     );
+    let recent_menu = Submenu::new(l("menu.openRecent", "Open Recent"), true);
     let file = Submenu::with_items(
         l("menu.file", "File"),
         true,
@@ -119,6 +314,7 @@ pub fn build(compact: bool, locale: &str) -> muda::Result<Menus> {
                 alt_key(Code::KeyN),
             ),
             &item("open", "menu.open", "Open…", key(false, Code::KeyO)),
+            &recent_menu,
             &item(
                 "open-folder",
                 "workspace.openFolder",
@@ -157,9 +353,10 @@ pub fn build(compact: bool, locale: &str) -> muda::Result<Menus> {
         l("menu.edit", "Edit"),
         true,
         &[
-            // Undo belongs to the editor's own history, not the web view's.
-            &item("undo", "menu.undo", "Undo", key(false, Code::KeyZ)),
-            &item("redo", "menu.redo", "Redo", key(true, Code::KeyZ)),
+            // Undo belongs to the editor's own history, not the web view's; the page
+            // gives it to a focused text field instead.
+            &item("editor:undo", "menu.undo", "Undo", key(false, Code::KeyZ)),
+            &item("editor:redo", "menu.redo", "Redo", key(true, Code::KeyZ)),
             &separator(),
             &PredefinedMenuItem::cut(Some(&l("menu.cut", "Cut"))),
             &PredefinedMenuItem::copy(Some(&l("menu.copy", "Copy"))),
@@ -176,6 +373,96 @@ pub fn build(compact: bool, locale: &str) -> muda::Result<Menus> {
         compact,
         None,
     );
+    let word_count = CheckMenuItem::with_id(
+        "word-count",
+        l("writing.statistics", "Word Count"),
+        true,
+        show_word_count,
+        None,
+    );
+    // Format: every Markdown command with the shortcut the editor binds for it.
+    let markdown = RefCell::new(vec![]);
+    let editor_item = |command: &str, label: String| {
+        // ⌘0 stays Actual Size in View; the editor binds it for Paragraph too.
+        let accelerator = (command != "paragraph")
+            .then(|| editor_shortcut(command))
+            .flatten();
+        let entry = MenuItem::with_id(
+            format!("{EDITOR_PREFIX}{command}"),
+            label,
+            true,
+            accelerator,
+        );
+        markdown.borrow_mut().push(entry.clone());
+        entry
+    };
+    let format_item =
+        |command: &str, key: &str, fallback: &str| editor_item(command, l(key, fallback));
+    let heading = Submenu::new(l("format.heading", "Heading"), true);
+    heading.append(&format_item("paragraph", "format.paragraph", "Paragraph"))?;
+    for level in 1..=6 {
+        let label = t(
+            locale,
+            "format.headingLevel",
+            "Heading %ld",
+            &[&level.to_string()],
+        );
+        heading.append(&editor_item(&format!("heading-{level}"), label))?;
+    }
+    let insert = Submenu::with_items(
+        l("format.insertMenu", "Insert"),
+        true,
+        &[
+            &format_item("insert-table", "format.insertTable", "Insert Table…"),
+            &format_item("image-import", "format.imageImport", "Import Image File…"),
+            &format_item("math-inline", "format.mathInline", "Inline Formula"),
+            &format_item("math-block", "format.mathBlock", "Formula Block"),
+            &format_item("insert-diagram", "format.diagram", "Mermaid Diagram"),
+            &separator(),
+            &format_item("horizontal-rule", "format.rule", "Insert Horizontal Rule"),
+            &format_item("insert-footnote", "format.footnote", "Insert Footnote"),
+            &format_item("insert-toc", "format.toc", "Insert Contents"),
+            &format_item(
+                "insert-frontmatter",
+                "format.metadata",
+                "Insert Document Information",
+            ),
+        ],
+    )?;
+    let bold = format_item("bold", "format.bold", "Bold");
+    let format = Submenu::with_items(
+        l("format.title", "Format"),
+        true,
+        &[
+            &bold,
+            &format_item("italic", "format.italic", "Italic"),
+            &format_item("strikethrough", "format.strikethrough", "Strikethrough"),
+            &format_item("highlight", "format.highlight", "Highlight"),
+            &format_item("inline-code", "format.inlineCode", "Inline Code"),
+            &format_item("superscript", "format.superscript", "Superscript"),
+            &format_item("subscript", "format.subscript", "Subscript"),
+            &format_item("link", "format.link", "Link"),
+            &format_item(
+                "clear-formatting",
+                "format.clearInline",
+                "Clear Inline Formatting",
+            ),
+            &separator(),
+            &heading,
+            &separator(),
+            &format_item("bullet-list", "format.bulletList", "Bulleted List"),
+            &format_item("ordered-list", "format.orderedList", "Numbered List"),
+            &format_item("task-list", "format.taskList", "Task List"),
+            &format_item("toggle-task", "format.toggleTask", "Toggle Task Completion"),
+            &format_item("blockquote", "format.blockquote", "Block Quote"),
+            &format_item("code-block", "format.codeBlock", "Code Block"),
+            &format_item("indent", "format.indent", "Increase Indent"),
+            &format_item("outdent", "format.outdent", "Decrease Indent"),
+            &separator(),
+            &insert,
+        ],
+    )?;
+    bar.append(&format)?;
     bar.append(&Submenu::with_items(
         l("menu.view", "View"),
         true,
@@ -192,9 +479,19 @@ pub fn build(compact: bool, locale: &str) -> muda::Result<Menus> {
                 "Command Palette…",
                 key(true, Code::KeyP),
             ),
+            &item("show-files", "navigation.files", "Files", None),
+            &item("show-outline", "writing.outline", "Outline", None),
             &compact,
             &separator(),
             &toggle_source,
+            &item("editor:focus-mode", "writing.focus", "Focus Mode", None),
+            &item(
+                "editor:typewriter-mode",
+                "writing.typewriter",
+                "Typewriter Mode",
+                None,
+            ),
+            &word_count,
             &separator(),
             &item(
                 "zoom-in",
@@ -243,14 +540,43 @@ pub fn build(compact: bool, locale: &str) -> muda::Result<Menus> {
     bar.append(&window)?;
     #[cfg(target_os = "macos")]
     window.set_as_windows_menu_for_nsapp();
+    // Right-clicking the Dock icon: new and open, then the recent files.
+    let dock = Submenu::with_items(
+        "Lino",
+        true,
+        &[
+            &item("new", "menu.new", "New", None),
+            &item("new-window", "menu.newWindow", "New Window", None),
+            &item("open", "menu.open", "Open…", None),
+            &item("open-folder", "workspace.openFolder", "Open Folder…", None),
+            &separator(),
+        ],
+    )?;
+    #[cfg(target_os = "macos")]
+    {
+        use muda::ContextMenu;
+        dock::install(dock.ns_menu());
+    }
+    let mut markdown = markdown.into_inner();
+    markdown.extend([export_html, toggle_source]);
     let menus = Menus {
         bar,
         compact,
+        word_count,
         compile,
-        markdown: vec![export_html, toggle_source],
+        markdown,
+        format,
+        bold_latex: MenuItem::with_id(format!("{EDITOR_PREFIX}bold"), bold.text(), true, None),
+        bold,
+        latex_bold_shown: Cell::new(false),
         export_pdf,
         export_pdf_labels,
+        recent_menu,
+        dock_fixed: dock.items().len(),
+        dock,
+        recent: RefCell::new(vec![]),
+        clear_recent: l("menu.clearRecent", "Clear Menu"),
     };
-    menus.fit(false);
+    menus.fit(Tools::Markdown);
     Ok(menus)
 }

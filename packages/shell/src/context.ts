@@ -85,18 +85,37 @@ export function showContextMenu(context: string, x: number, y: number, imageScal
     menu.append(scale, Object.assign(document.createElement('hr'), { className: 'menu-rule' }));
   }
   for (const [command, key, label] of list) {
-    const item = document.createElement('button');
-    item.className = 'menu-item';
-    item.setAttribute('role', 'menuitem');
-    item.textContent = t(key, label);
-    item.addEventListener('click', () => {
-      closeContextMenu();
-      void lino()?.command(command);
-    });
-    menu.append(item);
+    menu.append(menuItem(t(key, label), () => void lino()?.command(command)));
     if (breaks.has(command) && command !== list.at(-1)![0])
       menu.append(Object.assign(document.createElement('hr'), { className: 'menu-rule' }));
   }
+  place(menu, x, y);
+}
+
+/** A right-click menu of the shell's own actions, such as a sidebar row's. */
+export function showMenu(items: { label: string; run: () => void }[], x: number, y: number): void {
+  closeContextMenu();
+  if (!items.length) return;
+  const menu = document.createElement('div');
+  menu.className = 'context-menu';
+  menu.setAttribute('role', 'menu');
+  menu.append(...items.map(item => menuItem(item.label, item.run)));
+  place(menu, x, y);
+}
+
+function menuItem(label: string, run: () => void): HTMLElement {
+  const item = document.createElement('button');
+  item.className = 'menu-item';
+  item.setAttribute('role', 'menuitem');
+  item.textContent = label;
+  item.addEventListener('click', () => {
+    closeContextMenu();
+    run();
+  });
+  return item;
+}
+
+function place(menu: HTMLElement, x: number, y: number): void {
   document.getElementById('overlay')!.append(menu);
   // Keep the whole menu on screen, opening up or left near the edges.
   const { width, height } = menu.getBoundingClientRect();

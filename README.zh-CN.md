@@ -8,11 +8,11 @@
 
 直观的视觉编辑，边写边看的 LaTeX PDF，保存在自己手中的文件。
 
-[![Version](https://img.shields.io/badge/v0.2.1-Stable-28584b)](https://github.com/yruichen/lino/releases/tag/v0.2.1)
-[![macOS](https://img.shields.io/badge/macOS-14%2B%20%C2%B7%20Apple%20Silicon-555555)](https://github.com/yruichen/lino/releases/tag/v0.2.1)
+[![Version](https://img.shields.io/badge/v0.3.0-Stable-28584b)](https://github.com/yruichen/lino/releases/tag/v0.3.0)
+[![macOS](https://img.shields.io/badge/macOS-14%2B%20%C2%B7%20Apple%20Silicon-555555)](https://github.com/yruichen/lino/releases/tag/v0.3.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3b82f6)](LICENSE)
 
-[**下载**](https://github.com/yruichen/lino/releases/download/v0.2.1/Lino-v0.2.1-macos-arm64.zip) · [Homebrew](#homebrew) · [功能](#功能) · [构建](#从源码构建) · [反馈问题](https://github.com/yruichen/lino/issues) · [English](README.md)
+[**下载**](https://github.com/yruichen/lino/releases/download/v0.3.0/Lino-v0.3.0-macos-arm64.zip) · [Homebrew](#homebrew) · [功能](#功能) · [构建](#从源码构建) · [反馈问题](https://github.com/yruichen/lino/issues) · [English](README.md)
 
 </div>
 
@@ -25,6 +25,8 @@ Lino 在同一个窗口里结合了 Markdown 视觉编辑与 LaTeX 工作区。�
 - **视觉与源码编辑** — 编辑时直接查看 Markdown 排版。按 **⌘/** 切换源码，两种模式共用撤销历史。
 - **代码、公式与图表** — 代码语法高亮、可编辑表格、KaTeX 公式、Mermaid 图表与图片预览。
 - **LaTeX 文档** — 编辑 `.tex` 源码，用 XeLaTeX、LuaLaTeX 或 pdfLaTeX 编译并在旁边预览 PDF。警告与错误按行列出，**⌘J** 与双击 PDF 可借助 SyncTeX 在源码和页面之间跳转，引用与文献键可自动补全。编译需要安装 `latexmk` 与 TeX 发行版（例如 MacTeX）。
+- **LaTeX 项目** — 多文件项目有专属侧栏：主文件、按读入顺序排列的章节、参考文献、图片以及逐文件的警告数，另有覆盖整个项目的章节、标签与引用结构视图。在任一章节按 **⌘B** 即编译主文件。
+- **BibTeX 文献库** — `.bib` 文件以可搜索、可排序的文献库打开，右侧显示所选条目。可编辑字段、键与类型，也可新增、复制、删除条目；每次修改是一步撤销，文件的其余内容保持不变。**Cite** 会把 `\cite{键}` 写入你最近使用的 LaTeX 文档，**⌘/** 切换到源码。
 - **文件导航与搜索** — 文件树与大纲侧栏、可查找文件和标题的 **⌘P** 快速打开、**⇧⌘P** 命令面板，以及支持正则表达式的查找替换。
 - **写作工具** — 专注模式、打字机模式、全文与选区字数统计，可调字体、行距和页面宽度。
 - **浅色与深色主题** — 六组配对主题、自定义主题导入与导出，以及背景图片。
@@ -49,9 +51,9 @@ brew install --cask yruichen/tap/lino
 
 ### 直接下载
 
-**[下载 Lino v0.2.1 macOS 版 →](https://github.com/yruichen/lino/releases/download/v0.2.1/Lino-v0.2.1-macos-arm64.zip)**
+**[下载 Lino v0.3.0 macOS 版 →](https://github.com/yruichen/lino/releases/download/v0.3.0/Lino-v0.3.0-macos-arm64.zip)**
 
-解压后将 **Lino.app** 移到**应用程序**目录，或打开 DMG 把 Lino 拖到「应用程序」。发行说明与校验值见[发布页](https://github.com/yruichen/lino/releases/tag/v0.2.1)。
+解压后将 **Lino.app** 移到**应用程序**目录，或打开 DMG 把 Lino 拖到「应用程序」。发行说明与校验值见[发布页](https://github.com/yruichen/lino/releases/tag/v0.3.0)。
 
 用 **⌘N** 新建文档，**⌘O** 打开文件，**⇧⌘O** 打开文件夹。暂不支持从 Finder 的「打开方式」打开文件。访问受保护的位置时，macOS 可能请求权限；如果曾拒绝，可检查 **系统设置 → 隐私与安全性 → 文件与文件夹**，再重新打开。无需账号、辅助功能或完全磁盘访问权限。
 

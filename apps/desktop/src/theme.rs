@@ -42,7 +42,8 @@ pub fn rgba(colors: &Map<String, Value>, role: &str) -> (u8, u8, u8, u8) {
     ((hex >> 16) as u8, (hex >> 8) as u8, hex as u8, 255)
 }
 
-/// Built-in and custom themes as Settings shows them: an id, a name and both palettes.
+/// Built-in and custom themes as Settings shows them: an id, a name, both palettes, and
+/// the whole definition, which "Customize" copies into a new custom theme.
 pub fn choices(values: &EditorPreferences) -> Value {
     let builtins: Vec<Value> = serde_json::from_str(CATALOG).unwrap_or_default();
     let custom = values
@@ -59,6 +60,7 @@ pub fn choices(values: &EditorPreferences) -> Value {
                     "name": theme["light"]["name_en"].as_str().or(theme["name"].as_str()).unwrap_or_default(),
                     "light": theme["light"]["colors"],
                     "dark": theme["dark"]["colors"],
+                    "definition": theme,
                 })
             })
             .collect(),

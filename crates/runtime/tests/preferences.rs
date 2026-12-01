@@ -104,6 +104,75 @@ fn older_settings_load_comfortable_and_only_known_densities_are_accepted() {
 }
 
 #[test]
+fn older_settings_get_writing_saving_and_latex_defaults_and_delays_stay_in_range() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("settings.json");
+    let fresh = DocumentRuntime::default()
+        .configure_preferences(&path, None, None)
+        .unwrap();
+    let mut old = serde_json::to_value(&fresh).unwrap();
+    let fields = old["values"].as_object_mut().unwrap();
+    for key in [
+        "auto_pair",
+        "open_mode",
+        "focus_mode",
+        "typewriter_mode",
+        "show_word_count",
+        "auto_save_delay",
+        "reopen_documents",
+        "latex_auto_compile_delay",
+        "latex_compile_on_save",
+        "highlight_current_line",
+        "indent_unit",
+        "open_in",
+    ] {
+        assert!(fields.remove(key).is_some(), "{key}");
+    }
+    fs::write(&path, serde_json::to_vec(&old).unwrap()).unwrap();
+    let restored = DocumentRuntime::default();
+    let current = restored.configure_preferences(&path, None, None).unwrap();
+    let values = &current.values;
+    assert!(!values.auto_pair && !values.focus_mode && !values.typewriter_mode);
+    assert_eq!(values.open_mode, "visual");
+    assert!(values.show_word_count);
+    assert_eq!(values.auto_save_delay, 2);
+    assert!(!values.reopen_documents);
+    assert_eq!(values.latex_auto_compile_delay, 1500);
+    assert!(values.latex_compile_on_save);
+    assert!(values.highlight_current_line);
+    assert_eq!(values.indent_unit, "2");
+    assert_eq!(values.open_in, "tab");
+    let bytes = fs::read(&path).unwrap();
+    for invalid in [
+        |v: &mut lino_protocol::EditorPreferences| v.auto_save_delay = 0,
+        |v: &mut lino_protocol::EditorPreferences| v.latex_auto_compile_delay = 60_000,
+        |v: &mut lino_protocol::EditorPreferences| v.open_mode = "preview".into(),
+        |v: &mut lino_protocol::EditorPreferences| v.indent_unit = "3".into(),
+        |v: &mut lino_protocol::EditorPreferences| v.open_in = "pane".into(),
+    ] {
+        let mut candidate = current.values.clone();
+        invalid(&mut candidate);
+        assert!(restored
+            .update_preferences(&current.revision, candidate)
+            .is_err());
+    }
+    assert_eq!(fs::read(&path).unwrap(), bytes);
+    let mut chosen = current.values.clone();
+    chosen.auto_save_delay = 10;
+    chosen.reopen_documents = true;
+    chosen.latex_compile_on_save = false;
+    restored
+        .update_preferences(&current.revision, chosen)
+        .unwrap();
+    let reloaded = DocumentRuntime::default()
+        .configure_preferences(&path, None, None)
+        .unwrap();
+    assert_eq!(reloaded.values.auto_save_delay, 10);
+    assert!(reloaded.values.reopen_documents);
+    assert!(!reloaded.values.latex_compile_on_save);
+}
+
+#[test]
 fn preferences_migrate_once_persist_and_reject_stale_or_invalid_changes() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("settings.json");

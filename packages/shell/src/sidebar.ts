@@ -1,10 +1,22 @@
 import { icon, type IconName } from './icons.ts';
 import { RowList, type Row } from './rows.ts';
 import { baseName, changed, lino, post, state, type Entry } from './state.ts';
+import { showMenu } from './context.ts';
+import {
+  projectNotes,
+  projectRows,
+  projectShown,
+  projectTitle,
+  structureEmpty,
+  structureFilter,
+  structureMoved,
+  structureRows,
+} from './project.ts';
 import { t } from './i18n.ts';
 
 // The sidebar: New, Search, Files and Outline, then the folder tree or the
-// document's headings, and the current folder at the foot.
+// document's headings, and the current folder at the foot. A LaTeX document's project
+// takes their place as Project and Structure.
 interface Folder {
   entries: Entry[];
   truncated: boolean;
@@ -31,7 +43,7 @@ function shareView(): void {
   }, 150);
 }
 list.element.addEventListener('scroll', () => {
-  if (state.page === 'files') shareView();
+  if (state.page === 'files' && !projectShown()) shareView();
 });
 
 export interface SidebarActions {
@@ -60,6 +72,21 @@ function request(relative: string): void {
 
 function fileRows(): Row[] {
   const rows: Row[] = [];
+  // A LaTeX project can take any of the folder's TeX files as its main file.
+  const mainChoice = (entry: Entry) =>
+    projectShown() && !entry.directory && entry.name.endsWith('.tex')
+      ? (event: MouseEvent) =>
+          showMenu(
+            [
+              {
+                label: t('latex.setMain', 'Set as Main File'),
+                run: () => post({ kind: 'choose-main', entry: entry.path }),
+              },
+            ],
+            event.clientX,
+            event.clientY,
+          )
+      : undefined;
   const visit = (relative: string, depth: number) => {
     const folder = folders.get(relative);
     if (!folder) return;
@@ -90,6 +117,7 @@ function fileRows(): Row[] {
           renderSidebar(actions);
           shareView();
         },
+        menu: mainChoice(entry),
       });
       if (open) visit(entry.path, depth + 1);
     }
@@ -182,20 +210,49 @@ export function renderSidebar(next: SidebarActions): void {
     changed();
   });
   header.append(toggle);
+  const latex = projectShown();
   const nav = document.createElement('nav');
   nav.className = 'actions';
   nav.append(
     action('plus', t('menu.new', 'New'), '', false, () => post({ kind: 'menu', id: 'new' })),
     action('search', t('workspace.quickSearch', 'Search'), '⌘P', false, () => actions.quickOpen()),
-    action('folder', t('navigation.files', 'Files'), '', state.page === 'files', () => actions.setPage('files')),
-    action('outline', t('writing.outline', 'Outline'), '', state.page === 'outline', () => actions.setPage('outline')),
+    action(
+      'folder',
+      latex ? t('latex.project', 'Project') : t('navigation.files', 'Files'),
+      '',
+      state.page === 'files',
+      () => actions.setPage('files'),
+    ),
+    action(
+      'outline',
+      latex ? t('latex.structure', 'Structure') : t('writing.outline', 'Outline'),
+      '',
+      state.page === 'outline',
+      () => actions.setPage('outline'),
+    ),
   );
   const section = document.createElement('div');
   section.className = 'section';
-  section.textContent =
-    state.page === 'outline' ? t('navigation.onThisPage', 'On this page') : state.root ? baseName(state.root) : '';
+  section.textContent = latex
+    ? projectTitle()
+    : state.page === 'outline'
+      ? t('navigation.onThisPage', 'On this page')
+      : state.root
+        ? baseName(state.root)
+        : '';
   const body: HTMLElement[] = [header, nav, section];
-  if (state.page === 'outline') {
+  const again = () => renderSidebar(actions);
+  if (latex && state.page === 'outline') {
+    body.push(structureFilter(again));
+    const { rows, current } = structureRows();
+    list.set(rows, rowHeight());
+    body.push(rows.length ? list.element : note(structureEmpty()));
+    if (current >= 0) list.scrollToRow(current);
+  } else if (latex) {
+    if (state.root) request('');
+    list.set(projectRows(fileRows, again), rowHeight());
+    body.push(...projectNotes(), list.element);
+  } else if (state.page === 'outline') {
     list.set(outlineRows(), rowHeight());
     body.push(state.headings.length ? list.element : note(t('analysis.empty', 'No headings in this document.')));
   } else if (state.root) {
@@ -227,11 +284,23 @@ export function renderSidebar(next: SidebarActions): void {
   footer.append(folder);
   if (menuOpen) footer.append(folderMenu());
   body.push(footer);
+  // A field being typed in, such as the structure's filter, keeps the keyboard.
+  const focused = document.activeElement;
   element.replaceChildren(...body);
-  if (pendingScroll !== null && state.page === 'files') {
+  if (focused instanceof HTMLInputElement && focused !== document.activeElement && element.contains(focused))
+    focused.focus();
+  if (pendingScroll !== null && state.page === 'files' && !latex) {
     list.element.scrollTop = pendingScroll;
     pendingScroll = null;
   }
+}
+
+/** The cursor moved: the Structure page marks the section it is now in. */
+export function cursorMoved(): void {
+  if (state.collapsed || state.page !== 'outline' || !projectShown() || !structureMoved()) return;
+  const { rows, current } = structureRows();
+  list.set(rows, rowHeight());
+  if (current >= 0) list.scrollToRow(current);
 }
 
 export function scrollToCurrentHeading(): void {

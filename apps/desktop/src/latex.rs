@@ -1,9 +1,10 @@
-//! LaTeX: compiles the tab's document with the chosen engine on a worker thread, hands
-//! the PDF and log to the preview beside the source, moves between source lines and the
-//! PDF through SyncTeX, and saves the PDF where the user chooses. The runtime owns the
-//! job's identity checks; a newer compile cancels the one running.
+//! LaTeX: compiles a document's project (its main file, with the open documents' text in
+//! place) with the chosen engine on a worker thread, hands the PDF and log to the preview
+//! beside every document of the project, moves between source lines and the PDF through
+//! SyncTeX, and saves the PDF where the user chooses. The runtime owns the job's identity
+//! checks; a newer compile of the same main file cancels the one running.
 use crate::{
-    host::{Host, TabId},
+    host::{Host, ProjectBuild, TabId},
     UserEvent,
 };
 use lino_protocol::{CompileDiagnosticSeverity, CompileJobState, CompileProfile};
@@ -14,10 +15,24 @@ use std::{
     sync::Arc,
 };
 
+/// Where this platform's usual TeX distribution is downloaded.
+const TEX_DOWNLOAD: &str = if cfg!(target_os = "macos") {
+    "https://www.tug.org/mactex/"
+} else if cfg!(windows) {
+    "https://miktex.org/download"
+} else {
+    "https://www.tug.org/texlive/"
+};
+
+/// Opens the TeX download page in the browser; the page names no address of its own.
+pub fn open_tex_download() {
+    crate::files::open_externally(Path::new(TEX_DOWNLOAD), false);
+}
+
 impl Host {
-    /// Compiles the tab's LaTeX document as the editor has it now, saved to disk or not.
+    /// Compiles the tab's project as the editors have it now, saved to disk or not.
     pub fn compile(&mut self, id: TabId) {
-        let Some(doc) = self.tabs.get(&id) else {
+        let Some(doc) = self.tabs.get_mut(&id) else {
             return;
         };
         if !doc.document.latex {
@@ -25,11 +40,30 @@ impl Host {
         }
         // The compile runs beside the file, so the document needs one.
         if !doc.document.has_file {
-            return self.compile_state(
-                id,
-                json!({ "state": "failed", "message": "Save the document before compiling." }),
+            let message = self.text(
+                "latex.saveToCompile",
+                "Save the document to compile it.",
+                &[],
             );
+            return self.compile_state(id, json!({ "state": "failed", "message": message }));
         }
+        let main = match &doc.project {
+            Some(project) => project.main.clone(),
+            // The project is read as the document arrives; a compile asked for sooner
+            // runs once it is known.
+            None => {
+                doc.compile_waiting = true;
+                return self.read_project(id);
+            }
+        };
+        let Some(main) = main else {
+            let message = self.text(
+                "latex.chooseMain",
+                "Several main files include this file. Choose one in the sidebar to compile.",
+                &[],
+            );
+            return self.compile_state(id, json!({ "state": "failed", "message": message }));
+        };
         let profile = match self.preferences.values.latex_engine.as_str() {
             "lualatex" => CompileProfile::LatexmkLualatex,
             "pdflatex" => CompileProfile::LatexmkPdflatex,
@@ -39,7 +73,7 @@ impl Host {
             let started = identity.and_then(|identity| {
                 let field = |name: &str| identity[name].as_str().unwrap_or_default().to_owned();
                 host.runtime
-                    .begin_document_compile(&field("session_id"), &field("epoch"), profile)
+                    .begin_project_compile(&field("session_id"), &field("epoch"), &main, profile)
                     .map_err(|error| error.message)
             });
             let job = match started {
@@ -48,33 +82,53 @@ impl Host {
                     return host.compile_state(id, json!({ "state": "failed", "message": error }))
                 }
             };
+            if !host.builds.contains_key(&main) {
+                host.next_build += 1;
+                host.builds.insert(
+                    main.clone(),
+                    ProjectBuild {
+                        key: host.next_build,
+                        job: None,
+                        shown: None,
+                    },
+                );
+            }
             if let Some(previous) = host
-                .tabs
-                .get_mut(&id)
-                .and_then(|doc| doc.compile.replace(job.clone()))
+                .builds
+                .get_mut(&main)
+                .and_then(|build| build.job.replace(job.clone()))
             {
                 previous.cancel();
             }
-            host.compile_state(id, json!({ "state": "compiling" }));
+            host.project_state(&main, json!({ "state": "compiling" }));
             let proxy = host.proxy.clone();
             std::thread::spawn(move || {
                 let _ = job.run();
-                let _ = proxy.send_event(UserEvent::Compiled(id, job));
+                let _ = proxy.send_event(UserEvent::Compiled(main, job));
             });
         });
     }
-    /// A compile finished. Only the tab's latest job may change its preview; a result for an
-    /// older revision leaves the last PDF in place, marked out of date.
-    pub fn compiled(&mut self, id: TabId, job: Arc<CompileJob>) {
-        let current = self.tabs.get(&id).and_then(|doc| doc.compile.as_ref());
-        if !current.is_some_and(|current| Arc::ptr_eq(current, &job)) {
+    /// A compile finished. Only the main file's latest job may change its preview; a
+    /// result for an older revision leaves the last PDF in place, marked out of date.
+    pub fn compiled(&mut self, main: PathBuf, job: Arc<CompileJob>) {
+        let Some(build) = self.builds.get(&main) else {
+            return;
+        };
+        if !build
+            .job
+            .as_ref()
+            .is_some_and(|current| Arc::ptr_eq(current, &job))
+        {
             return;
         }
+        let key = build.key;
         let status = match job.status() {
             Ok(status) => status,
             Err(error) => {
-                return self
-                    .compile_state(id, json!({ "state": "failed", "message": error.message }))
+                return self.project_state(
+                    &main,
+                    json!({ "state": "failed", "message": error.message }),
+                )
             }
         };
         let mut update = json!({
@@ -84,24 +138,22 @@ impl Host {
             "engine": status.profile,
             // The page offers these names wherever a label or citation key is typed.
             "symbols": job.symbols(),
-            // Diagnostics name files from the project folder; the root is this document.
-            "root": self.document_file(id).and_then(|path| path.file_name().map(|name| name.to_string_lossy().into_owned())),
         });
         // The log, as the engine wrote it, is there to read beside the PDF.
         if let Some(log) = &status.log {
             if let Ok(mut files) = self.pdfs.lock() {
-                files.insert(format!("{id}.log"), Arc::new(log.clone().into_bytes()));
+                files.insert(format!("{key}.log"), Arc::new(log.clone().into_bytes()));
             }
-            update["log"] = json!(format!("compiled/{id}.log?job={}", status.job_id));
+            update["log"] = json!(format!("compiled/{key}.log?job={}", status.job_id));
         }
         match status.state {
             CompileJobState::Succeeded if !status.stale => match job.pdf() {
                 Ok(bytes) => {
                     if let Ok(mut files) = self.pdfs.lock() {
-                        files.insert(format!("{id}.pdf"), Arc::new(bytes));
+                        files.insert(format!("{key}.pdf"), Arc::new(bytes));
                     }
                     // The job in the address makes each result a new resource for the page.
-                    update["pdf"] = json!(format!("compiled/{id}.pdf?job={}", status.job_id));
+                    update["pdf"] = json!(format!("compiled/{key}.pdf?job={}", status.job_id));
                 }
                 Err(error) => {
                     update["state"] = json!("failed");
@@ -114,15 +166,63 @@ impl Host {
                     .iter()
                     .any(|item| item.severity == CompileDiagnosticSeverity::Error) =>
             {
-                // Without located errors, the end of the log says what went wrong.
-                update["message"] = json!(log_tail(status.log.as_deref().unwrap_or_default()));
+                // Without located errors, the end of the log says what went wrong, unless
+                // there is no TeX to run: the page then explains how to get one.
+                if self.runtime.latex_available() {
+                    update["message"] = json!(log_tail(status.log.as_deref().unwrap_or_default()));
+                } else {
+                    update["missing"] = json!(true);
+                    update.as_object_mut().map(|fields| fields.remove("log"));
+                }
             }
             _ => {}
         }
-        self.compile_state(id, update);
+        if let Some(build) = self.builds.get_mut(&main) {
+            build.shown = Some(update.clone());
+        }
+        self.project_state(&main, update);
+    }
+    /// Shows a compile's state beside every open document of the main file's project.
+    pub fn project_state(&self, main: &Path, update: Value) {
+        let tabs: Vec<TabId> = self
+            .tabs
+            .iter()
+            .filter(|(_, doc)| {
+                doc.project
+                    .as_ref()
+                    .is_some_and(|project| project.main.as_deref() == Some(main))
+            })
+            .map(|(id, _)| *id)
+            .collect();
+        for id in tabs {
+            self.compile_state(id, update.clone());
+        }
+    }
+    /// What the preview of a document joining its project shows: the last result, still
+    /// marked as compiling while a compile runs.
+    pub fn joined_state(&self, main: Option<&Path>) -> Value {
+        let Some(build) = main.and_then(|main| self.builds.get(main)) else {
+            return Value::Null;
+        };
+        let running = build.job.as_ref().is_some_and(|job| job.running());
+        match (&build.shown, running) {
+            (Some(shown), true) => {
+                let mut shown = shown.clone();
+                shown["state"] = json!("compiling");
+                shown
+            }
+            (Some(shown), false) => shown.clone(),
+            (None, true) => json!({ "state": "compiling" }),
+            (None, false) => Value::Null,
+        }
+    }
+    /// The compile of the tab's project, in progress or last finished.
+    fn tab_job(&self, id: TabId) -> Option<Arc<CompileJob>> {
+        let main = self.tabs.get(&id)?.project.as_ref()?.main.as_ref()?;
+        self.builds.get(main)?.job.clone()
     }
     /// The tab's document on disk.
-    fn document_file(&self, id: TabId) -> Option<PathBuf> {
+    pub fn document_file(&self, id: TabId) -> Option<PathBuf> {
         let session = self.tabs.get(&id)?.document.session.clone()?;
         self.runtime
             .document_path(&session)
@@ -132,82 +232,109 @@ impl Host {
     /// A click in the PDF: goes to the source line typeset there, opening the project file
     /// it belongs to when that is another one.
     pub fn show_source(&mut self, id: TabId, page: u32, x: f64, y: f64) {
-        let Some(job) = self.tabs.get(&id).and_then(|doc| doc.compile.clone()) else {
+        let Some(position) = self.tab_job(id).and_then(|job| job.source_at(page, x, y)) else {
             return;
         };
-        let (Some(position), Some(path)) = (job.source_at(page, x, y), self.document_file(id))
-        else {
+        let Some(project) = self.tabs.get(&id).and_then(|doc| doc.project.as_ref()) else {
             return;
         };
-        let own = path
-            .file_name()
-            .is_some_and(|name| name.to_string_lossy() == position.file);
-        if own {
+        if position.file == project.current {
             self.call(
                 id,
                 "navigateLine",
                 vec![json!(position.line)],
                 |host, id, _| host.focus_editor(id),
             );
-        } else if let Some(folder) = path.parent() {
-            self.open_here(id, folder.join(Path::new(&position.file)));
+        } else {
+            let path = project.folder.join(&position.file);
+            self.open_at(id, path, position.line);
         }
     }
     /// The source line `line` of this document, shown in the PDF.
     pub fn show_in_pdf(&mut self, id: TabId, line: u32) {
-        let Some(job) = self.tabs.get(&id).and_then(|doc| doc.compile.clone()) else {
+        let Some(job) = self.tab_job(id) else {
             return;
         };
-        let Some(name) = self.document_file(id).and_then(|path| {
-            path.file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-        }) else {
+        let Some(current) = self
+            .tabs
+            .get(&id)
+            .and_then(|doc| doc.project.as_ref())
+            .map(|project| project.current.clone())
+        else {
             return;
         };
-        let rects = job.pdf_at(&name, line);
+        let rects = job.pdf_at(&current, line);
         self.shell(id, &format!("highlightPdf({})", json!(rects)));
     }
-    /// Stops the tab's compile and forgets its PDF, as when its document changes.
-    pub fn reset_compile(&mut self, id: TabId) {
-        if let Some(job) = self.tabs.get_mut(&id).and_then(|doc| doc.compile.take()) {
-            job.cancel();
+    /// Lets go of compiles no open document belongs to any more: their job stops and their
+    /// PDF and log leave the page server.
+    pub fn release_builds(&mut self) {
+        let used: Vec<PathBuf> = self
+            .tabs
+            .values()
+            .filter_map(|doc| doc.project.as_ref()?.main.clone())
+            .collect();
+        let unused: Vec<PathBuf> = self
+            .builds
+            .keys()
+            .filter(|main| !used.contains(main))
+            .cloned()
+            .collect();
+        for main in unused {
+            if let Some(build) = self.builds.remove(&main) {
+                if let Some(job) = build.job {
+                    job.cancel();
+                }
+                if let Ok(mut files) = self.pdfs.lock() {
+                    files.remove(&format!("{}.pdf", build.key));
+                    files.remove(&format!("{}.log", build.key));
+                }
+            }
         }
-        self.forget_compiled(id);
-        self.compile_state(id, Value::Null);
     }
-    /// Drops the tab's PDF and log from the page server.
-    pub fn forget_compiled(&self, id: TabId) {
-        if let Ok(mut files) = self.pdfs.lock() {
-            files.remove(&format!("{id}.pdf"));
-            files.remove(&format!("{id}.log"));
+    /// Shows a compile state in one tab, naming its document within the project so the
+    /// page knows which diagnostics are its own.
+    pub fn compile_state(&self, id: TabId, mut state: Value) {
+        if let (Some(fields), Some(project)) = (
+            state.as_object_mut(),
+            self.tabs.get(&id).and_then(|doc| doc.project.as_ref()),
+        ) {
+            fields.insert("file".into(), json!(project.current));
         }
-    }
-    fn compile_state(&self, id: TabId, state: Value) {
         self.shell_update(id, json!({ "compile": state }));
     }
     /// Saves the last compiled PDF through the runtime, which never overwrites an open
     /// document.
     pub fn save_pdf(&mut self, id: TabId) {
+        let Some(job) = self.tab_job(id) else {
+            return;
+        };
         let Some(doc) = self.tabs.get(&id) else {
             return;
         };
-        let Some(job) = doc.compile.clone() else {
+        let Some(key) = doc
+            .project
+            .as_ref()
+            .and_then(|project| self.builds.get(project.main.as_ref()?))
+            .map(|build| build.key)
+        else {
             return;
         };
         let has_pdf = self
             .pdfs
             .lock()
-            .is_ok_and(|files| files.contains_key(&format!("{id}.pdf")));
+            .is_ok_and(|files| files.contains_key(&format!("{key}.pdf")));
         if !has_pdf {
             return;
         }
+        // The PDF is the main file's, so it takes the main file's name.
         let name = doc
-            .document
-            .label
-            .as_deref()
-            .unwrap_or("Untitled")
-            .trim_end_matches(".tex")
-            .to_owned();
+            .project
+            .as_ref()
+            .and_then(|project| project.main.as_ref())
+            .and_then(|main| main.file_stem())
+            .map(|stem| stem.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "Untitled".into());
         // `--verify` saves beside the shown folder's files instead of asking.
         let chosen = if self.options.verifying {
             self.root(id)

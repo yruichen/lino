@@ -20,6 +20,10 @@ pub struct Preferences {
     pub use_theme_font_size: bool,
     pub use_theme_line_height: bool,
     pub auto_save: bool,
+    /// Seconds of quiet before an automatic save.
+    pub auto_save_delay: u32,
+    /// Open the documents that were open at the last quit when Lino starts without files.
+    pub reopen_documents: bool,
     pub automatic_update_checks: bool,
     pub include_prerelease_updates: bool,
     pub font_size: u32,
@@ -28,8 +32,23 @@ pub struct Preferences {
     pub content_width: String,
     pub spell_check: bool,
     pub continue_lists: bool,
+    /// Typing an opening bracket or quote in Markdown also inserts its closing partner.
+    pub auto_pair: bool,
     pub code_wrap: bool,
     pub code_numbers: bool,
+    /// "visual" or "source": the mode a Markdown document opens in.
+    pub open_mode: String,
+    /// Focus and typewriter mode a document opens with; the View menu still toggles them per document.
+    pub focus_mode: bool,
+    pub typewriter_mode: bool,
+    /// Whether the status bar shows the word count.
+    pub show_word_count: bool,
+    /// Tints the line holding the cursor.
+    pub highlight_current_line: bool,
+    /// "2", "4" or "tab": what one level of indentation inserts.
+    pub indent_unit: String,
+    /// "tab" or "window": where a file opened from Finder, the Dock or File ▸ Open goes.
+    pub open_in: String,
     /// "focus" hides the sidebar and switches with Cmd-P; "project" keeps files and outline beside the page.
     pub window_layout: String,
     /// "comfortable" or "compact": how tightly native chrome such as the sidebar is spaced.
@@ -39,6 +58,10 @@ pub struct Preferences {
     pub latex_engine: String,
     /// Compile a LaTeX document after a pause in typing, without saving it.
     pub latex_auto_compile: bool,
+    /// Milliseconds of quiet before that compile.
+    pub latex_auto_compile_delay: u32,
+    /// Saving a LaTeX document also compiles it.
+    pub latex_compile_on_save: bool,
 }
 impl Default for Preferences {
     fn default() -> Self {
@@ -56,6 +79,8 @@ impl Default for Preferences {
             use_theme_font_size: true,
             use_theme_line_height: true,
             auto_save: false,
+            auto_save_delay: 2,
+            reopen_documents: false,
             automatic_update_checks: false,
             include_prerelease_updates: true,
             font_size: 17,
@@ -64,12 +89,22 @@ impl Default for Preferences {
             content_width: "adaptive".into(),
             spell_check: false,
             continue_lists: true,
+            auto_pair: false,
             code_wrap: true,
             code_numbers: false,
+            open_mode: "visual".into(),
+            focus_mode: false,
+            typewriter_mode: false,
+            show_word_count: true,
+            highlight_current_line: true,
+            indent_unit: "2".into(),
+            open_in: "tab".into(),
             window_layout: "focus".into(),
             interface_density: "comfortable".into(),
             latex_engine: "xelatex".into(),
             latex_auto_compile: false,
+            latex_auto_compile_delay: 1500,
+            latex_compile_on_save: true,
         }
     }
 }
@@ -112,6 +147,14 @@ impl Preferences {
         if !["xelatex", "lualatex", "pdflatex"].contains(&self.latex_engine.as_str()) {
             return Err("Unsupported LaTeX engine");
         }
+        if !["visual", "source"].contains(&self.open_mode.as_str()) {
+            return Err("Unsupported editing mode");
+        }
+        if !["2", "4", "tab"].contains(&self.indent_unit.as_str())
+            || !["tab", "window"].contains(&self.open_in.as_str())
+        {
+            return Err("Unsupported indentation or file opening choice");
+        }
         if !["adaptive", "fixed"].contains(&self.content_width.as_str()) {
             return Err("Unsupported content width mode");
         }
@@ -121,6 +164,11 @@ impl Preferences {
             || !(400..=2000).contains(&self.page_width)
         {
             return Err("Editor layout preference is outside the supported range");
+        }
+        if !(1..=60).contains(&self.auto_save_delay)
+            || !(300..=10_000).contains(&self.latex_auto_compile_delay)
+        {
+            return Err("Saving or compiling delay is outside the supported range");
         }
         Ok(())
     }

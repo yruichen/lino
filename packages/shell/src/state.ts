@@ -1,8 +1,10 @@
 import { postToShell } from '@lino/protocol/webkit';
 import type { EditorPreferences } from '@lino/protocol/generated/EditorPreferences';
 import type { PreferenceSnapshot } from '@lino/protocol/generated/PreferenceSnapshot';
+import type { ThemeDefinition } from '@lino/protocol/generated/ThemeDefinition';
 import type { CompileDiagnostic } from '@lino/protocol/generated/CompileDiagnostic';
 import type { CompileJobState } from '@lino/protocol/generated/CompileJobState';
+import type { LatexProjectView } from '@lino/protocol/generated/LatexProjectView';
 
 // Window chrome holds presentation only. Folders, listings, search, preferences
 // and documents stay with the Rust host and the editor; the chrome draws them.
@@ -27,10 +29,11 @@ export interface ThemeChoice {
   name: string;
   light: Record<string, string>;
   dark: Record<string, string>;
+  definition: ThemeDefinition;
 }
 export interface NavigationSnapshot {
   revision: number;
-  values: { locations: string[]; show_extensions: boolean } & Record<string, unknown>;
+  values: { locations: string[]; show_extensions: boolean; sort: 'name' | 'modified' } & Record<string, unknown>;
 }
 /** The tab's LaTeX compile as the host last reported it. */
 export interface CompileInfo {
@@ -39,14 +42,17 @@ export interface CompileInfo {
   diagnostics?: CompileDiagnostic[];
   /** Why it failed, when no diagnostic places the error. */
   message?: string;
+  /** No TeX distribution with latexmk was found. */
+  missing?: boolean;
   /** The new PDF's address beside this page, on success. */
   pdf?: string;
   /** The engine's log beside this page. */
   log?: string;
   /** The profile the compile ran, such as `latexmk_lualatex`. */
   engine?: string;
-  /** The root file's name; diagnostics name it as `./name`. */
-  root?: string | null;
+  /** This document within its project; diagnostics name files from the main file's
+   * folder, as `./chapters/intro.tex`. */
+  file?: string;
   symbols?: { labels: string[]; citations: string[] };
 }
 export interface DocumentInfo {
@@ -99,6 +105,8 @@ export interface State {
   tab: number | null;
   activeTab: number | null;
   compile: CompileInfo | null;
+  /** A LaTeX document's project: its main file, files, sections, labels and citations. */
+  project: LatexProjectView | null;
 }
 
 export const state: State = {
@@ -128,6 +136,7 @@ export const state: State = {
   tab: null,
   activeTab: null,
   compile: null,
+  project: null,
 };
 
 export const post = postToShell;
@@ -150,6 +159,7 @@ export interface Lino {
   navigateLine(line: number): boolean;
   setLatexDiagnostics?(owner: string, items: { line: number; severity: 'error' | 'warning'; message: string }[]): void;
   setLatexSymbols?(owner: string, symbols: { labels: string[]; citations: string[] }): void;
+  insertLatexReference?(owner: string, kind: 'ref' | 'cite', key: string): boolean;
   setOutlineVisible(visible: boolean, sequence: string, owner: string, generation: number): void;
   setViewportWidth(width: number, sequence: string, generation: number): void;
   focusEditor(): void;

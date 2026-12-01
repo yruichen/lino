@@ -8,6 +8,7 @@ mod events;
 pub mod export;
 mod external;
 mod preferences;
+mod projects;
 mod recovery;
 mod scheduler;
 mod sessions;
@@ -17,6 +18,7 @@ mod updates;
 pub use compile::CompileJob;
 pub use composition::DocumentRuntime;
 pub use external::DocumentWatch;
+pub use projects::LatexProject;
 
 pub mod workspace;
 

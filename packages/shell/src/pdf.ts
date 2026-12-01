@@ -1,10 +1,11 @@
-import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
+import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
 // The compiled PDF, drawn with PDF.js at the pane's width. Only pages near the view are
 // drawn, so a long document costs what one screen does. A new PDF replaces the old one
 // only once its pages in view have drawn, at the same page and offset, so a recompile
-// neither flashes nor jumps.
+// neither flashes nor jumps. While the pane changes width the pages follow it frame by
+// frame, stretching what is drawn, and redraw sharp once the width settles.
 type Library = typeof import('pdfjs-dist');
 let library: Promise<Library> | undefined;
 // PDF.js loads with the first LaTeX preview, not with every page.
@@ -29,7 +30,11 @@ interface Slot {
   element: HTMLElement;
   /** The scale it was last drawn at; 0 when not drawn. */
   drawn: number;
+  /** The drawing under way; a newer one cancels it. */
+  task?: RenderTask;
 }
+/** How long the width stays still before pages redraw sharp at it. */
+const SETTLE = 150;
 
 export class PdfView {
   readonly element = document.createElement('div');
@@ -41,8 +46,11 @@ export class PdfView {
     root: this.element,
     rootMargin: '100% 0px',
   });
+  /** Pending while the width settles after a change. */
   private resizeTimer: ReturnType<typeof setTimeout> | undefined;
   private width = 0;
+  /** Where the reader is, kept while the pane is hidden, which loses its scroll. */
+  private place = { index: 0, fraction: 0 };
 
   /**
    * @param locate receives a page (from 1) and a point on it in PDF points from its
@@ -50,11 +58,15 @@ export class PdfView {
    */
   constructor(locate: (page: number, x: number, y: number) => void) {
     this.element.className = 'pdf-pages';
-    new ResizeObserver(() => {
-      if (this.element.clientWidth === this.width) return;
-      clearTimeout(this.resizeTimer);
-      this.resizeTimer = setTimeout(() => this.relayout(), 120);
-    }).observe(this.element);
+    // Reported once a frame, after layout, so pages keep pace with a dragged divider.
+    new ResizeObserver(() => this.resized()).observe(this.element);
+    this.element.addEventListener(
+      'scroll',
+      () => {
+        if (this.element.clientWidth) this.place = this.anchor();
+      },
+      { passive: true },
+    );
     const pick = (event: MouseEvent) => {
       const index = this.slots.findIndex(slot => slot.element.contains(event.target as Node));
       if (index < 0) return;
@@ -99,10 +111,11 @@ export class PdfView {
     const next = await pdfjs.getDocument({ data }).promise;
     const pages = await Promise.all(Array.from({ length: next.numPages }, (_, index) => next.getPage(index + 1)));
     if (token !== this.loading) return release(next);
-    const anchor = this.anchor();
+    const anchor = this.element.clientWidth ? this.anchor() : this.place;
     const previous = this.document;
     this.document = next;
-    this.width = this.element.clientWidth;
+    const width = this.element.clientWidth;
+    this.width = width;
     this.scale = this.fitScale(pages);
     const slots = pages.map(page => this.slot(page));
     // Draw what will be in view before swapping, so the old pages stay until then.
@@ -113,14 +126,21 @@ export class PdfView {
     this.slots = slots;
     this.element.replaceChildren(...slots.map(slot => slot.element));
     this.element.scrollTop = top;
+    this.place = anchor;
     for (const slot of slots) this.observer.observe(slot.element);
     if (previous) release(previous);
+    // The width changed while these pages drew: they take it now.
+    if (this.element.clientWidth !== width) {
+      this.width = width;
+      this.resized();
+    }
   }
 
   clear(): void {
     this.loading++;
     this.observer.disconnect();
     this.slots = [];
+    this.place = { index: 0, fraction: 0 };
     this.element.replaceChildren();
     if (this.document) release(this.document);
     this.document = undefined;
@@ -176,6 +196,8 @@ export class PdfView {
   }
 
   private visible(entries: IntersectionObserverEntry[]): void {
+    // Pages passing by while the width changes wait for it to settle.
+    if (this.resizeTimer !== undefined) return;
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;
       const slot = this.slots.find(slot => slot.element === entry.target);
@@ -186,18 +208,26 @@ export class PdfView {
   private async draw(slot: Slot): Promise<void> {
     const scale = this.scale;
     slot.drawn = scale;
+    slot.task?.cancel();
     const ratio = window.devicePixelRatio || 1;
     const viewport = slot.page.getViewport({ scale: scale * ratio });
     const canvas = document.createElement('canvas');
     canvas.width = Math.floor(viewport.width);
     canvas.height = Math.floor(viewport.height);
+    const task = slot.page.render({ canvas, viewport });
+    slot.task = task;
     try {
-      await slot.page.render({ canvas, viewport }).promise;
+      await task.promise;
     } catch {
-      // A page of a document replaced meanwhile; the newer one draws its own.
-      slot.drawn = 0;
+      // Cancelled for a newer drawing, which keeps its own state; or a page of a
+      // document replaced meanwhile, which the newer document draws.
+      if (slot.task === task) {
+        slot.task = undefined;
+        slot.drawn = 0;
+      }
       return;
     }
+    if (slot.task === task) slot.task = undefined;
     // Marks over the page stay; only the drawing is replaced.
     if (slot.drawn === scale) {
       slot.element.querySelector('canvas')?.remove();
@@ -205,14 +235,23 @@ export class PdfView {
     }
   }
 
-  private relayout(): void {
-    if (!this.slots.length) return;
-    const anchor = this.anchor();
-    this.width = this.element.clientWidth;
+  /** The pane changed width. Pages take the new size at once, their drawings stretched
+   * to it, keeping the same place in view; those in view redraw once it settles. */
+  private resized(): void {
+    const width = this.element.clientWidth;
+    if (width === this.width) return;
+    this.width = width;
+    // Hidden: nothing to lay out, and `place` keeps the reader's page for later.
+    if (!width || !this.slots.length) return;
     this.scale = this.fitScale(this.slots.map(slot => slot.page));
     for (const slot of this.slots) this.size(slot);
-    this.element.scrollTop = this.offsetOf(this.slots, anchor);
-    // Pages in view redraw at the new scale; the rest when they come into view.
-    for (const slot of this.near(this.slots, this.element.scrollTop)) void this.draw(slot);
+    this.element.scrollTop = this.offsetOf(this.slots, this.place);
+    clearTimeout(this.resizeTimer);
+    this.resizeTimer = setTimeout(() => {
+      this.resizeTimer = undefined;
+      // The rest redraw as they come into view.
+      for (const slot of this.near(this.slots, this.element.scrollTop))
+        if (slot.drawn !== this.scale) void this.draw(slot);
+    }, SETTLE);
   }
 }
