@@ -663,8 +663,13 @@ extension EditorApplication {
                         self.verificationStage = "window"
                         let surfaceChecks = try verifyInitialEditorSurface()
                         report["passed"] = (report["passed"] as? [String] ?? []) + surfaceChecks
-                        let windowChecks = try await verifyWindowLayout(controller)
-                        report["passed"] = (report["passed"] as? [String] ?? []) + windowChecks
+                        // A layout failure says nothing about the later stages; record it and go on.
+                        do {
+                            let windowChecks = try await verifyWindowLayout(controller)
+                            report["passed"] = (report["passed"] as? [String] ?? []) + windowChecks
+                        } catch {
+                            report["failed"] = (report["failed"] as? [String] ?? []) + [error.localizedDescription]
+                        }
                         if CommandLine.arguments.contains("--headless") {
                             // A headless process cannot become active, so native key equivalents
                             // cannot reach its window. Report the stage instead of aborting later ones.

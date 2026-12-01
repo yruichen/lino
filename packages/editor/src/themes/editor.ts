@@ -26,14 +26,12 @@ export function themeConfiguration(dark: boolean): Extension {
     EditorView.editorAttributes.of({ 'data-appearance': dark ? 'dark' : 'light' }),
     EditorView.theme(
       {
-        // The caret colour resolves where the theme's tokens are set and is inherited, like the
-        // text colour: older WebKit does not recompute a child's var() when those tokens change.
-        '&': { color: 'var(--ot-text)', caretColor: 'var(--ot-caret)', backgroundColor: 'var(--ot-background)' },
+        '&': { color: 'var(--ot-text)', backgroundColor: 'var(--ot-background)' },
         // Layout belongs to the editor theme, which has precedence over CM's
         // base theme. A bare .cm-content stylesheet rule loses to .ͼ1 .cm-content.
         '& > .cm-scroller': { fontFamily: 'inherit', lineHeight: 'inherit', justifyContent: 'center' },
         '& > .cm-scroller > .cm-content': {
-          caretColor: 'inherit',
+          caretColor: 'var(--ot-caret)',
           width: '100%',
           maxWidth: 'var(--ot-reading-width)',
           minWidth: '0',
