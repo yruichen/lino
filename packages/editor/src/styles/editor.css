@@ -140,7 +140,7 @@ body,
   overscroll-behavior-y: contain;
 }
 .cm-content {
-  caret-color: var(--ot-caret);
+  caret-color: inherit;
 }
 .cm-cursor {
   border-left-color: var(--ot-caret);

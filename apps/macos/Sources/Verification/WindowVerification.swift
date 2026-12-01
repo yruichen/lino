@@ -32,8 +32,13 @@ func verifyWindowLayout(_ controller: EditorWindowController) async throws -> [S
             const bounds = node.getBoundingClientRect();
             return `${node.tagName.toLowerCase()}${node.name ? '[' + node.name + ']' : ''} ${Math.round(bounds.left)}–${Math.round(bounds.right)}`;
         });
+        // On overflow, the widths from the panel up to the page show which container grew.
+        const chain = [];
+        for (let node = panel; node; node = node.parentElement)
+            chain.push(`${node.tagName.toLowerCase()}${node.id ? '#' + node.id : ''}.${[...node.classList].slice(0, 2).join('.')}=${node.offsetWidth}`);
         panel?.querySelector('button[name=close]')?.click();
-        return controls.length === 0 ? 'no controls' : outside.length ? `${outside.join(', ')} of ${innerWidth}` : '';
+        return controls.length === 0 ? 'no controls'
+            : outside.length ? `${outside.join(', ')} of ${innerWidth}; ${chain.join(' < ')}` : '';
         """, arguments: [:], in: nil, contentWorld: .page)
     guard let overflow = fits as? String, overflow.isEmpty else {
         throw NSError(
