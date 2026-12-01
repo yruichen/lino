@@ -4,15 +4,15 @@
 
 # Lino
 
-**An open-source Markdown editor for macOS.**
+**An open-source Markdown and LaTeX editor for macOS.**
 
-Visual editing. Native Mac windows and tabs. Your own Markdown files.
+Visual editing. Native Mac windows and tabs. Your own files.
 
-[![Version](https://img.shields.io/badge/v0.1.2-Stable-28584b)](https://github.com/yruichen/lino/releases/tag/v0.1.2)
-[![macOS](https://img.shields.io/badge/macOS-14%2B%20%C2%B7%20Apple%20Silicon-555555)](https://github.com/yruichen/lino/releases/tag/v0.1.2)
+[![Version](https://img.shields.io/badge/v0.2.0-Stable-28584b)](https://github.com/yruichen/lino/releases/tag/v0.2.0)
+[![macOS](https://img.shields.io/badge/macOS-14%2B%20%C2%B7%20Apple%20Silicon-555555)](https://github.com/yruichen/lino/releases/tag/v0.2.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3b82f6)](LICENSE)
 
-[**Download**](https://github.com/yruichen/lino/releases/download/v0.1.2/Lino-v0.1.2-macos-arm64.zip) · [Homebrew](#homebrew) · [Features](#features) · [Build](#build-from-source) · [Report an issue](https://github.com/yruichen/lino/issues) · [简体中文](README.zh-CN.md)
+[**Download**](https://github.com/yruichen/lino/releases/download/v0.2.0/Lino-v0.2.0-macos-arm64.zip) · [Homebrew](#homebrew) · [Features](#features) · [Build](#build-from-source) · [Report an issue](https://github.com/yruichen/lino/issues) · [简体中文](README.zh-CN.md)
 
 </div>
 
@@ -24,13 +24,15 @@ Lino combines visual Markdown editing with a native Mac workspace. Write notes, 
 
 - **Visual and source editing** — Read formatted Markdown as you edit. Switch to source with **⌘/**; both modes share the same undo history.
 - **Code, math and diagrams** — Syntax-highlighted code blocks, editable tables, KaTeX equations, Mermaid diagrams and image previews.
-- **File navigation** — A native file tree and outline sidebar, **⌘P** Quick Open, folder content search, and find and replace with regular expressions.
+- **LaTeX documents** — Edit `.tex` source and compile it to a PDF preview beside it, with errors listed by line. Compiling requires `latexmk` and XeLaTeX, for example from MacTeX.
+- **File navigation** — A file tree and outline sidebar, **⌘P** Quick Open for files and headings, folder content search, and find and replace with regular expressions.
 - **Writing tools** — Focus and typewriter modes, word and selection counts, adjustable fonts, line spacing and reading width.
 - **Light and dark themes** — Six paired themes, custom theme import, and background image options.
-- **Local Markdown files** — Open and save ordinary `.md` files, with optional autosave, local recovery copies and external-change detection.
+- **Window layout and density** — Choose how the window is laid out and a comfortable or compact interface in **Settings → General**.
+- **Local files** — Open and save ordinary `.md` and `.tex` files, with optional autosave, local recovery copies and external-change detection.
 - **Export and print** — Standalone HTML, PDF export and macOS printing.
 
-The interface supports **English and Simplified Chinese**.
+The interface is available in **English, 简体中文, 繁體中文, 日本語, 한국어, Español, Français and Deutsch**.
 
 ![Lino’s dark appearance, showing syntax-highlighted Rust code and rendered equations](assets/screenshots/code-and-math.png)
 
@@ -47,9 +49,9 @@ brew install --cask yruichen/tap/lino
 
 ### Direct download
 
-**[Download Lino v0.1.2 for macOS →](https://github.com/yruichen/lino/releases/download/v0.1.2/Lino-v0.1.2-macos-arm64.zip)**
+**[Download Lino v0.2.0 for macOS →](https://github.com/yruichen/lino/releases/download/v0.2.0/Lino-v0.2.0-macos-arm64.zip)**
 
-Unzip the download and move **Lino.app** to **Applications**. Release notes and checksums are on the [release page](https://github.com/yruichen/lino/releases/tag/v0.1.2).
+Unzip the download and move **Lino.app** to **Applications**. Release notes and checksums are on the [release page](https://github.com/yruichen/lino/releases/tag/v0.2.0).
 
 The welcome window offers New Document and Open File; reopen it from **Lino → Welcome to Lino…**. Downloaded copies also offer Install and Open Lino, without moving files manually. Optional Markdown file associations are in **Settings → General**. Installing Lino does not take over existing associations. You can also select a `.md` file in Finder, choose **Get Info → Open with → Lino → Change All**.
 
@@ -93,6 +95,8 @@ open .local/build/Lino.app
 ```
 
 Lino uses AppKit for its native interface, the system WebKit engine for the editor, and Rust for shared document services. The built app requires neither Node.js nor a development server. Quit Lino before rebuilding.
+
+`apps/desktop` holds an experimental cross-platform shell (Rust with a web interface) that is not part of the release. It previews newer LaTeX tools — a choice of XeLaTeX, LuaLaTeX or pdfLaTeX, SyncTeX between source and PDF, and completion — and is built with `npm run desktop:build`; see [apps/desktop](apps/desktop/README.md).
 
 ## Contributing
 

@@ -4,15 +4,15 @@
 
 # Lino
 
-**为 macOS 打造的开源 Markdown 编辑器。**
+**为 macOS 打造的开源 Markdown 与 LaTeX 编辑器。**
 
-直观的 Markdown 编辑，原生 Mac 窗口与标签页，保存在自己手中的文件。
+直观的视觉编辑，原生 Mac 窗口与标签页，保存在自己手中的文件。
 
-[![Version](https://img.shields.io/badge/v0.1.2-Stable-28584b)](https://github.com/yruichen/lino/releases/tag/v0.1.2)
-[![macOS](https://img.shields.io/badge/macOS-14%2B%20%C2%B7%20Apple%20Silicon-555555)](https://github.com/yruichen/lino/releases/tag/v0.1.2)
+[![Version](https://img.shields.io/badge/v0.2.0-Stable-28584b)](https://github.com/yruichen/lino/releases/tag/v0.2.0)
+[![macOS](https://img.shields.io/badge/macOS-14%2B%20%C2%B7%20Apple%20Silicon-555555)](https://github.com/yruichen/lino/releases/tag/v0.2.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3b82f6)](LICENSE)
 
-[**下载**](https://github.com/yruichen/lino/releases/download/v0.1.2/Lino-v0.1.2-macos-arm64.zip) · [Homebrew](#homebrew) · [功能](#功能) · [构建](#从源码构建) · [反馈问题](https://github.com/yruichen/lino/issues) · [English](README.md)
+[**下载**](https://github.com/yruichen/lino/releases/download/v0.2.0/Lino-v0.2.0-macos-arm64.zip) · [Homebrew](#homebrew) · [功能](#功能) · [构建](#从源码构建) · [反馈问题](https://github.com/yruichen/lino/issues) · [English](README.md)
 
 </div>
 
@@ -24,13 +24,15 @@ Lino 将 Markdown 视觉编辑与原生 Mac 工作区结合在一起。在同一
 
 - **视觉与源码编辑** — 编辑时直接查看 Markdown 排版。按 **⌘/** 切换源码，两种模式共用撤销历史。
 - **代码、公式与图表** — 代码语法高亮、可编辑表格、KaTeX 公式、Mermaid 图表与图片预览。
-- **文件导航与搜索** — 原生文件树与大纲侧栏、**⌘P** 快速打开、文件夹内容搜索，以及支持正则表达式的查找替换。
+- **LaTeX 文档** — 编辑 `.tex` 源码，在旁边编译并预览 PDF，错误按行列出。编译需要安装 `latexmk` 与 XeLaTeX（例如 MacTeX）。
+- **文件导航与搜索** — 文件树与大纲侧栏、可查找文件和标题的 **⌘P** 快速打开、文件夹内容搜索，以及支持正则表达式的查找替换。
 - **写作工具** — 专注模式、打字机模式、全文与选区字数统计，可调字体、行距和阅读宽度。
 - **浅色与深色主题** — 六组配对主题、自定义主题导入与背景图片设置。
-- **本地 Markdown 文件** — 直接打开和保存 `.md` 文件，支持可选自动保存、本地恢复副本与外部修改检测。
+- **窗口布局与界面密度** — 在 **设置 → 通用** 中选择窗口布局，以及舒适或紧凑的界面。
+- **本地文件** — 直接打开和保存 `.md` 与 `.tex` 文件，支持可选自动保存、本地恢复副本与外部修改检测。
 - **导出与打印** — 独立 HTML、PDF 导出与 macOS 打印。
 
-界面支持**英语和简体中文**。
+界面支持 **English、简体中文、繁體中文、日本語、한국어、Español、Français 和 Deutsch**。
 
 ![Lino 深色界面，展示 Rust 代码高亮与数学公式排版](assets/screenshots/code-and-math.png)
 
@@ -51,9 +53,9 @@ brew install --cask yruichen/tap/lino
 
 ### 直接下载
 
-**[下载 Lino v0.1.2 macOS 版 →](https://github.com/yruichen/lino/releases/download/v0.1.2/Lino-v0.1.2-macos-arm64.zip)**
+**[下载 Lino v0.2.0 macOS 版 →](https://github.com/yruichen/lino/releases/download/v0.2.0/Lino-v0.2.0-macos-arm64.zip)**
 
-解压后，将 **Lino.app** 移到**应用程序**目录。发行说明与校验值见[发布页](https://github.com/yruichen/lino/releases/tag/v0.1.2)。
+解压后，将 **Lino.app** 移到**应用程序**目录。发行说明与校验值见[发布页](https://github.com/yruichen/lino/releases/tag/v0.2.0)。
 
 当前 macOS 构建采用临时签名，**尚未经过 Apple 公证**。如果系统阻止首次启动，可在**系统设置 → 隐私与安全性 → 仍要打开**中确认此应用。
 
@@ -93,6 +95,8 @@ open .local/build/Lino.app
 ```
 
 Lino 使用 AppKit 构建原生界面，系统 WebKit 承载编辑器，Rust 提供共享文档服务。构建后的应用无需 Node.js 或开发服务器。重新构建前请退出 Lino。
+
+`apps/desktop` 是实验性的跨平台外壳（Rust 加网页界面），不随发行版提供。它预览了更新的 LaTeX 工具——可选 XeLaTeX、LuaLaTeX 或 pdfLaTeX、源码与 PDF 之间的 SyncTeX 定位以及补全——用 `npm run desktop:build` 构建，详见 [apps/desktop](apps/desktop/README.md)。
 
 ## 参与贡献
 
