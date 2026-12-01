@@ -1,0 +1,34 @@
+[package]
+name = "lino-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Cross-platform Lino shell: one window, web sidebar and editor, Rust services in process."
+
+[[bin]]
+name = "lino-desktop"
+path = "src/main.rs"
+
+[dependencies]
+lino-runtime.workspace = true
+lino-protocol.workspace = true
+serde_json = "1.0.154"
+tao = "0.38.0"
+wry = "0.58.2"
+muda = "0.22.0"
+rfd = "0.18.0"
+dirs = "7.0.0"
+arboard = { version = "3.7.0", default-features = false, features = ["image-data"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "tiff"] }
+
+# Page snapshots for visual verification (`--snapshot`), taken by WebKit so floating panels are
+# included, and the native PDF and print pipeline: WebKit draws each paginated page, PDFKit joins them.
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6.2"
+objc2 = "0.6.5"
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFCGTypes"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSData", "NSDictionary", "NSError", "NSGeometry", "NSLocale", "NSString"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSImage", "NSImageRep", "NSBitmapImageRep", "NSPrintInfo", "NSPrintOperation", "NSResponder", "NSView", "NSWindow"] }
+objc2-web-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "objc2-app-kit", "objc2-core-foundation", "WKWebView", "WKSnapshotConfiguration", "WKPDFConfiguration"] }
+objc2-pdf-kit = { version = "0.3.2", default-features = false, features = ["std", "objc2-app-kit", "objc2-core-foundation", "PDFDocument", "PDFPage"] }

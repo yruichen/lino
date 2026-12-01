@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { DocumentClient, ProtocolError, TransportError } from '../../packages/protocol/src/client/documents.ts';
 import { formatError } from '../../packages/editor/src/localization/errors.ts';
-import { setLocale } from '../../packages/editor/src/localization/index.ts';
+import { locales, setLocale, translations } from '../../packages/editor/src/localization/index.ts';
+import { en, type MessageKey } from '../../packages/editor/src/localization/messages/en.ts';
+
+const nativeArguments = /%(?:@|d|ld|llu)/g;
 
 after(() => setLocale('en'));
 
@@ -33,20 +36,41 @@ test('a real timed-out save request shows an unconfirmed result and same-file re
     setLocale('zh-Hans');
     assert.match(error.message, /尚未确认.*同一文件/);
     assert.match(error.diagnostic, /timed out/);
-  } finally { client.destroy(); }
+  } finally {
+    client.destroy();
+  }
 });
 
-test('native English and Chinese resources have matching keys and format arguments', () => {
-  const resources = ['en', 'zh-Hans'].map(locale => {
-    const source = readFileSync(new URL(`../../apps/macos/Resources/${locale}.lproj/Localizable.strings`, import.meta.url), 'utf8');
+test('every native resource matches the English keys and format arguments', () => {
+  const resourceRoot = new URL('../../apps/macos/Resources/', import.meta.url);
+  const read = (locale: string) => {
+    const source = readFileSync(new URL(`${locale}.lproj/Localizable.strings`, resourceRoot), 'utf8');
     const entries = [...source.matchAll(/^"([^"]+)" = "(.*)";$/gm)];
-    assert.equal(new Set(entries.map(entry => entry[1])).size, entries.length);
+    assert.equal(new Set(entries.map(entry => entry[1])).size, entries.length, locale);
     return new Map(entries.map(entry => [entry[1], entry[2]]));
-  });
-  assert.deepEqual([...resources[0].keys()].sort(), [...resources[1].keys()].sort());
-  for (const [key, english] of resources[0]) {
-    assert.doesNotMatch(english, /\p{Script=Han}/u, key);
-    assert.deepEqual(english.match(/%(?:@|ld|llu)/g), resources[1].get(key)?.match(/%(?:@|ld|llu)/g), key);
+  };
+  const english = read('en');
+  for (const [key, value] of english) assert.doesNotMatch(value, /\p{Script=Han}/u, key);
+  const translated = readdirSync(resourceRoot)
+    .filter(name => name.endsWith('.lproj') && name !== 'en.lproj')
+    .map(name => name.slice(0, -'.lproj'.length));
+  assert.ok(translated.includes('zh-Hans'));
+  for (const locale of translated) {
+    const resource = read(locale);
+    assert.deepEqual([...resource.keys()].sort(), [...english.keys()].sort(), locale);
+    for (const [key, value] of english) {
+      assert.deepEqual(resource.get(key)?.match(nativeArguments), value.match(nativeArguments), `${locale} ${key}`);
+    }
   }
-  assert.equal(resources[0].get('language.chinese'), 'Simplified Chinese');
+});
+
+test('every editor translation keeps the English {placeholders} and CodeMirror $ markers', () => {
+  for (const locale of locales) {
+    for (const key of Object.keys(en) as MessageKey[]) {
+      const placeholders = (text: string) => [...text.matchAll(/\{\w+\}|\$/g)].map(match => match[0]).sort();
+      const translation = translations[locale][key];
+      assert.ok(translation, `${locale} ${key}`);
+      assert.deepEqual(placeholders(translation), placeholders(en[key]), `${locale} ${key}`);
+    }
+  }
 });

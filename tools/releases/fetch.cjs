@@ -6,7 +6,13 @@ const output = process.argv[2];
 if (!output) throw Error('Pass the output release JSON path.');
 const releases = [];
 for (let page = 1; page <= 10; page++) {
-  const batch = JSON.parse(execFileSync('gh', ['api', `repos/yruichen/lino/releases?per_page=100&page=${page}`], { encoding: 'utf8', timeout: 30000, maxBuffer: 16 * 1024 * 1024 }));
+  const batch = JSON.parse(
+    execFileSync('gh', ['api', `repos/yruichen/lino/releases?per_page=100&page=${page}`], {
+      encoding: 'utf8',
+      timeout: 30000,
+      maxBuffer: 16 * 1024 * 1024,
+    }),
+  );
   if (!Array.isArray(batch)) throw Error('Invalid GitHub release response.');
   releases.push(...batch);
   if (batch.length < 100) break;

@@ -15,26 +15,37 @@ final class DocumentSearchController: NSObject, NSSearchFieldDelegate {
     private var viewGeneration = -1
     var canSearch: (() -> Bool)?
     init(bridge: EditorBridge) {
-        self.bridge = bridge; super.init()
-        field.delegate = self; field.target = self; field.action = #selector(nextMatch)
+        self.bridge = bridge
+        super.init()
+        field.delegate = self
+        field.target = self
+        field.action = #selector(nextMatch)
         // The delegate forwards edits. The control action is a submission
         // (Return/search glyph), never an extra find-next on every keystroke.
-        field.sendsSearchStringImmediately = false; field.sendsWholeSearchString = true
-        item.target = self; item.action = #selector(toggle); item.autovalidates = false
+        field.sendsSearchStringImmediately = false
+        field.sendsWholeSearchString = true
+        item.target = self
+        item.action = #selector(toggle)
+        item.autovalidates = false
         item.isBordered = true
         relocalize()
     }
     func relocalize() {
-        item.label = localized("editor.find"); item.toolTip = localized("editor.findTip")
+        item.label = localized("editor.find")
+        item.toolTip = localized("editor.findTip")
         field.placeholderString = localized("editor.find")
         field.setAccessibilityLabel(localized("editor.find"))
     }
     func updateAvailability() {
         let available = canSearch?() == true
-        item.isEnabled = available; field.isEnabled = available
+        item.isEnabled = available
+        field.isEnabled = available
     }
     func apply(_ value: [String: Any]) {
-        if viewGeneration != bridge.generation { reset(); viewGeneration = bridge.generation }
+        if viewGeneration != bridge.generation {
+            reset()
+            viewGeneration = bridge.generation
+        }
         projection = value
         let received = (value["querySequence"] as? String).flatMap(UInt64.init) ?? 0
         if received >= querySequence, let text = value["text"] as? String, field.stringValue != text, !isComposing {
@@ -42,33 +53,48 @@ final class DocumentSearchController: NSObject, NSSearchFieldDelegate {
         }
         let wantsOpen = value["open"] as? Bool == true
         if wantsOpen != expanded {
-            changingInteraction = true; expanded = wantsOpen
+            changingInteraction = true
+            expanded = wantsOpen
             if wantsOpen { item.beginSearchInteraction() } else { item.endSearchInteraction() }
             changingInteraction = false
         }
         updateAvailability()
     }
-    func reset() { querySequence = 0; projection = [:]; field.stringValue = ""; endInteraction() }
+    func reset() {
+        querySequence = 0
+        projection = [:]
+        field.stringValue = ""
+        endInteraction()
+    }
     private var isComposing: Bool { (field.currentEditor() as? NSTextView)?.hasMarkedText() == true }
     func open(replacing: Bool = false) {
         guard canSearch?() == true else { return }
         changingInteraction = true
-        expanded = true; item.beginSearchInteraction()
+        expanded = true
+        item.beginSearchInteraction()
         changingInteraction = false
         bridge.command(replacing ? "replace" : "find")
     }
     private func endInteraction() {
         changingInteraction = true
-        expanded = false; item.endSearchInteraction(); onFocusEditor?()
+        expanded = false
+        item.endSearchInteraction()
+        onFocusEditor?()
         changingInteraction = false
     }
     @objc func toggle() {
         guard !isComposing else { return }
-        if expanded { bridge.command("close-find"); endInteraction() }
-        else { open() }
+        if expanded {
+            bridge.command("close-find")
+            endInteraction()
+        } else {
+            open()
+        }
     }
     func controlTextDidBeginEditing(_ notification: Notification) {
-        if !changingInteraction && projection["open"] as? Bool != true && canSearch?() == true { bridge.command("find") }
+        if !changingInteraction && projection["open"] as? Bool != true && canSearch?() == true {
+            bridge.command("find")
+        }
     }
     func controlTextDidChange(_ notification: Notification) {
         guard canSearch?() == true, !isComposing else { return }
@@ -76,14 +102,19 @@ final class DocumentSearchController: NSObject, NSSearchFieldDelegate {
         guard let owner = bridge.sessionId else { return }
         let generation = bridge.generation
         guard querySequence < UInt64.max else { return }
-        querySequence += 1; let sequence = String(querySequence)
+        querySequence += 1
+        let sequence = String(querySequence)
         Task { [weak self] in
-            do { _ = try await self?.bridge.call("searchInput", arguments: [text, sequence, owner, generation]) }
-            catch { self?.bridge.onError?(userFacingError(error)) }
+            do { _ = try await self?.bridge.call("searchInput", arguments: [text, sequence, owner, generation]) } catch
+            { self?.bridge.onError?(userFacingError(error)) }
         }
     }
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-        if selector == #selector(NSResponder.cancelOperation(_:)) && !isComposing { bridge.command("close-find"); endInteraction(); return true }
+        if selector == #selector(NSResponder.cancelOperation(_:)) && !isComposing {
+            bridge.command("close-find")
+            endInteraction()
+            return true
+        }
         return false
     }
     @objc private func nextMatch() { if canSearch?() == true && !isComposing { bridge.command("find-next") } }

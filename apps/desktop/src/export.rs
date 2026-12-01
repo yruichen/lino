@@ -1,0 +1,273 @@
+//! Export and printing, in the macOS host's order: freeze the exported revision, choose
+//! a destination, let the editor render a self-contained page with its images inlined,
+//! then commit the bytes through the runtime (or paginate them for PDF and printing).
+use crate::host::Host;
+use crate::host::TabId;
+use lino_runtime::export::ExportJob;
+use serde_json::{json, Map, Value};
+use std::{io::Cursor, sync::Arc};
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Format {
+    Html,
+    Pdf,
+    Print,
+}
+
+fn base64(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let value = (chunk[0] as u32) << 16
+            | (*chunk.get(1).unwrap_or(&0) as u32) << 8
+            | *chunk.get(2).unwrap_or(&0) as u32;
+        for index in 0..4 {
+            if index <= chunk.len() {
+                out.push(TABLE[(value >> (18 - index * 6) & 63) as usize] as char);
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
+}
+
+fn mime_for(path: &str) -> &'static str {
+    match path
+        .rsplit('.')
+        .next()
+        .unwrap_or_default()
+        .to_lowercase()
+        .as_str()
+    {
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "svg" => "image/svg+xml",
+        _ => "image/png",
+    }
+}
+
+/// Everything rendering needs that lives outside the editor: math styles with their
+/// licence, the page backdrop, and each image as data with its natural width.
+fn resources(
+    job: &ExportJob,
+    images: &[Value],
+    background: &str,
+) -> Result<(Value, Value, String), String> {
+    let mut inlined = Map::new();
+    let mut widths = Map::new();
+    let mut total = 0usize;
+    for image in images.iter().filter_map(Value::as_str) {
+        let content = job
+            .read_image(image)
+            .map_err(|_| format!("The image “{image}” cannot be read for export."))?;
+        total += content.bytes.len();
+        if total > 16 * 1024 * 1024 {
+            return Err("The document's images are too large to export together.".into());
+        }
+        if let Ok((width, _)) = image::ImageReader::new(Cursor::new(&content.bytes))
+            .with_guessed_format()
+            .map_err(|_| ())
+            .and_then(|reader| reader.into_dimensions().map_err(|_| ()))
+        {
+            widths.insert(image.into(), json!(width));
+        }
+        inlined.insert(
+            image.into(),
+            json!(format!(
+                "data:{};base64,{}",
+                content.mime,
+                base64(&content.bytes)
+            )),
+        );
+    }
+    let backdrop = if background.is_empty() {
+        String::new()
+    } else {
+        std::fs::read(background)
+            .map(|bytes| format!("data:{};base64,{}", mime_for(background), base64(&bytes)))
+            .unwrap_or_default()
+    };
+    Ok((Value::Object(inlined), Value::Object(widths), backdrop))
+}
+
+fn math_css() -> String {
+    let file = |name: &str| {
+        crate::assets::FILES
+            .iter()
+            .find(|(path, _)| *path == name)
+            .map(|(_, bytes)| String::from_utf8_lossy(bytes).into_owned())
+            .unwrap_or_default()
+    };
+    let licence = file("licenses/KaTeX.txt").replace("*/", "* /");
+    format!(
+        "{}\n/* KaTeX styles and fonts:\n{licence}\n*/",
+        file("editor/math.css")
+    )
+}
+
+impl Host {
+    pub fn notice(&self, id: TabId, text: &str) {
+        self.shell_update(id, json!({ "notice": text }));
+    }
+    pub fn export(&mut self, id: TabId, format: Format) {
+        if !self.begin(id) {
+            return;
+        }
+        self.call(id, "exportIdentity", vec![], move |host, id, identity| {
+            let started = identity.and_then(|identity| {
+                let field = |name: &str| identity[name].as_str().unwrap_or_default().to_owned();
+                host.runtime
+                    .begin_export(&field("session_id"), &field("epoch"), &field("revision"))
+                    .map_err(|error| error.message)
+            });
+            let job = match started.and_then(|job| {
+                let source = job.source().map_err(|error| error.message)?;
+                Ok((
+                    job,
+                    serde_json::to_string(&source).map_err(|error| error.to_string())?,
+                ))
+            }) {
+                Ok(job) => job,
+                Err(error) => {
+                    host.call(id, "endExportCapture", vec![], |_, _, _| {});
+                    host.end(id);
+                    return host.report(
+                        id,
+                        if error.contains("not_saved") {
+                            "Save the document before exporting."
+                        } else {
+                            &error
+                        },
+                    );
+                }
+            };
+            host.call(id, "endExportCapture", vec![], |_, _, _| {});
+            host.export_to(id, format, job.0, job.1);
+        });
+    }
+    fn export_to(&mut self, id: TabId, format: Format, job: Arc<ExportJob>, source: String) {
+        let label = self
+            .tabs
+            .get(&id)
+            .and_then(|doc| doc.document.label.clone())
+            .unwrap_or_else(|| "Untitled".into());
+        let stem = label
+            .rsplit_once('.')
+            .map(|(stem, _)| stem.to_owned())
+            .unwrap_or(label);
+        let target = match format {
+            Format::Print => None,
+            Format::Html | Format::Pdf => {
+                let (extension, kind) = if format == Format::Html {
+                    ("html", "Web page")
+                } else {
+                    ("pdf", "PDF")
+                };
+                let name = format!("{stem}.{extension}");
+                let chosen = if self.options.verifying {
+                    self.root(id)
+                        .map(|root| std::path::Path::new(&root).join(&name))
+                } else {
+                    let dialog = rfd::FileDialog::new()
+                        .add_filter(kind, &[extension])
+                        .set_file_name(&name);
+                    match self.tabs.get(&id) {
+                        Some(doc) => dialog.set_parent(doc.window.as_ref()),
+                        None => dialog,
+                    }
+                    .save_file()
+                };
+                let Some(path) = chosen else {
+                    job.cancel();
+                    self.end(id);
+                    return self.notice(id, "Export cancelled");
+                };
+                match self.runtime.save_target(&path) {
+                    Ok(target) => Some(target),
+                    Err(error) => {
+                        job.cancel();
+                        self.end(id);
+                        return self.report(id, &error.message);
+                    }
+                }
+            }
+        };
+        self.notice(id, "Preparing export…");
+        let background = self.preferences.values.background_image.clone();
+        self.call(
+            id,
+            "prepareExport",
+            vec![json!(source)],
+            move |host, id, plan| {
+                let prepared = plan.and_then(|plan| {
+                    let images = plan["images"].as_array().cloned().unwrap_or_default();
+                    let (inlined, widths, backdrop) = resources(&job, &images, &background)?;
+                    Ok((plan["job_id"].clone(), inlined, widths, backdrop))
+                });
+                let (job_id, inlined, widths, backdrop) = match prepared {
+                    Ok(prepared) => prepared,
+                    Err(error) => return host.finish_export(id, &job, target, Err(error)),
+                };
+                host.call(
+                    id,
+                    "renderExport",
+                    vec![
+                        job_id,
+                        json!(inlined.to_string()),
+                        json!(math_css()),
+                        json!(backdrop),
+                        json!(widths.to_string()),
+                    ],
+                    move |host, id, html| match (html, format) {
+                        (Ok(html), Format::Html) => {
+                            let html = html.as_str().unwrap_or_default().as_bytes().to_vec();
+                            host.finish_export(id, &job, target, Ok(html));
+                        }
+                        (Ok(html), _) => {
+                            let html = html.as_str().unwrap_or_default().to_owned();
+                            host.paginate(id, format, job, target, html);
+                        }
+                        (Err(error), _) => host.finish_export(id, &job, target, Err(error)),
+                    },
+                );
+            },
+        );
+    }
+    /// Commits the exported bytes to the chosen file, or reports why not.
+    pub fn finish_export(
+        &mut self,
+        id: TabId,
+        job: &ExportJob,
+        target: Option<lino_protocol::SaveTarget>,
+        bytes: Result<Vec<u8>, String>,
+    ) {
+        let outcome = match (bytes, target.clone()) {
+            (Ok(bytes), Some(target)) => job
+                .commit(target, &bytes)
+                .map_err(|error| error.message)
+                .map(|durable| {
+                    if durable {
+                        "Exported"
+                    } else {
+                        "Exported; the disk may not have kept it yet"
+                    }
+                }),
+            (Ok(_), None) => Ok("Sent to the printer"),
+            (Err(error), _) => {
+                job.cancel();
+                Err(error)
+            }
+        };
+        if let Some(target) = target {
+            let _ = self.runtime.release_save_target(target);
+        }
+        self.call(id, "cancelExport", vec![], |_, _, _| {});
+        self.end(id);
+        match outcome {
+            Ok(notice) => self.notice(id, notice),
+            Err(error) => self.report(id, &error),
+        }
+    }
+}

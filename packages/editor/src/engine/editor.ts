@@ -1,17 +1,49 @@
 import { Compartment, EditorSelection, EditorState, Prec } from '@codemirror/state';
-import { defaultKeymap, history, historyKeymap, redo, redoDepth, undo, undoDepth, indentMore, indentLess } from '@codemirror/commands';
-import { markdown, markdownLanguage, markdownKeymap, insertNewlineContinueMarkupCommand } from '@codemirror/lang-markdown';
+import {
+  defaultKeymap,
+  history,
+  historyKeymap,
+  redo,
+  redoDepth,
+  undo,
+  undoDepth,
+  indentMore,
+  indentLess,
+} from '@codemirror/commands';
+import {
+  markdown,
+  markdownLanguage,
+  markdownKeymap,
+  insertNewlineContinueMarkupCommand,
+} from '@codemirror/lang-markdown';
 import { EditorView, highlightActiveLine, keymap } from '@codemirror/view';
-import { codeCommands, mediaCommands, referenceCommands, markdownShortcuts, type ReferenceCommand, type MediaCommand, type CodeCommand, type EditorCommand, type EditorHostEvent, type EditorStatus } from '@lino/protocol/editor-host';
+import {
+  codeCommands,
+  mediaCommands,
+  referenceCommands,
+  markdownShortcuts,
+  type ReferenceCommand,
+  type MediaCommand,
+  type CodeCommand,
+  type EditorCommand,
+  type EditorHostEvent,
+  type EditorStatus,
+} from '@lino/protocol/editor-host';
 import type { AssetPort } from '@lino/protocol/assets';
 import type { EditorPreferences } from '@lino/protocol/generated/EditorPreferences';
 import type { SaveTarget } from '@lino/protocol/generated/SaveTarget';
 import type { SaveTicket } from '@lino/protocol/generated/SaveTicket';
 import { sourceDocument } from '../transactions/line-endings.ts';
-import { changeComposition, changeMode, compositionState, modeState, type EditorMode } from '../features/source-mode/state.ts';
+import {
+  changeComposition,
+  changeMode,
+  compositionState,
+  modeState,
+  type EditorMode,
+} from '../features/source-mode/state.ts';
 import { htmlBlockPresentation, markdownPresentation } from '../features/markdown/presentation.ts';
 import { applyFormat, formatCommands, type FormatCommand } from '../features/markdown/commands.ts';
-import { tableView } from '../features/tables/view.ts';
+import { tableNavigation, tableView } from '../features/tables/view.ts';
 import { runTableCommand, tableCommands, tableControls, type TableCommand } from '../features/tables/commands.ts';
 import { restoreCellFocus, tableCellFocus } from '../features/tables/state.ts';
 import { documentSearch } from '../features/search/panel.ts';
@@ -51,7 +83,8 @@ import { taskPresentation, toggleTasks } from '../features/markdown/tasks.ts';
 import { localImageSources } from '../features/media/resources.ts';
 import { contextualViewport } from '../controls/contextual.ts';
 import { selectionToolbar } from '../controls/selection-toolbar.ts';
-import { htmlToMarkdown } from '../features/markdown/paste.ts';
+import { htmlHasText, htmlToMarkdown } from '../features/markdown/paste.ts';
+import { guardTextBlocks } from '../features/markdown/selection.ts';
 import { componentMenus } from '../controls/components.ts';
 import { pointerPresentation } from '../controls/pointer.ts';
 import '../controls/contextual.css';
@@ -66,15 +99,32 @@ import '../features/navigation/navigation.css';
 
 // Enter on an empty continued item exits its list level. The library default
 // instead expands a two-item tight list by inserting an extra blank line.
-const continuingMarkdownKeymap = markdownKeymap.map(binding => binding.key === 'Enter'
-  ? { ...binding, run: insertNewlineContinueMarkupCommand({ nonTightLists: false }) } : binding);
+const continuingMarkdownKeymap = markdownKeymap.map(binding =>
+  binding.key === 'Enter' ? { ...binding, run: insertNewlineContinueMarkupCommand({ nonTightLists: false }) } : binding,
+);
+
+function acceptsRichText(state: EditorState): boolean {
+  try {
+    guardTextBlocks(state);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export class MarkdownEditor {
   readonly view: EditorView;
-  continueOutline(): void { this.view.plugin(nativeAnalysisView)?.resume(); }
+  continueOutline(): void {
+    this.view.plugin(nativeAnalysisView)?.resume();
+  }
   acceptsHeading(from: number, token: string): boolean {
-    return Number.isInteger(from) && from >= 0 && from <= this.view.state.doc.length && !this.composing()
-      && this.view.plugin(nativeAnalysisView)?.token === token;
+    return (
+      Number.isInteger(from) &&
+      from >= 0 &&
+      from <= this.view.state.doc.length &&
+      !this.composing() &&
+      this.view.plugin(nativeAnalysisView)?.token === token
+    );
   }
 
   private readonly source;
@@ -91,94 +141,214 @@ export class MarkdownEditor {
   private readonly emit: (event: EditorHostEvent) => void;
   private readonly onChange: (docChanged: boolean) => void;
   private readonly assets: AssetPort | undefined;
-  constructor(parent: HTMLElement, raw: string, emit: (event: EditorHostEvent) => void, onChange: (docChanged: boolean) => void = () => {}, writeClipboard?: WriteClipboard, assets?: AssetPort, capabilities: { nativeSearch?: boolean; nativeAnalysis?: boolean } = {}) {
-    this.emit = emit; this.onChange = onChange; this.assets = assets;
+  constructor(
+    parent: HTMLElement,
+    raw: string,
+    emit: (event: EditorHostEvent) => void,
+    onChange: (docChanged: boolean) => void = () => {},
+    writeClipboard?: WriteClipboard,
+    assets?: AssetPort,
+    capabilities: { nativeSearch?: boolean; nativeAnalysis?: boolean } = {},
+  ) {
+    this.emit = emit;
+    this.onChange = onChange;
+    this.assets = assets;
     this.source = sourceDocument(raw);
-    this.view = new EditorView({ parent, state: EditorState.create({
-      doc: this.source.doc,
-      extensions: [
-        this.writable.of(EditorState.readOnly.of(false)), this.source.extension, history(),
-        Prec.highest(keymap.of(markdownShortcuts.map(shortcut => ({
-          key: [...shortcut.modifiers.map(modifier => ({ command: 'Mod', shift: 'Shift', option: 'Alt', control: 'Ctrl' })[modifier]), shortcut.key].join('-'),
-          run: view => {
-            const focused = view.dom.ownerDocument.activeElement;
-            if (focused instanceof HTMLElement && focused !== view.contentDOM && view.dom.contains(focused)
-              && focused.matches('input, textarea, select, [contenteditable="true"]')) return false;
-            return this.command(shortcut.command as EditorCommand);
-          }, preventDefault: true,
-        })))),
-        keymap.of([{ key: 'Mod-/', run: () => { this.command('toggle-source'); return true; }, preventDefault: true },
-          { key: 'Tab', run: view => !!codeBlockAt(view.state) && runCodeCommand(view, 'code-indent'), shift: view => !!codeBlockAt(view.state) && runCodeCommand(view, 'code-outdent') },
-          ...historyKeymap, ...defaultKeymap.filter(binding => binding.key !== 'Mod-/')]),
-        this.preferences.of([Prec.high(keymap.of(continuingMarkdownKeymap)), EditorView.contentAttributes.of({ spellcheck: 'false' })]),
-        markdown({ base: markdownLanguage, addKeymap: false, codeLanguages: codeLanguageForMarkdown, extensions: [mathSyntax, referenceSyntax] }), editorTheme(),
-        modeState, compositionState, pointerPresentation, editorLocalization(), contextualViewport, selectionToolbar, documentSearch, lineNavigation, tableControls, tableView, htmlBlockPresentation, markdownPresentation,
-        codeOptions, codeControls, codePresentation, importAnchor, imageSizes, mediaControls, mediaPresentation, writingOptions, zoomLayout(), capabilities.nativeAnalysis ? [statistics, nativeAnalysisUI.of(true), analysisEmitter.of(emit), nativeAnalysisView] : documentAnalysis, writingPresentation, highlightActiveLine(), EditorView.lineWrapping,
-        referenceIndex, referenceControls, referencePanels, referencePresentation, referenceInteraction, taskPresentation,
-        componentMenus.of((context, x, y, imageScale) => this.emit({ kind: 'context-menu', context, x, y, imageScale })),
-        nativeSearchUI.of(!!capabilities.nativeSearch),
-        EditorView.updateListener.of(update => { this.publish(); this.onChange(update.docChanged); }),
-        EditorView.domEventHandlers({
-          click: (event, view) => {
-            const target = event.target instanceof Element ? event.target : null;
-            const link = target?.closest<HTMLElement>('[data-lino-html-link]');
-            if (link) {
+    this.view = new EditorView({
+      parent,
+      state: EditorState.create({
+        doc: this.source.doc,
+        extensions: [
+          this.writable.of(EditorState.readOnly.of(false)),
+          this.source.extension,
+          history(),
+          Prec.highest(
+            keymap.of(
+              markdownShortcuts.map(shortcut => ({
+                key: [
+                  ...shortcut.modifiers.map(
+                    modifier => ({ command: 'Mod', shift: 'Shift', option: 'Alt', control: 'Ctrl' })[modifier],
+                  ),
+                  shortcut.key,
+                ].join('-'),
+                run: view => {
+                  const focused = view.dom.ownerDocument.activeElement;
+                  if (
+                    focused instanceof HTMLElement &&
+                    focused !== view.contentDOM &&
+                    view.dom.contains(focused) &&
+                    focused.matches('input, textarea, select, [contenteditable="true"]')
+                  )
+                    return false;
+                  return this.command(shortcut.command as EditorCommand);
+                },
+                preventDefault: true,
+              })),
+            ),
+          ),
+          keymap.of([
+            {
+              key: 'Mod-/',
+              run: () => {
+                this.command('toggle-source');
+                return true;
+              },
+              preventDefault: true,
+            },
+            {
+              key: 'Tab',
+              run: view => !!codeBlockAt(view.state) && runCodeCommand(view, 'code-indent'),
+              shift: view => !!codeBlockAt(view.state) && runCodeCommand(view, 'code-outdent'),
+            },
+            ...historyKeymap,
+            ...defaultKeymap.filter(binding => binding.key !== 'Mod-/'),
+          ]),
+          this.preferences.of([
+            Prec.high(keymap.of(continuingMarkdownKeymap)),
+            EditorView.contentAttributes.of({ spellcheck: 'false' }),
+          ]),
+          markdown({
+            base: markdownLanguage,
+            addKeymap: false,
+            codeLanguages: codeLanguageForMarkdown,
+            extensions: [mathSyntax, referenceSyntax],
+          }),
+          editorTheme(),
+          modeState,
+          compositionState,
+          pointerPresentation,
+          editorLocalization(),
+          contextualViewport,
+          selectionToolbar,
+          documentSearch,
+          lineNavigation,
+          tableControls,
+          tableView,
+          tableNavigation,
+          htmlBlockPresentation,
+          markdownPresentation,
+          codeOptions,
+          codeControls,
+          codePresentation,
+          importAnchor,
+          imageSizes,
+          mediaControls,
+          mediaPresentation,
+          writingOptions,
+          zoomLayout(),
+          capabilities.nativeAnalysis
+            ? [statistics, nativeAnalysisUI.of(true), analysisEmitter.of(emit), nativeAnalysisView]
+            : documentAnalysis,
+          writingPresentation,
+          highlightActiveLine(),
+          EditorView.lineWrapping,
+          referenceIndex,
+          referenceControls,
+          referencePanels,
+          referencePresentation,
+          referenceInteraction,
+          taskPresentation,
+          componentMenus.of((context, x, y, imageScale) =>
+            this.emit({ kind: 'context-menu', context, x, y, imageScale }),
+          ),
+          nativeSearchUI.of(!!capabilities.nativeSearch),
+          EditorView.updateListener.of(update => {
+            this.publish();
+            this.onChange(update.docChanged);
+          }),
+          EditorView.domEventHandlers({
+            click: (event, view) => {
+              const target = event.target instanceof Element ? event.target : null;
+              const link = target?.closest<HTMLElement>('[data-lino-html-link]');
+              if (link) {
+                event.preventDefault();
+                try {
+                  return openLink(view, link.dataset.linoHtmlLink ?? '', error =>
+                    this.emit({ kind: 'error', message: error instanceof Error ? error.message : String(error) }),
+                  );
+                } catch (error) {
+                  this.emit({ kind: 'error', message: error instanceof Error ? error.message : String(error) });
+                  return true;
+                }
+              }
+              const html = target?.closest<HTMLElement>('.ot-html-block, .ot-html-inline');
+              const from = html ? Number(html.dataset.htmlFrom) : NaN;
+              if (!html || !Number.isInteger(from) || from < 0 || from > view.state.doc.length) return false;
               event.preventDefault();
-              try { return openLink(view, link.dataset.linoHtmlLink ?? '', error => this.emit({ kind: 'error', message: error instanceof Error ? error.message : String(error) })); }
-              catch (error) { this.emit({ kind: 'error', message: error instanceof Error ? error.message : String(error) }); return true; }
-            }
-            const html = target?.closest<HTMLElement>('.ot-html-block, .ot-html-inline');
-            const from = html ? Number(html.dataset.htmlFrom) : NaN;
-            if (!html || !Number.isInteger(from) || from < 0 || from > view.state.doc.length) return false;
-            event.preventDefault(); view.dispatch({ selection: { anchor: from }, effects: view.scrollSnapshot() }); view.focus(); return true;
-          },
-          keydown: (event, view) => {
-            if (event.key !== 'Enter' && event.key !== ' ') return false;
-            const html = event.target instanceof Element ? event.target.closest<HTMLElement>('.ot-html-block, .ot-html-inline') : null;
-            const from = html ? Number(html.dataset.htmlFrom) : NaN;
-            if (!html || !Number.isInteger(from) || from < 0 || from > view.state.doc.length) return false;
-            event.preventDefault(); view.dispatch({ selection: { anchor: from }, effects: view.scrollSnapshot() }); view.focus(); return true;
-          },
-          paste: (event, view) => {
-            const image = Array.from(event.clipboardData?.items ?? []).some(item => item.kind === 'file' && item.type.startsWith('image/'));
-            if (image && !view.state.readOnly && !this.composing()) {
-              event.preventDefault(); runMediaCommand(view, 'image-paste'); return true;
-            }
-            if (view.state.readOnly || this.composing()) return false;
-            const html = event.clipboardData?.getData('text/html') ?? '';
-            const markdownText = htmlToMarkdown(html);
-            if (!markdownText) return false;
-            event.preventDefault();
-            const selection = view.state.selection.main;
-            view.dispatch({ changes: { from: selection.from, to: selection.to, insert: markdownText }, userEvent: 'input.paste' });
-            return true;
-          },
-          compositionstart: (_event, view) => {
-            this.compositionGeneration++;
-            view.dispatch({ effects: changeComposition.of(true) });
-            return false;
-          },
-          compositionend: (_event, view) => {
-            const generation = this.compositionGeneration;
-            // CodeMirror queues its final DOM flush before user handlers.
-            // Keep presentation frozen until that flush has consumed input.
-            queueMicrotask(() => {
-              if (!this.disposed && generation === this.compositionGeneration && !view.composing) view.dispatch({ effects: changeComposition.of(false) });
-            });
-            return false;
-          },
-        }),
-      ],
-    }) });
+              view.dispatch({ selection: { anchor: from }, effects: view.scrollSnapshot() });
+              view.focus();
+              return true;
+            },
+            keydown: (event, view) => {
+              if (event.key !== 'Enter' && event.key !== ' ') return false;
+              const html =
+                event.target instanceof Element
+                  ? event.target.closest<HTMLElement>('.ot-html-block, .ot-html-inline')
+                  : null;
+              const from = html ? Number(html.dataset.htmlFrom) : NaN;
+              if (!html || !Number.isInteger(from) || from < 0 || from > view.state.doc.length) return false;
+              event.preventDefault();
+              view.dispatch({ selection: { anchor: from }, effects: view.scrollSnapshot() });
+              view.focus();
+              return true;
+            },
+            paste: (event, view) => {
+              if (view.state.readOnly || this.composing()) return false;
+              const html = event.clipboardData?.getData('text/html') ?? '';
+              // Office apps also put a rendered picture of copied text on the clipboard; the text wins.
+              const image =
+                !htmlHasText(html) &&
+                Array.from(event.clipboardData?.items ?? []).some(
+                  item => item.kind === 'file' && item.type.startsWith('image/'),
+                );
+              if (image) {
+                event.preventDefault();
+                runMediaCommand(view, 'image-paste');
+                return true;
+              }
+              // Source mode and literal blocks (code, math, tables, front matter) take the plain clipboard text.
+              if (view.state.field(modeState) === 'source' || !acceptsRichText(view.state)) return false;
+              const markdownText = htmlToMarkdown(html);
+              if (!markdownText) return false;
+              event.preventDefault();
+              const selection = view.state.selection.main;
+              view.dispatch({
+                changes: { from: selection.from, to: selection.to, insert: markdownText },
+                userEvent: 'input.paste',
+              });
+              return true;
+            },
+            compositionstart: (_event, view) => {
+              this.compositionGeneration++;
+              view.dispatch({ effects: changeComposition.of(true) });
+              return false;
+            },
+            compositionend: (_event, view) => {
+              const generation = this.compositionGeneration;
+              // CodeMirror queues its final DOM flush before user handlers.
+              // Keep presentation frozen until that flush has consumed input.
+              queueMicrotask(() => {
+                if (!this.disposed && generation === this.compositionGeneration && !view.composing)
+                  view.dispatch({ effects: changeComposition.of(false) });
+              });
+              return false;
+            },
+          }),
+        ],
+      }),
+    });
     if (writeClipboard) setCodeClipboard(this.view, writeClipboard);
     if (assets && writeClipboard) setMediaHost(this.view, { assets, copy: writeClipboard });
     this.publish();
   }
-  read(): string { return this.source.read(this.view.state); }
+  read(): string {
+    return this.source.read(this.view.state);
+  }
   search(text: string, sequence?: string): void {
     if (sequence !== undefined) {
       if (!/^\d+$/.test(sequence)) throw new Error(t('editor.unknownCommand'));
-      const next = BigInt(sequence); if (next <= this.nativeQuerySequence) return;
+      const next = BigInt(sequence);
+      if (next <= this.nativeQuerySequence) return;
       this.nativeQuerySequence = next;
     }
     const previous = getSearchQuery(this.view.state);
@@ -186,19 +356,34 @@ export class MarkdownEditor {
   }
   setOutlineVisible(visible: boolean, sequence: string): void {
     if (!/^\d+$/.test(sequence)) throw new Error(t('editor.unknownCommand'));
-    const next = BigInt(sequence); if (next <= this.nativeOutlineSequence) return;
+    const next = BigInt(sequence);
+    if (next <= this.nativeOutlineSequence) return;
     this.nativeOutlineSequence = next;
-    if (this.view.state.field(writingOptions).outline !== visible) this.view.dispatch({ effects: changeWriting.of({ outline: visible }) });
+    if (this.view.state.field(writingOptions).outline !== visible)
+      this.view.dispatch({ effects: changeWriting.of({ outline: visible }) });
   }
-  refreshResources(): void { this.view.dispatch({ effects: mediaContextChanged.of(null) }); }
-  prepareImageDrop(x: number, y: number): boolean { return prepareImageDrop(this.view, x, y); }
-  cancelImageDrop(): void { cancelImageDrop(this.view); }
-  async commitImageDrop(paths: string[]): Promise<void> { await commitImageDrop(this.view, paths); }
-  async settleResources(): Promise<void> { await settleImports(this.view); }
+  refreshResources(): void {
+    this.view.dispatch({ effects: mediaContextChanged.of(null) });
+  }
+  prepareImageDrop(x: number, y: number): boolean {
+    return prepareImageDrop(this.view, x, y);
+  }
+  cancelImageDrop(): void {
+    cancelImageDrop(this.view);
+  }
+  async commitImageDrop(paths: string[]): Promise<void> {
+    await commitImageDrop(this.view, paths);
+  }
+  async settleResources(): Promise<void> {
+    await settleImports(this.view);
+  }
   async copySaveImages(ticket: SaveTicket, target: SaveTarget, raw: string): Promise<void> {
     const sources = localImageSources(raw);
     if (sources.length && this.assets) {
-      const result = await this.assets.request('copy-save-images', JSON.stringify({ ticket_id: ticket.ticket_id, target, sources }));
+      const result = await this.assets.request(
+        'copy-save-images',
+        JSON.stringify({ ticket_id: ticket.ticket_id, target, sources }),
+      );
       if (result !== 'copied') throw new Error(t('media.importCancelled'));
     }
   }
@@ -209,19 +394,41 @@ export class MarkdownEditor {
     const theme = selectedTheme(values);
     const size = values.use_theme_font_size ? theme.font_size : values.font_size;
     const height = values.use_theme_line_height ? theme.line_height : values.line_height;
-    this.view.dispatch({ effects: [this.preferences.reconfigure([
-      preferredAppearance.of(values.theme),
-      themePreferences.of(values),
-      ...(values.continue_lists ? [Prec.high(keymap.of(continuingMarkdownKeymap))] : []),
-      EditorView.contentAttributes.of({ spellcheck: String(values.spell_check) }),
-      EditorView.theme({ '& > .cm-scroller > .cm-content': { fontFamily: bodyFont(values), fontSize: `calc(${size}px * var(--ot-editor-scale, 1))`, lineHeight: String(height / 100), maxWidth: values.content_width === 'fixed' ? `${values.page_width}px` : 'var(--ot-reading-width)' } }),
-    ]), changeCodeOptions.of({ wrap: values.code_wrap, numbers: values.code_numbers })] });
+    this.view.dispatch({
+      effects: [
+        this.preferences.reconfigure([
+          preferredAppearance.of(values.theme),
+          themePreferences.of(values),
+          Prec.high(
+            keymap.of(
+              values.continue_lists
+                ? continuingMarkdownKeymap
+                : markdownKeymap.filter(binding => binding.key !== 'Enter'),
+            ),
+          ),
+          EditorView.contentAttributes.of({ spellcheck: String(values.spell_check) }),
+          EditorView.theme({
+            '& > .cm-scroller > .cm-content': {
+              fontFamily: bodyFont(values),
+              fontSize: `calc(${size}px * var(--ot-editor-scale, 1))`,
+              lineHeight: String(height / 100),
+              maxWidth: values.content_width === 'fixed' ? `${values.page_width}px` : 'var(--ot-reading-width)',
+            },
+          }),
+        ]),
+        changeCodeOptions.of({ wrap: values.code_wrap, numbers: values.code_numbers }),
+      ],
+    });
   }
-  composing(): boolean { return this.view.composing || this.view.state.field(compositionState); }
+  composing(): boolean {
+    return this.view.composing || this.view.state.field(compositionState);
+  }
   canReplaceEmpty(): boolean {
     return this.view.state.doc.length === 0 && undoDepth(this.view.state) === 0 && redoDepth(this.view.state) === 0;
   }
-  appearance(): 'light' | 'dark' { return this.view.state.facet(EditorView.darkTheme) ? 'dark' : 'light'; }
+  appearance(): 'light' | 'dark' {
+    return this.view.state.facet(EditorView.darkTheme) ? 'dark' : 'light';
+  }
   setViewportWidth(width: number): void {
     if (!Number.isFinite(width) || width <= 0) return;
     if (this.view.dom.style.width === `${width}px`) return;
@@ -229,9 +436,19 @@ export class MarkdownEditor {
     this.view.dom.style.marginInline = 'auto';
     this.view.requestMeasure();
   }
-  setReadOnly(value: boolean): void { this.frozen = value; this.updateReadOnly(); }
-  setDocumentReadOnly(value: boolean): void { this.documentReadOnly = value; this.updateReadOnly(); }
-  private updateReadOnly(): void { this.view.dispatch({ effects: this.writable.reconfigure(EditorState.readOnly.of(this.frozen || this.documentReadOnly)) }); }
+  setReadOnly(value: boolean): void {
+    this.frozen = value;
+    this.updateReadOnly();
+  }
+  setDocumentReadOnly(value: boolean): void {
+    this.documentReadOnly = value;
+    this.updateReadOnly();
+  }
+  private updateReadOnly(): void {
+    this.view.dispatch({
+      effects: this.writable.reconfigure(EditorState.readOnly.of(this.frozen || this.documentReadOnly)),
+    });
+  }
   async settleComposition(): Promise<void> {
     const started = Date.now();
     while (this.composing()) {
@@ -248,11 +465,28 @@ export class MarkdownEditor {
     const codeView = this.view.state.field(codeOptions);
     const selection = this.view.state.selection.main;
     const line = this.view.state.doc.lineAt(selection.head);
-    return { ...writing, cursorLine: line.number, cursorColumn: selection.head - line.from + 1, selectionLength: selection.to - selection.from,
-      search: searchProjection(this.view.state, this.view.state.field(replacementVisible), String(this.nativeQuerySequence)), mode: this.view.state.field(modeState), composing: this.view.state.field(compositionState), pendingMode: this.pendingMode !== undefined,
-      canUndo: !this.view.state.readOnly && undoDepth(this.view.state) > 0, canRedo: !this.view.state.readOnly && redoDepth(this.view.state) > 0,
-      changedFromInitial: !this.view.state.doc.eq(this.source.doc), codeBlock: !!code, codeFenced: code?.fenced ?? false, codeWrap: codeView.wrap, codeNumbers: codeView.numbers,
-      codeCanIndent: !this.view.state.readOnly && !!code && !!selectedCodeLines(this.view.state, code) };
+    return {
+      ...writing,
+      cursorLine: line.number,
+      cursorColumn: selection.head - line.from + 1,
+      selectionLength: selection.to - selection.from,
+      search: searchProjection(
+        this.view.state,
+        this.view.state.field(replacementVisible),
+        String(this.nativeQuerySequence),
+      ),
+      mode: this.view.state.field(modeState),
+      composing: this.view.state.field(compositionState),
+      pendingMode: this.pendingMode !== undefined,
+      canUndo: !this.view.state.readOnly && undoDepth(this.view.state) > 0,
+      canRedo: !this.view.state.readOnly && redoDepth(this.view.state) > 0,
+      changedFromInitial: !this.view.state.doc.eq(this.source.doc),
+      codeBlock: !!code,
+      codeFenced: code?.fenced ?? false,
+      codeWrap: codeView.wrap,
+      codeNumbers: codeView.numbers,
+      codeCanIndent: !this.view.state.readOnly && !!code && !!selectedCodeLines(this.view.state, code),
+    };
   }
   private publish(): void {
     const composing = this.view?.state.field(compositionState) ?? false;
@@ -260,7 +494,9 @@ export class MarkdownEditor {
       const next = this.pendingMode;
       this.pendingMode = undefined;
       // Never dispatch a second transaction from an update listener.
-      queueMicrotask(() => { if (!this.disposed) this.command(next); });
+      queueMicrotask(() => {
+        if (!this.disposed) this.command(next);
+      });
     }
     if (this.view) this.emit({ kind: 'status', status: this.status() });
   }
@@ -274,11 +510,21 @@ export class MarkdownEditor {
       this.emit({ kind: 'status', status: this.status() });
       return false;
     }
-    if (command === 'find' || command === 'replace' || command === 'find-next' || command === 'find-previous' || command === 'toggle-find' || command === 'close-find') return runSearchCommand(this.view, command);
+    if (
+      command === 'find' ||
+      command === 'replace' ||
+      command === 'find-next' ||
+      command === 'find-previous' ||
+      command === 'toggle-find' ||
+      command === 'close-find'
+    )
+      return runSearchCommand(this.view, command);
     if (writingCommand(this.view, command)) return true;
     if (command === 'goto-line') return goToLine(this.view);
-    if (command === 'link' || (referenceCommands as readonly string[]).includes(command)) return runReferenceCommand(this.view, command as ReferenceCommand | 'link');
-    if ((mediaCommands as readonly string[]).includes(command)) return runMediaCommand(this.view, command as MediaCommand);
+    if (command === 'link' || (referenceCommands as readonly string[]).includes(command))
+      return runReferenceCommand(this.view, command as ReferenceCommand | 'link');
+    if ((mediaCommands as readonly string[]).includes(command))
+      return runMediaCommand(this.view, command as MediaCommand);
     if ((codeCommands as readonly string[]).includes(command)) return runCodeCommand(this.view, command as CodeCommand);
     this.view.focus();
     if (command === 'visual' || command === 'source') {
@@ -288,13 +534,23 @@ export class MarkdownEditor {
       return true;
     }
     if (this.view.state.readOnly) return false;
-    if (command === 'indent' || command === 'outdent') return (command === 'indent' ? indentMore : indentLess)(this.view);
+    if (command === 'indent' || command === 'outdent')
+      return (command === 'indent' ? indentMore : indentLess)(this.view);
     if (command === 'toggle-task') {
-      try { return toggleTasks(this.view); } catch (error) { this.emit({ kind: 'error', message: error instanceof Error ? error.message : String(error) }); return false; }
+      try {
+        return toggleTasks(this.view);
+      } catch (error) {
+        this.emit({ kind: 'error', message: error instanceof Error ? error.message : String(error) });
+        return false;
+      }
     }
     if ((formatCommands as readonly string[]).includes(command)) {
-      try { return applyFormat(this.view, command as FormatCommand); }
-      catch (error) { this.emit({ kind: 'error', message: error instanceof Error ? error.message : String(error) }); return false; }
+      try {
+        return applyFormat(this.view, command as FormatCommand);
+      } catch (error) {
+        this.emit({ kind: 'error', message: error instanceof Error ? error.message : String(error) });
+        return false;
+      }
     }
     if (command === 'undo' || command === 'redo') {
       const changed = (command === 'undo' ? undo : redo)(this.view);
@@ -310,5 +566,8 @@ export class MarkdownEditor {
   select(anchor: number, head = anchor): void {
     this.view.dispatch({ selection: EditorSelection.single(anchor, head) });
   }
-  destroy(): void { this.disposed = true; this.view.destroy(); }
+  destroy(): void {
+    this.disposed = true;
+    this.view.destroy();
+  }
 }

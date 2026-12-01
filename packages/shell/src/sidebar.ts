@@ -1,0 +1,271 @@
+import { icon, type IconName } from './icons.ts';
+import { RowList, type Row } from './rows.ts';
+import { baseName, changed, lino, post, state, type Entry } from './state.ts';
+import { t } from './i18n.ts';
+
+// The sidebar: New, Search, Files and Outline, then the folder tree or the
+// document's headings, and the current folder at the foot.
+interface Folder {
+  entries: Entry[];
+  truncated: boolean;
+}
+const folders = new Map<string, Folder>();
+const expanded = new Set<string>();
+const requested = new Set<string>();
+const list = new RowList();
+let menuOpen = false;
+let shownRoot: string | null = null;
+
+/** Open folders and scroll position, shared through the host with the window's other tabs. */
+export interface SidebarView {
+  expanded: string[];
+  scroll: number;
+}
+let pendingScroll: number | null = null;
+let shareTimer: ReturnType<typeof setTimeout> | undefined;
+function shareView(): void {
+  clearTimeout(shareTimer);
+  shareTimer = setTimeout(() => {
+    const value: SidebarView = { expanded: [...expanded], scroll: list.element.scrollTop };
+    post({ kind: 'sidebar-view', value });
+  }, 150);
+}
+list.element.addEventListener('scroll', () => {
+  if (state.page === 'files') shareView();
+});
+
+export interface SidebarActions {
+  quickOpen(): void;
+  setPage(page: 'files' | 'outline'): void;
+}
+
+const rowHeight = () => (state.preferences?.values.interface_density === 'compact' ? 28 : 34);
+
+function action(symbol: IconName, label: string, hint: string, chosen: boolean, run: () => void): HTMLElement {
+  const button = document.createElement('button');
+  button.className = 'action';
+  button.classList.toggle('chosen', chosen);
+  button.innerHTML = `${icon(symbol)}<span class="label"></span><kbd></kbd>`;
+  button.querySelector('.label')!.textContent = label;
+  button.querySelector('kbd')!.textContent = hint;
+  button.addEventListener('click', run);
+  return button;
+}
+
+function request(relative: string): void {
+  if (folders.has(relative) || requested.has(relative)) return;
+  requested.add(relative);
+  post({ kind: 'list', path: relative });
+}
+
+function fileRows(): Row[] {
+  const rows: Row[] = [];
+  const visit = (relative: string, depth: number) => {
+    const folder = folders.get(relative);
+    if (!folder) return;
+    const opens = folder.entries.some(entry => entry.directory);
+    for (const entry of folder.entries) {
+      const open = entry.directory && expanded.has(entry.path);
+      rows.push({
+        key: entry.path,
+        render(element) {
+          element.classList.toggle('selected', entry.path === state.current);
+          element.style.paddingLeft = `calc(var(--edge) + ${depth * 14}px)`;
+          const chevron = entry.directory ? icon(open ? 'chevronDown' : 'chevronRight', 12) : '';
+          element.innerHTML = `${opens ? `<i class="chevron">${chevron}</i>` : ''}<span class="label"></span>`;
+          const shown =
+            entry.directory || state.navigation?.values.show_extensions !== false
+              ? entry.name
+              : entry.name.replace(/\.[^.]+$/, '');
+          element.querySelector('.label')!.textContent = shown;
+          element.title = entry.path;
+        },
+        activate() {
+          if (!entry.directory) return post({ kind: 'open-entry', path: entry.path });
+          if (open) expanded.delete(entry.path);
+          else {
+            expanded.add(entry.path);
+            request(entry.path);
+          }
+          renderSidebar(actions);
+          shareView();
+        },
+      });
+      if (open) visit(entry.path, depth + 1);
+    }
+  };
+  visit('', 0);
+  return rows;
+}
+
+function outlineRows(): Row[] {
+  const top = Math.min(...state.headings.map(heading => heading.level));
+  return state.headings.map(heading => ({
+    key: heading.id,
+    render(element) {
+      element.classList.toggle('selected', heading.from === state.currentHeading);
+      element.classList.toggle('heading-top', heading.level === top);
+      element.style.paddingLeft = `calc(var(--edge) + ${(heading.level - top) * 14}px)`;
+      element.innerHTML = '<span class="label"></span>';
+      element.querySelector('.label')!.textContent = heading.title || t('analysis.untitled', 'Untitled heading');
+      element.title = heading.title;
+    },
+    activate() {
+      lino()?.navigateHeading(heading.from, state.headingToken);
+      lino()?.focusEditor();
+    },
+  }));
+}
+
+function folderMenu(): HTMLElement {
+  const menu = document.createElement('div');
+  menu.className = 'menu';
+  for (const folder of state.navigation?.values.locations ?? []) {
+    const item = document.createElement('button');
+    item.className = 'menu-item';
+    item.classList.toggle('chosen', folder === state.root);
+    item.textContent = baseName(folder);
+    item.title = folder;
+    item.addEventListener('click', () => post({ kind: 'switch-folder', root: folder }));
+    menu.append(item);
+  }
+  if (state.navigation?.values.locations.length)
+    menu.append(Object.assign(document.createElement('hr'), { className: 'menu-rule' }));
+  for (const [label, kind] of [
+    [t('workspace.openFolder', 'Open Folder…'), 'choose-folder'],
+    [t('workspace.reveal', 'Show in Finder'), 'reveal-folder'],
+  ] as const) {
+    if (kind === 'reveal-folder' && !state.root) continue;
+    const item = document.createElement('button');
+    item.className = 'menu-item';
+    item.textContent = label;
+    item.addEventListener('click', () => post({ kind }));
+    menu.append(item);
+  }
+  menu.append(Object.assign(document.createElement('hr'), { className: 'menu-rule' }));
+  const settings = document.createElement('button');
+  settings.className = 'menu-item';
+  settings.textContent = t('menu.settings', 'Settings…');
+  settings.addEventListener('click', () => post({ kind: 'menu', id: 'settings' }));
+  menu.append(settings);
+  return menu;
+}
+
+function note(text: string): HTMLElement {
+  const element = document.createElement('p');
+  element.className = 'note';
+  element.textContent = text;
+  return element;
+}
+
+let actions: SidebarActions;
+const element = document.getElementById('sidebar')!;
+
+export function renderSidebar(next: SidebarActions): void {
+  actions = next;
+  if (state.root !== shownRoot) {
+    shownRoot = state.root;
+    folders.clear();
+    requested.clear();
+    expanded.clear();
+    menuOpen = false;
+  }
+  const header = document.createElement('header');
+  header.className = 'titlebar';
+  header.dataset.drag = '';
+  const toggle = document.createElement('button');
+  toggle.className = 'icon-button';
+  toggle.title = 'Hide sidebar (⌘\\)';
+  toggle.innerHTML = icon('sidebar', 17);
+  toggle.addEventListener('click', () => {
+    state.collapsed = true;
+    changed();
+  });
+  header.append(toggle);
+  const nav = document.createElement('nav');
+  nav.className = 'actions';
+  nav.append(
+    action('plus', t('menu.new', 'New'), '', false, () => post({ kind: 'menu', id: 'new' })),
+    action('search', t('workspace.quickSearch', 'Search'), '⌘P', false, () => actions.quickOpen()),
+    action('folder', t('navigation.files', 'Files'), '', state.page === 'files', () => actions.setPage('files')),
+    action('outline', t('writing.outline', 'Outline'), '', state.page === 'outline', () => actions.setPage('outline')),
+  );
+  const section = document.createElement('div');
+  section.className = 'section';
+  section.textContent =
+    state.page === 'outline' ? t('navigation.onThisPage', 'On this page') : state.root ? baseName(state.root) : '';
+  const body: HTMLElement[] = [header, nav, section];
+  if (state.page === 'outline') {
+    list.set(outlineRows(), rowHeight());
+    body.push(state.headings.length ? list.element : note(t('analysis.empty', 'No headings in this document.')));
+  } else if (state.root) {
+    request('');
+    list.set(fileRows(), rowHeight());
+    body.push(list.element);
+  } else {
+    const empty = note(t('navigation.empty', 'Open a folder to see its documents here.'));
+    const open = document.createElement('button');
+    open.className = 'pill';
+    open.textContent = t('workspace.openFolder', 'Open Folder…');
+    open.addEventListener('click', () => post({ kind: 'choose-folder' }));
+    empty.append(open);
+    body.push(empty);
+  }
+  const footer = document.createElement('footer');
+  const folder = document.createElement('button');
+  folder.className = 'folder';
+  const title = state.root ? baseName(state.root) : 'No folder';
+  folder.innerHTML = `<span class="badge"></span><span class="label"></span>${icon('chevronDown', 12)}`;
+  folder.querySelector('.badge')!.textContent = title.slice(0, 1).toUpperCase();
+  folder.querySelector('.label')!.textContent = title;
+  folder.title = state.root ?? '';
+  folder.addEventListener('click', event => {
+    event.stopPropagation();
+    menuOpen = !menuOpen;
+    renderSidebar(actions);
+  });
+  footer.append(folder);
+  if (menuOpen) footer.append(folderMenu());
+  body.push(footer);
+  element.replaceChildren(...body);
+  if (pendingScroll !== null && state.page === 'files') {
+    list.element.scrollTop = pendingScroll;
+    pendingScroll = null;
+  }
+}
+
+export function scrollToCurrentHeading(): void {
+  if (state.page !== 'outline') return;
+  const index = state.headings.findIndex(heading => heading.from === state.currentHeading);
+  if (index >= 0) list.scrollToRow(index);
+}
+
+document.addEventListener('click', () => {
+  if (!menuOpen) return;
+  menuOpen = false;
+  renderSidebar(actions);
+});
+
+export const sidebarHost = {
+  /** Takes the open folders and scroll position another tab of this window left. */
+  applyView(view: SidebarView): void {
+    if (state.root !== shownRoot) renderSidebar(actions);
+    expanded.clear();
+    for (const path of view.expanded) {
+      expanded.add(path);
+      request(path);
+    }
+    pendingScroll = view.scroll;
+  },
+  listing(relative: string, entries: Entry[], truncated: boolean): void {
+    requested.delete(relative);
+    folders.set(relative, { entries, truncated });
+    if (state.page === 'files') renderSidebar(actions);
+  },
+  /** Folder contents changed on disk: forget cached listings and ask again for what is shown. */
+  refresh(): void {
+    folders.clear();
+    requested.clear();
+    for (const path of ['', ...expanded]) request(path);
+  },
+};

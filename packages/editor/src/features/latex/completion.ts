@@ -1,0 +1,286 @@
+import {
+  autocompletion,
+  snippetCompletion,
+  type Completion,
+  type CompletionContext,
+  type CompletionResult,
+} from '@codemirror/autocomplete';
+import { getIndentUnit, indentString } from '@codemirror/language';
+import { EditorSelection, type EditorState, type Extension } from '@codemirror/state';
+import { keymap, type EditorView } from '@codemirror/view';
+import { environmentBalance, openEnvironment } from './structure.ts';
+
+// Completion for LaTeX source: commands after `\`, environment names inside `\begin{}`,
+// the open environment inside `\end{}`, label keys inside reference commands and
+// citation keys inside citation commands. Labels and keys come from the document and,
+// after a compile, from the whole project (its `.aux` and `.bib` files).
+
+export interface LatexSymbols {
+  labels: string[];
+  citations: string[];
+}
+
+const COMMANDS: [string, string?][] = [
+  ['section{${title}}', 'Section'],
+  ['subsection{${title}}', 'Subsection'],
+  ['subsubsection{${title}}', 'Subsubsection'],
+  ['chapter{${title}}', 'Chapter'],
+  ['paragraph{${title}}', 'Paragraph'],
+  ['label{${key}}', 'Label'],
+  ['ref{${key}}', 'Reference'],
+  ['eqref{${key}}', 'Equation reference'],
+  ['pageref{${key}}', 'Page reference'],
+  ['autoref{${key}}', 'Reference with name'],
+  ['cref{${key}}', 'Clever reference'],
+  ['cite{${key}}', 'Citation'],
+  ['citep{${key}}', 'Parenthetical citation'],
+  ['citet{${key}}', 'Textual citation'],
+  ['textbf{${text}}', 'Bold'],
+  ['textit{${text}}', 'Italic'],
+  ['emph{${text}}', 'Emphasis'],
+  ['underline{${text}}', 'Underline'],
+  ['texttt{${text}}', 'Monospace'],
+  ['textsc{${text}}', 'Small caps'],
+  ['textcolor{${colour}}{${text}}', 'Coloured text'],
+  ['footnote{${text}}', 'Footnote'],
+  ['url{${address}}', 'Link'],
+  ['href{${address}}{${text}}', 'Link with text'],
+  ['includegraphics[width=${0.8}\\linewidth]{${file}}', 'Image'],
+  ['input{${file}}', 'Input file'],
+  ['include{${file}}', 'Include file'],
+  ['usepackage{${package}}', 'Package'],
+  ['documentclass{${article}}', 'Document class'],
+  ['caption{${text}}', 'Caption'],
+  ['item ${}', 'List item'],
+  ['frac{${numerator}}{${denominator}}', 'Fraction'],
+  ['sqrt{${x}}', 'Square root'],
+  ['sum_{${i=1}}^{${n}}', 'Sum'],
+  ['int_{${a}}^{${b}}', 'Integral'],
+  ['lim_{${x \\to \\infty}}', 'Limit'],
+  ['mathbb{${R}}', 'Blackboard bold'],
+  ['mathrm{${text}}', 'Upright maths'],
+  ['mathbf{${x}}', 'Bold maths'],
+  ['left( ${} \\right)', 'Sized parentheses'],
+  ['text{${text}}', 'Text in maths'],
+  ['maketitle', 'Title'],
+  ['tableofcontents', 'Contents'],
+  ['newpage', 'New page'],
+  ['centering', 'Centre'],
+  ['hline', 'Table rule'],
+  ['toprule', 'Top rule'],
+  ['midrule', 'Middle rule'],
+  ['bottomrule', 'Bottom rule'],
+  ['noindent', 'No indent'],
+  ['vspace{${1em}}', 'Vertical space'],
+  ['hspace{${1em}}', 'Horizontal space'],
+  ['newcommand{\\${name}}{${definition}}', 'New command'],
+  ['bibliography{${file}}', 'Bibliography'],
+  ['bibliographystyle{${plain}}', 'Bibliography style'],
+  ['printbibliography', 'Bibliography'],
+  ['today', 'Today'],
+  ['LaTeX', 'LaTeX logo'],
+];
+const SYMBOLS = [
+  'alpha',
+  'beta',
+  'gamma',
+  'delta',
+  'epsilon',
+  'varepsilon',
+  'zeta',
+  'eta',
+  'theta',
+  'lambda',
+  'mu',
+  'nu',
+  'xi',
+  'pi',
+  'rho',
+  'sigma',
+  'tau',
+  'phi',
+  'varphi',
+  'chi',
+  'psi',
+  'omega',
+  'Gamma',
+  'Delta',
+  'Theta',
+  'Lambda',
+  'Pi',
+  'Sigma',
+  'Phi',
+  'Psi',
+  'Omega',
+  'infty',
+  'partial',
+  'nabla',
+  'cdot',
+  'cdots',
+  'ldots',
+  'times',
+  'leq',
+  'geq',
+  'neq',
+  'approx',
+  'equiv',
+  'sim',
+  'in',
+  'notin',
+  'subset',
+  'subseteq',
+  'cup',
+  'cap',
+  'forall',
+  'exists',
+  'to',
+  'rightarrow',
+  'leftarrow',
+  'Rightarrow',
+  'Leftrightarrow',
+  'mapsto',
+  'pm',
+  'quad',
+  'qquad',
+];
+const ENVIRONMENTS = [
+  'equation',
+  'equation*',
+  'align',
+  'align*',
+  'gather',
+  'multline',
+  'itemize',
+  'enumerate',
+  'description',
+  'figure',
+  'table',
+  'tabular',
+  'center',
+  'quote',
+  'abstract',
+  'theorem',
+  'lemma',
+  'proof',
+  'definition',
+  'verbatim',
+  'minipage',
+  'cases',
+  'matrix',
+  'pmatrix',
+  'bmatrix',
+  'document',
+  'frame',
+  'thebibliography',
+  'lstlisting',
+];
+const REFERENCE = /\\(?:ref|eqref|pageref|autoref|nameref|vref|cref|Cref|labelcref)\{([^}]*)$/;
+const CITATION =
+  /\\(?:no)?(?:cite|citep|citet|citealp|citeauthor|citeyear|parencite|textcite|autocite|footcite|fullcite)\*?(?:\[[^\]]*\]){0,2}\{([^}]*)$/;
+
+const commandOptions: Completion[] = [
+  ...COMMANDS.map(([template, detail]) =>
+    snippetCompletion(`\\${template}`, { label: `\\${template.split(/[{[ ]/)[0]}`, detail, type: 'function' }),
+  ),
+  ...SYMBOLS.map(name => ({ label: `\\${name}`, type: 'constant' })),
+  snippetCompletion('\\begin{${environment}}\n\t${}\n\\end{${environment}}', {
+    label: '\\begin',
+    detail: 'Environment',
+    type: 'keyword',
+  }),
+];
+
+/** Keys used in the document itself: `\label{…}` and `\bibitem{…}`. */
+function documentKeys(text: string, command: 'label' | 'bibitem'): string[] {
+  const pattern = command === 'label' ? /\\label\{([^}]+)\}/g : /\\bibitem(?:\[[^\]]*\])?\{([^}]+)\}/g;
+  return [...text.matchAll(pattern)].map(match => match[1]);
+}
+
+/** Where the key being typed starts, in a list such as `\cite{one, tw|`. */
+function keyStart(inside: string, position: number): number {
+  const typed = inside.split(',').at(-1)!;
+  return position - typed.trimStart().length;
+}
+
+const unit = (state: EditorState) => indentString(state, getIndentUnit(state));
+
+export function latexCompletion(symbols: () => LatexSymbols): Extension {
+  return [
+    autocompletion({ override: [latexCompletionSource(symbols)], icons: false, activateOnTyping: true }),
+    keymap.of([{ key: 'Enter', run: closeEnvironment }]),
+  ];
+}
+
+export function latexCompletionSource(symbols: () => LatexSymbols) {
+  return (context: CompletionContext): CompletionResult | null => {
+    const line = context.state.doc.lineAt(context.pos);
+    const before = line.text.slice(0, context.pos - line.from);
+    const reference = REFERENCE.exec(before);
+    const citation = reference ? null : CITATION.exec(before);
+    if (reference || citation) {
+      const start = keyStart((reference ?? citation)![1], context.pos);
+      const text = context.state.doc.toString();
+      const keys = reference
+        ? [...documentKeys(text, 'label'), ...symbols().labels]
+        : [...documentKeys(text, 'bibitem'), ...symbols().citations];
+      return {
+        from: start,
+        options: [...new Set(keys)].map(key => ({ label: key, type: reference ? 'variable' : 'text' })),
+        validFor: /^[^,}\s]*$/,
+      };
+    }
+    const environment = /\\(begin|end)\{([^}]*)$/.exec(before);
+    if (environment) {
+      const from = context.pos - environment[2].length;
+      if (environment[1] === 'end') {
+        const open = openEnvironment(context.state, context.pos - environment[0].length);
+        return open ? { from, options: [{ label: open, apply: `${open}}`, type: 'keyword' }] } : null;
+      }
+      return {
+        from,
+        options: ENVIRONMENTS.map(name => ({ label: name, type: 'keyword', apply: environmentApply(name) })),
+        validFor: /^[\w*]*$/,
+      };
+    }
+    const command = context.matchBefore(/\\[a-zA-Z]*$/);
+    return command ? { from: command.from, options: commandOptions, validFor: /^\\[a-zA-Z]*$/ } : null;
+  };
+}
+
+/** Choosing an environment in `\begin{` writes its `\end` too, with the cursor inside. */
+function environmentApply(name: string) {
+  return (view: EditorView, _completion: Completion, from: number, to: number) => {
+    const line = view.state.doc.lineAt(from);
+    const indent = /^\s*/.exec(line.text)![0];
+    const close = view.state.doc.sliceString(to, line.to).startsWith('}') ? 1 : 0;
+    // An `\end` already waiting below (more ends than begins) belongs to this one.
+    const needsEnd = environmentBalance(view.state.doc, name) >= 0;
+    const inner = `${indent}${unit(view.state)}`;
+    const insert = `${name}}${needsEnd ? `\n${inner}\n${indent}\\end{${name}}` : ''}`;
+    view.dispatch({
+      changes: { from, to: to + close, insert },
+      selection: EditorSelection.cursor(from + name.length + 1 + (needsEnd ? 1 + inner.length : 0)),
+      userEvent: 'input.complete',
+    });
+  };
+}
+
+/** Enter at the end of a `\begin{name}` line that has no `\end` yet opens the environment. */
+function closeEnvironment(view: EditorView): boolean {
+  const { state } = view;
+  const selection = state.selection.main;
+  if (!selection.empty || state.selection.ranges.length > 1) return false;
+  const line = state.doc.lineAt(selection.head);
+  if (selection.head !== line.to) return false;
+  const match = /^(\s*).*\\begin\{([^}]+)\}(?:\[[^\]]*\]|\{[^}]*\})*\s*$/.exec(line.text);
+  if (!match || environmentBalance(state.doc, match[2]) <= 0) return false;
+  const indent = match[1];
+  const inner = `${indent}${unit(state)}`;
+  view.dispatch({
+    changes: { from: line.to, insert: `\n${inner}\n${indent}\\end{${match[2]}}` },
+    selection: EditorSelection.cursor(line.to + 1 + inner.length),
+    userEvent: 'input',
+    scrollIntoView: true,
+  });
+  return true;
+}

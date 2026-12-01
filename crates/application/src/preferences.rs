@@ -1,5 +1,10 @@
 //! Platform-independent effective editor preferences. No filesystem or wire types.
 
+/// Interface languages the hosts offer, plus "system" to follow the operating system.
+pub const LANGUAGES: [&str; 9] = [
+    "system", "en", "zh-Hans", "zh-Hant", "ja", "ko", "es", "fr", "de",
+];
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Preferences {
     pub language: String,
@@ -25,6 +30,15 @@ pub struct Preferences {
     pub continue_lists: bool,
     pub code_wrap: bool,
     pub code_numbers: bool,
+    /// "focus" hides the sidebar and switches with Cmd-P; "project" keeps files and outline beside the page.
+    pub window_layout: String,
+    /// "comfortable" or "compact": how tightly native chrome such as the sidebar is spaced.
+    pub interface_density: String,
+    /// "xelatex", "lualatex" or "pdflatex": the engine LaTeX documents compile with,
+    /// unless a document names its own with `% !TEX program`.
+    pub latex_engine: String,
+    /// Compile a LaTeX document after a pause in typing, without saving it.
+    pub latex_auto_compile: bool,
 }
 impl Default for Preferences {
     fn default() -> Self {
@@ -52,12 +66,16 @@ impl Default for Preferences {
             continue_lists: true,
             code_wrap: true,
             code_numbers: false,
+            window_layout: "focus".into(),
+            interface_density: "comfortable".into(),
+            latex_engine: "xelatex".into(),
+            latex_auto_compile: false,
         }
     }
 }
 impl Preferences {
     pub fn validate(&self) -> Result<(), &'static str> {
-        if !["system", "en", "zh-Hans"].contains(&self.language.as_str()) {
+        if !LANGUAGES.contains(&self.language.as_str()) {
             return Err("Unsupported interface language");
         }
         if !["system", "light", "dark"].contains(&self.theme.as_str()) {
@@ -84,6 +102,15 @@ impl Preferences {
         }
         if self.body_font.chars().any(char::is_control) {
             return Err("Invalid body font name");
+        }
+        if !["focus", "project"].contains(&self.window_layout.as_str()) {
+            return Err("Unsupported window layout");
+        }
+        if !["comfortable", "compact"].contains(&self.interface_density.as_str()) {
+            return Err("Unsupported interface density");
+        }
+        if !["xelatex", "lualatex", "pdflatex"].contains(&self.latex_engine.as_str()) {
+            return Err("Unsupported LaTeX engine");
         }
         if !["adaptive", "fixed"].contains(&self.content_width.as_str()) {
             return Err("Unsupported content width mode");

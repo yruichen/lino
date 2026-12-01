@@ -1,0 +1,11 @@
+{
+  "source": "Synthetic: spreadsheet cell range",
+  "capturedAt": "2026-11-30",
+  "synthetic": true,
+  "types": [
+    "public.html",
+    "public.utf8-plain-text"
+  ],
+  "html": "<meta charset=\"utf-8\"><table><tr><td>Item</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.25</td></tr><tr><td>Pear | green</td><td>12</td><td>0.80</td></tr></table>",
+  "text": "Item\tQty\tPrice\nApple\t3\t1.25\nPear | green\t12\t0.80"
+}

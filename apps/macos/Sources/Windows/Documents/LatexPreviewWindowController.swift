@@ -9,9 +9,10 @@ final class LatexPreviewWindowController: NSWindowController {
         guard let document = PDFDocument(data: data) else {
             throw NSError(domain: "Lino.Latex", code: 1, userInfo: [NSLocalizedDescriptionKey: "Invalid PDF artifact"])
         }
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 720),
-                              styleMask: [.titled, .closable, .miniaturizable, .resizable],
-                              backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 900, height: 720),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered, defer: false)
         window.title = label
         window.minSize = NSSize(width: 520, height: 420)
         super.init(window: window)

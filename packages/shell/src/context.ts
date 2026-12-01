@@ -1,0 +1,114 @@
+import { lino } from './state.ts';
+import { t } from './i18n.ts';
+
+// Right-click menus for images, maths, diagrams, code and tables: the same commands per
+// component as the macOS host, run through the editor's own command handler.
+type Context = 'image' | 'math' | 'diagram' | 'code' | 'table';
+const commands: Record<Context, [string, string, string][]> = {
+  image: [
+    ['image-properties', 'format.imageProperties', 'Image Properties…'],
+    ['image-smaller', 'format.imageSmaller', 'Smaller'],
+    ['image-larger', 'format.imageLarger', 'Larger'],
+    ['image-reset-size', 'format.imageReset', 'Original Size'],
+    ['image-copy', 'format.imageCopy', 'Copy Image'],
+    ['image-reveal', 'format.imageReveal', 'Show in Folder'],
+    ['preview-refresh', 'format.previewRefresh', 'Refresh'],
+  ],
+  math: [
+    ['preview-copy-source', 'format.previewSource', 'Copy Source'],
+    ['preview-copy-mathml', 'format.previewMathml', 'Copy MathML'],
+    ['preview-refresh', 'format.previewRefresh', 'Refresh'],
+    ['preview-cancel', 'format.previewCancel', 'Stop Rendering'],
+  ],
+  diagram: [
+    ['preview-copy-source', 'format.previewSource', 'Copy Source'],
+    ['preview-copy-svg', 'format.previewSvg', 'Copy SVG'],
+    ['preview-save-svg', 'format.saveSvg', 'Save SVG…'],
+    ['preview-refresh', 'format.previewRefresh', 'Refresh'],
+    ['preview-cancel', 'format.previewCancel', 'Stop Rendering'],
+  ],
+  code: [
+    ['code-language', 'format.codeLanguage', 'Language…'],
+    ['code-copy', 'format.codeCopy', 'Copy Code'],
+    ['code-indent', 'format.codeIndent', 'Indent'],
+    ['code-outdent', 'format.codeOutdent', 'Outdent'],
+    ['code-line-numbers', 'format.codeNumbers', 'Line Numbers'],
+    ['code-wrap', 'format.codeWrap', 'Wrap Long Lines'],
+  ],
+  table: [
+    ['add-row', 'format.addRow', 'Add Row'],
+    ['add-column', 'format.addColumn', 'Add Column'],
+    ['delete-row', 'format.deleteRow', 'Delete Row'],
+    ['delete-column', 'format.deleteColumn', 'Delete Column'],
+    ['move-row-up', 'format.moveRowUp', 'Move Row Up'],
+    ['move-row-down', 'format.moveRowDown', 'Move Row Down'],
+    ['move-column-left', 'format.moveColumnLeft', 'Move Column Left'],
+    ['move-column-right', 'format.moveColumnRight', 'Move Column Right'],
+    ['align-column-left', 'format.alignLeft', 'Align Left'],
+    ['align-column-center', 'format.alignCenter', 'Align Centre'],
+    ['align-column-right', 'format.alignRight', 'Align Right'],
+    ['format-table', 'format.formatTable', 'Tidy Table'],
+    ['delete-table', 'format.deleteTable', 'Delete Table'],
+  ],
+};
+// Visual groups inside a menu, after these commands.
+const breaks = new Set([
+  'image-reset-size',
+  'image-reveal',
+  'preview-copy-mathml',
+  'preview-save-svg',
+  'code-copy',
+  'code-outdent',
+  'delete-column',
+  'move-column-right',
+  'align-column-right',
+]);
+
+let open: HTMLElement | null = null;
+
+export function closeContextMenu(): void {
+  open?.remove();
+  open = null;
+}
+
+export function showContextMenu(context: string, x: number, y: number, imageScale?: number): void {
+  closeContextMenu();
+  const list = commands[context as Context];
+  if (!list) return;
+  const menu = document.createElement('div');
+  menu.className = 'context-menu';
+  menu.setAttribute('role', 'menu');
+  if (context === 'image' && imageScale !== undefined) {
+    const scale = document.createElement('div');
+    scale.className = 'context-caption';
+    scale.textContent = t('format.imageScale', `Scale ${Math.round(imageScale * 100)}%`, Math.round(imageScale * 100));
+    menu.append(scale, Object.assign(document.createElement('hr'), { className: 'menu-rule' }));
+  }
+  for (const [command, key, label] of list) {
+    const item = document.createElement('button');
+    item.className = 'menu-item';
+    item.setAttribute('role', 'menuitem');
+    item.textContent = t(key, label);
+    item.addEventListener('click', () => {
+      closeContextMenu();
+      void lino()?.command(command);
+    });
+    menu.append(item);
+    if (breaks.has(command) && command !== list.at(-1)![0])
+      menu.append(Object.assign(document.createElement('hr'), { className: 'menu-rule' }));
+  }
+  document.getElementById('overlay')!.append(menu);
+  // Keep the whole menu on screen, opening up or left near the edges.
+  const { width, height } = menu.getBoundingClientRect();
+  menu.style.left = `${Math.max(4, Math.min(x, innerWidth - width - 4))}px`;
+  menu.style.top = `${Math.max(4, y + height > innerHeight - 4 ? y - height : y)}px`;
+  open = menu;
+}
+
+document.addEventListener('mousedown', event => {
+  if (open && !open.contains(event.target as Node)) closeContextMenu();
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') closeContextMenu();
+});
+window.addEventListener('blur', closeContextMenu);

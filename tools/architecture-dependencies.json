@@ -92,6 +92,14 @@
         "lino-protocol"
       ],
       "platform_dependencies": false
+    },
+    "lino-desktop": {
+      "path": "apps/desktop",
+      "allow": [
+        "lino-runtime",
+        "lino-protocol"
+      ],
+      "platform_dependencies": true
     }
   },
   "frontend": {
@@ -104,6 +112,12 @@
     "@lino/protocol": {
       "path": "packages/protocol",
       "allow": []
+    },
+    "@lino/shell": {
+      "path": "packages/shell",
+      "allow": [
+        "@lino/protocol"
+      ]
     }
   },
   "platform_packages": [
@@ -118,6 +132,10 @@
     "objc2",
     "objc2-app-kit",
     "objc2-web-kit",
-    "cocoa"
+    "cocoa",
+    "tao",
+    "muda",
+    "rfd",
+    "arboard"
   ]
 }

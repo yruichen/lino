@@ -8,12 +8,32 @@ export function defaultReadingWidth(theme: ThemeDefinition): string {
   return `max(${theme.reading_width}px, ${goldenReadingWidth})`;
 }
 export function selectedTheme(values?: EditorPreferences): ThemeDefinition {
-  return [...builtinThemes, ...(values?.custom_themes ?? [])].find(t => t.id === (values?.theme_family ?? 'paper')) ?? builtinThemes[0];
+  return (
+    [...builtinThemes, ...(values?.custom_themes ?? [])].find(t => t.id === (values?.theme_family ?? 'paper')) ??
+    builtinThemes[0]
+  );
 }
 export function bodyFont(values?: EditorPreferences): string {
-  return (values?.body_font ? [values.body_font, ...selectedTheme(values).font_families] : selectedTheme(values).font_families).map(name => ['system-ui', 'ui-monospace', 'sans-serif', 'serif', 'monospace', '-apple-system'].includes(name) ? name : JSON.stringify(name)).join(', ');
+  return (
+    values?.body_font ? [values.body_font, ...selectedTheme(values).font_families] : selectedTheme(values).font_families
+  )
+    .map(name =>
+      ['system-ui', 'ui-monospace', 'sans-serif', 'serif', 'monospace', '-apple-system'].includes(name)
+        ? name
+        : JSON.stringify(name),
+    )
+    .join(', ');
 }
-const roles: Record<string, string> = { background: 'bg', panel: 'surface', input: 'bg', button: 'surface', caret: 'accent', active: 'sidebarActive', 'match-selected': 'selection', 'code-background': 'code' };
+const roles: Record<string, string> = {
+  background: 'bg',
+  panel: 'surface',
+  input: 'bg',
+  button: 'surface',
+  caret: 'accent',
+  active: 'sidebarActive',
+  'match-selected': 'selection',
+  'code-background': 'code',
+};
 export function applyThemeTokens(element: HTMLElement, definition: ThemeDefinition, dark: boolean): void {
   const colors = (dark ? definition.dark : definition.light).colors;
   for (const [role, color] of Object.entries(colors)) element.style.setProperty(`--ot-${role}`, color);

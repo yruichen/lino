@@ -44,6 +44,10 @@ pub trait CompilerPort: Send + Sync {
         true
     }
 
+    /// Keeps each project's build files under `root` between compiles, so a recompile
+    /// reruns only what changed. Without one, every compile starts from nothing.
+    fn configure_cache(&self, _root: std::path::PathBuf) {}
+
     fn compile(
         &self,
         request: &CompileRequest,

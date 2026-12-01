@@ -13,4 +13,16 @@ line_height: number, page_width: number,
 /**
  * Older settings retain their numeric width; adaptive is the new default.
  */
-content_width: string, spell_check: boolean, continue_lists: boolean, code_wrap: boolean, code_numbers: boolean, };
+content_width: string, spell_check: boolean, continue_lists: boolean, code_wrap: boolean, code_numbers: boolean,
+/**
+ * Settings written before the layout choice keep the sidebar they had.
+ */
+window_layout: string, interface_density: string,
+/**
+ * The TeX engine LaTeX documents compile with, unless one names its own.
+ */
+latex_engine: string,
+/**
+ * Compile a LaTeX document after a pause in typing, without saving it.
+ */
+latex_auto_compile: boolean, };

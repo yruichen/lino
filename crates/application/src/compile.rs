@@ -3,13 +3,206 @@ use crate::{
     projects::{ProjectGeneration, ProjectId, RootFileRef},
 };
 use lino_document::{EditorEpoch, Revision, SessionId, Snapshot};
+use std::sync::Arc;
 
-/// The first profile is deliberately fixed: no arbitrary compiler arguments
-/// or shell-escape settings cross the application boundary.
+/// Profiles are fixed: the user chooses an engine, but no arbitrary compiler
+/// arguments or shell-escape settings cross the application boundary.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Default)]
 pub enum CompileProfile {
     #[default]
     LatexmkXelatex,
+    LatexmkLualatex,
+    LatexmkPdflatex,
+}
+
+impl CompileProfile {
+    /// The TeX engine latexmk runs.
+    pub fn engine(self) -> &'static str {
+        match self {
+            Self::LatexmkXelatex => "xelatex",
+            Self::LatexmkLualatex => "lualatex",
+            Self::LatexmkPdflatex => "pdflatex",
+        }
+    }
+
+    pub fn from_engine(name: &str) -> Option<Self> {
+        match name.trim().to_ascii_lowercase().as_str() {
+            "xelatex" => Some(Self::LatexmkXelatex),
+            "lualatex" => Some(Self::LatexmkLualatex),
+            // Plain `latex` names the DVI route; PDF output means pdfLaTeX.
+            "pdflatex" | "latex" => Some(Self::LatexmkPdflatex),
+            _ => None,
+        }
+    }
+
+    /// The engine a document names for itself with `% !TEX program = …` (or the
+    /// `TS-program` spelling) among its leading comment lines. A document that needs
+    /// one engine compiles with it whatever the preference says.
+    pub fn from_magic_comment(source: &str) -> Option<Self> {
+        for line in source.lines().take(32) {
+            let line = line.trim();
+            if line.is_empty() {
+                continue;
+            }
+            let Some(comment) = line.strip_prefix('%') else {
+                break;
+            };
+            let comment = comment.trim_start().to_ascii_lowercase();
+            let Some(rest) = comment.strip_prefix("!tex") else {
+                continue;
+            };
+            let rest = rest.trim_start();
+            let rest = rest
+                .strip_prefix("ts-program")
+                .or_else(|| rest.strip_prefix("program"));
+            if let Some(value) = rest.and_then(|rest| rest.trim_start().strip_prefix('=')) {
+                return Self::from_engine(value);
+            }
+        }
+        None
+    }
+}
+
+/// A rectangle on a PDF page in PDF points, measured from the page's top-left corner.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PageRect {
+    pub page: u32,
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+/// A typeset line: the box TeX built, in scaled points from the page's top-left corner,
+/// and the input line it was finished on.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SyncLine {
+    pub page: u32,
+    pub left: i64,
+    pub top: i64,
+    pub width: i64,
+    pub height: i64,
+    pub file: u32,
+    pub line: u32,
+}
+
+/// A position inside a typeset line (a glyph run, glue, kern or formula) and the input
+/// line it came from; a paragraph's words keep their own lines though its boxes do not.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SyncPoint {
+    /// The index of the line it sits in.
+    pub within: u32,
+    pub x: i64,
+    pub file: u32,
+    pub line: u32,
+}
+
+/// Where each part of the source landed in the PDF, from the compiler's SyncTeX output,
+/// limited to the project's own files. Paths are relative to the project folder.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct SyncIndex {
+    pub files: Vec<String>,
+    pub lines: Vec<SyncLine>,
+    pub points: Vec<SyncPoint>,
+}
+
+/// Scaled points in a PDF point: 65536 per TeX point, 72.27 TeX points per 72.
+const SP_PER_BP: f64 = 65536.0 * 72.27 / 72.0;
+
+impl SyncIndex {
+    /// The source line typeset at a point on a page: the innermost line there (or the
+    /// nearest above or below), then the position in it closest to the point.
+    pub fn source_at(&self, page: u32, x: f64, y: f64) -> Option<(&str, u32)> {
+        let (x, y) = ((x * SP_PER_BP) as i64, (y * SP_PER_BP) as i64);
+        let on_page = self
+            .lines
+            .iter()
+            .enumerate()
+            .filter(|(_, line)| line.page == page);
+        let containing = on_page
+            .clone()
+            .filter(|(_, line)| {
+                y >= line.top
+                    && y <= line.top + line.height
+                    && x >= line.left
+                    && x <= line.left + line.width
+            })
+            .min_by_key(|(_, line)| line.width.saturating_mul(line.height));
+        let (index, line) = containing.or_else(|| {
+            on_page.min_by_key(|(_, line)| {
+                if y < line.top {
+                    line.top - y
+                } else {
+                    (y - line.top - line.height).max(0)
+                }
+            })
+        })?;
+        let (file, number) = self
+            .points
+            .iter()
+            .filter(|point| point.within as usize == index)
+            .min_by_key(|point| (point.x - x).abs())
+            .map_or((line.file, line.line), |point| (point.file, point.line));
+        Some((self.files.get(file as usize)?.as_str(), number))
+    }
+
+    /// The lines typeset from a source line, on the first page they appear. A line that
+    /// produced nothing (a comment, a blank line) shows the next one that did.
+    pub fn pdf_at(&self, file: &str, line: u32) -> Vec<PageRect> {
+        let Some(file) = self.files.iter().position(|name| name == file) else {
+            return Vec::new();
+        };
+        let file = file as u32;
+        let sources = self
+            .points
+            .iter()
+            .map(|point| (point.file, point.line, point.within as usize))
+            .chain(
+                self.lines
+                    .iter()
+                    .enumerate()
+                    .map(|(index, entry)| (entry.file, entry.line, index)),
+            )
+            .filter(|(owner, _, _)| *owner == file);
+        let Some(target) = sources
+            .clone()
+            .map(|(_, number, _)| number)
+            .filter(|number| *number >= line)
+            .min()
+            .or_else(|| sources.clone().map(|(_, number, _)| number).max())
+        else {
+            return Vec::new();
+        };
+        let mut found: Vec<usize> = sources
+            .filter(|(_, number, _)| *number == target)
+            .map(|(_, _, index)| index)
+            .collect();
+        found.sort_unstable();
+        found.dedup();
+        let Some(page) = found.iter().map(|index| self.lines[*index].page).min() else {
+            return Vec::new();
+        };
+        found
+            .into_iter()
+            .map(|index| self.lines[index])
+            .filter(|entry| entry.page == page)
+            .map(|entry| PageRect {
+                page,
+                x: entry.left as f64 / SP_PER_BP,
+                y: entry.top as f64 / SP_PER_BP,
+                width: entry.width as f64 / SP_PER_BP,
+                height: entry.height as f64 / SP_PER_BP,
+            })
+            .collect()
+    }
+}
+
+/// Names a document can refer to, found while compiling: `\label` keys from the
+/// project's auxiliary files and entry keys from its `.bib` files.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct ProjectSymbols {
+    pub labels: Vec<String>,
+    pub citations: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -83,6 +276,9 @@ pub struct CompileOutput {
     pub log: String,
     pub diagnostics: Vec<CompileDiagnostic>,
     pub compiler: String,
+    /// Absent when the engine wrote no SyncTeX data or it was too large to read.
+    pub sync: Option<Arc<SyncIndex>>,
+    pub symbols: ProjectSymbols,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -91,6 +287,7 @@ pub enum CompileOutcome {
     Failed {
         log: String,
         diagnostics: Vec<CompileDiagnostic>,
+        symbols: ProjectSymbols,
     },
 }
 
@@ -126,5 +323,96 @@ mod tests {
         assert_eq!(request.project_generation, ProjectGeneration(7));
         assert_eq!(request.profile, CompileProfile::LatexmkXelatex);
         assert_eq!(request.source.text(), "\\documentclass{article}\n");
+    }
+
+    #[test]
+    fn a_magic_comment_names_the_engine_only_in_the_leading_comments() {
+        let named = |text: &str| CompileProfile::from_magic_comment(text);
+        assert_eq!(
+            named("% !TEX program = lualatex\n\\documentclass{article}\n"),
+            Some(CompileProfile::LatexmkLualatex)
+        );
+        assert_eq!(
+            named("\n%!TeX TS-program=pdflatex\n"),
+            Some(CompileProfile::LatexmkPdflatex)
+        );
+        assert_eq!(
+            named("% notes\n% !TEX program = XeLaTeX\n"),
+            Some(CompileProfile::LatexmkXelatex)
+        );
+        assert_eq!(named("% !TEX program = context\n"), None);
+        assert_eq!(
+            named("\\documentclass{article}\n% !TEX program = lualatex\n"),
+            None
+        );
+        assert_eq!(named("% !TEX root = main.tex\n"), None);
+    }
+
+    fn index() -> SyncIndex {
+        let sp = |points: f64| (points * SP_PER_BP) as i64;
+        // Page 1: a paragraph from lines 10–11 typeset as two lines finished on line 11,
+        // then a heading from line 13. Page 2 holds line 20.
+        let line = |page, top, file, line| SyncLine {
+            page,
+            left: sp(72.0),
+            top: sp(top),
+            width: sp(400.0),
+            height: sp(12.0),
+            file,
+            line,
+        };
+        SyncIndex {
+            files: vec!["main.tex".into(), "chapter.tex".into()],
+            lines: vec![
+                line(1, 100.0, 0, 11),
+                line(1, 114.0, 0, 11),
+                line(1, 140.0, 0, 13),
+                line(2, 100.0, 1, 20),
+            ],
+            points: vec![
+                SyncPoint {
+                    within: 0,
+                    x: sp(80.0),
+                    file: 0,
+                    line: 10,
+                },
+                SyncPoint {
+                    within: 1,
+                    x: sp(80.0),
+                    file: 0,
+                    line: 10,
+                },
+                SyncPoint {
+                    within: 1,
+                    x: sp(300.0),
+                    file: 0,
+                    line: 11,
+                },
+            ],
+        }
+    }
+
+    #[test]
+    fn a_point_in_the_pdf_finds_the_word_s_own_source_line() {
+        let index = index();
+        assert_eq!(index.source_at(1, 90.0, 106.0), Some(("main.tex", 10)));
+        assert_eq!(index.source_at(1, 310.0, 120.0), Some(("main.tex", 11)));
+        // Between lines, the nearest line wins; a line without positions answers itself.
+        assert_eq!(index.source_at(1, 200.0, 135.0), Some(("main.tex", 13)));
+        assert_eq!(index.source_at(2, 200.0, 50.0), Some(("chapter.tex", 20)));
+        assert_eq!(index.source_at(3, 200.0, 50.0), None);
+    }
+
+    #[test]
+    fn a_source_line_finds_where_it_was_typeset() {
+        let index = index();
+        let rects = index.pdf_at("main.tex", 10);
+        assert_eq!(rects.len(), 2);
+        assert!(rects.iter().all(|rect| rect.page == 1));
+        assert!((rects[0].y - 100.0).abs() < 0.01 && (rects[0].x - 72.0).abs() < 0.01);
+        // A line that typeset nothing shows the next one that did.
+        assert_eq!(index.pdf_at("main.tex", 12)[0].y.round(), 140.0);
+        assert_eq!(index.pdf_at("chapter.tex", 1)[0].page, 2);
+        assert!(index.pdf_at("missing.tex", 1).is_empty());
     }
 }

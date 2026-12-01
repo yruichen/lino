@@ -65,6 +65,26 @@ pub struct EditorPreferences {
     pub continue_lists: bool,
     pub code_wrap: bool,
     pub code_numbers: bool,
+    /// Settings written before the layout choice keep the sidebar they had.
+    #[serde(default = "project_layout")]
+    pub window_layout: String,
+    #[serde(default = "comfortable_density")]
+    pub interface_density: String,
+    /// The TeX engine LaTeX documents compile with, unless one names its own.
+    #[serde(default = "xelatex")]
+    pub latex_engine: String,
+    /// Compile a LaTeX document after a pause in typing, without saving it.
+    #[serde(default)]
+    pub latex_auto_compile: bool,
+}
+fn xelatex() -> String {
+    "xelatex".into()
+}
+fn comfortable_density() -> String {
+    "comfortable".into()
+}
+fn project_layout() -> String {
+    "project".into()
 }
 fn adaptive_width() -> String {
     "adaptive".into()

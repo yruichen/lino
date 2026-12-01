@@ -39,6 +39,18 @@ struct NavigationPreferencesWire {
     compact: bool,
     sort: String,
 }
+/// Whether a sidebar lists this file: documents Lino edits, plus images and PDFs it can show.
+pub fn browsable_file(name: &str) -> bool {
+    Path::new(name)
+        .extension()
+        .is_some_and(|extension| supported_browsing_extension(&extension.to_string_lossy()))
+}
+/// Whether this file opens in the editor rather than as a picture or PDF.
+pub fn editable_file(name: &str) -> bool {
+    Path::new(name).extension().is_some_and(|extension| {
+        lino_application::navigation::supported_document_extension(&extension.to_string_lossy())
+    })
+}
 pub fn parse_navigation_values(json: &str) -> Result<NavigationPreferences, serde_json::Error> {
     let mut deserializer = serde_json::Deserializer::from_str(json);
     let value = NavigationPreferencesWire::deserialize(&mut deserializer)?;

@@ -53,6 +53,10 @@ fn model(value: EditorPreferences) -> Preferences {
         continue_lists: value.continue_lists,
         code_wrap: value.code_wrap,
         code_numbers: value.code_numbers,
+        window_layout: value.window_layout,
+        interface_density: value.interface_density,
+        latex_engine: value.latex_engine,
+        latex_auto_compile: value.latex_auto_compile,
     }
 }
 fn theme_model(value: lino_protocol::ThemeDefinition) -> lino_application::themes::ThemeDefinition {
@@ -122,6 +126,10 @@ fn snapshot(state: &PreferenceState) -> PreferenceSnapshot {
             continue_lists: value.continue_lists,
             code_wrap: value.code_wrap,
             code_numbers: value.code_numbers,
+            window_layout: value.window_layout.clone(),
+            interface_density: value.interface_density.clone(),
+            latex_engine: value.latex_engine.clone(),
+            latex_auto_compile: value.latex_auto_compile,
         },
     }
 }

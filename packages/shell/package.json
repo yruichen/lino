@@ -1,0 +1,19 @@
+{
+  "name": "@lino/shell",
+  "version": "0.1.2",
+  "private": true,
+  "type": "module",
+  "description": "Window chrome of the cross-platform shell: sidebar, file tree and outline as a web page.",
+  "scripts": {
+    "typecheck": "tsc --project tsconfig.json",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@lino/protocol": "0.1.2",
+    "pdfjs-dist": "6.5.438"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "vite": "8.3.4"
+  }
+}

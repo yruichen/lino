@@ -125,6 +125,7 @@
 "format.alignLeft" = "列左对齐";
 "format.alignCenter" = "列居中";
 "format.alignRight" = "列右对齐";
+"format.formatTable" = "整理表格源码";
 "format.deleteTable" = "删除整表";
 "button.cancel" = "取消";
 "button.save" = "保存";
@@ -193,7 +194,6 @@
 "error.languageBusy" = "请等待当前操作完成后再切换语言。";
 "error.languageApply" = "部分编辑器设置未能应用。请在“显示”菜单中恢复编辑器。%@";
 "menu.settings" = "设置…";
-"settings.title" = "设置";
 "settings.general" = "通用";
 "settings.notDurable" = "设置已生效，但未能可靠保存。请重新应用。";
 "settings.appearance" = "外观";
@@ -202,13 +202,10 @@
 "settings.fontSize" = "文字大小";
 "settings.lineHeight" = "行距";
 "settings.pageWidth" = "写作宽度";
-"settings.autosave" = "自动保存";
-"settings.spellcheck" = "输入时检查拼写";
 "settings.continueLists" = "回车时延续列表和引用";
 "settings.codeWrap" = "代码自动折行";
 "settings.codeNumbers" = "显示代码行号";
 "settings.language" = "语言";
-"settings.languageDetail" = "切换立即生效，文档内容与文件名保持不变。";
 "settings.languageAccessibility" = "界面语言";
 "format.codeOptions" = "代码块选项";
 "format.codeLanguage" = "选择语言…";
@@ -275,7 +272,6 @@
 "workspace.trashTitle" = "将 %@ 移到废纸篓？";
 "workspace.trashDetail" = "可在废纸篓中恢复。";
 "workspace.fileDetails" = "%llu 字节 · 修改时间 %@";
-"settings.adaptiveWidth" = "黄金比例（61.8%）";
 "format.textStyle" = "文字样式";
 "format.linkOptions" = "链接操作";
 "format.list" = "列表";
@@ -291,9 +287,7 @@
 "format.imageReveal" = "在 Finder 中显示图片";
 "format.imageCopy" = "复制图片";
 
-"language.english" = "英语";
 
-"language.chinese" = "简体中文";
 "failure.unknown_session" = "此文档已关闭，请重新打开后继续。";
 "failure.old_epoch" = "请恢复编辑器后继续，最近输入的内容可能尚未保存。";
 "failure.sequence_gap" = "最近的修改尚未保存。请保留此窗口并重试保存。";
@@ -399,64 +393,32 @@
 
 "navigation.moveInside" = "请选择当前工作区内的文件夹，或将文件拖到另一个工作区。";
 
-"settings.writing" = "排版";
-"settings.editing" = "编辑";
+"settings.writing" = "写作";
 "settings.files" = "文件";
-"settings.navigation" = "导航";
-"settings.generalDetail" = "让 Lino 符合你的使用习惯。";
-"settings.appearanceDetail" = "为写作空间选择舒适的配色。";
-"settings.writingDetail" = "调整适合自己的阅读与写作节奏。";
-"settings.editingDetail" = "选择写作时需要的辅助。";
-"settings.filesDetail" = "让 Markdown 文件保持安全、及时保存。";
-"settings.navigationDetail" = "把常用的内容放在手边。";
-"settings.interface" = "界面";
-"settings.appearanceMode" = "明暗模式";
-"settings.themeFamily" = "主题配色";
 "settings.customThemes" = "自定义主题";
-"settings.customThemesDetail" = "导出主题作为模板，修改颜色与排版后，导入 JSON 文件。同一主题再次导入会更新已有配色。";
 "settings.exportTheme" = "导出主题…";
 "settings.importTheme" = "导入主题…";
 "settings.removeTheme" = "移除主题";
 "settings.themeExportFailed" = "主题未能保存，请选择其他位置重试。";
 "settings.themeImportFailed" = "这个文件不是 Lino 主题。请先导出主题作为模板，修改后再导入。";
-"settings.bodyType" = "正文";
 "settings.bodyFont" = "字体";
 "settings.themeFont" = "主题默认字体";
-"settings.themeSize" = "使用主题推荐字号";
-"settings.themeHeight" = "使用主题推荐行距";
-"settings.layout" = "写作画布";
-"settings.fixedWidth" = "自定义宽度";
-"settings.fixedWidthValue" = "最大宽度（像素）";
-"settings.widthDetail" = "窄屏沿用主题阅读宽度和左右留白，宽屏最大宽度为正文可用区域的 61.8%，保持居中；也可指定像素上限。字号以像素为单位，行距为百分比。";
-"settings.input" = "输入";
 "settings.code" = "代码块";
-"settings.codeDetail" = "这些选项只调整代码的显示，不修改 Markdown 内容。";
 "settings.saving" = "保存";
-"settings.autosaveDetail" = "自动保存会更新已保存的文件。未保存的修改也有恢复副本保护；新文档仍由你选择保存位置。";
-"settings.sidebar" = "侧栏";
-"settings.locations" = "文件夹与分区顺序";
-"settings.organizeNavigation" = "整理侧栏…";
-"settings.locationsDetail" = "文件夹位置是原文件的导航入口，移除位置不会删除其中的文件。";
 
 "settings.themeInvalidData" = "主题未能导入。请使用导出的模板，保留 custom- 开头的标识，并为浅色和深色提供完整的 19 个颜色。";
 
-"settings.glass" = "Liquid Glass";
-"settings.glassStyle" = "导航材质";
 "settings.glassSolid" = "主题底色";
 "settings.glassRegular" = "柔和玻璃";
 "settings.glassClear" = "清透玻璃";
 "settings.surfaceOpacity" = "底色浓度";
-"settings.glassDetail" = "玻璃使用 macOS 原生材质；减少透明度开启时使用主题底色。";
 "settings.background" = "背景图片";
 "settings.chooseBackground" = "选择图片…";
 "settings.removeBackground" = "移除";
 "settings.noBackground" = "尚未选择背景图片";
 "settings.backgroundOpacity" = "图片不透明度";
-"settings.backgroundDetail" = "背景只影响写作界面，不会写入 Markdown，也不会复制图片。";
 "settings.backgroundUnavailable" = "背景图片不可用，请重新选择。";
 "settings.backgroundInvalid" = "无法读取这张图片，请选择 PNG、JPEG 或其它受支持的图片。";
-"settings.images" = "插入图片";
-"settings.imageInsertion" = "拖入或选择图片时";
 "settings.imageReference" = "引用原图（绝对路径）";
 "settings.imageCopy" = "复制到文档旁";
 "settings.imageInsertionDetail" = "默认引用原图，不移动、不复制；选择复制时才创建文档的 .assets 目录。剪贴板图片没有原始路径，需要先保存图片。";
@@ -465,7 +427,6 @@
 
 "export.imageUnavailable" = "导出时无法读取图片：%@。请确认图片存在且可以打开。";
 
-"settings.preview" = "外观预览";
 
 "preview.readOnly" = "只读预览";
 "preview.smaller" = "缩小";
@@ -482,7 +443,6 @@
 "navigation.removeLocationDetail" = "选中文件夹后可排序或移除。移除位置不会删除磁盘文件。";
 "navigation.displayOptions" = "显示与行为";
 "settings.updates" = "更新";
-"settings.updatesDetail" = "检查 GitHub 上发布的 Lino 版本。";
 "updates.version" = "Lino 版本";
 "updates.currentVersion" = "当前版本：%@";
 "updates.source" = "通过 Lino 官网公开清单检查更新，无需 GitHub 账号。安装包托管在 GitHub Releases。";
@@ -542,3 +502,56 @@
 "dialog.overwriteFile" = "覆盖文件";
 
 "navigation.customizeScope" = "自定义“文件”页；更改会保存并同步到所有窗口。“大纲”仍显示当前文档的标题。";
+
+/* Settings window */
+"settings.field" = "%@：";
+"settings.windowLayout" = "窗口布局";
+"settings.layoutFocus" = "专注";
+"settings.layoutProject" = "项目";
+"settings.layoutDetail" = "专注布局隐藏侧栏，按 ⌘P 切换文件或跳到标题。项目布局在正文旁保留文件与大纲，LaTeX 旁显示 PDF。";
+"settings.density" = "界面密度";
+"settings.densityComfortable" = "舒适";
+"settings.densityCompact" = "紧凑";
+"settings.defaultApp" = "默认应用";
+"settings.appearanceAuto" = "自动";
+"settings.theme" = "主题";
+"settings.selected" = "已选择";
+"settings.sidebarMaterial" = "侧栏";
+"settings.sidebarMaterialDetail" = "用于项目布局。";
+"settings.points" = "磅";
+"settings.useThemeSize" = "使用主题字号";
+"settings.lineSpacingTheme" = "跟随主题";
+"settings.widthNarrow" = "窄";
+"settings.widthMedium" = "适中";
+"settings.widthWide" = "宽";
+"settings.widthFull" = "全宽";
+"settings.whileTyping" = "输入时";
+"settings.checkSpelling" = "检查拼写";
+"settings.autosavePause" = "停顿后自动保存";
+"settings.imagesLabel" = "图片";
+"settings.folders" = "文件夹";
+"settings.foldersDetail" = "文件夹会出现在侧栏和 ⌘P 切换器中。移除文件夹不会删除其中的文件。";
+"settings.noFolders" = "尚未添加文件夹。";
+"settings.removeFolder" = "移除";
+"settings.removeFolderNamed" = "移除 %@";
+"settings.fileNames" = "文件名";
+"settings.showExtensions" = "显示文件扩展名";
+"navigation.headingInDocument" = "%d 级标题 · 当前文档";
+"navigation.folderMenu" = "文件夹";
+"workspace.newNote" = "新建笔记";
+"workspace.quickSearch" = "搜索";
+"navigation.onThisPage" = "本页";
+
+/* Built-in theme names */
+"theme.paper.light" = "原纸";
+"theme.paper.dark" = "石墨";
+"theme.book.light" = "暖书";
+"theme.book.dark" = "夜咖";
+"theme.mist.light" = "晨雾";
+"theme.mist.dark" = "深海";
+"theme.grove.light" = "苔青";
+"theme.grove.dark" = "松夜";
+"theme.slate.light" = "云石";
+"theme.slate.dark" = "暮紫";
+"theme.type.light" = "打字纸";
+"theme.type.dark" = "打字夜";

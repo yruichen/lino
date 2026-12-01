@@ -17,7 +17,12 @@ import { go } from '@codemirror/legacy-modes/mode/go';
 // An unknown identifier stays in the file and renders as plain text.
 export const codeLanguages = [
   { id: 'javascript', name: 'JavaScript', aliases: ['js', 'jsx'], create: () => javascript({ jsx: true }).language },
-  { id: 'typescript', name: 'TypeScript', aliases: ['ts', 'tsx'], create: () => javascript({ typescript: true, jsx: true }).language },
+  {
+    id: 'typescript',
+    name: 'TypeScript',
+    aliases: ['ts', 'tsx'],
+    create: () => javascript({ typescript: true, jsx: true }).language,
+  },
   { id: 'python', name: 'Python', aliases: ['py'], create: () => python().language },
   { id: 'rust', name: 'Rust', aliases: ['rs'], create: () => rust().language },
   { id: 'cpp', name: 'C / C++', aliases: ['c', 'c++', 'h', 'hpp'], create: () => cpp().language },
@@ -31,7 +36,8 @@ export const codeLanguages = [
   { id: 'go', name: 'Go', aliases: ['golang'], create: () => StreamLanguage.define(go) },
 ];
 const cache = new Map<string, Language>();
-export const isPlainCode = (name: string): boolean => !name || ['text', 'txt', 'plain', 'plaintext', 'none'].includes(name.toLowerCase());
+export const isPlainCode = (name: string): boolean =>
+  !name || ['text', 'txt', 'plain', 'plaintext', 'none'].includes(name.toLowerCase());
 export function languageForCode(info: string): Language | null {
   const name = info.trim().split(/\s+/, 1)[0].toLowerCase();
   const entry = codeLanguages.find(item => item.id === name || item.aliases.includes(name));
@@ -47,13 +53,24 @@ export function codeLanguageForMarkdown(info: string): Language | LanguageDescri
   return languageForCode(info) ?? extraLanguage(info);
 }
 export async function loadCodeLanguage(info: string): Promise<Language | null> {
-  const existing = languageForCode(info); if (existing) return existing;
+  const existing = languageForCode(info);
+  if (existing) return existing;
   return (await extraLanguage(info)?.load())?.language ?? null;
 }
 export const codeLanguageChoices = [
   { id: 'text', name: 'Plain text', aliases: ['txt', 'plaintext'] },
   ...codeLanguages,
-  ...languages.filter(language => !codeLanguages.some(existing => existing.id === language.name.toLowerCase() || language.alias.includes(existing.id)))
-    .map(language => ({ id: language.alias[0] ?? language.name.toLowerCase(), name: language.name, aliases: language.alias })),
+  ...languages
+    .filter(
+      language =>
+        !codeLanguages.some(
+          existing => existing.id === language.name.toLowerCase() || language.alias.includes(existing.id),
+        ),
+    )
+    .map(language => ({
+      id: language.alias[0] ?? language.name.toLowerCase(),
+      name: language.name,
+      aliases: language.alias,
+    })),
   { id: 'mermaid', name: 'Mermaid', aliases: [] },
 ];

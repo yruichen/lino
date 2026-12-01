@@ -1,36 +1,312 @@
-.cm-line.ot-code-line { position: relative; background: var(--ot-code-background, var(--ot-panel)); font: 14px/1.7 ui-monospace, Menlo, monospace; padding-inline: 12px; }
-.cm-line.ot-code-nowrap { white-space: pre; }
-.cm-line.ot-code-numbered { padding-inline-start: 4em; }
-.cm-line.ot-code-numbered::before { content: attr(data-code-line); position: absolute; inset-inline-start: 8px; width: 2.8em; text-align: end; color: var(--ot-muted); user-select: none; pointer-events: none; }
-.ot-code-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 9px 16px; font: 12px/1.4 -apple-system, BlinkMacSystemFont, sans-serif; color: var(--ot-text); background: var(--ot-code-background, var(--ot-panel)); }
-.ot-code-tools label { display: flex; align-items: center; gap: 7px; }
-.ot-code-tools button { border: 1px solid var(--ot-border); border-radius: 5px; color: inherit; background: var(--ot-input); padding: 5px 8px; font: inherit; }
-.ot-code-tools button { background: var(--ot-button); }
-.ot-code-tools :disabled { opacity: .45; }
-.ot-code-tools :focus-visible { outline: 2px solid var(--ot-focus); outline-offset: 1px; }
-.ot-code-tools output { color: var(--ot-muted); }
-.ot-code-tools output[data-error=true] { color: var(--ot-error); }
-.cm-line.ot-code-framed { border-inline: 1px solid var(--ot-border); }
-.cm-editor .cm-line.ot-code-first { border-top: 1px solid var(--ot-border); border-radius: 10px 10px 0 0; padding-top: 8px; padding-inline-end: 7em; }
-.cm-editor .cm-line.ot-code-last { border-bottom: 1px solid var(--ot-border); border-radius: 0 0 10px 10px; padding-bottom: 8px; }
-.cm-line.ot-code-first.ot-code-last { border-radius: 10px; }
-.ot-code-language-anchor { position: relative; height: 0; margin: 0; padding: 0; overflow: visible; }
-.ot-code-language { position: absolute; z-index: 1; top: 6px; right: 10px; max-width: 6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 4px; color: var(--ot-muted); background: var(--ot-code-background, var(--ot-panel)); border: 0; border-radius: 4px; font: 12px/1.7 system-ui; cursor: pointer; }
-.ot-code-language:hover { background: var(--ot-active); color: var(--ot-text); }
+.cm-line.ot-code-line {
+  position: relative;
+  background: var(--ot-code-background, var(--ot-panel));
+  /* Relative to the body size so editor zoom scales code with prose. */
+  font:
+    0.84em/1.65 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  padding-inline: 16px;
+}
+.cm-line.ot-code-nowrap {
+  white-space: pre;
+}
+.cm-line.ot-code-numbered {
+  padding-inline-start: 4em;
+}
+.cm-line.ot-code-numbered::before {
+  content: attr(data-code-line);
+  position: absolute;
+  inset-inline-start: 8px;
+  width: 2.8em;
+  text-align: end;
+  color: var(--ot-muted);
+  user-select: none;
+  pointer-events: none;
+}
+.ot-code-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 16px;
+  font:
+    12px/1.4 -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+  color: var(--ot-text);
+  background: var(--ot-code-background, var(--ot-panel));
+}
+.ot-code-tools label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.ot-code-tools button {
+  border: 1px solid var(--ot-border);
+  border-radius: 5px;
+  color: inherit;
+  background: var(--ot-input);
+  padding: 5px 8px;
+  font: inherit;
+}
+.ot-code-tools button {
+  background: var(--ot-button);
+}
+.ot-code-tools :disabled {
+  opacity: 0.45;
+}
+.ot-code-tools :focus-visible {
+  outline: 2px solid var(--ot-focus);
+  outline-offset: 1px;
+}
+.ot-code-tools output {
+  color: var(--ot-muted);
+}
+.ot-code-tools output[data-error='true'] {
+  color: var(--ot-error);
+}
+.cm-line.ot-code-framed {
+  border-inline: 1px solid var(--ot-border);
+}
+.cm-editor .cm-line.ot-code-first {
+  border-top: 1px solid var(--ot-border);
+  border-radius: 10px 10px 0 0;
+  padding-top: 8px;
+  padding-inline-end: 7em;
+}
+.cm-editor .cm-line.ot-code-last {
+  border-bottom: 1px solid var(--ot-border);
+  border-radius: 0 0 10px 10px;
+  padding-bottom: 8px;
+}
+.cm-line.ot-code-first.ot-code-last {
+  border-radius: 10px;
+}
+.ot-code-language-anchor {
+  position: relative;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
+/* The language badge reads as a quiet label until pointed at, then as the button it is. */
+.ot-code-language {
+  position: absolute;
+  z-index: 1;
+  top: 7px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 9em;
+  height: 22px;
+  padding: 0 7px 0 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--ot-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font:
+    500 11.5px/1 -apple-system,
+    BlinkMacSystemFont,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.01em;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+.ot-code-language::after {
+  content: '';
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin-top: -3px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.ot-code-language:hover,
+.ot-code-language:focus-visible {
+  color: var(--ot-text);
+  background: var(--ot-background);
+  border-color: var(--ot-border);
+}
+.ot-code-language:hover::after,
+.ot-code-language:focus-visible::after {
+  opacity: 0.7;
+}
 
-.cm-tooltip.ot-contextual-controls.ot-code-tools { width: 220px; padding: 5px; gap: 4px; border-radius: 7px; overflow: visible; flex-wrap: nowrap; }
-.ot-contextual-controls.ot-code-tools label { flex: 1 1 0; min-width: 0; }
-.ot-contextual-controls.ot-code-tools output:empty { display: none; }
-.ot-contextual-controls.ot-code-tools:has(output:not(:empty)) { flex-wrap: wrap; }
-.ot-code-tools button[name=code-close] { padding: 4px 6px; border: 0; background: transparent; color: var(--ot-muted); font-size: 11px; }
-.ot-code-input { border: 1px solid var(--ot-border); border-radius: 5px; }
-.ot-code-input .cm-editor { height: auto; }
-.ot-code-input .cm-content { width: auto; max-width: none; margin: 0; padding: 5px 8px; }
-.ot-code-input .cm-scroller { background: transparent; }
-.ot-code-tools { border-radius: var(--ot-radius-medium); box-shadow: var(--ot-shadow-panel); backdrop-filter: blur(16px); }
-.ot-code-tools button { transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease; }
-.ot-code-tools button:hover:not(:disabled) { border-color: var(--ot-focus); background: var(--ot-active); }
-.ot-code-tools button:active:not(:disabled) { transform: translateY(1px); }
-.cm-line.ot-code-line { transition: background-color 100ms ease; }
-.cm-editor.cm-focused .cm-line.ot-code-line.cm-activeLine { background: color-mix(in srgb, var(--ot-active) 42%, var(--ot-code-background, var(--ot-panel))); }
-@media (prefers-reduced-motion: reduce) { .ot-code-tools button, .cm-line.ot-code-line { transition: none; } }
+.cm-tooltip.ot-contextual-controls.ot-code-tools {
+  width: 248px;
+  padding: 6px;
+  gap: 4px;
+  border-radius: var(--ot-radius-medium);
+  overflow: visible;
+  flex-wrap: nowrap;
+}
+.ot-contextual-controls.ot-code-tools label {
+  flex: 1 1 0;
+  min-width: 0;
+  display: block;
+}
+.ot-contextual-controls.ot-code-tools output:empty {
+  display: none;
+}
+.ot-contextual-controls.ot-code-tools:has(output:not(:empty)) {
+  flex-wrap: wrap;
+}
+.ot-code-tools button[name='code-close'] {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ot-muted);
+  font-size: 17px;
+  line-height: 1;
+}
+.ot-code-tools button[name='code-close']:hover:not(:disabled) {
+  color: var(--ot-text);
+  background: var(--ot-active);
+}
+/* A one-line CodeMirror view styled as a search field. */
+.ot-code-input {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  padding-inline-start: 26px;
+  border: 1px solid var(--ot-border);
+  border-radius: 7px;
+  background:
+    no-repeat 9px 50% / 12px 12px
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23888' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='M11 11l3.5 3.5'/%3E%3C/svg%3E"),
+    var(--ot-input);
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+.ot-code-input:focus-within {
+  border-color: var(--ot-focus);
+  box-shadow: var(--ot-focus-ring);
+}
+.ot-code-input .cm-editor {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  background: transparent;
+  font:
+    13px/1.4 -apple-system,
+    BlinkMacSystemFont,
+    system-ui,
+    sans-serif;
+}
+.ot-code-input .cm-editor.cm-focused {
+  outline: none;
+}
+.ot-code-input .cm-scroller {
+  overflow: hidden;
+  background: transparent;
+  font: inherit;
+  line-height: inherit;
+}
+.ot-code-input .cm-content {
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 0 8px 0 0;
+  caret-color: var(--ot-caret);
+}
+.ot-code-input .cm-placeholder {
+  color: color-mix(in srgb, var(--ot-muted) 75%, transparent);
+}
+/* Language suggestions follow the editor theme rather than CodeMirror's light default. */
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete.cm-tooltip-autocomplete {
+  min-width: 200px;
+  margin-top: 4px;
+  padding: 4px;
+  border: 1px solid color-mix(in srgb, var(--ot-border) 88%, transparent);
+  border-radius: var(--ot-radius-medium);
+  background: var(--ot-panel);
+  color: var(--ot-text);
+  box-shadow: var(--ot-shadow-panel);
+}
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete.cm-tooltip-autocomplete > ul {
+  max-height: 14em;
+  font:
+    13px/1.3 -apple-system,
+    BlinkMacSystemFont,
+    system-ui,
+    sans-serif;
+}
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete.cm-tooltip-autocomplete > ul > li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  line-height: 1.3;
+}
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete.cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background: var(--ot-active);
+  color: var(--ot-text);
+}
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete.cm-tooltip-autocomplete .cm-completionIcon {
+  display: none;
+}
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete.cm-tooltip-autocomplete .cm-completionMatchedText {
+  text-decoration: none;
+  font-weight: 650;
+}
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete.cm-tooltip-autocomplete .cm-completionDetail {
+  margin-left: auto;
+  color: var(--ot-muted);
+  font:
+    11.5px ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  font-style: normal;
+}
+.ot-code-tools {
+  border-radius: var(--ot-radius-medium);
+  box-shadow: var(--ot-shadow-panel);
+  backdrop-filter: blur(16px);
+}
+.ot-code-tools button {
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    transform 120ms ease;
+}
+.ot-code-tools button:hover:not(:disabled) {
+  border-color: var(--ot-focus);
+  background: var(--ot-active);
+}
+.ot-code-tools button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.cm-line.ot-code-line {
+  transition: background-color 100ms ease;
+}
+.cm-editor.cm-focused .cm-line.ot-code-line.cm-activeLine {
+  background: color-mix(in srgb, var(--ot-active) 42%, var(--ot-code-background, var(--ot-panel)));
+}
+@media (prefers-reduced-motion: reduce) {
+  .ot-code-tools button,
+  .cm-line.ot-code-line {
+    transition: none;
+  }
+}

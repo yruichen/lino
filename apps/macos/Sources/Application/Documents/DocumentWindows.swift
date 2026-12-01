@@ -18,27 +18,36 @@ final class DocumentWindows {
     private var openingOrigin: EditorWindowController? {
         active ?? lastActive.flatMap { $0.documents.closed ? nil : $0 } ?? controllers.last { !$0.documents.closed }
     }
-    var restorationPaths: [String] { Array((UserDefaults.standard.stringArray(forKey: "documentSessionPaths") ?? []).prefix(32)) }
+    var restorationPaths: [String] {
+        Array((UserDefaults.standard.stringArray(forKey: "documentSessionPaths") ?? []).prefix(32))
+    }
 
     @discardableResult
     func reopen() -> EditorWindowController? {
         guard !quitting else { return nil }
-        let document = active.flatMap { $0.documents.closed ? nil : $0 } ?? controllers.first { !$0.documents.closed } ?? create()
+        let document =
+            active.flatMap { $0.documents.closed ? nil : $0 } ?? controllers.first { !$0.documents.closed } ?? create()
         if document.documents.ready || document.isPreviewing, let window = document.window {
             window.tabGroup?.selectedWindow?.deminiaturize(nil)
             window.deminiaturize(nil)
             window.tabGroup?.selectedWindow = window
-            document.showWindow(nil); window.makeKeyAndOrderFront(nil)
+            document.showWindow(nil)
+            window.makeKeyAndOrderFront(nil)
             onDocumentPresented?()
         }
         return document
     }
 
     @discardableResult
-    func create(path: String? = nil, offerRecovery: Bool = false, line: Int? = nil, anchor: String? = nil, tabOrigin: EditorWindowController? = nil, filePreview: NativeFilePreview? = nil, newWindow: Bool = false) -> EditorWindowController {
+    func create(
+        path: String? = nil, offerRecovery: Bool = false, line: Int? = nil, anchor: String? = nil,
+        tabOrigin: EditorWindowController? = nil, filePreview: NativeFilePreview? = nil, newWindow: Bool = false
+    ) -> EditorWindowController {
         let origin = tabOrigin ?? openingOrigin
         let useTabs = !newWindow && origin != nil
-        let controller = EditorWindowController(verifying: verifying, backend: backend, initialPath: path, offerRecovery: offerRecovery, navigation: navigation, filePreview: filePreview)
+        let controller = EditorWindowController(
+            verifying: verifying, backend: backend, initialPath: path, offerRecovery: offerRecovery,
+            navigation: navigation, filePreview: filePreview)
         // Explicit grouping belongs to the document-opening policy. System
         // preferences must not turn a regular open into a separate window.
         controller.window?.tabbingMode = verifying || newWindow ? .disallowed : .automatic
@@ -55,13 +64,20 @@ final class DocumentWindows {
         controller.onClosed = { [weak self, weak controller] in
             guard let self, let controller else { return }
             if lastActive === controller { lastActive = nil }
-            controller.detach(); controllers.removeAll { $0 === controller }; openPaths.removeValue(forKey: ObjectIdentifier(controller)); navigation.updateOpenFiles(Array(openPaths.values).sorted())
+            controller.detach()
+            controllers.removeAll { $0 === controller }
+            openPaths.removeValue(forKey: ObjectIdentifier(controller))
+            navigation.updateOpenFiles(Array(openPaths.values).sorted())
         }
         // Record the path before the Rust close releases its file binding.
         controller.onWillClose = { [weak self] path in
-            guard let self, let path else { return }; reopening.append(path); reopening = Array(reopening.suffix(20))
+            guard let self, let path else { return }
+            reopening.append(path)
+            reopening = Array(reopening.suffix(20))
         }
-        controller.workspace.onOpen = { [weak self, weak controller] path, line in Task { await self?.open(path: path, line: line, origin: controller) } }
+        controller.workspace.onOpen = { [weak self, weak controller] path, line in
+            Task { await self?.open(path: path, line: line, origin: controller) }
+        }
         controller.quickOpen.onOpen = controller.workspace.onOpen
         controller.workspace.onOpenDialog = { [weak self] in Task { await self?.openDialog() } }
         controller.onFileBindingChanged = { [weak self, weak controller] path in
@@ -70,37 +86,60 @@ final class DocumentWindows {
             navigation.updateOpenFiles(controllers.compactMap { openPaths[ObjectIdentifier($0)] })
             if let path, !verifying { NSDocumentController.shared.noteNewRecentDocumentURL(URL(fileURLWithPath: path)) }
         }
-        controller.onOpenDocumentLink = { [weak self] path, anchor in Task { await self?.open(path: path, anchor: anchor) } }
+        controller.onOpenDocumentLink = { [weak self] path, anchor in
+            Task { await self?.open(path: path, anchor: anchor) }
+        }
         controller.bridge.onReady = { [weak self, weak controller, weak origin] in
             guard let controller else { return }
             Task {
                 do {
                     try await controller.documents.initialize()
-                    if useTabs, origin?.documents.closed == false, let old = origin?.window, let next = controller.window, old.tabbedWindows?.contains(where: { $0 === next }) != true {
+                    if useTabs, origin?.documents.closed == false, let old = origin?.window,
+                        let next = controller.window, old.tabbedWindows?.contains(where: { $0 === next }) != true
+                    {
                         old.deminiaturize(nil)
-                        next.setFrame(old.frame, display: false); old.addTabbedWindow(next, ordered: .above)
+                        next.setFrame(old.frame, display: false)
+                        old.addTabbedWindow(next, ordered: .above)
                         next.tabGroup?.selectedWindow = next
                     }
-                    controller.showWindow(nil); controller.window?.makeKeyAndOrderFront(nil)
+                    controller.showWindow(nil)
+                    controller.window?.makeKeyAndOrderFront(nil)
                     if self?.verifying == false { controller.window?.tabbingMode = .automatic }
                     self?.lastActive = controller
                     self?.onDocumentPresented?()
-                    if controller.isActiveDocument && !controller.quickOpen.visible { _ = try await controller.bridge.call("focusEditor"); controller.window?.makeFirstResponder(controller.webView) }
-                    if let path, self?.verifying == false { NSDocumentController.shared.noteNewRecentDocumentURL(URL(fileURLWithPath: path)) }
-                    if let line = controller.pendingNavigationLine { _ = try await controller.bridge.call("navigateLine", arguments: [line]); controller.pendingNavigationLine = nil }
-                    if let anchor = controller.pendingNavigationAnchor { _ = try await controller.bridge.call("navigateAnchor", arguments: [anchor]); controller.pendingNavigationAnchor = nil }
+                    if controller.isActiveDocument && !controller.quickOpen.visible {
+                        _ = try await controller.bridge.call("focusEditor")
+                        controller.window?.makeFirstResponder(controller.webView)
+                    }
+                    if let path, self?.verifying == false {
+                        NSDocumentController.shared.noteNewRecentDocumentURL(URL(fileURLWithPath: path))
+                    }
+                    if let line = controller.pendingNavigationLine {
+                        _ = try await controller.bridge.call("navigateLine", arguments: [line])
+                        controller.pendingNavigationLine = nil
+                    }
+                    if let anchor = controller.pendingNavigationAnchor {
+                        _ = try await controller.bridge.call("navigateAnchor", arguments: [anchor])
+                        controller.pendingNavigationAnchor = nil
+                    }
                 } catch {
                     if path != nil && controller.documents.sessionId == nil {
                         controller.window?.close()
                         self?.showOpenError(error, path: path!, in: origin?.window)
-                    } else { controller.showWindow(nil); self?.onDocumentPresented?(); controller.showError(userFacingError(error)) }
+                    } else {
+                        controller.showWindow(nil)
+                        self?.onDocumentPresented?()
+                        controller.showError(userFacingError(error))
+                    }
                 }
             }
         }
         if filePreview != nil {
             if useTabs, let old = origin?.window, let next = controller.window {
                 old.deminiaturize(nil)
-                next.setFrame(old.frame, display: false); old.addTabbedWindow(next, ordered: .above); next.tabGroup?.selectedWindow = next
+                next.setFrame(old.frame, display: false)
+                old.addTabbedWindow(next, ordered: .above)
+                next.tabGroup?.selectedWindow = next
             }
             controller.showFilePreview()
             if !verifying { controller.window?.tabbingMode = .automatic }
@@ -110,22 +149,31 @@ final class DocumentWindows {
         }
         // The first visible frame already contains the configured editor page.
         // Loading and wallpaper preparation happen before window/tab presentation.
-        do { try controller.loadEditor() }
-        catch { controller.showWindow(nil); onDocumentPresented?(); controller.showError(userFacingError(error)) }
+        do { try controller.loadEditor() } catch {
+            controller.showWindow(nil)
+            onDocumentPresented?()
+            controller.showError(userFacingError(error))
+        }
         return controller
     }
     func open(path: String, line: Int? = nil, anchor: String? = nil, origin: EditorWindowController? = nil) async {
         guard !quitting else { return }
         let origin = origin ?? openingOrigin
-        if let pending = controllers.first(where: { $0.documents.openingPath == path && !$0.documents.ready && !$0.documents.closed }) {
-            pending.pendingNavigationLine = line; pending.pendingNavigationAnchor = anchor; return
+        if let pending = controllers.first(where: {
+            $0.documents.openingPath == path && !$0.documents.ready && !$0.documents.closed
+        }) {
+            pending.pendingNavigationLine = line
+            pending.pendingNavigationAnchor = anchor
+            return
         }
         do {
             if NativeFilePreview.accepts(path) {
                 let resolved = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath()
-                if let existing = controllers.first(where: { $0.filePreview?.url.resolvingSymlinksInPath() == resolved }) {
+                if let existing = controllers.first(where: { $0.filePreview?.url.resolvingSymlinksInPath() == resolved }
+                ) {
                     existing.window?.tabGroup?.selectedWindow = existing.window
-                    existing.showWindow(nil); existing.window?.makeKeyAndOrderFront(nil)
+                    existing.showWindow(nil)
+                    existing.window?.makeKeyAndOrderFront(nil)
                     onDocumentPresented?()
                     await navigation.noteFile(existing.filePreview!.url.path)
                 } else {
@@ -139,21 +187,30 @@ final class DocumentWindows {
             }
             try await backend.perform { try $0.validateDocumentFile(path: path) }
             if let session = try await backend.perform({ try $0.fileSession(path: path) }),
-               let existing = controllers.first(where: { $0.documents.sessionId == session }) {
+                let existing = controllers.first(where: { $0.documents.sessionId == session })
+            {
                 if let window = existing.window { window.tabGroup?.selectedWindow = window }
-                existing.showWindow(nil); existing.window?.makeKeyAndOrderFront(nil)
+                existing.showWindow(nil)
+                existing.window?.makeKeyAndOrderFront(nil)
                 onDocumentPresented?()
                 existing.window?.makeFirstResponder(existing.webView)
                 _ = try? await existing.bridge.call("focusEditor")
                 await navigation.noteFile(path)
-                if let line, existing.documents.ready { _ = try await existing.bridge.call("navigateLine", arguments: [line]) }
-                else { existing.pendingNavigationLine = line }
-                if let anchor, existing.documents.ready { _ = try await existing.bridge.call("navigateAnchor", arguments: [anchor]) }
-                else { existing.pendingNavigationAnchor = anchor }
+                if let line, existing.documents.ready {
+                    _ = try await existing.bridge.call("navigateLine", arguments: [line])
+                } else {
+                    existing.pendingNavigationLine = line
+                }
+                if let anchor, existing.documents.ready {
+                    _ = try await existing.bridge.call("navigateAnchor", arguments: [anchor])
+                } else {
+                    existing.pendingNavigationAnchor = anchor
+                }
                 return
             }
             if let empty = origin ?? active, (empty.window?.tabbedWindows?.count ?? 1) <= 1,
-               try await empty.documents.openIfEmpty(path: path) {
+                try await empty.documents.openIfEmpty(path: path)
+            {
                 empty.showWindow(nil)
                 empty.window?.makeKeyAndOrderFront(nil)
                 if let line { _ = try await empty.bridge.call("navigateLine", arguments: [line]) }
@@ -175,14 +232,25 @@ final class DocumentWindows {
         await open(path: url.path, origin: origin)
     }
     private func showOpenError(_ error: Error, path: String, in window: NSWindow?) {
-        let alert = NSAlert(); alert.messageText = localized("dialog.openFailed", URL(fileURLWithPath: path).lastPathComponent)
-        alert.informativeText = userFacingError(error); alert.addButton(withTitle: localized("button.ok"))
+        let alert = NSAlert()
+        alert.messageText = localized("dialog.openFailed", URL(fileURLWithPath: path).lastPathComponent)
+        alert.informativeText = userFacingError(error)
+        alert.addButton(withTitle: localized("button.ok"))
         if let window { alert.beginSheetModal(for: window) } else { alert.runModal() }
     }
     func reopenClosed() async { if let path = reopening.popLast() { await open(path: path) } }
+    /// Saves modified documents only. A cancelled panel or failed save reports
+    /// in its own window and does not skip the remaining documents.
     func saveAll() async {
-        for controller in controllers where controller.documents.ready && !controller.documents.closed {
-            if !(await controller.documents.save()) { return }
+        for controller in controllers
+        where controller.documents.ready && !controller.documents.closed && controller.documents.dirty {
+            if !controller.documents.hasFile, let window = controller.window {
+                // The Save panel is a sheet; show the window it belongs to.
+                window.tabGroup?.selectedWindow = window
+                controller.showWindow(nil)
+                window.makeKeyAndOrderFront(nil)
+            }
+            await controller.documents.save()
         }
     }
     func terminate() async -> Bool {
@@ -197,8 +265,13 @@ final class DocumentWindows {
             for controller in targets {
                 guard let id = controller.documents.sessionId else { continue }
                 do {
-                    if let path = try await self.backend.perform({ try $0.documentPath(sessionId: id) }) { paths.append(path) }
-                } catch { controller.showError(userFacingError(error)); return false }
+                    if let path = try await self.backend.perform({ try $0.documentPath(sessionId: id) }) {
+                        paths.append(path)
+                    }
+                } catch {
+                    controller.showError(userFacingError(error))
+                    return false
+                }
             }
             return true
         }
@@ -206,5 +279,8 @@ final class DocumentWindows {
         UserDefaults.standard.set(paths, forKey: "documentSessionPaths")
         return true
     }
-    func detach() { for controller in controllers { controller.detach() }; navigation.detach() }
+    func detach() {
+        for controller in controllers { controller.detach() }
+        navigation.detach()
+    }
 }
