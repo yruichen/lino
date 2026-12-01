@@ -25,15 +25,20 @@ func verifyWindowLayout(_ controller: EditorWindowController) async throws -> [S
         """
         const panel = document.querySelector('.ot-search');
         const controls = panel ? [...panel.querySelectorAll('input, button')].filter(node => node.getClientRects().length) : [];
-        const fits = controls.length > 0 && controls.every(node => {
+        const outside = controls.filter(node => {
             const bounds = node.getBoundingClientRect();
-            return bounds.left >= 0 && bounds.right <= innerWidth + 1;
+            return bounds.left < 0 || bounds.right > innerWidth + 1;
+        }).map(node => {
+            const bounds = node.getBoundingClientRect();
+            return `${node.tagName.toLowerCase()}${node.name ? '[' + node.name + ']' : ''} ${Math.round(bounds.left)}–${Math.round(bounds.right)}`;
         });
         panel?.querySelector('button[name=close]')?.click();
-        return fits;
+        return controls.length === 0 ? 'no controls' : outside.length ? `${outside.join(', ')} of ${innerWidth}` : '';
         """, arguments: [:], in: nil, contentWorld: .page)
-    guard fits as? Bool == true else {
-        throw NSError(domain: "WindowVerification", code: 4, userInfo: [NSLocalizedDescriptionKey: "最小窗口下查找替换控件溢出。"])
+    guard let overflow = fits as? String, overflow.isEmpty else {
+        throw NSError(
+            domain: "WindowVerification", code: 4,
+            userInfo: [NSLocalizedDescriptionKey: "最小窗口下查找替换控件溢出：\(fits as? String ?? "?")。"])
     }
     return ["native-minimum-window-editor-layout", "native-search-command-and-panel-layout"]
 }
