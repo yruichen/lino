@@ -18,7 +18,7 @@ run('npm', ['run', 'build', '--workspace', '@lino/editor']);
 run('npm', ['run', 'build', '--workspace', '@lino/shell']);
 run('cargo', ['build', '-p', 'lino-desktop', '--locked', ...(debug ? [] : ['--release'])]);
 // On macOS, wrap the release binary in an app bundle so Finder and the Dock treat it as an app.
-// It has its own identifier and claims no document types, so it never takes over the Swift app's files.
+// This is the app the release ships, as Lino.app; it claims no document types yet.
 if (process.platform === 'darwin' && !debug) {
   const fs = require('node:fs');
   const app = path.join(root, '.local/build/Lino Desktop.app');
@@ -39,7 +39,7 @@ if (process.platform === 'darwin' && !debug) {
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>lino-desktop</string>
 <key>CFBundleIdentifier</key><string>dev.lino.desktop</string>
-<key>CFBundleName</key><string>Lino Desktop</string>
+<key>CFBundleName</key><string>Lino</string>
 <key>CFBundleIconFile</key><string>AppIcon.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>${version}</string>

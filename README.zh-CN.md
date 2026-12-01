@@ -6,31 +6,31 @@
 
 **为 macOS 打造的开源 Markdown 与 LaTeX 编辑器。**
 
-直观的视觉编辑，原生 Mac 窗口与标签页，保存在自己手中的文件。
+直观的视觉编辑，边写边看的 LaTeX PDF，保存在自己手中的文件。
 
-[![Version](https://img.shields.io/badge/v0.2.0-Stable-28584b)](https://github.com/yruichen/lino/releases/tag/v0.2.0)
-[![macOS](https://img.shields.io/badge/macOS-14%2B%20%C2%B7%20Apple%20Silicon-555555)](https://github.com/yruichen/lino/releases/tag/v0.2.0)
+[![Version](https://img.shields.io/badge/v0.2.1-Stable-28584b)](https://github.com/yruichen/lino/releases/tag/v0.2.1)
+[![macOS](https://img.shields.io/badge/macOS-14%2B%20%C2%B7%20Apple%20Silicon-555555)](https://github.com/yruichen/lino/releases/tag/v0.2.1)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3b82f6)](LICENSE)
 
-[**下载**](https://github.com/yruichen/lino/releases/download/v0.2.0/Lino-v0.2.0-macos-arm64.zip) · [Homebrew](#homebrew) · [功能](#功能) · [构建](#从源码构建) · [反馈问题](https://github.com/yruichen/lino/issues) · [English](README.md)
+[**下载**](https://github.com/yruichen/lino/releases/download/v0.2.1/Lino-v0.2.1-macos-arm64.zip) · [Homebrew](#homebrew) · [功能](#功能) · [构建](#从源码构建) · [反馈问题](https://github.com/yruichen/lino/issues) · [English](README.md)
 
 </div>
 
-![Lino 浅色界面，展示带插图的 Markdown 文档与原生大纲侧栏](assets/screenshots/writing.png)
+![Lino 浅色界面，展示带插图的 Markdown 文档与大纲侧栏](assets/screenshots/writing.png)
 
-Lino 将 Markdown 视觉编辑与原生 Mac 工作区结合在一起。在同一个编辑器里撰写笔记、项目文档和技术文章，编辑代码、表格、公式与图表。通过侧栏浏览文件夹、按大纲定位章节，用原生标签页切换文档。
+Lino 在同一个窗口里结合了 Markdown 视觉编辑与 LaTeX 工作区。撰写笔记、项目文档和技术文章，编辑代码、表格、公式与图表；或者排版论文，让 PDF 紧挨着源码。通过侧栏浏览文件夹、按大纲定位章节，用标签页切换文档。
 
 ## 功能
 
 - **视觉与源码编辑** — 编辑时直接查看 Markdown 排版。按 **⌘/** 切换源码，两种模式共用撤销历史。
 - **代码、公式与图表** — 代码语法高亮、可编辑表格、KaTeX 公式、Mermaid 图表与图片预览。
-- **LaTeX 文档** — 编辑 `.tex` 源码，在旁边编译并预览 PDF，错误按行列出。编译需要安装 `latexmk` 与 XeLaTeX（例如 MacTeX）。
-- **文件导航与搜索** — 文件树与大纲侧栏、可查找文件和标题的 **⌘P** 快速打开、文件夹内容搜索，以及支持正则表达式的查找替换。
-- **写作工具** — 专注模式、打字机模式、全文与选区字数统计，可调字体、行距和阅读宽度。
-- **浅色与深色主题** — 六组配对主题、自定义主题导入与背景图片设置。
-- **窗口布局与界面密度** — 在 **设置 → 通用** 中选择窗口布局，以及舒适或紧凑的界面。
-- **本地文件** — 直接打开和保存 `.md` 与 `.tex` 文件，支持可选自动保存、本地恢复副本与外部修改检测。
-- **导出与打印** — 独立 HTML、PDF 导出与 macOS 打印。
+- **LaTeX 文档** — 编辑 `.tex` 源码，用 XeLaTeX、LuaLaTeX 或 pdfLaTeX 编译并在旁边预览 PDF。警告与错误按行列出，**⌘J** 与双击 PDF 可借助 SyncTeX 在源码和页面之间跳转，引用与文献键可自动补全。编译需要安装 `latexmk` 与 TeX 发行版（例如 MacTeX）。
+- **文件导航与搜索** — 文件树与大纲侧栏、可查找文件和标题的 **⌘P** 快速打开、**⇧⌘P** 命令面板，以及支持正则表达式的查找替换。
+- **写作工具** — 专注模式、打字机模式、全文与选区字数统计，可调字体、行距和页面宽度。
+- **浅色与深色主题** — 六组配对主题、自定义主题导入与导出，以及背景图片。
+- **窗口布局与界面密度** — 在 **设置** 中选择项目或专注布局，以及舒适或紧凑的界面。
+- **本地文件** — 直接打开和保存 `.md` 与 `.tex` 文件，支持可选自动保存、草稿恢复与外部修改检测。
+- **导出与打印** — 独立 HTML、PDF 导出与打印。
 
 界面支持 **English、简体中文、繁體中文、日本語、한국어、Español、Français 和 Deutsch**。
 
@@ -47,15 +47,13 @@ Lino 将 Markdown 视觉编辑与原生 Mac 工作区结合在一起。在同一
 brew install --cask yruichen/tap/lino
 ```
 
-首次欢迎页只提供新建和打开文件，可从 **Lino → 欢迎使用 Lino…** 重开。下载副本还提供「安装并打开 Lino」，无需手动移动。Markdown 默认打开方式位于 **设置 → 通用**。安装不会自动接管现有文件关联；也可在 Finder 中选中 `.md` 文件，通过 **显示简介 → 打开方式 → Lino → 全部更改** 设置。
-
-用 **⌘O** 打开文件，**⇧⌘O** 打开文件夹。访问受保护的位置时，macOS 可能请求权限；如果曾拒绝，可检查 **系统设置 → 隐私与安全性 → 文件与文件夹**，再重新打开。无需账号、辅助功能或完全磁盘访问权限。
-
 ### 直接下载
 
-**[下载 Lino v0.2.0 macOS 版 →](https://github.com/yruichen/lino/releases/download/v0.2.0/Lino-v0.2.0-macos-arm64.zip)**
+**[下载 Lino v0.2.1 macOS 版 →](https://github.com/yruichen/lino/releases/download/v0.2.1/Lino-v0.2.1-macos-arm64.zip)**
 
-解压后，将 **Lino.app** 移到**应用程序**目录。发行说明与校验值见[发布页](https://github.com/yruichen/lino/releases/tag/v0.2.0)。
+解压后将 **Lino.app** 移到**应用程序**目录，或打开 DMG 把 Lino 拖到「应用程序」。发行说明与校验值见[发布页](https://github.com/yruichen/lino/releases/tag/v0.2.1)。
+
+用 **⌘N** 新建文档，**⌘O** 打开文件，**⇧⌘O** 打开文件夹。暂不支持从 Finder 的「打开方式」打开文件。访问受保护的位置时，macOS 可能请求权限；如果曾拒绝，可检查 **系统设置 → 隐私与安全性 → 文件与文件夹**，再重新打开。无需账号、辅助功能或完全磁盘访问权限。
 
 当前 macOS 构建采用临时签名，**尚未经过 Apple 公证**。如果系统阻止首次启动，可在**系统设置 → 隐私与安全性 → 仍要打开**中确认此应用。
 
@@ -68,35 +66,37 @@ Lino 正在持续开发，Markdown 兼容、无障碍和打印排版仍需测试
 | 操作 | 快捷键 |
 | --- | --- |
 | 快速打开 | ⌘P |
+| 命令面板 | ⇧⌘P |
 | 保存 / 另存为 | ⌘S / ⇧⌘S |
 | 查找 / 下一个匹配 | ⌘F / ⌘G |
 | 切换视觉 / 源码模式 | ⌘/ |
+| 编译 LaTeX | ⌘B |
 | 设置 | ⌘, |
 
-界面语言位于 **Lino → 设置… → 通用 → 语言**。
+界面语言位于 **设置 → 语言**。
 
 <details>
 <summary>文件与恢复支持范围</summary>
 
-当前支持不超过 64 MiB 的普通 UTF-8 文件，保留 BOM 和混合换行。恢复副本以未保存文档打开，无法恢复尚未持久化的输入。Lino 原名 Open Typora，已有恢复数据保留原来的存放位置。
+当前支持不超过 64 MiB 的普通 UTF-8 文件，保留 BOM 和混合换行。恢复副本以未保存文档打开，无法恢复尚未持久化的输入。自 v0.2.1 起，设置与恢复数据存放在新位置；v0.2.0 及更早版本的设置、文件夹与恢复副本不会导入。
 
 </details>
 
 ## 从源码构建
 
-需要运行 macOS 14 或更新版本的 Apple Silicon Mac、包含 Swift 6 的 Xcode、Rust/Cargo，以及 Node.js 24.11 或更新版本和 npm。
+需要运行 macOS 14 或更新版本的 Apple Silicon Mac、Xcode 命令行工具、Rust/Cargo，以及 Node.js 24.11 或更新版本和 npm。
 
 ```bash
 git clone https://github.com/yruichen/lino.git
 cd lino
 npm ci
-npm run app:build
-open .local/build/Lino.app
+npm run desktop:build
+open ".local/build/Lino Desktop.app"
 ```
 
-Lino 使用 AppKit 构建原生界面，系统 WebKit 承载编辑器，Rust 提供共享文档服务。构建后的应用无需 Node.js 或开发服务器。重新构建前请退出 Lino。
+Lino 的窗口、菜单与文件访问由 Rust 实现，界面与编辑器是系统 WebView 中的网页，共享文档服务同样使用 Rust。构建后的应用无需 Node.js 或开发服务器。重新构建前请退出 Lino。参数与冒烟测试见 [apps/desktop](apps/desktop/README.md)。
 
-`apps/desktop` 是实验性的跨平台外壳（Rust 加网页界面），不随发行版提供。它预览了更新的 LaTeX 工具——可选 XeLaTeX、LuaLaTeX 或 pdfLaTeX、源码与 PDF 之间的 SyncTeX 定位以及补全——用 `npm run desktop:build` 构建，详见 [apps/desktop](apps/desktop/README.md)。
+v0.2.0 及更早版本发布的是 Swift/AppKit 应用，代码仍在 `apps/macos`（`npm run app:build`），但不再随发行版提供。
 
 ## 参与贡献
 
