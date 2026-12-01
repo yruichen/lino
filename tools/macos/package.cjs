@@ -5,7 +5,8 @@ const { createHash } = require('node:crypto');
 const root = path.resolve(__dirname, '../..');
 const { version } = require('../../package.json');
 if (process.platform !== 'darwin') throw Error('macOS packaging requires the Apple toolchain.');
-const app = path.join(root, '.local/build/Lino.app');
+// The release ships the cross-platform shell (`npm run desktop:build`) as Lino.app.
+const app = path.join(root, '.local/build/Lino Desktop.app');
 const output = path.join(root, '.local/distribution');
 fs.mkdirSync(output, { recursive: true });
 function run(command, args) {
@@ -30,7 +31,7 @@ try {
   fs.symlinkSync('/Applications', path.join(volume, 'Applications'));
   fs.writeFileSync(
     path.join(volume, 'Read Me - 请先阅读.txt'),
-    'Lino\n\nDouble-click Lino, then choose Install and Open Lino. Installation and reopening are automatic. After Lino opens, you can eject this disk image.\nThis build is ad-hoc signed and not notarized. If macOS blocks opening, approve it in System Settings → Privacy & Security → Open Anyway.\nNever disable Gatekeeper or remove quarantine globally.\n\n双击 Lino，点击「安装并打开 Lino」，应用会自动完成安装并重新打开。进入 Lino 后即可推出此磁盘映像。\n当前构建为临时签名，尚未经过 Apple 公证。如系统阻止打开，请前往「系统设置 → 隐私与安全性 → 仍要打开」批准。\n打开后可直接新建或打开文稿。Markdown 默认打开方式可在设置中选择。无需账号或完全磁盘访问权限。\n',
+    'Lino\n\nDrag Lino to Applications, then open it from there. After that, you can eject this disk image.\nThis build is ad-hoc signed and not notarized. If macOS blocks opening, approve it in System Settings → Privacy & Security → Open Anyway.\nNever disable Gatekeeper or remove quarantine globally.\n\n将 Lino 拖到「应用程序」，再从那里打开。之后即可推出此磁盘映像。\n当前构建为临时签名，尚未经过 Apple 公证。如系统阻止打开，请前往「系统设置 → 隐私与安全性 → 仍要打开」批准。\n打开后可直接新建或打开文稿。无需账号或完全磁盘访问权限。\n',
   );
   const zip = path.join(stage, stem + '.zip'),
     dmg = path.join(stage, stem + '.dmg');
