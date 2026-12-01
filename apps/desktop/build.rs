@@ -50,6 +50,12 @@ fn main() {
     if katex.is_file() {
         files.push(("licenses/KaTeX.txt".into(), katex));
     }
+    // The LaTeX preview bundles PDF.js.
+    let pdfjs = repo.join("node_modules/pdfjs-dist/LICENSE");
+    println!("cargo:rerun-if-changed={}", pdfjs.display());
+    if pdfjs.is_file() {
+        files.push(("licenses/PDF.js.txt".into(), pdfjs));
+    }
     let index = repo.join("packages/editor/index.html");
     println!("cargo:rerun-if-changed={}", index.display());
     if index.is_file() {

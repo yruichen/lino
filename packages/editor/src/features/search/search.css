@@ -1,9 +1,9 @@
 .cm-panels-top {
-  border-bottom: 1px solid var(--ot-border);
+  border-bottom: 1px solid color-mix(in srgb, var(--ot-border) 75%, transparent);
 }
 .cm-panel.ot-search {
-  padding: 12px 20px;
-  background-color: var(--ot-panel);
+  padding: 10px 20px;
+  background-color: color-mix(in srgb, var(--ot-panel) 94%, transparent);
   font:
     13px/1.5 -apple-system,
     BlinkMacSystemFont,
@@ -24,16 +24,27 @@
 .ot-search-input {
   flex: 1 1 220px;
   min-width: 0;
-  height: 34px;
+  height: 32px;
   box-sizing: border-box;
   border: 1px solid var(--ot-border);
-  border-radius: 10px;
-  padding: 0 12px;
+  border-radius: 8px;
+  padding: 0 11px;
   background-color: var(--ot-input);
   color: var(--ot-text);
   font: inherit;
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
 }
-.ot-search-input:focus-visible,
+.ot-search-input::placeholder {
+  color: color-mix(in srgb, var(--ot-muted) 75%, transparent);
+}
+.ot-search .ot-search-input:focus,
+.ot-search .ot-search-input:focus-visible {
+  outline: none;
+  border-color: var(--ot-focus);
+  box-shadow: var(--ot-focus-ring);
+}
 .ot-search button:focus-visible {
   outline: 2px solid var(--ot-focus);
   outline-offset: 1px;
@@ -42,14 +53,28 @@
   border-color: var(--ot-error);
 }
 .ot-search button {
+  min-width: 32px;
+  height: 32px;
   border: 1px solid transparent;
-  border-radius: 7px;
-  padding: 6px 10px;
+  border-radius: 8px;
+  padding: 0 10px;
   white-space: nowrap;
   font: inherit;
   color: var(--ot-text);
-  background-color: var(--ot-button);
+  background-color: transparent;
   cursor: pointer;
+}
+.ot-search button:hover:not(:disabled) {
+  background-color: var(--ot-active);
+}
+.ot-search button[name='previous'],
+.ot-search button[name='next'] {
+  padding: 0;
+  font-size: 15px;
+}
+.ot-search button[name='close'] {
+  font-weight: 600;
+  color: var(--ot-focus);
 }
 .ot-search button:disabled,
 .ot-search-input:disabled {
@@ -72,24 +97,47 @@
 .ot-search-options {
   display: flex;
   flex-wrap: wrap;
-  gap: 15px;
+  gap: 6px;
   align-items: center;
   max-width: 880px;
-  margin: 8px auto;
+  margin: 8px auto 2px;
 }
+/* Match options read as toggle chips; the checkbox stays for keyboard and assistive access. */
 .ot-search-options label {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--ot-border);
+  border-radius: 999px;
+  color: var(--ot-muted);
+  font-size: 12px;
   white-space: nowrap;
   cursor: pointer;
+}
+.ot-search-options label input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.ot-search-options label:has(input:checked) {
+  border-color: var(--ot-focus);
+  background: var(--ot-active);
+  color: var(--ot-text);
+}
+.ot-search-options label:has(input:focus-visible) {
+  box-shadow: var(--ot-focus-ring);
 }
 .ot-search-help {
   margin-left: auto;
   color: var(--ot-muted);
+  font-size: 12px;
 }
 .cm-searchMatch {
+  border-radius: 3px;
   background: var(--ot-match) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ot-match) 60%, transparent);
 }
 .cm-searchMatch-selected {
   background: var(--ot-match-selected) !important;
@@ -105,7 +153,7 @@
     gap: 5px;
   }
   .ot-search button {
-    padding: 4px 7px;
+    padding: 0 7px;
   }
 }
 .ot-search-options[hidden],
@@ -146,9 +194,6 @@
 }
 .ot-search input[type='checkbox'] {
   accent-color: var(--ot-focus);
-}
-.ot-search[data-native='false'] .ot-search-input {
-  box-shadow: inset 0 1px 2px #0001;
 }
 @media (prefers-reduced-motion: reduce) {
   .ot-search button {

@@ -9,6 +9,28 @@ use muda::{
 pub struct Menus {
     pub bar: Menu,
     pub compact: CheckMenuItem,
+    /// Items that belong to one kind of document; the active tab's kind enables them.
+    compile: MenuItem,
+    markdown: Vec<MenuItem>,
+    export_pdf: MenuItem,
+    export_pdf_labels: [String; 2],
+}
+
+impl Menus {
+    /// Fits the menus to the active document: LaTeX compiles and saves its PDF;
+    /// Markdown switches source mode and exports.
+    pub fn fit(&self, latex: bool) {
+        self.compile.set_enabled(latex);
+        for item in &self.markdown {
+            item.set_enabled(!latex);
+        }
+        self.export_pdf
+            .set_text(&self.export_pdf_labels[usize::from(latex)]);
+    }
+    /// Whether the menus are fitted to a LaTeX document.
+    pub fn latex_tools(&self) -> bool {
+        self.compile.is_enabled() && self.markdown.iter().all(|item| !item.is_enabled())
+    }
 }
 
 fn primary() -> Modifiers {
@@ -70,6 +92,17 @@ pub fn build(compact: bool, locale: &str) -> muda::Result<Menus> {
             &quit,
         ],
     )?)?;
+    // ⌘B compiles in the page, where Markdown keeps it for bold.
+    let compile = item("compile", "latex.compile", "Compile LaTeX", None);
+    let export_html = item("export-html", "export.html", "Export HTML…", None);
+    let export_pdf_labels = [l("export.pdf", "Export PDF…"), "Save PDF…".to_owned()];
+    let export_pdf = item("export-pdf", "export.pdf", "Export PDF…", None);
+    let toggle_source = item(
+        "toggle-source",
+        "menu.toggleSource",
+        "Toggle Source Mode",
+        key(false, Code::Slash),
+    );
     let file = Submenu::with_items(
         l("menu.file", "File"),
         true,
@@ -105,8 +138,9 @@ pub fn build(compact: bool, locale: &str) -> muda::Result<Menus> {
                 None,
             ),
             &separator(),
-            &item("export-html", "export.html", "Export HTML…", None),
-            &item("export-pdf", "export.pdf", "Export PDF…", None),
+            &compile,
+            &export_html,
+            &export_pdf,
             &item("print", "export.print", "Print…", alt_key(Code::KeyP)),
             &separator(),
             &item("close", "menu.close", "Close", key(false, Code::KeyW)),
@@ -156,12 +190,7 @@ pub fn build(compact: bool, locale: &str) -> muda::Result<Menus> {
             ),
             &compact,
             &separator(),
-            &item(
-                "toggle-source",
-                "menu.toggleSource",
-                "Toggle Source Mode",
-                key(false, Code::Slash),
-            ),
+            &toggle_source,
             &separator(),
             &item(
                 "zoom-in",
@@ -189,10 +218,35 @@ pub fn build(compact: bool, locale: &str) -> muda::Result<Menus> {
         &[
             &PredefinedMenuItem::minimize(Some(&l("menu.minimize", "Minimize"))),
             &PredefinedMenuItem::maximize(Some(&l("menu.zoomWindow", "Zoom"))),
+            &separator(),
+            &item(
+                "next-tab",
+                "workspace.nextTab",
+                "Next Tab",
+                Some(Accelerator::new(Modifiers::CONTROL, Code::Tab)),
+            ),
+            &item(
+                "previous-tab",
+                "workspace.previousTab",
+                "Previous Tab",
+                Some(Accelerator::new(
+                    Modifiers::CONTROL | Modifiers::SHIFT,
+                    Code::Tab,
+                )),
+            ),
         ],
     )?;
     bar.append(&window)?;
     #[cfg(target_os = "macos")]
     window.set_as_windows_menu_for_nsapp();
-    Ok(Menus { bar, compact })
+    let menus = Menus {
+        bar,
+        compact,
+        compile,
+        markdown: vec![export_html, toggle_source],
+        export_pdf,
+        export_pdf_labels,
+    };
+    menus.fit(false);
+    Ok(menus)
 }

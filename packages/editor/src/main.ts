@@ -11,6 +11,8 @@ import type { PreferenceSnapshot } from '@lino/protocol/generated/PreferenceSnap
 import { PROTOCOL_VERSION, RESOURCE_VERSION } from '@lino/protocol/generated/version';
 import { MarkdownEditor } from './engine/editor.ts';
 import { LatexEditor } from './profiles/latex.ts';
+import type { LatexSymbols } from './features/latex/completion.ts';
+import type { LineDiagnostic } from './features/latex/diagnostics.ts';
 import { DocumentSession } from './session/document.ts';
 import { verifyDocumentEdit, verifyEditor } from './verification.ts';
 import { verifySearch } from './features/search/verification.ts';
@@ -209,6 +211,14 @@ const api = {
   },
   navigateHeading(from: number, token: string): boolean {
     return editor.acceptsHeading(from, token) && navigateSourcePosition(editor.view, from);
+  },
+  /** A LaTeX compile's errors and warnings on this document's lines, for the session `owner`. */
+  setLatexDiagnostics(owner: string, items: LineDiagnostic[]): void {
+    if (editor instanceof LatexEditor && session?.status.session_id === owner) editor.setDiagnostics(items);
+  },
+  /** Labels and citation keys from a LaTeX compile of the project, offered while typing. */
+  setLatexSymbols(owner: string, symbols: LatexSymbols): void {
+    if (editor instanceof LatexEditor && session?.status.session_id === owner) editor.setSymbols(symbols);
   },
   setOutlineVisible(visible: boolean, sequence: string, owner: string, generation: number): void {
     if (session?.status.session_id === owner && hostGeneration() === generation)

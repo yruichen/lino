@@ -123,7 +123,7 @@ class CodePanel implements Panel {
     const close = document.createElement('button');
     close.type = 'button';
     close.name = 'code-close';
-    close.textContent = tFor(view.state.facet(localeFacet), 'media.close');
+    close.textContent = '×';
     close.addEventListener('click', dismiss);
     this.dom.append(close, this.status);
     this.dom.addEventListener('keydown', event => {
@@ -151,7 +151,9 @@ class CodePanel implements Panel {
       block = codeBlockAt(state);
     const locale = state.facet(localeFacet);
     this.label.hidden = !draft.force;
-    this.dom.querySelector<HTMLButtonElement>('button[name=code-close]')!.textContent = tFor(locale, 'media.close');
+    const close = this.dom.querySelector<HTMLButtonElement>('button[name=code-close]')!;
+    close.title = tFor(locale, 'media.close');
+    close.setAttribute('aria-label', close.title);
     this.dom.setAttribute('aria-label', tFor(locale, 'code.languageLabel'));
     this.picker.setValue(draft.language);
     this.label.dataset.label = tFor(locale, 'code.languageLabel');

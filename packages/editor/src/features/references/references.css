@@ -1,7 +1,13 @@
 .ot-document-link {
   color: var(--ot-link);
   text-decoration: underline;
-  text-underline-offset: 0.15em;
+  text-decoration-color: color-mix(in srgb, var(--ot-link) 40%, transparent);
+  text-decoration-thickness: 0.08em;
+  text-underline-offset: 0.18em;
+  transition: text-decoration-color 120ms ease;
+}
+.ot-document-link:hover {
+  text-decoration-color: currentColor;
 }
 .ot-document-toc {
   display: grid;

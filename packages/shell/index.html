@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' ot-image: ot-appearance: http: https: data:; font-src 'self' data:; connect-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' ot-image: ot-appearance: http: https: data:; font-src 'self' data:; connect-src 'self'; worker-src 'self'">
   <title>Lino</title>
 </head>
 <body>
@@ -12,7 +12,11 @@
     <div id="resizer" title="Drag to resize the sidebar"></div>
     <section id="workspace">
       <header id="toolbar"></header>
-      <main id="editor"></main>
+      <div id="panes">
+        <main id="editor"></main>
+        <div id="divider" title="Drag to resize the preview"></div>
+        <aside id="preview"></aside>
+      </div>
       <footer id="status"></footer>
     </section>
   </div>

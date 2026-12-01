@@ -1,5 +1,4 @@
-:root,
-.cm-editor {
+:root {
   color-scheme: light dark;
   font-family: -apple-system, BlinkMacSystemFont, sans-serif;
   --ot-background: light-dark(#ffffff, #202124);
@@ -31,6 +30,19 @@
   background: var(--ot-background);
   color: var(--ot-text);
 }
+.cm-editor {
+  color-scheme: light dark;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  /* Derived from the focus colour the editor actually uses (its theme sets it inline). */
+  --ot-focus-ring: 0 0 0 3px color-mix(in srgb, var(--ot-focus) 24%, transparent);
+  background: var(--ot-background);
+  color: var(--ot-text);
+}
+/* Small editors inside the document (the code language field) inherit the theme
+   tokens and appearance from the editor that hosts them instead of the defaults. */
+.cm-editor .cm-editor {
+  color-scheme: inherit;
+}
 .cm-editor[data-appearance='light'] {
   color-scheme: light;
 }
@@ -57,24 +69,25 @@ body,
 .ot-selection-toolbar {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   padding: 4px;
-  border: 1px solid var(--ot-border);
-  border-radius: 9px;
-  background: var(--ot-panel);
+  border: 1px solid color-mix(in srgb, var(--ot-border) 85%, transparent);
+  border-radius: var(--ot-radius-medium);
+  background: color-mix(in srgb, var(--ot-panel) 92%, transparent);
   color: var(--ot-text);
-  box-shadow: 0 7px 24px #0003;
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
 }
 .ot-selection-toolbar button {
-  min-width: 28px;
-  height: 28px;
-  padding: 0 6px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 7px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 7px;
   background: transparent;
-  color: inherit;
+  color: color-mix(in srgb, var(--ot-text) 82%, var(--ot-muted));
   font:
-    600 13px/1 -apple-system,
+    600 14px/1 -apple-system,
     BlinkMacSystemFont,
     sans-serif;
   cursor: pointer;
@@ -82,7 +95,33 @@ body,
 .ot-selection-toolbar button:hover,
 .ot-selection-toolbar button:focus-visible {
   background: var(--ot-active);
+  color: var(--ot-text);
   outline: none;
+}
+.ot-selection-toolbar .ot-format-bold {
+  font-weight: 800;
+}
+.ot-selection-toolbar .ot-format-highlight {
+  background: linear-gradient(
+      transparent 62%,
+      color-mix(in srgb, var(--ot-match) 80%, transparent) 62% 88%,
+      transparent 88%
+    )
+    center / 14px 100% no-repeat;
+}
+/* Clearing formatting is a different kind of action from applying it. */
+.ot-selection-toolbar .ot-format-clear-formatting {
+  position: relative;
+  margin-inline-start: 5px;
+  color: var(--ot-muted);
+}
+.ot-selection-toolbar .ot-format-clear-formatting::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: -4px;
+  top: 7px;
+  bottom: 7px;
+  border-inline-start: 1px solid var(--ot-border);
 }
 .ot-selection-toolbar .ot-format-italic {
   font-style: italic;
@@ -92,7 +131,7 @@ body,
 }
 .ot-selection-toolbar .ot-format-inline-code {
   font-family: ui-monospace, monospace;
-  font-size: 11px;
+  font-size: 12px;
 }
 .cm-scroller {
   overflow: auto;
@@ -112,7 +151,7 @@ body,
 }
 .markdown-table {
   margin: 0;
-  padding: 20px 0;
+  padding: 8px 0;
   min-width: 0;
   max-width: 100%;
 }
@@ -148,17 +187,30 @@ body,
   opacity: 1;
 }
 .markdown-table table {
+  /* Cells are scanned rather than read as prose, so rows sit tighter than body text. */
+  line-height: 1.5;
   width: auto;
   max-width: 100%;
-  border-collapse: collapse;
+  border: 1px solid var(--ot-border);
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: var(--ot-radius-medium);
+  overflow: hidden;
   table-layout: auto;
 }
 .markdown-table th,
 .markdown-table td {
   position: relative;
-  border: 1px solid var(--ot-border);
+  border: 0 solid var(--ot-border);
+  border-width: 0 1px 1px 0;
   padding: 0;
   vertical-align: top;
+}
+.markdown-table tr > :last-child {
+  border-right-width: 0;
+}
+.markdown-table tbody tr:last-child > * {
+  border-bottom-width: 0;
 }
 .markdown-table th {
   background: var(--ot-panel);
@@ -208,13 +260,19 @@ body,
   overscroll-behavior: auto;
 }
 .markdown-table.is-large table {
+  /* The scroller owns the frame here; an overflow-clipping table would break the sticky header. */
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
   max-width: none;
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
 }
 .markdown-table.is-large th,
-.markdown-table.is-large td {
+.markdown-table.is-large td,
+.markdown-table.is-large tr > :last-child,
+.markdown-table.is-large tbody tr:last-child > * {
   border-width: 0 1px 1px 0;
 }
 .markdown-table.is-large tr > :first-child {
@@ -249,66 +307,116 @@ body,
   box-shadow: 0 6px 18px color-mix(in srgb, var(--ot-text) 18%, transparent);
 }
 .ot-highlight {
+  padding: 0.05em 0.15em;
+  border-radius: 3px;
   background: var(--ot-match);
   color: var(--ot-text);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
+.ot-inline-code {
+  padding: 0.12em 0.32em;
+  border-radius: 4px;
+  background: var(--ot-code-background, var(--ot-panel));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ot-border) 70%, transparent);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.86em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+/* Raised and lowered text must not stretch the line box it sits in. */
 .ot-superscript {
   vertical-align: super;
-  font-size: 0.8em;
+  font-size: 0.75em;
+  line-height: 0;
 }
 .ot-subscript {
   vertical-align: sub;
-  font-size: 0.8em;
+  font-size: 0.75em;
+  line-height: 0;
 }
 .ot-frontmatter,
 .ot-footnote-definition {
   color: var(--ot-muted);
 }
+.cm-line.ot-frontmatter-line {
+  padding-inline: 14px;
+  background: var(--ot-code-background, var(--ot-panel));
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8em;
+}
+.cm-line.ot-frontmatter-first {
+  padding-top: 6px;
+  border-radius: var(--ot-radius-medium) var(--ot-radius-medium) 0 0;
+}
+.cm-line.ot-frontmatter-last {
+  padding-bottom: 6px;
+  border-radius: 0 0 var(--ot-radius-medium) var(--ot-radius-medium);
+}
+.cm-line.ot-frontmatter-first.ot-frontmatter-last {
+  border-radius: var(--ot-radius-medium);
+}
 .ot-task-checkbox {
+  width: 0.95em;
+  height: 0.95em;
+  margin: 0 0.45em 0 0.05em;
   accent-color: var(--ot-focus);
   cursor: pointer;
-  vertical-align: middle;
+  vertical-align: -0.1em;
+}
+.cm-line.ot-task-done {
+  color: var(--ot-muted);
 }
 .cm-line.ot-heading {
   font-weight: 650;
-  line-height: inherit;
+  line-height: 1.32;
+  letter-spacing: -0.01em;
   color: var(--ot-heading);
 }
 .cm-line.ot-heading-1 {
-  font-size: 2em;
+  padding-top: 0.3em;
+  font-size: 1.9em;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 .cm-line.ot-heading-2 {
-  font-size: 1.55em;
+  padding-top: 0.25em;
+  font-size: 1.5em;
 }
 .cm-line.ot-heading-3 {
-  font-size: 1.3em;
+  padding-top: 0.2em;
+  font-size: 1.25em;
 }
 .cm-line.ot-heading-4 {
-  font-size: 1.15em;
+  font-size: 1.1em;
 }
 .cm-line.ot-heading-5 {
-  font-size: 1.05em;
+  font-size: 1em;
 }
 .cm-line.ot-heading-6 {
-  font-size: 1em;
+  font-size: 0.9em;
+  letter-spacing: 0.02em;
   color: var(--ot-muted);
 }
 .cm-line.ot-heading-underline {
   color: transparent;
 }
 .cm-line.ot-quote-line {
-  border-inline-start: 3px solid var(--ot-border);
+  border-inline-start: 3px solid color-mix(in srgb, var(--ot-focus) 38%, var(--ot-border));
   padding-inline-start: 18px;
   color: var(--ot-quote, var(--ot-muted));
 }
 .ot-horizontal-rule {
   border: 0;
-  border-top: 1px solid var(--ot-border);
-  margin: 1em 0;
+  border-top: 1px solid color-mix(in srgb, var(--ot-border) 80%, transparent);
+  margin: 0.75em 0;
 }
 .ot-list-bullet {
   display: inline-block;
-  color: var(--ot-muted);
+  min-width: 0.6em;
+  color: color-mix(in srgb, var(--ot-focus) 55%, var(--ot-muted));
+  font-weight: 700;
+  text-align: center;
 }
 .ot-html-block {
   display: block;
@@ -400,8 +508,13 @@ body,
 .cm-editor .cm-scroller {
   scroll-padding-block: 24vh;
 }
-.cm-editor.cm-focused .cm-activeLine {
-  background: color-mix(in srgb, var(--ot-active-line) 82%, transparent);
+/* Writing mode keeps the page quiet; source mode keeps a line guide for editing raw syntax. */
+.cm-editor[data-mode='visual'] {
+  --ot-active-line: transparent;
+}
+.cm-editor .cm-cursor {
+  border-left-width: 2px;
+  border-radius: 1px;
 }
 .cm-editor[data-mode='source'] .cm-content {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;

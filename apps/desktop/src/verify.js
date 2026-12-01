@@ -1,7 +1,8 @@
-// `--verify`: drives the real window through the sidebar, typing, saving, Quick Open,
+// `--verify`: drives the real window through the sidebar, typing, saving, tabs, Quick Open,
 // the outline, Settings and the command palette, then reports to the host, which also
 // checks the saved file on disk. Uses a fixture folder holding Writing.md, Ideas.md and
-// archive.zip; never run against personal documents.
+// archive.zip, launched on Writing.md; never run against personal documents. This script
+// runs in the first tab's page, which stays on Writing.md; other tabs are other pages.
 (async () => {
   const passed = [];
   const failed = [];
@@ -20,6 +21,8 @@
   const shell = message => window.ipc.postMessage(JSON.stringify({ ...message, channel: 'shell' }));
   const labels = selector => [...document.querySelectorAll(selector)].map(element => element.textContent.trim());
   const title = () => document.querySelector('.document-title')?.firstChild?.textContent ?? '';
+  const tabs = () => labels('.tabs .tab-label').join(',');
+  const shown = () => !document.body.classList.contains('background');
   const status = () => document.getElementById('status').textContent;
   const button = (selector, text) =>
     [...document.querySelectorAll(selector)].find(element => element.textContent.trim() === text);
@@ -36,8 +39,12 @@
         !labels('#sidebar .row .label').includes('archive.zip'),
     );
 
-    [...document.querySelectorAll('#sidebar .row')].find(row => row.textContent.includes('Ideas.md'))?.click();
-    check('sidebar-click-opens-the-file', await wait(() => title() === 'Ideas.md'));
+    check('launch-file-opens', await wait(() => title() === 'Writing.md'));
+    check(
+      'markdown-mode-is-shown',
+      document.querySelector('.status-mode')?.textContent === 'Markdown' &&
+        !document.getElementById('panes').classList.contains('split'),
+    );
 
     document.querySelector('.cm-content').focus();
     document.execCommand('insertText', false, 'verified-edit ');
@@ -45,6 +52,14 @@
     shell({ kind: 'menu', id: 'save' });
     check('save-writes-and-clears-edited', await wait(() => status().includes('Saved')));
 
+    // A file opened from the sidebar takes a new tab, which hides this one.
+    [...document.querySelectorAll('#sidebar .row')].find(row => row.textContent.includes('Ideas.md'))?.click();
+    check(
+      'sidebar-click-opens-a-new-tab',
+      await wait(() => tabs() === 'Writing.md,Ideas.md' && !shown()),
+    );
+
+    // Quick Open on a file that is already open shows its tab instead of adding one.
     window.shell.command('quick-open');
     const input = document.querySelector('.palette-input');
     input.value = 'Writ';
@@ -53,8 +68,18 @@
     const index = labels('.palette-item .label').indexOf('Writing.md');
     for (let step = 0; step < index; step++) await type('ArrowDown');
     await type('Enter');
-    check('quick-open-opens-the-chosen-file', await wait(() => title() === 'Writing.md'));
+    check('quick-open-shows-the-open-tab', await wait(() => shown() && tabs() === 'Writing.md,Ideas.md'));
     check('quick-open-closes', !document.querySelector('.palette'));
+
+    // Closing the other tab leaves one document and the plain title.
+    [...document.querySelectorAll('.tabs .tab')]
+      .find(tab => tab.textContent.includes('Ideas.md'))
+      ?.querySelector('.tab-close')
+      ?.click();
+    check(
+      'closing-a-tab-leaves-the-other',
+      await wait(() => !document.querySelector('.tabs') && title() === 'Writing.md' && shown()),
+    );
 
     button('#sidebar .action', 'Outline')?.click();
     check(
@@ -104,9 +129,6 @@
     check('sidebar-edge-resizes', await wait(() => sidebar.getBoundingClientRect().width > before + 40));
 
     button('#sidebar .action', 'Files')?.click();
-    await wait(() => labels('#sidebar .row .label').includes('Ideas.md'));
-    [...document.querySelectorAll('#sidebar .row')].find(row => row.textContent.includes('Ideas.md'))?.click();
-    await wait(() => title() === 'Ideas.md');
     shell({ kind: 'verify-touch' });
     check('another-app-change-is-noticed', await wait(() => document.querySelector('.status-action'), 8000));
     document.querySelector('.status-action')?.click();
@@ -134,5 +156,5 @@
   } catch (error) {
     failed.push(`exception: ${error}`);
   }
-  shell({ kind: 'verify-report', passed, failed, file: 'Ideas.md', text: 'verified-edit' });
+  shell({ kind: 'verify-report', passed, failed, file: 'Writing.md', text: 'verified-edit' });
 })();

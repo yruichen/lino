@@ -4,7 +4,18 @@ import { icon } from './icons.ts';
 import { Palette, type Command } from './palette.ts';
 import { Settings } from './settings.ts';
 import { closeContextMenu, showContextMenu } from './context.ts';
-import { renderSidebar, scrollToCurrentHeading, sidebarHost } from './sidebar.ts';
+import { renderSidebar, scrollToCurrentHeading, sidebarHost, type SidebarView } from './sidebar.ts';
+import {
+  compileLatex,
+  documentChanged,
+  highlightPdf,
+  isLatex,
+  previewHidden,
+  renderPreview,
+  showInPdf,
+  toggleLog,
+  togglePreview,
+} from './preview.ts';
 import {
   changed,
   generation,
@@ -29,7 +40,11 @@ const editorElement = document.getElementById('editor')!;
 
 const editorCommand = (id: string) => () => void lino()?.command(id);
 const hostCommand = (id: string) => () => post({ kind: 'menu', id });
-const commands = (): Command[] => [
+// A document's kind decides its tools: Markdown formats and previews in place; LaTeX stays
+// source and compiles to the PDF beside it. Neither offers the other's commands.
+const commands = (): Command[] =>
+  everyCommand().filter(command => !command.mode || command.mode === (isLatex() ? 'latex' : 'markdown'));
+const everyCommand = (): Command[] => [
   { id: 'new', title: t('menu.new', 'New Document'), shortcut: '⌘N', run: hostCommand('new') },
   { id: 'open', title: t('menu.open', 'Open…'), shortcut: '⌘O', run: hostCommand('open') },
   {
@@ -52,15 +67,30 @@ const commands = (): Command[] => [
   { id: 'show-outline', title: t('writing.outline', 'Show Outline'), run: () => setPage('outline') },
   { id: 'find', title: t('menu.find', 'Find'), shortcut: '⌘F', run: editorCommand('find') },
   { id: 'replace', title: t('menu.replace', 'Find and Replace'), run: editorCommand('replace') },
+  { id: 'undo', title: t('menu.undo', 'Undo'), shortcut: '⌘Z', run: editorCommand('undo') },
+  { id: 'redo', title: t('menu.redo', 'Redo'), shortcut: '⇧⌘Z', run: editorCommand('redo') },
+  { id: 'zoom-in', title: t('writing.zoomIn', 'Zoom In'), shortcut: '⌘=', run: editorCommand('zoom-in') },
+  { id: 'zoom-out', title: t('writing.zoomOut', 'Zoom Out'), shortcut: '⌘-', run: editorCommand('zoom-out') },
+  { id: 'zoom-reset', title: t('writing.zoomReset', 'Actual Size'), shortcut: '⌘0', run: editorCommand('zoom-reset') },
+  ...latexCommands(),
+  ...markdownCommands().map(command => ({ ...command, mode: 'markdown' as const })),
+];
+const latexCommands = (): Command[] => [
+  { id: 'compile', title: t('latex.compile', 'Compile LaTeX'), shortcut: '⌘B', mode: 'latex', run: compileLatex },
+  { id: 'toggle-preview', title: 'Show or Hide PDF', mode: 'latex', run: togglePreview },
+  { id: 'show-in-pdf', title: 'Show Line in PDF', shortcut: '⌘J', mode: 'latex', run: showInPdf },
+  { id: 'compile-log', title: 'Show or Hide Compile Log', mode: 'latex', run: toggleLog },
+  { id: 'latex-settings', title: 'LaTeX Settings…', mode: 'latex', run: () => settings.show('latex') },
+  { id: 'export-pdf', title: 'Save PDF…', mode: 'latex', run: hostCommand('export-pdf') },
+];
+const markdownCommands = (): Command[] => [
   {
     id: 'toggle-source',
     title: t('menu.toggleSource', 'Toggle Source Mode'),
     shortcut: '⌘/',
     run: editorCommand('toggle-source'),
   },
-  { id: 'undo', title: t('menu.undo', 'Undo'), shortcut: '⌘Z', run: editorCommand('undo') },
-  { id: 'redo', title: t('menu.redo', 'Redo'), shortcut: '⇧⌘Z', run: editorCommand('redo') },
-  { id: 'bold', title: t('format.bold', 'Bold'), run: editorCommand('bold') },
+  { id: 'bold', title: t('format.bold', 'Bold'), shortcut: '⌘B', run: editorCommand('bold') },
   { id: 'italic', title: t('format.italic', 'Italic'), run: editorCommand('italic') },
   { id: 'strikethrough', title: t('format.strikethrough', 'Strikethrough'), run: editorCommand('strikethrough') },
   { id: 'highlight', title: t('format.highlight', 'Highlight'), run: editorCommand('highlight') },
@@ -86,9 +116,8 @@ const commands = (): Command[] => [
   { id: 'insert-frontmatter', title: t('format.metadata', 'Front Matter'), run: editorCommand('insert-frontmatter') },
   { id: 'focus-mode', title: t('writing.focus', 'Focus Mode'), run: editorCommand('focus-mode') },
   { id: 'typewriter-mode', title: t('writing.typewriter', 'Typewriter Mode'), run: editorCommand('typewriter-mode') },
-  { id: 'zoom-in', title: t('writing.zoomIn', 'Zoom In'), shortcut: '⌘=', run: editorCommand('zoom-in') },
-  { id: 'zoom-out', title: t('writing.zoomOut', 'Zoom Out'), shortcut: '⌘-', run: editorCommand('zoom-out') },
-  { id: 'zoom-reset', title: t('writing.zoomReset', 'Actual Size'), shortcut: '⌘0', run: editorCommand('zoom-reset') },
+  { id: 'export-html', title: t('export.html', 'Export HTML…'), run: hostCommand('export-html') },
+  { id: 'export-pdf', title: t('export.pdf', 'Export PDF…'), run: hostCommand('export-pdf') },
 ];
 
 let outlineShown = false;
@@ -189,20 +218,70 @@ function renderToolbar(): void {
     leading.append(toggle, search);
     parts.push(leading);
   }
-  const title = document.createElement('div');
-  title.className = 'document-title';
-  title.dataset.drag = '';
   const label = state.document?.label ?? t('document.untitled', 'Untitled');
-  title.textContent = label;
-  if (state.document?.dirty) {
-    const edited = document.createElement('span');
-    edited.className = 'edited';
-    edited.textContent = ' — Edited';
-    title.append(edited);
+  // One document keeps a quiet centred title; a second tab brings up the strip.
+  if (state.tabs.length > 1) parts.push(renderTabs());
+  else {
+    const title = document.createElement('div');
+    title.className = 'document-title';
+    title.dataset.drag = '';
+    title.textContent = label;
+    if (state.document?.dirty) {
+      const edited = document.createElement('span');
+      edited.className = 'edited';
+      edited.textContent = ' — Edited';
+      title.append(edited);
+    }
+    parts.push(title);
   }
-  parts.push(title);
   toolbar.replaceChildren(...parts);
   window.document.title = label;
+}
+
+/** The window's tabs; the strip's empty space still moves the window. */
+function renderTabs(): HTMLElement {
+  const strip = document.createElement('div');
+  strip.className = 'tabs';
+  strip.dataset.drag = '';
+  strip.setAttribute('role', 'tablist');
+  for (const tab of state.tabs) {
+    const item = document.createElement('div');
+    item.className = 'tab';
+    item.title = tab.label;
+    item.setAttribute('role', 'tab');
+    item.setAttribute('aria-selected', String(tab.id === state.tab));
+    item.classList.toggle('active', tab.id === state.tab);
+    item.classList.toggle('dirty', tab.dirty);
+    const name = document.createElement('span');
+    name.className = 'tab-label';
+    name.textContent = tab.label;
+    const close = document.createElement('button');
+    close.className = 'tab-close';
+    close.title = t('menu.close', 'Close');
+    close.setAttribute('aria-label', close.title);
+    close.innerHTML = icon('close', 12);
+    close.addEventListener('click', event => {
+      event.stopPropagation();
+      post({ kind: 'tab-close', id: tab.id });
+    });
+    item.append(name, close);
+    item.addEventListener('mousedown', event => {
+      if (event.button === 0 && tab.id !== state.tab) post({ kind: 'tab-select', id: tab.id });
+    });
+    // A middle click closes, as in browsers.
+    item.addEventListener('auxclick', event => {
+      if (event.button === 1) post({ kind: 'tab-close', id: tab.id });
+    });
+    strip.append(item);
+  }
+  const add = document.createElement('button');
+  add.className = 'icon-button tab-new';
+  add.title = `${t('menu.new', 'New')} (⌘N)`;
+  add.setAttribute('aria-label', t('menu.new', 'New'));
+  add.innerHTML = icon('plus', 15);
+  add.addEventListener('click', () => post({ kind: 'menu', id: 'new' }));
+  strip.append(add);
+  return strip;
 }
 
 let noticeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -219,6 +298,13 @@ function renderStatus(): void {
     if (state.external === 'changed') external.addEventListener('click', () => post({ kind: 'reload' }));
     items.push(external);
   }
+  if (isLatex() && previewHidden()) {
+    const show = document.createElement('button');
+    show.className = 'status-action';
+    show.textContent = 'Show PDF';
+    show.addEventListener('click', togglePreview);
+    items.push(show);
+  }
   if (state.mode === 'source' && state.cursor) items.push(`Ln ${state.cursor.line}, Col ${state.cursor.column}`);
   if (Math.abs(state.zoom - 1) > 0.001) items.push(`${Math.round(state.zoom * 100)}%`);
   if (state.words !== null)
@@ -231,7 +317,12 @@ function renderStatus(): void {
     const saved = saveState(state.document);
     if (saved) items.push(saved);
   }
+  // Which kind of document this is, so its tools never come as a surprise.
+  const mode = document.createElement('span');
+  mode.className = `status-mode ${isLatex() ? 'latex' : 'markdown'}`;
+  mode.textContent = isLatex() ? 'LaTeX' : 'Markdown';
   status.replaceChildren(
+    ...(state.document ? [mode] : []),
     ...items.map(text => {
       if (typeof text !== 'string') return text;
       const item = document.createElement('span');
@@ -248,6 +339,7 @@ function render(): void {
   renderSidebar({ quickOpen: () => palette.show(false), setPage });
   renderToolbar();
   renderStatus();
+  renderPreview();
   settings.refresh();
   palette.refresh();
   syncOutline();
@@ -268,6 +360,8 @@ window.addEventListener(hostEventName, event => {
       }
       renderToolbar();
       renderStatus();
+      renderPreview();
+      documentChanged(detail);
       if (sessionChanged) syncOutline();
       break;
     }
@@ -311,8 +405,23 @@ document.addEventListener('mousedown', event => {
 let layoutApplied: string | undefined;
 Object.assign(window, {
   shell: {
-    update(partial: Partial<typeof state>): void {
+    update({ sidebarView, ...partial }: Partial<typeof state> & { sidebarView?: SidebarView | null }): void {
+      // Switching tabs sends the strip, the shared sidebar view and the presentation; when
+      // the sidebar's shape is unchanged only the title bar and the sidebar rows redraw.
+      const light = Object.keys(partial).every(key =>
+        ['tabs', 'tab', 'activeTab', 'presentation', 'compile'].includes(key),
+      );
+      const shape = () => `${state.collapsed} ${state.page} ${state.sidebarWidth}`;
+      const before = shape();
       Object.assign(state, partial);
+      // A tab in the background stays out of view but awake, so switching back is quick;
+      // it pauses animations meanwhile. A chosen tab comes into view transparent and
+      // tells the host once a frame has drawn, so the window swaps it in already painted.
+      const shown = state.tab !== null && state.activeTab === state.tab;
+      if (shown === document.body.classList.contains('background')) {
+        document.body.classList.toggle('background', !shown);
+        if (shown) requestAnimationFrame(() => requestAnimationFrame(() => post({ kind: 'painted' })));
+      }
       // The window layout is a preset: choosing it shows or hides the sidebar.
       const layout = values()?.window_layout;
       if (layout && layout !== layoutApplied) {
@@ -336,6 +445,13 @@ Object.assign(window, {
         }, 4000);
       }
       if (partial.current !== undefined || partial.external !== undefined) closeContextMenu();
+      if (sidebarView) sidebarHost.applyView(sidebarView);
+      if (light && shape() === before) {
+        if (sidebarView) renderSidebar({ quickOpen: () => palette.show(false), setPage });
+        renderToolbar();
+        if ('compile' in partial) renderPreview();
+        return;
+      }
       changed();
     },
     command(id: string): void {
@@ -347,6 +463,7 @@ Object.assign(window, {
     listing: (relative: string, entries: Entry[], truncated: boolean) =>
       sidebarHost.listing(relative, entries, truncated),
     refresh: () => sidebarHost.refresh(),
+    highlightPdf,
     results: (id: number, files: QuickFile[]) => palette.results(id, files),
   },
 });
@@ -370,6 +487,8 @@ function load(): Promise<void> {
     Promise.resolve(),
   );
 }
+// A page starts in the background until the host chooses its tab.
+document.body.classList.add('background');
 render();
 post({ kind: 'ready' });
 void load().catch(error => post({ kind: 'error', message: String(error) }));

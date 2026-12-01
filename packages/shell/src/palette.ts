@@ -8,6 +8,8 @@ export interface Command {
   id: string;
   title: string;
   shortcut?: string;
+  /** Offered only for this kind of document; otherwise for any. */
+  mode?: 'markdown' | 'latex';
   run(): void;
 }
 interface Item {

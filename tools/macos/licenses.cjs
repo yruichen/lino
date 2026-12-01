@@ -30,6 +30,16 @@ const supplements = [
     revision: '7b1abfd750a2cacaea71d6a56ecfb83cb7de560b',
     file: 'objc2-foundation-0.3.2.LICENSE',
   },
+  {
+    repository: 'https://github.com/madsmtm/objc2',
+    revision: 'b4167b582b2f75f9a1be75495c41b765344fd03c',
+    file: 'block2-0.6.2.LICENSE',
+  },
+  {
+    repository: 'https://github.com/madsmtm/objc2',
+    revision: '8852b424193ca41602281b3d7540d7c8ed51e49a',
+    file: 'dispatch2-0.3.1.LICENSE',
+  },
 ];
 const licenseName = /^(?:licen[cs]e|copying|copyright|notice)(?:[._-]|$)/i;
 const objc2MitSource = 'https://github.com/madsmtm/objc2/blob/757cd841d0293341dbefd9b99d7548dec244ffde/LICENSE.txt';

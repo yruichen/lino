@@ -5,6 +5,35 @@ use ts_rs::TS;
 #[serde(rename_all = "snake_case")]
 pub enum CompileProfile {
     LatexmkXelatex,
+    LatexmkLualatex,
+    LatexmkPdflatex,
+}
+
+/// A rectangle on a PDF page in PDF points from the page's top-left corner.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct PdfRect {
+    pub page: u32,
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+/// A line of a project file, named relative to the project folder.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct SourcePosition {
+    pub file: String,
+    pub line: u32,
+}
+
+/// Labels and citation keys found by the last compile, for completion.
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct CompileSymbols {
+    pub labels: Vec<String>,
+    pub citations: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize, TS)]

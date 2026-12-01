@@ -1,9 +1,12 @@
 use crate::{
-    dispatch::{error, number},
+    dispatch::{error, number, storage_error},
     DocumentRuntime,
 };
+use lino_application::ports::DiskVersion;
 use lino_application::{
-    compile::{CompileDiagnostic, CompileError, CompileOutcome, CompileProfile, CompileRequest},
+    compile::{
+        CompileDiagnostic, CompileError, CompileOutcome, CompileProfile, CompileRequest, SyncIndex,
+    },
     document_types::DocumentKind,
     jobs::{CompileJobLifecycle, CompileJobState, JobId},
     projects::{ProjectGeneration, ProjectId, RootFileRef},
@@ -11,7 +14,7 @@ use lino_application::{
 use lino_document::{EditorEpoch, FileRef, SessionId};
 use lino_protocol::{
     CompileDiagnosticSeverity, CompileJobState as WireState, CompileProfile as WireProfile,
-    CompileStatus, ErrorCode, WireError,
+    CompileStatus, CompileSymbols, ErrorCode, PdfRect, SaveTarget, SourcePosition, WireError,
 };
 use std::{
     collections::HashMap,
@@ -93,6 +96,11 @@ impl DocumentRuntime {
         )
     }
 
+    /// Keeps LaTeX build files under `root` between compiles.
+    pub fn configure_build_cache(&self, root: std::path::PathBuf) {
+        self.compiler.configure_cache(root);
+    }
+
     pub(crate) fn capabilities(&self) -> Vec<String> {
         let mut capabilities = lino_protocol::CAPABILITIES
             .iter()
@@ -136,9 +144,13 @@ impl DocumentRuntime {
                 false,
             ));
         }
-        let profile = match profile {
-            WireProfile::LatexmkXelatex => CompileProfile::LatexmkXelatex,
-        };
+        // A document that names its engine compiles with it, whatever was asked.
+        let profile =
+            CompileProfile::from_magic_comment(info.snapshot.text()).unwrap_or(match profile {
+                WireProfile::LatexmkXelatex => CompileProfile::LatexmkXelatex,
+                WireProfile::LatexmkLualatex => CompileProfile::LatexmkLualatex,
+                WireProfile::LatexmkPdflatex => CompileProfile::LatexmkPdflatex,
+            });
         let mut compiles = self
             .compiles
             .lock()
@@ -335,7 +347,9 @@ impl CompileJob {
                     )
                 })
                 .unwrap_or_else(|| (None, None, None, Vec::new())),
-            Some(CompileOutcome::Failed { log, diagnostics }) => (
+            Some(CompileOutcome::Failed {
+                log, diagnostics, ..
+            }) => (
                 latest.as_ref().map(|output| output.artifact.0.to_string()),
                 latest.as_ref().map(|output| output.compiler.clone()),
                 Some(log.clone()),
@@ -355,7 +369,11 @@ impl CompileJob {
             root_file_ref: self.request.root_file.0 .0.to_string(),
             source_revision: self.request.source_revision.value().to_string(),
             project_generation: self.request.project_generation.0.to_string(),
-            profile: WireProfile::LatexmkXelatex,
+            profile: match self.request.profile {
+                CompileProfile::LatexmkXelatex => WireProfile::LatexmkXelatex,
+                CompileProfile::LatexmkLualatex => WireProfile::LatexmkLualatex,
+                CompileProfile::LatexmkPdflatex => WireProfile::LatexmkPdflatex,
+            },
             state: wire_state(state),
             artifact_ref,
             stale: !self.is_current().unwrap_or(false) || state == CompileJobState::Failed,
@@ -384,6 +402,94 @@ impl CompileJob {
                 .map(|output| output.pdf.clone())
                 .ok_or_else(|| error(ErrorCode::NotFound, "PDF artifact is not available.", false)),
         }
+    }
+
+    /// The SyncTeX index of the PDF this job shows: its own, or the project's last
+    /// successful one when it failed or is out of date.
+    fn sync(&self) -> Option<Arc<SyncIndex>> {
+        let outcome = self.outcome.lock().ok()?;
+        match outcome.as_ref() {
+            Some(CompileOutcome::Succeeded(output)) if self.is_current().unwrap_or(false) => {
+                output.sync.clone()
+            }
+            _ => self
+                .runtime
+                .compiles
+                .lock()
+                .ok()?
+                .latest
+                .get(&self.request.project_id)
+                .and_then(|output| output.sync.clone()),
+        }
+    }
+
+    /// The source line typeset at a point of the PDF (PDF points from the page's corner).
+    pub fn source_at(&self, page: u32, x: f64, y: f64) -> Option<SourcePosition> {
+        let sync = self.sync()?;
+        let (file, line) = sync.source_at(page, x, y)?;
+        Some(SourcePosition {
+            file: file.to_owned(),
+            line,
+        })
+    }
+
+    /// Where a project file's line was typeset; empty when it is not in the PDF.
+    pub fn pdf_at(&self, file: &str, line: u32) -> Vec<PdfRect> {
+        self.sync()
+            .map(|sync| {
+                sync.pdf_at(file, line)
+                    .into_iter()
+                    .map(|rect| PdfRect {
+                        page: rect.page,
+                        x: rect.x,
+                        y: rect.y,
+                        width: rect.width,
+                        height: rect.height,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// Labels and citation keys this compile found, whether or not it succeeded.
+    pub fn symbols(&self) -> CompileSymbols {
+        let outcome = self.outcome.lock().ok();
+        let symbols = match outcome.as_deref() {
+            Some(Some(CompileOutcome::Succeeded(output))) => Some(&output.symbols),
+            Some(Some(CompileOutcome::Failed { symbols, .. })) => Some(symbols),
+            _ => None,
+        };
+        symbols
+            .map(|symbols| CompileSymbols {
+                labels: symbols.labels.clone(),
+                citations: symbols.citations.clone(),
+            })
+            .unwrap_or_default()
+    }
+
+    /// Writes the project's last successful PDF to a target the user chose. Like an
+    /// export, it never overwrites an open document; durability is reported as for saves.
+    pub fn commit_pdf(&self, target: SaveTarget) -> Result<bool, WireError> {
+        let bytes = self.pdf()?;
+        let _gate = self
+            .runtime
+            .file_gate
+            .lock()
+            .map_err(|_| error(ErrorCode::Internal, "File gate poisoned", false))?;
+        self.runtime.validate_target(&target)?;
+        let file = FileRef(number(&target.file_ref)?);
+        if self.runtime.lock()?.references(file) {
+            return Err(error(
+                ErrorCode::Denied,
+                "The PDF cannot overwrite an open document",
+                false,
+            ));
+        }
+        self.runtime
+            .resources
+            .commit_bytes(file, target.expected_version.map(DiskVersion), &bytes)
+            .map(|(_, durable)| durable)
+            .map_err(storage_error)
     }
 
     fn is_current(&self) -> Result<bool, WireError> {

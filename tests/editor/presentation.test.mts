@@ -87,6 +87,32 @@ test('composition defers new Markdown structure until commit and source mode sta
   }
 });
 
+test('visual lists mark depth, task items show only their checkbox, and inline code and front matter are styled', () => {
+  const raw = '---\ntitle: Notes\n---\n\nUse `code` here.\n\n- Outer\n  - Inner\n\n- [x] Done\n- [ ] Open\n\nend';
+  const mount = fixture.mount(),
+    editor = new MarkdownEditor(mount, raw, () => {});
+  try {
+    assert(forceParsing(editor.view, editor.view.state.doc.length, 50));
+    editor.select(raw.length);
+    const bullets = [...mount.querySelectorAll('.ot-list-bullet')].map(bullet => bullet.textContent);
+    assert.deepEqual(bullets, ['•', '◦']);
+    const tasks = [...mount.querySelectorAll('.ot-task-checkbox')];
+    assert.equal(tasks.length, 2);
+    for (const task of tasks) assert.equal(task.closest('.cm-line')!.textContent!.trim().startsWith('-'), false);
+    assert.equal(mount.querySelectorAll('.cm-line.ot-task-done').length, 1);
+    assert.equal(mount.querySelector('.ot-inline-code')!.textContent, 'code');
+    assert.equal(mount.querySelectorAll('.cm-line.ot-frontmatter-line').length, 3);
+    assert(mount.querySelector('.cm-line.ot-frontmatter-first.ot-frontmatter-line'));
+    assert.equal(editor.read(), raw);
+    editor.select(raw.indexOf('Done'));
+    // Editing inside a task reveals its source marker again.
+    assert(mount.querySelector('.ot-task-done')!.textContent!.startsWith('- '));
+  } finally {
+    editor.destroy();
+    mount.remove();
+  }
+});
+
 test('visual headings, quotes, lists and rules render while source mode and literal code retain their actual text', () => {
   const raw =
     'start\n\n# Title\n\n## Subtitle\n\n> Quoted text\n\n- Bullet\n\n---\n\n```text\n# literal\n> literal\n```';

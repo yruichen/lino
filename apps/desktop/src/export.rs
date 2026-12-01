@@ -2,10 +2,10 @@
 //! a destination, let the editor render a self-contained page with its images inlined,
 //! then commit the bytes through the runtime (or paginate them for PDF and printing).
 use crate::host::Host;
+use crate::host::TabId;
 use lino_runtime::export::ExportJob;
 use serde_json::{json, Map, Value};
 use std::{io::Cursor, sync::Arc};
-use tao::window::WindowId;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Format {
@@ -108,10 +108,10 @@ fn math_css() -> String {
 }
 
 impl Host {
-    pub fn notice(&self, id: WindowId, text: &str) {
+    pub fn notice(&self, id: TabId, text: &str) {
         self.shell_update(id, json!({ "notice": text }));
     }
-    pub fn export(&mut self, id: WindowId, format: Format) {
+    pub fn export(&mut self, id: TabId, format: Format) {
         if !self.begin(id) {
             return;
         }
@@ -147,9 +147,9 @@ impl Host {
             host.export_to(id, format, job.0, job.1);
         });
     }
-    fn export_to(&mut self, id: WindowId, format: Format, job: Arc<ExportJob>, source: String) {
+    fn export_to(&mut self, id: TabId, format: Format, job: Arc<ExportJob>, source: String) {
         let label = self
-            .windows
+            .tabs
             .get(&id)
             .and_then(|doc| doc.document.label.clone())
             .unwrap_or_else(|| "Untitled".into());
@@ -173,8 +173,8 @@ impl Host {
                     let dialog = rfd::FileDialog::new()
                         .add_filter(kind, &[extension])
                         .set_file_name(&name);
-                    match self.windows.get(&id) {
-                        Some(doc) => dialog.set_parent(&doc.window),
+                    match self.tabs.get(&id) {
+                        Some(doc) => dialog.set_parent(doc.window.as_ref()),
                         None => dialog,
                     }
                     .save_file()
@@ -238,7 +238,7 @@ impl Host {
     /// Commits the exported bytes to the chosen file, or reports why not.
     pub fn finish_export(
         &mut self,
-        id: WindowId,
+        id: TabId,
         job: &ExportJob,
         target: Option<lino_protocol::SaveTarget>,
         bytes: Result<Vec<u8>, String>,

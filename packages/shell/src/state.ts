@@ -1,6 +1,8 @@
 import { postToShell } from '@lino/protocol/webkit';
 import type { EditorPreferences } from '@lino/protocol/generated/EditorPreferences';
 import type { PreferenceSnapshot } from '@lino/protocol/generated/PreferenceSnapshot';
+import type { CompileDiagnostic } from '@lino/protocol/generated/CompileDiagnostic';
+import type { CompileJobState } from '@lino/protocol/generated/CompileJobState';
 
 // Window chrome holds presentation only. Folders, listings, search, preferences
 // and documents stay with the Rust host and the editor; the chrome draws them.
@@ -30,7 +32,26 @@ export interface NavigationSnapshot {
   revision: number;
   values: { locations: string[]; show_extensions: boolean } & Record<string, unknown>;
 }
+/** The tab's LaTeX compile as the host last reported it. */
+export interface CompileInfo {
+  state: CompileJobState | 'compiling';
+  stale?: boolean;
+  diagnostics?: CompileDiagnostic[];
+  /** Why it failed, when no diagnostic places the error. */
+  message?: string;
+  /** The new PDF's address beside this page, on success. */
+  pdf?: string;
+  /** The engine's log beside this page. */
+  log?: string;
+  /** The profile the compile ran, such as `latexmk_lualatex`. */
+  engine?: string;
+  /** The root file's name; diagnostics name it as `./name`. */
+  root?: string | null;
+  symbols?: { labels: string[]; citations: string[] };
+}
 export interface DocumentInfo {
+  documentKind?: string;
+  revision?: string;
   dirty: boolean;
   saving: boolean;
   hasFile: boolean;
@@ -39,6 +60,11 @@ export interface DocumentInfo {
   recoveryState?: string;
   autosave?: boolean;
   autosaveError?: string | null;
+}
+export interface TabInfo {
+  id: number;
+  label: string;
+  dirty: boolean;
 }
 export interface State {
   palette: { light: Record<string, string>; dark: Record<string, string> } | null;
@@ -68,6 +94,11 @@ export interface State {
   sidebarWidth: number;
   /** Translations for the interface language, sent by the host. */
   strings: Record<string, string>;
+  /** The window's tabs in strip order; this page is the tab `tab`, and `activeTab` is shown. */
+  tabs: TabInfo[];
+  tab: number | null;
+  activeTab: number | null;
+  compile: CompileInfo | null;
 }
 
 export const state: State = {
@@ -93,6 +124,10 @@ export const state: State = {
   presentation: null,
   sidebarWidth: 264,
   strings: {},
+  tabs: [],
+  tab: null,
+  activeTab: null,
+  compile: null,
 };
 
 export const post = postToShell;
@@ -112,6 +147,9 @@ export function setPreference(edit: (next: EditorPreferences) => void): void {
 export interface Lino {
   command(name: string): Promise<boolean> | boolean;
   navigateHeading(from: number, token: string): boolean;
+  navigateLine(line: number): boolean;
+  setLatexDiagnostics?(owner: string, items: { line: number; severity: 'error' | 'warning'; message: string }[]): void;
+  setLatexSymbols?(owner: string, symbols: { labels: string[]; citations: string[] }): void;
   setOutlineVisible(visible: boolean, sequence: string, owner: string, generation: number): void;
   setViewportWidth(width: number, sequence: string, generation: number): void;
   focusEditor(): void;

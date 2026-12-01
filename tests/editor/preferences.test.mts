@@ -33,6 +33,8 @@ const values = {
   code_numbers: true,
   window_layout: 'focus',
   interface_density: 'comfortable',
+  latex_engine: 'xelatex',
+  latex_auto_compile: false,
 };
 test('host viewport changes preserve text, selection and history', () => {
   const mount = fixture.mount(),
@@ -91,7 +93,7 @@ test('effective preferences change appearance/layout/input projection without ed
     assert.equal(getComputedStyle(editor.view.contentDOM).marginLeft, 'auto');
     assert.equal(getComputedStyle(editor.view.contentDOM).marginRight, 'auto');
     assert.equal(getComputedStyle(editor.view.contentDOM).flexGrow, '0');
-    assert.equal(getComputedStyle(editor.view.contentDOM).paddingTop, '32px');
+    assert.equal(getComputedStyle(editor.view.contentDOM).paddingTop, '40px');
     assert.equal(getComputedStyle(editor.view.scrollDOM).justifyContent, 'center');
     assert.equal(editor.view.dom.dataset.appearance, 'dark');
     assert.equal(editor.view.contentDOM.getAttribute('spellcheck'), 'true');

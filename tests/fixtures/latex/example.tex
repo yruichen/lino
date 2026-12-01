@@ -1,0 +1,199 @@
+% A tour of what Lino does with LaTeX. Open this file in Lino, then:
+%   ⌘B          compile; the PDF appears beside the source
+%   ⌘S          save, which compiles too
+%   Save PDF…   (File menu or the preview header) writes the compiled PDF
+% Scroll the PDF to a later page and compile again: the preview stays on that page.
+% To see errors, uncomment the line marked TRY AN ERROR below and press ⌘B; the error
+% is listed above the PDF by line, and clicking it jumps here. The last good PDF stays,
+% dimmed, until the next successful compile.
+\documentclass[11pt]{article}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{fontspec}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{listings}
+\usepackage{siunitx}
+\usepackage[colorlinks=true, linkcolor=teal, urlcolor=teal, citecolor=teal]{hyperref}
+
+% Chinese text, with whichever CJK font this system has.
+\usepackage{xeCJK}
+\newcommand{\useCJKfont}[1]{\setCJKmainfont{#1}\setCJKsansfont{#1}\setCJKmonofont{#1}}
+\IfFontExistsTF{PingFang SC}{\useCJKfont{PingFang SC}}{%
+  \IfFontExistsTF{Noto Sans CJK SC}{\useCJKfont{Noto Sans CJK SC}}{}}
+
+\newtheorem{theorem}{Theorem}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{teal}\bfseries,
+  commentstyle=\color{gray},
+  stringstyle=\color{orange!80!black},
+  frame=single,
+  rulecolor=\color{black!15},
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  breaklines=true,
+}
+
+\title{A LaTeX Example for Lino}
+\author{The Lino Project}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+  This document shows the parts of LaTeX most writing uses: structure, text,
+  lists, mathematics, tables, figures, code, cross-references, footnotes and
+  Chinese text. It runs to several pages, so the preview's page keeping is easy
+  to try.
+\end{abstract}
+
+\tableofcontents
+
+\section{Text}
+\label{sec:text}
+
+Text can be \emph{emphasised}, \textbf{bold}, \textit{italic},
+\texttt{monospaced}, \textsc{small caps} or \textcolor{teal}{coloured}.
+Quotation marks are written ``like this'', dashes come in three lengths
+(- -- ---), and a footnote sits at the foot of the page.\footnote{Like this one.}
+
+% TRY AN ERROR: uncomment the next line and press ⌘B.
+% \thisCommandDoesNotExist
+
+Links work in the PDF: see Section~\ref{sec:maths} or visit
+\url{https://www.latex-project.org}.
+
+\section{Lists}
+
+\begin{itemize}[itemsep=2pt]
+  \item A bulleted item
+  \item Another, with a nested list:
+    \begin{enumerate}[label=(\alph*)]
+      \item first
+      \item second
+    \end{enumerate}
+\end{itemize}
+
+\begin{description}
+  \item[Source] what you type on the left;
+  \item[Preview] the compiled PDF on the right.
+\end{description}
+
+\section{Mathematics}
+\label{sec:maths}
+
+Inline mathematics sits in the sentence, as in $e^{i\pi} + 1 = 0$ or
+$\sum_{k=1}^{n} k = \frac{n(n+1)}{2}$. Display mathematics takes its own line:
+\begin{equation}
+  \int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}.
+  \label{eq:gauss}
+\end{equation}
+Equation~\eqref{eq:gauss} is numbered and can be referred to. Aligned
+derivations line up on the relation:
+\begin{align}
+  (a + b)^2 &= (a + b)(a + b) \\
+            &= a^2 + 2ab + b^2.
+\end{align}
+
+Matrices and cases:
+\[
+  A = \begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix},
+  \qquad
+  |x| = \begin{cases} x & x \ge 0, \\ -x & x < 0. \end{cases}
+\]
+
+\begin{definition}
+  A number $p > 1$ is \emph{prime} if its only positive divisors are $1$ and $p$.
+\end{definition}
+
+\begin{theorem}[Euclid]
+  There are infinitely many primes.
+\end{theorem}
+
+\begin{proof}
+  Suppose $p_1, \dots, p_n$ are all the primes. Then $p_1 p_2 \cdots p_n + 1$ is
+  divisible by none of them, so it has a prime factor not in the list.
+\end{proof}
+
+\newpage
+\section{Tables}
+
+Table~\ref{tab:units} uses \texttt{booktabs} rules and \texttt{siunitx} for
+aligned numbers and units.
+
+\begin{table}[h]
+  \centering
+  \begin{tabular}{l S[table-format=4.2] l}
+    \toprule
+    Quantity & {Value} & Unit \\
+    \midrule
+    Speed of sound    & 343.00  & \si{\metre\per\second} \\
+    Boiling point     & 100.00  & \si{\celsius} \\
+    Earth's radius    & 6371.00 & \si{\kilo\metre} \\
+    \bottomrule
+  \end{tabular}
+  \caption{Some physical quantities.}
+  \label{tab:units}
+\end{table}
+
+\section{Figures}
+
+Figure~\ref{fig:plot} is drawn with TikZ in the document itself, so it needs no
+image file.
+
+\begin{figure}[h]
+  \centering
+  \begin{tikzpicture}[scale=1.1]
+    \draw[->, black!50] (-0.2, 0) -- (6.4, 0) node[right] {$x$};
+    \draw[->, black!50] (0, -1.3) -- (0, 1.4) node[above] {$y$};
+    \draw[teal, thick, domain=0:6.28, samples=80] plot (\x, {sin(\x r)});
+    \draw[orange, thick, dashed, domain=0:6.28, samples=80] plot (\x, {cos(\x r)});
+    \node[teal] at (1.6, 1.25) {$\sin x$};
+    \node[orange] at (4.7, 1.25) {$\cos x$};
+  \end{tikzpicture}
+  \caption{Sine and cosine over one period.}
+  \label{fig:plot}
+\end{figure}
+
+\section{Code}
+
+\begin{lstlisting}[language=Python]
+def fibonacci(n):
+    """The first n Fibonacci numbers."""
+    a, b = 0, 1
+    for _ in range(n):
+        yield a
+        a, b = b, a + b
+
+print(list(fibonacci(10)))  # [0, 1, 1, 2, 3, 5, 8, ...]
+\end{lstlisting}
+
+\newpage
+\section{中文}
+
+XeLaTeX 直接排版中文，中英文混排时 xeCJK 会自动处理间距：Lino 在左边编辑源码，
+右边显示编译后的 PDF。数学公式照常使用，例如勾股定理 $a^2 + b^2 = c^2$。
+
+\section{References}
+
+Citations point into the bibliography, as for Knuth's book~\cite{knuth} or
+Lamport's guide~\cite{lamport}.
+
+\begin{thebibliography}{9}
+  \bibitem{knuth}
+    Donald E. Knuth. \emph{The \TeX book}. Addison-Wesley, 1984.
+  \bibitem{lamport}
+    Leslie Lamport. \emph{\LaTeX: A Document Preparation System}. 2nd ed.
+    Addison-Wesley, 1994.
+\end{thebibliography}
+
+\end{document}

@@ -1,6 +1,7 @@
 //! Images, links and appearance files the editor asks the host for. The runtime decides
 //! where images live and what a document may read; this host adds dialogs, the clipboard
 //! and the file manager.
+use crate::host::TabId;
 use crate::{
     files::open_externally,
     host::{script_string, Host},
@@ -8,7 +9,6 @@ use crate::{
 use lino_protocol::ThemeDefinition;
 use serde_json::{json, Value};
 use std::{io::Cursor, path::Path, path::PathBuf};
-use tao::window::WindowId;
 
 const IMAGE_TYPES: &[&str] = &[
     "png", "jpg", "jpeg", "gif", "webp", "tif", "tiff", "bmp", "svg", "heic", "heif", "avif",
@@ -54,17 +54,17 @@ fn copy_image_to_clipboard(bytes: &[u8]) -> Result<(), String> {
 }
 
 impl Host {
-    fn window_ref(&self, id: WindowId) -> Option<&tao::window::Window> {
-        self.windows.get(&id).map(|doc| &doc.window)
+    fn window_ref(&self, id: TabId) -> Option<&tao::window::Window> {
+        self.tabs.get(&id).map(|doc| doc.window.as_ref())
     }
-    fn pick_image(&self, id: WindowId) -> Option<PathBuf> {
+    fn pick_image(&self, id: TabId) -> Option<PathBuf> {
         let dialog = rfd::FileDialog::new().add_filter("Images", IMAGE_TYPES);
         match self.window_ref(id) {
             Some(window) => dialog.set_parent(window).pick_file(),
             None => dialog.pick_file(),
         }
     }
-    fn save_file(&self, id: WindowId, name: &str, filter: (&str, &[&str])) -> Option<PathBuf> {
+    fn save_file(&self, id: TabId, name: &str, filter: (&str, &[&str])) -> Option<PathBuf> {
         let dialog = rfd::FileDialog::new()
             .add_filter(filter.0, filter.1)
             .set_file_name(name);
@@ -75,14 +75,14 @@ impl Host {
     }
 
     /// One resource request from the editor, answered with `receiveAsset(id, value, error)`.
-    pub fn asset_operation(&mut self, id: WindowId, message: &Value) {
+    pub fn asset_operation(&mut self, id: TabId, message: &Value) {
         let request = message["requestId"].as_str().unwrap_or_default().to_owned();
         let operation = message["operation"].as_str().unwrap_or_default();
         let payload = message["payload"].as_str().unwrap_or_default().to_owned();
         let file_ref = message["fileRef"].as_str().map(str::to_owned);
         let file = file_ref.as_deref();
         let result = (|| -> Result<Option<String>, String> {
-            let doc = self.windows.get(&id).ok_or("The window has closed.")?;
+            let doc = self.tabs.get(&id).ok_or("The window has closed.")?;
             let session = doc
                 .document
                 .session
@@ -222,7 +222,7 @@ impl Host {
 
     /// Files dropped on a window: pictures go into the document where they land,
     /// documents open as if chosen in the sidebar.
-    pub fn drop_files(&mut self, id: WindowId, paths: Vec<PathBuf>, position: (i32, i32)) {
+    pub fn drop_files(&mut self, id: TabId, paths: Vec<PathBuf>, position: (i32, i32)) {
         let scale = self
             .window_ref(id)
             .map(|window| window.scale_factor())
@@ -265,7 +265,7 @@ impl Host {
 
     // MARK: Appearance files
 
-    pub fn choose_background(&mut self, id: WindowId, remove: bool) {
+    pub fn choose_background(&mut self, id: TabId, remove: bool) {
         let path = if remove {
             String::new()
         } else {
@@ -278,7 +278,7 @@ impl Host {
         values.background_image = path;
         self.set_preferences(id, values);
     }
-    pub fn import_theme(&mut self, id: WindowId) {
+    pub fn import_theme(&mut self, id: TabId) {
         let dialog = rfd::FileDialog::new().add_filter("Lino theme", &["json"]);
         let Some(path) = (match self.window_ref(id) {
             Some(window) => dialog.set_parent(window).pick_file(),
@@ -305,7 +305,7 @@ impl Host {
             Err(error) => self.report(id, &error),
         }
     }
-    pub fn export_theme(&mut self, id: WindowId) {
+    pub fn export_theme(&mut self, id: TabId) {
         let values = &self.preferences.values;
         let builtins: Vec<Value> = serde_json::from_str(crate::theme::CATALOG).unwrap_or_default();
         let theme = values

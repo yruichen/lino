@@ -41,6 +41,8 @@ fn success(artifact: u64, pdf: &[u8]) -> CompileOutcome {
         log: "ok".into(),
         diagnostics: Vec::<CompileDiagnostic>::new(),
         compiler: "fake".into(),
+        sync: None,
+        symbols: Default::default(),
     })
 }
 
@@ -61,6 +63,7 @@ fn compile_uses_fixed_snapshot_and_failed_job_keeps_last_successful_pdf() {
                 severity: lino_application::compile::CompileDiagnosticSeverity::Error,
                 message: "bad source".into(),
             }],
+            symbols: Default::default(),
         }),
     ]));
     let storage: Arc<dyn StoragePort> = resources.clone();
@@ -151,4 +154,46 @@ fn newer_project_generation_invalidates_an_older_compile_before_execution() {
     let status = old.status().unwrap();
     assert_eq!(status.state, CompileJobState::Cancelled);
     assert!(status.stale);
+}
+
+#[test]
+fn the_chosen_engine_compiles_unless_the_document_names_its_own() {
+    let directory = tempfile::tempdir().unwrap();
+    let plain = directory.path().join("plain.tex");
+    let named = directory.path().join("named.tex");
+    fs::write(&plain, "\\documentclass{article}\n").unwrap();
+    fs::write(
+        &named,
+        "% !TEX program = pdflatex\n\\documentclass{article}\n",
+    )
+    .unwrap();
+    let resources = Arc::new(FileStorage::default());
+    let compiler = Arc::new(FakeCompiler::new(vec![]));
+    let storage: Arc<dyn StoragePort> = resources.clone();
+    let runtime = Arc::new(DocumentRuntime::with_compiler(resources, storage, compiler));
+    let profile = |path: &std::path::Path| {
+        let doc = runtime.open_file(path, None).unwrap();
+        let job = runtime
+            .begin_document_compile(
+                &doc.status.session_id,
+                &doc.status.epoch,
+                CompileProfile::LatexmkLualatex,
+            )
+            .unwrap();
+        (job.request().profile, job.status().unwrap().profile)
+    };
+    assert_eq!(
+        profile(&plain),
+        (
+            lino_application::compile::CompileProfile::LatexmkLualatex,
+            CompileProfile::LatexmkLualatex
+        )
+    );
+    assert_eq!(
+        profile(&named),
+        (
+            lino_application::compile::CompileProfile::LatexmkPdflatex,
+            CompileProfile::LatexmkPdflatex
+        )
+    );
 }

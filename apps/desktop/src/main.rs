@@ -1,5 +1,6 @@
-//! Cross-platform Lino shell. Each window is one page (sidebar, title bar, editor,
-//! status line, Quick Open and Settings) over the shared Rust runtime in this process.
+//! Cross-platform Lino shell. Each window holds tabs; each tab is one page (sidebar, title
+//! bar and tab strip, editor, status line, Quick Open and Settings) over the shared Rust
+//! runtime in this process.
 //! Document rules stay in the runtime and the editor; the host owns windows, menus,
 //! dialogs, files and message routing.
 mod assets;
@@ -8,6 +9,7 @@ mod export;
 mod files;
 mod host;
 mod i18n;
+mod latex;
 mod menus;
 mod print;
 mod resources;
@@ -15,9 +17,15 @@ mod resources;
 mod snapshot;
 mod theme;
 
-use host::{Host, Initial, Options};
+use host::{Host, Initial, Options, Placement, TabId};
 use lino_runtime::DocumentRuntime;
-use std::{collections::HashMap, path::PathBuf, sync::Arc, sync::Mutex, time::Instant};
+use std::{
+    collections::{HashMap, HashSet},
+    path::PathBuf,
+    sync::Arc,
+    sync::Mutex,
+    time::Instant,
+};
 use tao::{
     event::{Event, WindowEvent},
     event_loop::{ControlFlow, EventLoopBuilder},
@@ -25,16 +33,23 @@ use tao::{
 };
 
 pub enum UserEvent {
-    Page(WindowId, String),
+    Page(TabId, String),
     Menu(String),
-    Eval(WindowId, String),
-    Opened(WindowId, Result<String, String>, Option<PathBuf>),
+    Eval(TabId, String),
+    Opened(TabId, Result<String, String>, Option<PathBuf>),
+    /// The window's folder changed on disk.
     FolderChanged(WindowId),
-    FileChanged(WindowId),
-    ExternalState(WindowId, String),
-    Drop(WindowId, Vec<PathBuf>, (i32, i32)),
-    Snapshot(WindowId),
-    SnapshotReady(WindowId),
+    /// Time to load the window's next spare page.
+    Spare(WindowId),
+    /// A chosen tab did not report drawing in time; show it anyway.
+    TabPainted(TabId),
+    /// A LaTeX compile ended, whether it succeeded, failed or was cancelled.
+    Compiled(TabId, Arc<lino_runtime::CompileJob>),
+    FileChanged(TabId),
+    ExternalState(TabId, String),
+    Drop(TabId, Vec<PathBuf>, (i32, i32)),
+    Snapshot(TabId),
+    SnapshotReady(TabId),
     SnapshotTaken,
     PrintLoaded(WindowId),
     PrintMessage(WindowId, String),
@@ -71,6 +86,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .unwrap_or_else(|| PathBuf::from(".lino-desktop"));
     std::fs::create_dir_all(&data)?;
     let runtime = Arc::new(DocumentRuntime::default());
+    // LaTeX build files are a cache: kept with the data of an isolated run, else in the
+    // platform's cache folder, where clearing them only costs the next compile time.
+    runtime.configure_build_cache(match option(&arguments, "--data-dir") {
+        Some(_) => data.join("LaTeX Builds"),
+        None => dirs::cache_dir()
+            .map(|dir| dir.join("Lino Desktop").join("LaTeX Builds"))
+            .unwrap_or_else(|| data.join("LaTeX Builds")),
+    });
     let preferences = runtime
         .configure_preferences(&data.join("settings.json"), None, None)
         .map_err(|error| error.message)?;
@@ -106,8 +129,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         proxy,
         menus,
         preferences,
-        windows: HashMap::new(),
+        frames: HashMap::new(),
+        tabs: HashMap::new(),
+        next_tab: 0,
         active: None,
+        closing: HashSet::new(),
         data,
         presentation,
         options: Options {
@@ -117,9 +143,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             snapshot: option(&arguments, "--snapshot"),
             verify: verifying,
             verifying,
+            verify_latex: files
+                .first()
+                .is_some_and(|file| file.extension().is_some_and(|extension| extension == "tex")),
         },
         pending: Vec::new(),
         prints: HashMap::new(),
+        pdfs: Default::default(),
         print_requests: Vec::new(),
         quitting: false,
         exit: false,
@@ -128,10 +158,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if !verifying && host.options.snapshot.is_none() {
         host.restore_drafts(false);
     }
+    // Files from the command line open as tabs of the first window.
     if files.is_empty() && host.pending.is_empty() {
-        host.pending.push(Initial::New);
+        host.pending.push((Placement::Tab, Initial::New));
     }
-    host.pending.extend(files.into_iter().map(Initial::Open));
+    host.pending.extend(
+        files
+            .into_iter()
+            .map(|file| (Placement::Tab, Initial::Open(file))),
+    );
 
     event_loop.run(move |event, target, control_flow| {
         *control_flow = ControlFlow::Wait;
@@ -139,29 +174,44 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Event::WindowEvent {
                 window_id, event, ..
             } => match event {
-                WindowEvent::CloseRequested if host.windows.contains_key(&window_id) => {
-                    host.close_window(window_id)
+                WindowEvent::CloseRequested if host.frames.contains_key(&window_id) => {
+                    host.close_frame(window_id)
                 }
                 WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
                     host.layout(window_id)
                 }
-                WindowEvent::Focused(true) if host.windows.contains_key(&window_id) => {
-                    host.active = Some(window_id)
+                WindowEvent::Focused(true) => {
+                    if let Some(frame) = host.frames.get(&window_id) {
+                        host.active = Some(frame.active);
+                        host.fit_menus();
+                    }
                 }
-                WindowEvent::ThemeChanged(_) => host.apply_preferences(window_id),
+                WindowEvent::ThemeChanged(_) => {
+                    for page in host
+                        .frames
+                        .get(&window_id)
+                        .map(|frame| frame.pages())
+                        .unwrap_or_default()
+                    {
+                        host.apply_preferences(page);
+                    }
+                }
                 _ => {}
             },
             #[cfg(target_os = "macos")]
             Event::Reopen {
                 has_visible_windows: false,
                 ..
-            } => host.pending.push(Initial::New),
+            } => host.pending.push((Placement::Window, Initial::New)),
             Event::UserEvent(event) => match event {
                 UserEvent::Page(id, body) => host.page_message(id, &body),
                 UserEvent::Menu(menu) => host.menu(None, &menu),
                 UserEvent::Eval(id, script) => host.eval(id, &script),
                 UserEvent::Opened(id, opened, path) => host.attach(id, opened, path, true),
-                UserEvent::FolderChanged(id) => host.shell(id, "refresh()"),
+                UserEvent::FolderChanged(frame) => host.shell_frame(frame, "refresh()"),
+                UserEvent::Spare(frame) => host.prepare_spare(frame),
+                UserEvent::TabPainted(id) => host.tab_painted(id),
+                UserEvent::Compiled(id, job) => host.compiled(id, job),
                 UserEvent::FileChanged(id) => host.check_external(id),
                 UserEvent::ExternalState(id, state) => host.external_state(id, state),
                 UserEvent::Drop(id, paths, position) => host.drop_files(id, paths, position),
@@ -177,9 +227,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             },
             _ => {}
         }
-        // Windows and print surfaces asked for while handling the event need the loop.
-        for initial in std::mem::take(&mut host.pending) {
-            if let Err(error) = host.create_window(target, initial) {
+        // Documents, windows and print surfaces asked for while handling the event need the loop.
+        for (placement, initial) in std::mem::take(&mut host.pending) {
+            if let Err(error) = host.place(target, placement, initial) {
                 eprintln!("window: {error}");
             }
         }

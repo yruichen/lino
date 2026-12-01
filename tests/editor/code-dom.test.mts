@@ -53,7 +53,8 @@ test('code language control changes actual Markdown, preserves a draft across lo
       selection: { anchor: 2, head: 4 },
     });
     assert.equal(getComputedStyle(picker.contentDOM).paddingBottom, '5px');
-    assert.equal(getComputedStyle(e.view.contentDOM).paddingBottom, '120px');
+    // The picker's compact padding stays scoped; the page keeps its end-of-document allowance.
+    assert(parseFloat(getComputedStyle(e.view.contentDOM).paddingBottom) >= 120);
     setLocale('zh-Hans');
     await settleDOM();
     input = mount.querySelector<HTMLElement>('[data-code-language-input]')!;

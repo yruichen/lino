@@ -1,12 +1,13 @@
-//! The application: shared services, one page per window, menus and message routing.
-//! Each window holds one document, as in the macOS host.
+//! The application: shared services, windows of tabs, menus and message routing.
+//! Each tab is one page holding one document; a window shows one of its tabs at a time.
 use crate::{assets, menus, theme, UserEvent};
 use lino_protocol::{EditorPreferences, PreferenceSnapshot};
 use lino_runtime::{workspace::WorkspaceRuntime, DocumentRuntime, DocumentWatch};
 use serde_json::{json, Value};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::PathBuf,
+    rc::Rc,
     sync::{atomic::AtomicBool, Arc, Mutex},
     time::Instant,
 };
@@ -17,10 +18,14 @@ use tao::{
 };
 use wry::{DragDropEvent, Rect, WebView, WebViewBuilder};
 
-/// The page reads this generation; each window keeps one page for its lifetime.
+/// The page reads this generation; each tab keeps one page for its lifetime.
 pub const GENERATION: u64 = 1;
 
-pub type Continuation = Box<dyn FnOnce(&mut Host, WindowId, Result<Value, String>)>;
+/// A tab: one page and its document. Ids are never reused, so late replies to a closed
+/// tab find nothing.
+pub type TabId = u64;
+
+pub type Continuation = Box<dyn FnOnce(&mut Host, TabId, Result<Value, String>)>;
 
 /// What a new window shows once its editor is ready.
 #[derive(Clone, Debug)]
@@ -30,28 +35,72 @@ pub enum Initial {
     Restore(String),
 }
 
+/// Where a requested document opens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Placement {
+    /// A new tab in the active window, or a new window when there is none.
+    Tab,
+    Window,
+}
+
 #[derive(Default)]
 pub struct DocumentState {
     pub has_file: bool,
+    pub dirty: bool,
+    pub saving: bool,
+    pub latex: bool,
     pub label: Option<String>,
     pub session: Option<String>,
     pub file_ref: Option<String>,
 }
 
-pub struct DocWindow {
-    pub window: Window,
+/// A window: its tabs in strip order, the one shown, and the folder its sidebars show.
+pub struct Frame {
+    /// A closed tab's page, kept in view until the tab replacing it has painted. Declared
+    /// first so it is dropped before the window.
+    pub retiring: Option<WebView>,
+    pub window: Rc<Window>,
+    pub tabs: Vec<TabId>,
+    /// The chosen tab; menus and keys act on it.
+    pub active: TabId,
+    /// The tab in view. It differs from `active` for the frame or two a newly chosen tab
+    /// takes to paint, so the window never shows a page that has not drawn yet.
+    pub shown: TabId,
+    pub folder: Option<Arc<WorkspaceRuntime>>,
+    /// A loaded, hidden page with no document, outside the strip. Loading a page takes a
+    /// few hundred milliseconds, so the next new tab takes this one and opens at once.
+    pub spare: Option<TabId>,
+    /// The sidebar's open folders and scroll position, shared by the window's tabs so
+    /// switching tabs keeps the sidebar where it was.
+    pub sidebar_view: Value,
+}
+impl Frame {
+    /// Every page in the window: its tabs and the spare.
+    pub fn pages(&self) -> Vec<TabId> {
+        self.tabs.iter().copied().chain(self.spare).collect()
+    }
+}
+
+pub struct Tab {
+    /// The window this tab belongs to, shared with its other tabs for dialogs and chrome.
+    pub window: Rc<Window>,
+    pub frame: WindowId,
     pub page: WebView,
     pub calls: HashMap<u64, Continuation>,
     pub next_call: u64,
     pub editor_ready: bool,
     pub busy: bool,
     pub document: DocumentState,
-    pub folder: Option<Arc<WorkspaceRuntime>>,
     pub search: Arc<AtomicBool>,
+    /// The document to open once the editor is ready; none for a spare page.
     pub initial: Option<Initial>,
+    /// A new tab stays hidden behind the shown one until its document is in place.
+    pub reveal: bool,
     /// The watched file and its watcher; replaced when the document's file changes.
     pub watch: Option<(String, String, DocumentWatch)>,
     pub external: String,
+    /// The LaTeX compile in progress or last finished; a newer one cancels it.
+    pub compile: Option<Arc<lino_runtime::CompileJob>>,
 }
 
 pub struct Options {
@@ -63,6 +112,8 @@ pub struct Options {
     pub verify: bool,
     /// `--verify`: exports skip the save dialog and land in the shown folder.
     pub verifying: bool,
+    /// `--verify` on a `.tex` file: the LaTeX compile and preview suite.
+    pub verify_latex: bool,
 }
 
 pub struct Host {
@@ -70,16 +121,23 @@ pub struct Host {
     pub proxy: EventLoopProxy<UserEvent>,
     pub menus: menus::Menus,
     pub preferences: PreferenceSnapshot,
-    pub windows: HashMap<WindowId, DocWindow>,
-    pub active: Option<WindowId>,
+    pub frames: HashMap<WindowId, Frame>,
+    pub tabs: HashMap<TabId, Tab>,
+    pub next_tab: TabId,
+    /// The shown tab of the focused window.
+    pub active: Option<TabId>,
+    /// Windows closing tab by tab; cancelling any tab's close keeps the rest.
+    pub closing: HashSet<WindowId>,
     pub data: PathBuf,
     /// Sidebar width, page and visibility, shared by new windows and kept across launches.
     pub presentation: Value,
     pub options: Options,
-    /// Windows asked for while handling a message; created by the event loop.
-    pub pending: Vec<Initial>,
+    /// Documents asked for while handling a message; the event loop places them, since a
+    /// new window needs it.
+    pub pending: Vec<(Placement, Initial)>,
     /// Hidden pages laying out exports for PDF and printing, and those waiting to start.
     pub prints: HashMap<WindowId, crate::print::PrintSurface>,
+    pub pdfs: assets::CompiledPdfs,
     pub print_requests: Vec<crate::print::PrintRequest>,
     pub quitting: bool,
     pub exit: bool,
@@ -141,13 +199,14 @@ impl Host {
         }
     }
 
-    // MARK: Windows
+    // MARK: Windows and tabs
 
+    /// A new window holding one tab with `initial`.
     pub fn create_window(
         &mut self,
         target: &EventLoopWindowTarget<UserEvent>,
         initial: Initial,
-    ) -> Result<WindowId, String> {
+    ) -> Result<TabId, String> {
         let builder = WindowBuilder::new()
             .with_title("Lino")
             .with_inner_size(LogicalSize::new(1180.0, 780.0))
@@ -164,7 +223,7 @@ impl Host {
         // New windows step down and right from the active one, as document windows do.
         let builder = match self
             .active
-            .and_then(|id| self.windows.get(&id))
+            .and_then(|id| self.tabs.get(&id))
             .and_then(|active| active.window.outer_position().ok())
         {
             Some(position) => builder.with_position(tao::dpi::PhysicalPosition::new(
@@ -179,7 +238,107 @@ impl Host {
             use tao::platform::windows::WindowExtWindows;
             let _ = self.menus.bar.init_for_hwnd(window.hwnd() as _);
         }
-        let id = window.id();
+        let palettes = theme::palettes(&self.preferences.values);
+        let colors = if self.dark_for(&window) {
+            &palettes.dark
+        } else {
+            &palettes.light
+        };
+        window.set_background_color(Some(theme::rgba(colors, "bg")));
+        let frame = window.id();
+        let folder = self
+            .runtime
+            .navigation()
+            .ok()
+            .and_then(|snapshot| {
+                snapshot.values.locations.iter().find_map(|location| {
+                    WorkspaceRuntime::open(std::path::Path::new(location)).ok()
+                })
+            })
+            .map(Arc::new);
+        self.frames.insert(
+            frame,
+            Frame {
+                retiring: None,
+                window: Rc::new(window),
+                tabs: Vec::new(),
+                active: 0,
+                shown: 0,
+                folder: None,
+                spare: None,
+                sidebar_view: Value::Null,
+            },
+        );
+        let tab = self.add_tab(frame, initial)?;
+        self.show_folder(frame, folder);
+        Ok(tab)
+    }
+    /// A new tab after the shown one in `frame`, from the spare page when there is one.
+    /// The shown tab stays in view until the new tab's document is in place; a window's
+    /// first tab shows at once.
+    pub fn add_tab(&mut self, frame: WindowId, initial: Initial) -> Result<TabId, String> {
+        let Some(entry) = self.frames.get_mut(&frame) else {
+            return Err("The window has closed.".into());
+        };
+        let first = entry.tabs.is_empty();
+        let id = match entry.spare.take() {
+            Some(id) => id,
+            None => self.create_page(frame)?,
+        };
+        self.mark("tab");
+        let ready = match self.tabs.get_mut(&id) {
+            Some(tab) => {
+                tab.initial = Some(initial);
+                tab.reveal = !first;
+                tab.editor_ready
+            }
+            None => return Err("The window has closed.".into()),
+        };
+        if let Some(entry) = self.frames.get_mut(&frame) {
+            let at = entry
+                .tabs
+                .iter()
+                .position(|tab| *tab == entry.active)
+                .map_or(entry.tabs.len(), |index| index + 1);
+            entry.tabs.insert(at, id);
+        }
+        if first {
+            self.select_tab(id);
+        } else {
+            self.push_tabs(frame);
+        }
+        // A spare page that is already ready opens the document now; otherwise its ready
+        // message does.
+        if ready {
+            self.open_initial(id);
+        }
+        Ok(id)
+    }
+    /// Loads a hidden spare page for the window's next tab, unless it has one.
+    pub fn prepare_spare(&mut self, frame: WindowId) {
+        if self
+            .frames
+            .get(&frame)
+            .is_none_or(|entry| entry.spare.is_some())
+        {
+            return;
+        }
+        match self.create_page(frame) {
+            Ok(id) => {
+                if let Some(entry) = self.frames.get_mut(&frame) {
+                    entry.spare = Some(id);
+                }
+            }
+            Err(error) => eprintln!("spare page: {error}"),
+        }
+    }
+    /// A hidden page in `frame`, not yet in its strip.
+    fn create_page(&mut self, frame: WindowId) -> Result<TabId, String> {
+        let Some(window) = self.frames.get(&frame).map(|frame| frame.window.clone()) else {
+            return Err("The window has closed.".into());
+        };
+        self.next_tab += 1;
+        let id = self.next_tab;
         let palettes = theme::palettes(&self.preferences.values);
         let dark = self.dark_for(&window);
         let colors = if dark {
@@ -194,19 +353,17 @@ impl Host {
                 .unwrap_or("#ffffff")
                 .to_owned()
         };
-        window.set_background_color(Some(theme::rgba(colors, "bg")));
         let page_proxy = Mutex::new(self.proxy.clone());
         let drop_proxy = Mutex::new(self.proxy.clone());
         let image_runtime = self.runtime.clone();
+        let pdfs = self.pdfs.clone();
         let appearance_runtime = self.runtime.clone();
-        let size = window.inner_size().to_logical::<f64>(window.scale_factor());
         let page = WebViewBuilder::new()
             .with_url(assets::page("editor/shell.html"))
-            .with_bounds(Rect {
-                position: LogicalPosition::new(0.0, 0.0).into(),
-                size: LogicalSize::new(size.width, size.height).into(),
+            .with_bounds(Self::page_bounds(&window, true))
+            .with_custom_protocol(assets::SCHEME.into(), move |_, request| {
+                assets::serve(request, &pdfs)
             })
-            .with_custom_protocol(assets::SCHEME.into(), |_, request| assets::serve(request))
             .with_asynchronous_custom_protocol(
                 assets::IMAGE_SCHEME.into(),
                 move |_, request, responder| {
@@ -226,7 +383,9 @@ impl Host {
                 dark,
             ))
             .with_background_color(theme::rgba(colors, "bg"))
-            .with_navigation_handler(|url| url.starts_with(&assets::page("")))
+            .with_visible(false)
+            // Only the window page itself: any other navigation would drop the open document.
+            .with_navigation_handler(|url| url.starts_with(&assets::page("editor/shell.html")))
             .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
             .with_drag_drop_handler(move |event| match event {
                 DragDropEvent::Drop { paths, position } => {
@@ -244,67 +403,293 @@ impl Host {
                     let _ = proxy.send_event(UserEvent::Page(id, request.into_body()));
                 }
             })
-            .build_as_child(&window)
+            .build_as_child(window.as_ref())
             .map_err(|error| error.to_string())?;
-        let first = self
-            .runtime
-            .navigation()
-            .ok()
-            .and_then(|snapshot| {
-                snapshot.values.locations.iter().find_map(|location| {
-                    WorkspaceRuntime::open(std::path::Path::new(location)).ok()
-                })
-            })
-            .map(Arc::new);
-        self.windows.insert(
+        self.tabs.insert(
             id,
-            DocWindow {
+            Tab {
                 window,
+                frame,
                 page,
                 calls: HashMap::new(),
                 next_call: 0,
                 editor_ready: false,
                 busy: false,
                 document: DocumentState::default(),
-                folder: None,
                 search: Arc::new(AtomicBool::new(false)),
-                initial: Some(initial),
+                initial: None,
+                reveal: false,
                 watch: None,
                 external: "unchanged".into(),
+                compile: None,
             },
         );
-        self.active = Some(id);
-        self.show_folder(id, first);
         Ok(id)
     }
-    pub fn layout(&self, id: WindowId) {
-        let Some(doc) = self.windows.get(&id) else {
+    /// Places a requested document: a tab in the active window, else a new window.
+    pub fn place(
+        &mut self,
+        target: &EventLoopWindowTarget<UserEvent>,
+        placement: Placement,
+        initial: Initial,
+    ) -> Result<TabId, String> {
+        let frame = self
+            .active
+            .and_then(|tab| self.tabs.get(&tab))
+            .map(|tab| tab.frame)
+            .filter(|_| placement == Placement::Tab);
+        match frame {
+            Some(frame) => self.add_tab(frame, initial),
+            None => self.create_window(target, initial),
+        }
+    }
+    /// The window's content area, or the same size just left of it for a tab in the
+    /// background. A hidden page is suspended by WebKit and takes most of a tenth of a
+    /// second to wake; one moved out of view stays composited, so a switch is one frame.
+    fn page_bounds(window: &Window, shown: bool) -> Rect {
+        let size = window.inner_size().to_logical::<f64>(window.scale_factor());
+        let x = if shown { 0.0 } else { -(size.width + 64.0) };
+        Rect {
+            position: LogicalPosition::new(x, 0.0).into(),
+            size: LogicalSize::new(size.width, size.height).into(),
+        }
+    }
+    pub fn layout(&self, frame: WindowId) {
+        let Some(entry) = self.frames.get(&frame) else {
             return;
         };
-        let size = doc
-            .window
-            .inner_size()
-            .to_logical::<f64>(doc.window.scale_factor());
-        let _ = doc.page.set_bounds(Rect {
-            position: LogicalPosition::new(0.0, 0.0).into(),
-            size: LogicalSize::new(size.width, size.height).into(),
-        });
-    }
-    /// Drops the window and its page; with none left, quits unless macOS keeps the app open.
-    pub fn remove_window(&mut self, id: WindowId) {
-        if let Some(doc) = self.windows.remove(&id) {
-            if let Some(folder) = &doc.folder {
-                folder.unwatch();
+        for id in entry.pages() {
+            if let Some(tab) = self.tabs.get(&id) {
+                let in_view = id == entry.shown || id == entry.active;
+                let _ = tab.page.set_bounds(Self::page_bounds(&tab.window, in_view));
             }
         }
+    }
+    /// A transparent page still draws; the window shows it once it has. Only macOS can
+    /// fade a page view; elsewhere the swap is immediate.
+    fn set_opacity(page: &WebView, opaque: bool) {
+        #[cfg(target_os = "macos")]
+        {
+            use wry::WebViewExtMacOS;
+            page.webview().setAlphaValue(if opaque { 1.0 } else { 0.0 });
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = (page, opaque);
+    }
+    /// Chooses `id` in its window and titles the window. Its page comes into view
+    /// transparent and up to date; `tab_painted` swaps it in once it has drawn, so neither
+    /// a page that never drew nor the window background shows in between.
+    pub fn select_tab(&mut self, id: TabId) {
+        let Some(frame) = self.tabs.get(&id).map(|tab| tab.frame) else {
+            return;
+        };
+        let Some(entry) = self.frames.get_mut(&frame) else {
+            return;
+        };
+        let previous = std::mem::replace(&mut entry.active, id);
+        let shown = entry.shown;
+        let retiring = entry.retiring.is_some();
+        self.active = Some(id);
+        self.fit_menus();
+        if previous == id {
+            return self.push_tabs(frame);
+        }
+        self.mark("tab-select");
+        // A tab chosen a moment ago that has not painted yet goes back out of view.
+        if previous != shown {
+            if let Some(tab) = self.tabs.get(&previous) {
+                Self::set_opacity(&tab.page, true);
+                let _ = tab.page.set_bounds(Self::page_bounds(&tab.window, false));
+                self.shell_update(previous, json!({ "activeTab": id }));
+            }
+        }
+        // Pages out of view miss strip and sidebar changes; bring this one up to date
+        // first. Scripts reach the page in order, so it draws current.
+        self.shell_update(
+            id,
+            json!({
+                "tabs": self.tab_strip(frame),
+                "tab": id,
+                "activeTab": id,
+                "presentation": self.presentation,
+                "sidebarView": self.frames.get(&frame).map(|entry| &entry.sidebar_view),
+            }),
+        );
+        self.title_frame(frame);
+        if id == shown {
+            return self.focus_editor(id);
+        }
+        let Some(tab) = self.tabs.get(&id) else {
+            return;
+        };
+        // The window's first tab has nothing to cover it, so it shows at once.
+        let covered = cfg!(target_os = "macos") && (retiring || self.tabs.contains_key(&shown));
+        Self::set_opacity(&tab.page, !covered);
+        let _ = tab.page.set_bounds(Self::page_bounds(&tab.window, true));
+        let _ = tab.page.set_visible(true);
+        if covered {
+            // A page that never reports still comes into view.
+            let proxy = self.proxy.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(300));
+                let _ = proxy.send_event(UserEvent::TabPainted(id));
+            });
+        } else {
+            self.tab_painted(id);
+        }
+    }
+    /// The chosen tab has drawn: it becomes opaque and the tab it replaces moves out of
+    /// view, in one step.
+    pub fn tab_painted(&mut self, id: TabId) {
+        let Some(frame) = self.tabs.get(&id).map(|tab| tab.frame) else {
+            return;
+        };
+        let Some(entry) = self.frames.get_mut(&frame) else {
+            return;
+        };
+        if entry.active != id || entry.shown == id {
+            return;
+        }
+        let previous = std::mem::replace(&mut entry.shown, id);
+        let retiring = entry.retiring.take();
+        if let Some(tab) = self.tabs.get(&id) {
+            Self::set_opacity(&tab.page, true);
+        }
+        drop(retiring);
+        if let Some(tab) = self.tabs.get(&previous) {
+            let _ = tab.page.set_bounds(Self::page_bounds(&tab.window, false));
+            // It pauses its animations while in the background.
+            self.shell_update(previous, json!({ "activeTab": id }));
+        }
+        self.mark("tab-painted");
+        self.focus_editor(id);
+    }
+    /// The next (or previous) tab in the active window, wrapping around.
+    pub fn cycle_tab(&mut self, forward: bool) {
+        let Some(entry) = self
+            .active
+            .and_then(|tab| self.tabs.get(&tab))
+            .and_then(|tab| self.frames.get(&tab.frame))
+        else {
+            return;
+        };
+        let count = entry.tabs.len();
+        let Some(index) = entry.tabs.iter().position(|tab| *tab == entry.active) else {
+            return;
+        };
+        let next = entry.tabs[(index + if forward { 1 } else { count - 1 }) % count];
+        self.select_tab(next);
+    }
+    fn tab_strip(&self, frame: WindowId) -> Value {
+        let untitled = self.text("document.untitled", "Untitled", &[]);
+        let tabs = self
+            .frames
+            .get(&frame)
+            .map(|entry| entry.tabs.as_slice())
+            .unwrap_or_default();
+        Value::Array(
+            tabs.iter()
+                .filter_map(|id| {
+                    let tab = self.tabs.get(id)?;
+                    Some(json!({
+                        "id": id,
+                        "label": tab.document.label.as_deref().unwrap_or(&untitled),
+                        "dirty": tab.document.dirty,
+                    }))
+                })
+                .collect(),
+        )
+    }
+    fn title_frame(&self, frame: WindowId) {
+        let Some(entry) = self.frames.get(&frame) else {
+            return;
+        };
+        if let Some(active) = self.tabs.get(&entry.active) {
+            let untitled = self.text("document.untitled", "Untitled", &[]);
+            entry
+                .window
+                .set_title(active.document.label.as_deref().unwrap_or(&untitled));
+        }
+    }
+    /// Sends the tab strip to the shown page, and titles the window. Hidden pages catch
+    /// up when shown, so the cost does not grow with the number of tabs.
+    pub fn push_tabs(&self, frame: WindowId) {
+        let Some(active) = self.frames.get(&frame).map(|entry| entry.active) else {
+            return;
+        };
+        self.shell_update(
+            active,
+            json!({ "tabs": self.tab_strip(frame), "tab": active, "activeTab": active }),
+        );
+        self.title_frame(frame);
+    }
+    /// Drops a tab and its page. A window without tabs closes; with no windows left the
+    /// app quits, except on macOS.
+    pub fn remove_tab(&mut self, id: TabId) {
+        let Some(tab) = self.tabs.remove(&id) else {
+            return;
+        };
+        let frame = tab.frame;
+        if let Some(job) = &tab.compile {
+            job.cancel();
+        }
+        self.forget_compiled(id);
+        let mut next = None;
+        if let Some(entry) = self.frames.get_mut(&frame) {
+            // The tab in view stays drawn until the next one has painted over it.
+            if entry.shown == id && entry.tabs.len() > 1 {
+                entry.retiring = Some(tab.page);
+            } else {
+                drop(tab);
+            }
+            let index = entry.tabs.iter().position(|tab| *tab == id);
+            entry.tabs.retain(|tab| *tab != id);
+            if entry.active == id {
+                // The neighbour that took its place, else the one before it.
+                next = index.and_then(|index| {
+                    entry
+                        .tabs
+                        .get(index.min(entry.tabs.len().saturating_sub(1)))
+                        .copied()
+                });
+            }
+            if entry.tabs.is_empty() {
+                if let Some(folder) = &entry.folder {
+                    folder.unwatch();
+                }
+                // Pages go before the window they live in.
+                entry.retiring = None;
+                if let Some(spare) = entry.spare.take() {
+                    self.tabs.remove(&spare);
+                }
+                self.frames.remove(&frame);
+                self.closing.remove(&frame);
+            }
+        }
+        if let Some(next) = next {
+            self.select_tab(next);
+        } else if self.frames.contains_key(&frame) {
+            self.push_tabs(frame);
+        }
         if self.active == Some(id) {
-            self.active = self.windows.keys().next().copied();
+            self.active = self.frames.values().next().map(|frame| frame.active);
+            self.fit_menus();
         }
         if self.quitting {
             self.quit_next();
-        } else if self.windows.is_empty() && !cfg!(target_os = "macos") {
+        } else if self.closing.contains(&frame) {
+            self.close_frame(frame);
+        } else if self.frames.is_empty() && !cfg!(target_os = "macos") {
             self.exit = true;
         }
+    }
+    /// Closes every tab of a window in turn, asking about each unsaved one.
+    pub fn close_frame(&mut self, frame: WindowId) {
+        let Some(tab) = self.frames.get(&frame).map(|frame| frame.active) else {
+            return;
+        };
+        self.closing.insert(frame);
+        self.close_tab(tab);
     }
 
     // MARK: Page calls
@@ -312,12 +697,12 @@ impl Host {
     /// Calls `window.lino[name](...args)` in a window and continues with its awaited result.
     pub fn call(
         &mut self,
-        id: WindowId,
+        id: TabId,
         name: &str,
         args: Vec<Value>,
-        then: impl FnOnce(&mut Host, WindowId, Result<Value, String>) + 'static,
+        then: impl FnOnce(&mut Host, TabId, Result<Value, String>) + 'static,
     ) {
-        let Some(doc) = self.windows.get_mut(&id) else {
+        let Some(doc) = self.tabs.get_mut(&id) else {
             return;
         };
         doc.next_call += 1;
@@ -334,8 +719,8 @@ impl Host {
             }
         }
     }
-    pub fn command(&mut self, id: WindowId, name: &str) {
-        if self.windows.get(&id).is_some_and(|doc| doc.editor_ready) {
+    pub fn command(&mut self, id: TabId, name: &str) {
+        if self.tabs.get(&id).is_some_and(|doc| doc.editor_ready) {
             self.call(id, "command", vec![json!(name)], |host, id, result| {
                 if let Err(error) = result {
                     host.report(id, &error);
@@ -343,18 +728,18 @@ impl Host {
             });
         }
     }
-    pub fn eval(&self, id: WindowId, script: &str) {
-        if let Some(doc) = self.windows.get(&id) {
+    pub fn eval(&self, id: TabId, script: &str) {
+        if let Some(doc) = self.tabs.get(&id) {
             let _ = doc.page.evaluate_script(script);
         }
     }
-    pub fn shell(&self, id: WindowId, script: &str) {
+    pub fn shell(&self, id: TabId, script: &str) {
         self.eval(id, &format!("window.shell?.{script}"));
     }
-    pub fn shell_update(&self, id: WindowId, state: Value) {
+    pub fn shell_update(&self, id: TabId, state: Value) {
         self.shell(id, &format!("update({state})"));
     }
-    pub fn report(&self, id: WindowId, message: &str) {
+    pub fn report(&self, id: TabId, message: &str) {
         // A dialog would stall an automated run; the failure shows in its report instead.
         if self.options.verifying {
             return eprintln!("error: {message}");
@@ -363,8 +748,8 @@ impl Host {
             .set_level(rfd::MessageLevel::Error)
             .set_title("Lino")
             .set_description(message);
-        match self.windows.get(&id) {
-            Some(doc) => dialog.set_parent(&doc.window).show(),
+        match self.tabs.get(&id) {
+            Some(doc) => dialog.set_parent(doc.window.as_ref()).show(),
             None => dialog.show(),
         };
     }
@@ -372,8 +757,8 @@ impl Host {
     // MARK: Preferences and presentation
 
     /// Native window colours, the menu check and everything the page draws from preferences.
-    pub fn apply_preferences(&self, id: WindowId) {
-        let Some(doc) = self.windows.get(&id) else {
+    pub fn apply_preferences(&self, id: TabId) {
+        let Some(doc) = self.tabs.get(&id) else {
             return;
         };
         let values = &self.preferences.values;
@@ -403,7 +788,7 @@ impl Host {
             }),
         );
     }
-    pub fn set_preferences(&mut self, origin: WindowId, values: EditorPreferences) {
+    pub fn set_preferences(&mut self, origin: TabId, values: EditorPreferences) {
         let language_changed = values.language != self.preferences.values.language;
         match self
             .runtime
@@ -416,9 +801,9 @@ impl Host {
                 if language_changed {
                     self.rebuild_menus();
                 }
-                for id in self.windows.keys().copied().collect::<Vec<_>>() {
+                for id in self.tabs.keys().copied().collect::<Vec<_>>() {
                     self.apply_preferences(id);
-                    if self.windows[&id].editor_ready {
+                    if self.tabs[&id].editor_ready {
                         self.call(id, "applyPreferences", vec![json!(json)], |host, id, r| {
                             if let Err(error) = r {
                                 host.report(id, &error);
@@ -447,7 +832,7 @@ impl Host {
 
     // MARK: Messages
 
-    pub fn page_message(&mut self, id: WindowId, body: &str) {
+    pub fn page_message(&mut self, id: TabId, body: &str) {
         let Ok(message) = serde_json::from_str::<Value>(body) else {
             return;
         };
@@ -457,7 +842,7 @@ impl Host {
             self.editor_message(id, &message);
         }
     }
-    fn editor_message(&mut self, id: WindowId, message: &Value) {
+    fn editor_message(&mut self, id: TabId, message: &Value) {
         let kind = message["kind"].as_str().unwrap_or_default();
         if kind != "host-result" && message["viewGeneration"] != json!(GENERATION) {
             return;
@@ -468,7 +853,7 @@ impl Host {
                     return;
                 };
                 let then = self
-                    .windows
+                    .tabs
                     .get_mut(&id)
                     .and_then(|doc| doc.calls.remove(&call));
                 if let Some(then) = then {
@@ -535,21 +920,24 @@ impl Host {
             _ => {}
         }
     }
-    fn shell_message(&mut self, id: WindowId, message: &Value) {
+    fn shell_message(&mut self, id: TabId, message: &Value) {
         match message["kind"].as_str().unwrap_or_default() {
             "ready" => {
                 self.mark("shell-ready");
                 self.apply_preferences(id);
                 self.push_folders(id);
                 self.shell_update(id, json!({ "presentation": self.presentation }));
+                if let Some(frame) = self.tabs.get(&id).map(|tab| tab.frame) {
+                    self.push_tabs(frame);
+                }
             }
             "drag" => {
-                if let Some(doc) = self.windows.get(&id) {
+                if let Some(doc) = self.tabs.get(&id) {
                     let _ = doc.window.drag_window();
                 }
             }
             "zoom" => {
-                if let Some(doc) = self.windows.get(&id) {
+                if let Some(doc) = self.tabs.get(&id) {
                     doc.window.set_maximized(!doc.window.is_maximized());
                 }
             }
@@ -559,6 +947,41 @@ impl Host {
                 }
             }
             "presentation" => self.save_presentation(message["value"].clone()),
+            "painted" => self.tab_painted(id),
+            "pdf-click" => {
+                let number = |name: &str| message[name].as_f64().unwrap_or_default();
+                self.show_source(id, number("page") as u32, number("x"), number("y"));
+            }
+            "show-in-pdf" => {
+                if let Some(line) = message["line"].as_u64() {
+                    self.show_in_pdf(id, line as u32);
+                }
+            }
+            "sidebar-view" => {
+                if let Some(entry) = self
+                    .tabs
+                    .get(&id)
+                    .and_then(|tab| self.frames.get_mut(&tab.frame))
+                {
+                    entry.sidebar_view = message["value"].clone();
+                }
+            }
+            "tab-select" => {
+                if let Some(tab) = message["id"]
+                    .as_u64()
+                    .filter(|tab| self.tabs.contains_key(tab))
+                {
+                    self.select_tab(tab);
+                }
+            }
+            "tab-close" => {
+                if let Some(tab) = message["id"]
+                    .as_u64()
+                    .filter(|tab| self.tabs.contains_key(tab))
+                {
+                    self.close_tab(tab);
+                }
+            }
             "preferences" => {
                 match serde_json::from_value::<EditorPreferences>(message["values"].clone()) {
                     Ok(values) => self.set_preferences(id, values),
@@ -597,7 +1020,7 @@ impl Host {
             // Stands in for another app editing the open file during `--verify`.
             "verify-touch" if self.options.verifying => {
                 if let Some(path) = self
-                    .windows
+                    .tabs
                     .get(&id)
                     .and_then(|doc| doc.document.session.clone())
                     .and_then(|session| self.runtime.document_path(&session).ok().flatten())
@@ -621,25 +1044,37 @@ impl Host {
                 #[cfg(target_os = "macos")]
                 menus.bar.init_for_nsapp();
                 #[cfg(target_os = "windows")]
-                for doc in self.windows.values() {
+                for frame in self.frames.values() {
                     use tao::platform::windows::WindowExtWindows;
                     // SAFETY: the handle belongs to a live window of this process.
-                    let _ = unsafe { menus.bar.init_for_hwnd(doc.window.hwnd() as _) };
+                    let _ = unsafe { menus.bar.init_for_hwnd(frame.window.hwnd() as _) };
                 }
                 self.menus = menus;
+                self.fit_menus();
             }
             Err(error) => eprintln!("menus: {error}"),
         }
+    }
+    /// The menu bar serves the active tab, so it follows that tab's kind of document.
+    pub fn fit_menus(&self) {
+        let latex = self
+            .active
+            .and_then(|id| self.tabs.get(&id))
+            .is_some_and(|doc| doc.document.latex);
+        self.menus.fit(latex);
     }
     pub fn text(&self, key: &str, fallback: &str, arguments: &[&str]) -> String {
         crate::i18n::t(&locale(&self.preferences.values), key, fallback, arguments)
     }
 
-    pub fn menu(&mut self, origin: Option<WindowId>, menu: &str) {
+    pub fn menu(&mut self, origin: Option<TabId>, menu: &str) {
         let target = origin.or(self.active);
         match menu {
             "quit" => self.quit_all(),
-            "new" | "new-window" => self.pending.push(Initial::New),
+            "new" => self.pending.push((Placement::Tab, Initial::New)),
+            "new-window" => self.pending.push((Placement::Window, Initial::New)),
+            "next-tab" => self.cycle_tab(true),
+            "previous-tab" => self.cycle_tab(false),
             "open" => {
                 if let Some(path) = rfd::FileDialog::new()
                     .add_filter(
@@ -654,17 +1089,20 @@ impl Host {
             "restore-draft" => self.restore_drafts(true),
             _ => {}
         }
-        let Some(id) = target.filter(|id| self.windows.contains_key(id)) else {
+        let Some(id) = target.filter(|id| self.tabs.contains_key(id)) else {
             return;
         };
         match menu {
             "open-folder" => self.choose_folder(id),
             "save" => self.save_command(id, false),
             "save-as" => self.save_command(id, true),
-            "close" => self.close_window(id),
+            "close" => self.close_tab(id),
             "reload" => self.reload(id),
             "export-html" => self.export(id, crate::export::Format::Html),
+            // A LaTeX document's PDF is its compiled output.
+            "export-pdf" if self.tabs[&id].document.latex => self.save_pdf(id),
             "export-pdf" => self.export(id, crate::export::Format::Pdf),
+            "compile" => self.compile(id),
             "print" => self.export(id, crate::export::Format::Print),
             "quick-open" | "command-palette" | "settings" | "toggle-sidebar" => {
                 self.shell(id, &format!("command({})", script_string(menu)));
@@ -689,9 +1127,28 @@ impl Host {
 
     // MARK: Verification
 
-    fn verify_report(&mut self, id: WindowId, message: &Value) {
+    fn verify_report(&mut self, id: TabId, message: &Value) {
         let mut passed: Vec<Value> = message["passed"].as_array().cloned().unwrap_or_default();
         let mut failed: Vec<Value> = message["failed"].as_array().cloned().unwrap_or_default();
+        if message["suite"] == json!("latex") {
+            let root = self.root(id).map(PathBuf::from).unwrap_or_default();
+            let mut check = |name: &str, ok: bool| {
+                if ok {
+                    passed.push(json!(name))
+                } else {
+                    failed.push(json!(name))
+                }
+            };
+            check(
+                "saved-pdf-is-a-pdf",
+                std::fs::read(root.join("Paper.pdf"))
+                    .unwrap_or_default()
+                    .starts_with(b"%PDF-"),
+            );
+            check("menus-offer-latex-tools", self.menus.latex_tools());
+            println!("{}", json!({ "passed": passed, "failed": failed }));
+            std::process::exit(if failed.is_empty() { 0 } else { 1 });
+        }
         let saved = self.root(id).and_then(|root| {
             std::fs::read_to_string(std::path::Path::new(&root).join(message["file"].as_str()?))
                 .ok()
@@ -711,13 +1168,17 @@ impl Host {
         let exported = |name: &str| std::fs::read(root.join(name)).unwrap_or_default();
         check(
             "html-export-is-a-page",
-            String::from_utf8_lossy(&exported("Ideas.html")).contains("<html"),
+            String::from_utf8_lossy(&exported("Writing.html")).contains("<html"),
         );
         check(
             "pdf-export-is-a-pdf",
-            exported("Ideas.pdf").starts_with(b"%PDF-"),
+            exported("Writing.pdf").starts_with(b"%PDF-"),
         );
-        check("new-window-opens", self.windows.len() >= 2);
+        check(
+            "new-document-opens-in-a-tab",
+            self.frames.len() == 1 && self.frames.values().all(|frame| frame.tabs.len() == 2),
+        );
+        check("menus-offer-markdown-tools", !self.menus.latex_tools());
         check(
             "sidebar-width-is-remembered",
             self.data.join("window.json").is_file(),

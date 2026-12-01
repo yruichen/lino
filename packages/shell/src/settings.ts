@@ -5,11 +5,12 @@ import { t } from './i18n.ts';
 
 // Settings change the shared preferences through the runtime, which validates
 // and saves them; the page redraws from the snapshot the host sends back.
-type Page = 'general' | 'appearance' | 'writing' | 'files';
+type Page = 'general' | 'appearance' | 'writing' | 'latex' | 'files';
 const pages: [Page, string, string][] = [
   ['general', 'settings.general', 'General'],
   ['appearance', 'settings.appearance', 'Appearance'],
   ['writing', 'settings.writing', 'Writing'],
+  ['latex', 'settings.latex', 'LaTeX'],
   ['files', 'settings.files', 'Files'],
 ];
 const languages: [string, string][] = [
@@ -331,6 +332,33 @@ function writing(value: EditorPreferences): HTMLElement[] {
   ];
 }
 
+function latex(value: EditorPreferences): HTMLElement[] {
+  return [
+    field(
+      'Engine',
+      segmented(
+        [
+          ['xelatex', 'XeLaTeX'],
+          ['lualatex', 'LuaLaTeX'],
+          ['pdflatex', 'pdfLaTeX'],
+        ],
+        value.latex_engine as 'xelatex' | 'lualatex' | 'pdflatex',
+        engine => set('latex_engine', engine),
+      ),
+      'XeLaTeX and LuaLaTeX use the fonts on this computer and handle Chinese, Japanese and other scripts; ' +
+        'pdfLaTeX is the fastest for documents in Latin script. A document can choose its own with a first line ' +
+        'such as % !TEX program = lualatex.',
+    ),
+    field(
+      'Compiling',
+      toggle('Compile after a pause in typing', value.latex_auto_compile, checked =>
+        set('latex_auto_compile', checked),
+      ),
+      'Saving and ⌘B always compile. With this on, the PDF also follows your typing without saving the file.',
+    ),
+  ];
+}
+
 function files(value: EditorPreferences): HTMLElement[] {
   const navigation = state.navigation;
   const folders = stack();
@@ -444,7 +472,7 @@ export class Settings {
     close.innerHTML = icon('close', 16);
     close.addEventListener('click', () => this.close());
     content.append(heading, close);
-    const rows = { general, appearance, writing, files }[this.page](value);
+    const rows = { general, appearance, writing, latex, files }[this.page](value);
     content.append(...rows);
     sheet.append(nav, content);
     const scroll = this.backdrop.querySelector('.settings-content')?.scrollTop ?? 0;

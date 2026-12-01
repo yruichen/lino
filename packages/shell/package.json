@@ -9,7 +9,8 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@lino/protocol": "0.1.2"
+    "@lino/protocol": "0.1.2",
+    "pdfjs-dist": "6.5.438"
   },
   "devDependencies": {
     "typescript": "7.0.2",

@@ -28,6 +28,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     lino_protocol::CompileDiagnosticSeverity::export_all(&config)?;
     lino_protocol::CompileDiagnostic::export_all(&config)?;
     lino_protocol::CompileStatus::export_all(&config)?;
+    lino_protocol::PdfRect::export_all(&config)?;
+    lino_protocol::SourcePosition::export_all(&config)?;
+    lino_protocol::CompileSymbols::export_all(&config)?;
     std::fs::write(std::path::Path::new(&output).join("version.ts"), format!(
         "// Generated from crates/protocol. Do not edit.\nexport const PROTOCOL_VERSION = {PROTOCOL_VERSION};\nexport const RESOURCE_VERSION = {RESOURCE_VERSION:?};\nexport const CAPABILITIES = {:?} as const;\n", CAPABILITIES))?;
     Ok(())

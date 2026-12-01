@@ -70,6 +70,15 @@ pub struct EditorPreferences {
     pub window_layout: String,
     #[serde(default = "comfortable_density")]
     pub interface_density: String,
+    /// The TeX engine LaTeX documents compile with, unless one names its own.
+    #[serde(default = "xelatex")]
+    pub latex_engine: String,
+    /// Compile a LaTeX document after a pause in typing, without saving it.
+    #[serde(default)]
+    pub latex_auto_compile: bool,
+}
+fn xelatex() -> String {
+    "xelatex".into()
 }
 fn comfortable_density() -> String {
     "comfortable".into()

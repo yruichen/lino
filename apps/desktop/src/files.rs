@@ -1,6 +1,6 @@
 //! Folders in the sidebar, listings, Quick Open search, and where an opened file goes.
 use crate::{
-    host::{script_string, Host, Initial},
+    host::{script_string, Host, Initial, Placement, TabId},
     UserEvent,
 };
 use lino_runtime::{
@@ -46,24 +46,24 @@ fn navigation_json(snapshot: &lino_runtime::navigation::NavigationSnapshot) -> V
 }
 
 impl Host {
-    pub fn root(&self, id: WindowId) -> Option<String> {
-        self.windows
-            .get(&id)?
-            .folder
-            .as_ref()
-            .map(|folder| folder.root())
+    /// The window's folder, shared by its tabs.
+    fn folder(&self, id: TabId) -> Option<Arc<WorkspaceRuntime>> {
+        self.frames.get(&self.tabs.get(&id)?.frame)?.folder.clone()
     }
-    pub fn choose_folder(&mut self, id: WindowId) {
+    pub fn root(&self, id: TabId) -> Option<String> {
+        self.folder(id).map(|folder| folder.root())
+    }
+    pub fn choose_folder(&mut self, id: TabId) {
         let dialog = rfd::FileDialog::new();
-        let dialog = match self.windows.get(&id) {
-            Some(doc) => dialog.set_parent(&doc.window),
+        let dialog = match self.tabs.get(&id) {
+            Some(doc) => dialog.set_parent(doc.window.as_ref()),
             None => dialog,
         };
         if let Some(path) = dialog.pick_folder() {
             self.open_folder(id, &path);
         }
     }
-    fn update_locations(&mut self, id: WindowId, edit: impl FnOnce(&mut Vec<String>)) {
+    fn update_locations(&mut self, id: TabId, edit: impl FnOnce(&mut Vec<String>)) {
         if let Ok(snapshot) = self.runtime.navigation() {
             let mut values = snapshot.values.clone();
             edit(&mut values.locations);
@@ -73,7 +73,7 @@ impl Host {
             }
         }
     }
-    pub fn open_folder(&mut self, id: WindowId, path: &Path) {
+    pub fn open_folder(&mut self, id: TabId, path: &Path) {
         let folder = match WorkspaceRuntime::open(path) {
             Ok(folder) => Arc::new(folder),
             Err(error) => return self.report(id, &error.message),
@@ -84,37 +84,55 @@ impl Host {
             locations.retain(|location| location != &root);
             locations.insert(0, root.clone());
         });
-        self.show_folder(id, Some(folder));
-        for other in self
-            .windows
-            .keys()
-            .copied()
-            .filter(|other| *other != id)
-            .collect::<Vec<_>>()
-        {
+        let Some(frame) = self.tabs.get(&id).map(|tab| tab.frame) else {
+            return;
+        };
+        self.show_folder(frame, Some(folder));
+        let others: Vec<TabId> = self
+            .tabs
+            .iter()
+            .filter(|(_, tab)| tab.frame != frame)
+            .map(|(id, _)| *id)
+            .collect();
+        for other in others {
             self.push_folders(other);
         }
     }
-    pub fn show_folder(&mut self, id: WindowId, folder: Option<Arc<WorkspaceRuntime>>) {
+    /// Shows `folder` in every tab's sidebar of the window, watching it for changes.
+    pub fn show_folder(&mut self, frame: WindowId, folder: Option<Arc<WorkspaceRuntime>>) {
         let proxy = self.proxy.clone();
-        let Some(doc) = self.windows.get_mut(&id) else {
+        let Some(entry) = self.frames.get_mut(&frame) else {
             return;
         };
-        if let Some(previous) = doc.folder.take() {
+        if let Some(previous) = entry.folder.take() {
             previous.unwatch();
         }
         if let Some(folder) = &folder {
             let proxy = Mutex::new(proxy);
             let _ = folder.watch(Arc::new(move || {
                 if let Ok(proxy) = proxy.lock() {
-                    let _ = proxy.send_event(UserEvent::FolderChanged(id));
+                    let _ = proxy.send_event(UserEvent::FolderChanged(frame));
                 }
             }));
         }
-        doc.folder = folder;
-        self.push_folders(id);
+        entry.folder = folder;
+        entry.sidebar_view = Value::Null;
+        for page in entry.pages() {
+            self.push_folders(page);
+        }
     }
-    pub fn push_folders(&self, id: WindowId) {
+    /// Runs a page script in every page of a window, its spare included.
+    pub fn shell_frame(&self, frame: WindowId, script: &str) {
+        for page in self
+            .frames
+            .get(&frame)
+            .map(|frame| frame.pages())
+            .unwrap_or_default()
+        {
+            self.shell(page, script);
+        }
+    }
+    pub fn push_folders(&self, id: TabId) {
         let navigation = self.runtime.navigation().ok();
         self.shell_update(
             id,
@@ -125,7 +143,7 @@ impl Host {
             }),
         );
     }
-    pub fn set_navigation(&mut self, id: WindowId, values: &Value) {
+    pub fn set_navigation(&mut self, id: TabId, values: &Value) {
         let Ok(snapshot) = self.runtime.navigation() else {
             return;
         };
@@ -142,21 +160,29 @@ impl Host {
             .map(|snapshot| snapshot.values.locations.clone())
             .unwrap_or_default();
         // A removed folder stops being shown; the next one in the list takes its place.
-        for window in self.windows.keys().copied().collect::<Vec<_>>() {
-            match self.root(window) {
-                Some(root) if locations.contains(&root) => self.push_folders(window),
+        for frame in self.frames.keys().copied().collect::<Vec<_>>() {
+            let root = self.frames[&frame]
+                .folder
+                .as_ref()
+                .map(|folder| folder.root());
+            match root {
+                Some(root) if locations.contains(&root) => {
+                    for page in self.frames[&frame].pages() {
+                        self.push_folders(page);
+                    }
+                }
                 _ => {
                     let next = locations
                         .iter()
                         .find_map(|location| WorkspaceRuntime::open(Path::new(location)).ok());
-                    self.show_folder(window, next.map(Arc::new));
+                    self.show_folder(frame, next.map(Arc::new));
                 }
             }
         }
     }
     /// The open document's path relative to the shown folder, for highlighting its row.
-    pub fn current_entry(&self, id: WindowId) -> Option<String> {
-        let doc = self.windows.get(&id)?;
+    pub fn current_entry(&self, id: TabId) -> Option<String> {
+        let doc = self.tabs.get(&id)?;
         let path = self
             .runtime
             .document_path(doc.document.session.as_deref()?)
@@ -165,8 +191,8 @@ impl Host {
         let relative = Path::new(&path).strip_prefix(&root).ok()?;
         Some(relative.to_string_lossy().replace('\\', "/"))
     }
-    pub fn open_entry(&mut self, id: WindowId, relative: &str) {
-        let Some(folder) = self.windows.get(&id).and_then(|doc| doc.folder.clone()) else {
+    pub fn open_entry(&mut self, id: TabId, relative: &str) {
+        let Some(folder) = self.folder(id) else {
             return;
         };
         match folder.path(relative) {
@@ -174,26 +200,27 @@ impl Host {
             Err(error) => self.report(id, &error.message),
         }
     }
-    /// Brings forward the window that already has `path`; true when there was one.
+    /// Shows the tab that already has `path`, bringing its window forward; true when there
+    /// was one.
     fn focus_open(&mut self, path: &Path) -> bool {
         let Ok(Some(session)) = self.runtime.file_session(path) else {
             return false;
         };
         let Some((&id, doc)) = self
-            .windows
+            .tabs
             .iter()
             .find(|(_, doc)| doc.document.session.as_deref() == Some(session.as_str()))
         else {
             return false;
         };
         doc.window.set_focus();
-        self.active = Some(id);
+        self.select_tab(id);
         let _ = self.runtime.note_navigation_file(path);
         true
     }
-    /// The sidebar and Quick Open switch this window's document, as an editor without tabs
-    /// does: the file's own window comes forward if it is already open elsewhere.
-    pub fn open_here(&mut self, id: WindowId, path: PathBuf) {
+    /// The sidebar and Quick Open open a file in a new tab, or show its tab when it is
+    /// already open; an untouched new document in this tab is replaced instead.
+    pub fn open_here(&mut self, id: TabId, path: PathBuf) {
         if !editable_file(&path.to_string_lossy()) {
             return open_externally(&path, false);
         }
@@ -201,13 +228,12 @@ impl Host {
             return self.report(id, &error.message);
         }
         if !self.focus_open(&path) {
-            self.replace(id, Some(path));
+            self.open_if_empty(id, path);
         }
     }
-    /// Where a file opens, as in the macOS host: the window that already has it, else this
-    /// window when it holds an untouched new document, else a new window. Pictures and PDFs
-    /// open in their default app.
-    pub fn open_path(&mut self, origin: Option<WindowId>, path: PathBuf) {
+    /// Where a file opens: the tab that already has it, else this tab when it holds an
+    /// untouched new document, else a new tab. Pictures and PDFs open in their default app.
+    pub fn open_path(&mut self, origin: Option<TabId>, path: PathBuf) {
         if !editable_file(&path.to_string_lossy()) {
             return open_externally(&path, false);
         }
@@ -221,16 +247,16 @@ impl Host {
             return;
         }
         match origin.filter(|id| {
-            self.windows
+            self.tabs
                 .get(id)
                 .is_some_and(|doc| doc.editor_ready && !doc.busy)
         }) {
             Some(id) => self.open_if_empty(id, path),
-            None => self.pending.push(Initial::Open(path)),
+            None => self.pending.push((Placement::Tab, Initial::Open(path))),
         }
     }
-    pub fn list(&self, id: WindowId, relative: &str) {
-        let Some(folder) = self.windows.get(&id).and_then(|doc| doc.folder.clone()) else {
+    pub fn list(&self, id: TabId, relative: &str) {
+        let Some(folder) = self.folder(id) else {
             return;
         };
         let relative = relative.to_owned();
@@ -260,11 +286,11 @@ impl Host {
             ));
         });
     }
-    pub fn search(&mut self, id: WindowId, request: u64, query: &str) {
+    pub fn search(&mut self, id: TabId, request: u64, query: &str) {
         let root = self.root(id);
         let runtime = self.runtime.clone();
         let proxy = self.proxy.clone();
-        let Some(doc) = self.windows.get_mut(&id) else {
+        let Some(doc) = self.tabs.get_mut(&id) else {
             return;
         };
         doc.search.store(true, Ordering::Relaxed);

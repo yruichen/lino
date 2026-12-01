@@ -38,7 +38,8 @@ export function themeConfiguration(dark: boolean): Extension {
           flexGrow: '0',
           flexShrink: '1',
           margin: '0 auto',
-          padding: '32px clamp(24px, 4vw, 56px) 120px',
+          // The bottom allowance lets the last line scroll up to a comfortable reading height.
+          padding: '40px clamp(24px, 4vw, 56px) max(120px, 35vh)',
           boxSizing: 'border-box',
         },
         '.cm-line': { padding: '0' },

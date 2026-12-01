@@ -19,6 +19,8 @@
   --titlebar: 44px;
   --traffic-lights: 82px;
   --sidebar-width: 264px;
+  --menu-row: 26px;
+  --menu-font: 13px;
   --ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
 }
 :root[data-density='compact'] {
@@ -28,6 +30,8 @@
   --section: 11px;
   --titlebar: 38px;
   --sidebar-width: 240px;
+  --menu-row: 22px;
+  --menu-font: 12.5px;
 }
 * {
   box-sizing: border-box;
@@ -249,30 +253,43 @@ body.collapsed #sidebar {
   flex: none;
   color: var(--muted);
 }
+/* Menus follow the interface density: row height and type size come from --menu-row and --menu-font. */
+.menu,
+.context-menu {
+  padding: 5px;
+  border: 1px solid var(--hairline);
+  border-radius: calc(var(--radius) + 2px);
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.04),
+    0 8px 24px rgb(0 0 0 / 0.14);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  backdrop-filter: blur(20px) saturate(1.5);
+  font-size: var(--menu-font);
+}
 .menu {
   position: absolute;
   left: var(--inset);
   right: var(--inset);
   bottom: calc(100% + 4px);
-  padding: 4px;
-  border: 1px solid var(--hairline);
-  border-radius: 10px;
-  background: var(--bg);
-  box-shadow: 0 10px 30px rgb(0 0 0 / 0.14);
   z-index: 2;
 }
 .menu-item {
-  display: block;
+  display: flex;
+  align-items: center;
   width: 100%;
-  padding: 6px 10px;
-  border-radius: 6px;
+  height: var(--menu-row);
+  padding: 0 10px;
+  border-radius: calc(var(--radius) - 2px);
   text-align: left;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.menu-item:hover {
-  background: var(--hover);
+.menu-item:hover,
+.menu-item:focus-visible {
+  outline: none;
+  background: var(--selection);
 }
 .menu-item.chosen {
   font-weight: 500;
@@ -280,7 +297,7 @@ body.collapsed #sidebar {
 .menu-rule {
   border: 0;
   border-top: 1px solid var(--hairline);
-  margin: 4px 6px;
+  margin: 4px 10px;
 }
 
 /* Document area */
@@ -325,10 +342,309 @@ body.collapsed #sidebar {
 .document-title * {
   pointer-events: none;
 }
-#editor {
+.tabs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 100%;
+  padding: 0 var(--inset);
+}
+.tab {
+  flex: 0 1 200px;
+  min-width: 64px;
+  height: calc(var(--titlebar) - 14px);
+  display: flex;
+  align-items: center;
+  padding: 0 5px;
+  border-radius: var(--radius);
+  color: var(--muted);
+}
+.tab:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.tab.active {
+  background: var(--selection);
+  color: var(--text);
+  font-weight: 500;
+}
+/* A spacer the width of the close button keeps the label centred. */
+.tab::before {
+  content: '';
+  flex: none;
+  width: 18px;
+}
+.tab-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tab-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  color: var(--muted);
+  opacity: 0;
+}
+.tab:hover .tab-close,
+.tab.active .tab-close,
+.tab.dirty .tab-close {
+  opacity: 1;
+}
+.tab-close:hover {
+  background: var(--selection);
+  color: var(--text);
+}
+/* Unsaved: a dot until the pointer reaches the tab. */
+.tab.dirty:not(:hover) .tab-close svg {
+  display: none;
+}
+.tab.dirty:not(:hover) .tab-close::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.tab-new {
+  flex: none;
+}
+/* A tab in the background: out of view, so nothing needs to move. */
+body.background *,
+body.background *::before,
+body.background *::after {
+  animation-play-state: paused !important;
+}
+#panes {
   flex: 1;
   min-height: 0;
+  display: flex;
+}
+#editor {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
   height: auto;
+}
+
+/* A LaTeX document's PDF, beside the source */
+#divider,
+#preview {
+  display: none;
+}
+#panes.split #divider {
+  display: block;
+  flex: none;
+  position: relative;
+  width: 1px;
+  background: var(--hairline);
+}
+#divider::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -3px;
+  width: 7px;
+  cursor: col-resize;
+}
+#panes.split #preview {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--sidebar);
+}
+.preview-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  padding: 0 6px 0 14px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.preview-spacer {
+  flex: 1;
+}
+.preview-state::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 7px;
+  border-radius: 50%;
+  vertical-align: 1px;
+  background: color-mix(in srgb, var(--muted) 45%, transparent);
+}
+.preview-state.ok::before {
+  background: #3f9a62;
+}
+.preview-state.error::before {
+  background: #c8553d;
+}
+.preview-state.stale::before,
+.preview-state.warned::before {
+  background: #c99a2e;
+}
+.preview-state.busy::before {
+  background: var(--accent);
+  animation: preview-pulse 1s ease-in-out infinite alternate;
+}
+@keyframes preview-pulse {
+  to {
+    opacity: 0.25;
+  }
+}
+.preview-action {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--muted);
+  font: inherit;
+  white-space: pre;
+}
+.preview-action:hover,
+.preview-problem:is(button):hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.preview-header .icon-button {
+  width: 24px;
+  height: 24px;
+}
+.preview-problems {
+  flex: none;
+  max-height: 30%;
+  overflow: auto;
+  padding: 0 6px 6px;
+  border-bottom: 1px solid var(--hairline);
+}
+.preview-problem {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  padding: 4px 8px;
+  border-radius: 6px;
+  text-align: left;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text);
+}
+.preview-line {
+  flex: none;
+  min-width: 2.5em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.preview-problem.error .preview-line {
+  color: #c8553d;
+}
+.preview-problem.warning .preview-line {
+  color: #b08422;
+}
+.preview-message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.preview-log {
+  margin: 0;
+  padding: 6px 8px;
+  font:
+    11.5px/1.5 ui-monospace,
+    'SF Mono',
+    Menlo,
+    monospace;
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pdf-pages {
+  /* Pages measure their offsets from here, which keeps the place across recompiles. */
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 0;
+}
+.pdf-pages:empty {
+  display: none;
+}
+.pdf-page {
+  position: relative;
+  margin: 0 auto 12px;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.06),
+    0 1px 3px rgb(0 0 0 / 0.08);
+}
+.pdf-page canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* Where a source line was typeset, marked for a moment. */
+.pdf-highlight {
+  position: absolute;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+  pointer-events: none;
+  animation: pdf-highlight 1.8s ease-out forwards;
+}
+@keyframes pdf-highlight {
+  0%,
+  55% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.pdf-pages[hidden],
+.preview-log-full[hidden] {
+  display: none;
+}
+.preview-log-full {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  font:
+    11px/1.5 ui-monospace,
+    'SF Mono',
+    Menlo,
+    monospace;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* An out-of-date PDF stays readable but steps back until the next compile. */
+#preview.stale .pdf-pages {
+  opacity: 0.6;
+}
+.preview-empty {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  font-size: 12.5px;
+  color: var(--muted);
+  text-align: center;
+}
+.preview-empty[hidden] {
+  display: none;
 }
 #status {
   flex: none;
@@ -665,19 +981,35 @@ body.resizing * {
 .status-action:hover {
   text-decoration: underline;
 }
+.status-mode {
+  margin-right: auto;
+  padding: 1px 7px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 550;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  background: var(--hover);
+}
+.status-mode.latex {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
 .context-menu {
   position: fixed;
   z-index: 20;
-  min-width: 190px;
+  min-width: 168px;
+}
+:root[data-density='compact'] .context-menu {
+  min-width: 150px;
   padding: 4px;
-  border: 1px solid var(--hairline);
-  border-radius: 10px;
-  background: var(--bg);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.16);
 }
 .context-caption {
-  padding: 5px 10px 3px;
-  font-size: 12px;
+  display: flex;
+  align-items: center;
+  height: var(--menu-row);
+  padding: 0 10px;
+  font-size: calc(var(--menu-font) - 1px);
   color: var(--muted);
 }
 .setting-row {

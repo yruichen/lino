@@ -1,32 +1,56 @@
+//! LaTeX compiles with latexmk and the engine the user chose. Each project builds in a
+//! copy of its folder, never in the folder itself; with a cache configured, the copy and
+//! the engine's output are kept per project, so a recompile copies only changed files and
+//! latexmk reruns only what they affect. The build also yields SyncTeX positions and the
+//! labels and citation keys completion offers.
+mod log;
+mod symbols;
+mod synctex;
+
 use lino_application::{
-    compile::{
-        CompileDiagnostic, CompileDiagnosticSeverity, CompileError, CompileOutcome, CompileRequest,
-    },
+    compile::{CompileError, CompileOutcome, CompileOutput, CompileProfile, CompileRequest},
     ports::CompilerPort,
 };
-use regex::Regex;
 use std::{
+    collections::HashMap,
     fs::{self, File},
     io::{self, Read},
-    path::Path,
+    path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::{
         atomic::{AtomicBool, AtomicU64, Ordering},
-        Arc,
+        Arc, Mutex, TryLockError,
     },
     thread,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
 use tempfile::TempDir;
 
 const MAX_PROJECT_FILES: usize = 10_000;
 const MAX_PROJECT_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_LOG_BYTES: usize = 4 * 1024 * 1024;
+const MAX_SYNC_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_COMPILE_TIME: Duration = Duration::from_secs(10 * 60);
+/// Build folders kept in the cache; the least recently used go first.
+const MAX_CACHED_PROJECTS: usize = 24;
 
 pub struct LatexCompiler {
     storage: Arc<crate::storage::FileStorage>,
     next_artifact: AtomicU64,
+    cache: Mutex<Option<PathBuf>>,
+    /// One compile at a time per build folder; a newer one waits while a cancelled one stops.
+    gates: Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>,
+}
+
+/// Where one compile works: the project's copy and the engine's output beside it.
+struct Workspace {
+    /// Where every project's builds live; never mirrored, though it may sit in a project.
+    builds: PathBuf,
+    folder: PathBuf,
+    source: PathBuf,
+    output: PathBuf,
+    /// Without a cache, everything goes when the compile ends.
+    _temporary: Option<TempDir>,
 }
 
 impl LatexCompiler {
@@ -34,6 +58,8 @@ impl LatexCompiler {
         Self {
             storage,
             next_artifact: AtomicU64::new(1),
+            cache: Mutex::new(None),
+            gates: Mutex::default(),
         }
     }
 
@@ -46,14 +72,91 @@ impl LatexCompiler {
             .map_err(|_| CompileError::OutputLimit)
     }
 
-    fn prepare_tree(&self, source_path: &Path, target: &Path) -> Result<(), CompileError> {
-        let parent = source_path
-            .parent()
-            .ok_or_else(|| CompileError::Io("LaTeX root has no parent directory".into()))?;
-        let mut files = 0;
-        let mut bytes = 0;
-        copy_tree(parent, target, &mut files, &mut bytes).map_err(map_io)?;
-        Ok(())
+    fn workspace(
+        &self,
+        project: &Path,
+        profile: CompileProfile,
+    ) -> Result<Workspace, CompileError> {
+        let cache = self.cache.lock().ok().and_then(|cache| cache.clone());
+        let (folder, temporary) = match cache.clone() {
+            Some(cache) => {
+                let project = project
+                    .canonicalize()
+                    .unwrap_or_else(|_| project.to_owned());
+                let key = blake3::hash(project.to_string_lossy().as_bytes()).to_hex();
+                let folder = cache.join(&key.as_str()[..16]);
+                fs::create_dir_all(&folder).map_err(map_io)?;
+                // The marker's time orders folders for pruning.
+                fs::write(folder.join("used"), []).map_err(map_io)?;
+                self.prune(&cache, &folder);
+                (folder, None)
+            }
+            None => {
+                let temporary = TempDir::new().map_err(map_io)?;
+                (temporary.path().to_owned(), Some(temporary))
+            }
+        };
+        // Engines write different auxiliary files; each keeps its own.
+        let output = folder.join(format!("out-{}", profile.engine()));
+        let source = folder.join("src");
+        fs::create_dir_all(&output).map_err(map_io)?;
+        fs::create_dir_all(&source).map_err(map_io)?;
+        let builds = cache.unwrap_or_else(|| folder.clone());
+        Ok(Workspace {
+            builds: builds.canonicalize().map_err(map_io)?,
+            folder: folder.canonicalize().map_err(map_io)?,
+            source: source.canonicalize().map_err(map_io)?,
+            output: output.canonicalize().map_err(map_io)?,
+            _temporary: temporary,
+        })
+    }
+
+    fn gate(&self, folder: &Path) -> Arc<Mutex<()>> {
+        self.gates
+            .lock()
+            .map(|mut gates| gates.entry(folder.to_owned()).or_default().clone())
+            .unwrap_or_default()
+    }
+
+    /// Removes the least recently used build folders beyond the limit, never one in use.
+    fn prune(&self, cache: &Path, keep: &Path) {
+        let Ok(entries) = fs::read_dir(cache) else {
+            return;
+        };
+        let mut folders: Vec<(SystemTime, PathBuf)> = entries
+            .flatten()
+            .map(|entry| entry.path())
+            // Only folders this cache made: sixteen hexadecimal digits.
+            .filter(|path| {
+                path.file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| {
+                        name.len() == 16 && name.bytes().all(|byte| byte.is_ascii_hexdigit())
+                    })
+            })
+            .map(|path| {
+                let used = fs::metadata(path.join("used"))
+                    .and_then(|metadata| metadata.modified())
+                    .unwrap_or(SystemTime::UNIX_EPOCH);
+                (used, path)
+            })
+            .collect();
+        if folders.len() <= MAX_CACHED_PROJECTS {
+            return;
+        }
+        folders.sort();
+        let excess = folders.len() - MAX_CACHED_PROJECTS;
+        for (_, path) in folders.into_iter().take(excess) {
+            if path == keep {
+                continue;
+            }
+            let gate = self.gate(&path.canonicalize().unwrap_or_else(|_| path.clone()));
+            let idle = gate.try_lock();
+            if idle.is_ok() {
+                let _ = fs::remove_dir_all(&path);
+            }
+            drop(idle);
+        }
     }
 }
 
@@ -65,6 +168,12 @@ impl CompilerPort for LatexCompiler {
             .stderr(Stdio::null())
             .status()
             .is_ok_and(|status| status.success())
+    }
+
+    fn configure_cache(&self, root: PathBuf) {
+        if let Ok(mut cache) = self.cache.lock() {
+            *cache = Some(root);
+        }
     }
 
     fn compile(
@@ -84,43 +193,80 @@ impl CompilerPort for LatexCompiler {
             .file_name()
             .ok_or_else(|| CompileError::Io("LaTeX root has no filename".into()))?
             .to_owned();
-        let temp = TempDir::new().map_err(map_io)?;
-        self.prepare_tree(&source_path, temp.path())?;
-        fs::write(temp.path().join(&root_name), request.source.text()).map_err(map_io)?;
+        let project = source_path
+            .parent()
+            .ok_or_else(|| CompileError::Io("LaTeX root has no parent directory".into()))?;
+        let workspace = self.workspace(project, request.profile)?;
+        let gate = self.gate(&workspace.folder);
+        let _building = loop {
+            match gate.try_lock() {
+                Ok(guard) => break guard,
+                Err(TryLockError::Poisoned(poisoned)) => break poisoned.into_inner(),
+                Err(TryLockError::WouldBlock) => {
+                    if cancelled.load(Ordering::Relaxed) {
+                        return Err(CompileError::Cancelled);
+                    }
+                    thread::sleep(Duration::from_millis(40));
+                }
+            }
+        };
 
-        let log_path = temp.path().join("lino-compile.log");
-        let stdout = File::create(&log_path).map_err(map_io)?;
-        let stderr = stdout.try_clone().map_err(map_io)?;
-        let output_dir = temp.path().to_string_lossy().into_owned();
+        let mut copied = Copied::default();
+        let project = project.canonicalize().map_err(map_io)?;
+        mirror(
+            &project,
+            &workspace.source,
+            Path::new(""),
+            &workspace.builds,
+            &mut copied,
+        )
+        .map_err(map_io)?;
+        remove_stale(&workspace.source, Path::new(""), &copied.seen).map_err(map_io)?;
+        fs::write(workspace.source.join(&root_name), request.source.text()).map_err(map_io)?;
+
+        let console_path = workspace.output.join("lino-latexmk.log");
+        let console = File::create(&console_path).map_err(map_io)?;
+        let console_errors = console.try_clone().map_err(map_io)?;
+        let engine = match request.profile {
+            CompileProfile::LatexmkXelatex => "-xelatex",
+            CompileProfile::LatexmkLualatex => "-lualatex",
+            CompileProfile::LatexmkPdflatex => "-pdf",
+        };
         let root_name = root_name.to_string_lossy().into_owned();
+        let started = SystemTime::now();
         let mut child = Command::new("latexmk")
             .args([
-                "-xelatex",
+                engine,
+                "-synctex=-1",
                 "-interaction=nonstopmode",
                 "-halt-on-error",
                 "-file-line-error",
                 "-no-shell-escape",
             ])
-            .arg(format!("-outdir={output_dir}"))
+            .arg(format!("-outdir={}", workspace.output.display()))
             .arg(&root_name)
-            .current_dir(temp.path())
+            .current_dir(&workspace.source)
+            // Unwrapped log lines keep each message whole for the diagnostics.
+            .env("max_print_line", "10000")
+            .env("error_line", "254")
+            .env("half_error_line", "238")
             .stdin(Stdio::null())
-            .stdout(Stdio::from(stdout))
-            .stderr(Stdio::from(stderr))
+            .stdout(Stdio::from(console))
+            .stderr(Stdio::from(console_errors))
             .spawn()
             .map_err(|error| match error.kind() {
                 io::ErrorKind::NotFound => CompileError::CompilerUnavailable,
                 _ => map_io(error),
             })?;
 
-        let started = Instant::now();
+        let clock = Instant::now();
         loop {
             if cancelled.load(Ordering::Relaxed) {
                 let _ = child.kill();
                 let _ = child.wait();
                 return Err(CompileError::Cancelled);
             }
-            if started.elapsed() >= MAX_COMPILE_TIME {
+            if clock.elapsed() >= MAX_COMPILE_TIME {
                 let _ = child.kill();
                 let _ = child.wait();
                 return Err(CompileError::TimedOut);
@@ -130,39 +276,49 @@ impl CompilerPort for LatexCompiler {
             }
             thread::sleep(Duration::from_millis(40));
         }
-
-        let mut log = String::new();
-        File::open(&log_path)
-            .map_err(map_io)?
-            .take(MAX_LOG_BYTES as u64 + 1)
-            .read_to_string(&mut log)
-            .map_err(map_io)?;
-        if log.len() > MAX_LOG_BYTES {
-            log.truncate(MAX_LOG_BYTES);
-            return Err(CompileError::OutputLimit);
-        }
-        let diagnostics = parse_diagnostics(&log);
-        let pdf_path = temp
-            .path()
-            .join(Path::new(&root_name).with_extension("pdf"));
         let status = child.wait().map_err(map_io)?;
-        let pdf = fs::read(&pdf_path).ok();
+
+        let stem = Path::new(&root_name).with_extension("");
+        let output = |extension: &str| workspace.output.join(stem.with_extension(extension));
+        // TeX's own log when this run wrote one; latexmk's when it stopped before the engine.
+        let tex_log = output("log");
+        let fresh = fs::metadata(&tex_log)
+            .and_then(|metadata| metadata.modified())
+            .is_ok_and(|modified| modified >= started);
+        let log = read_log(if fresh || status.success() {
+            &tex_log
+        } else {
+            &console_path
+        })
+        .or_else(|_| read_log(&console_path))?;
+        let diagnostics = log::parse(&log);
+        let symbols = symbols::collect(&workspace.output, &copied.bibliographies);
+        let pdf = fs::read(output("pdf")).ok();
         let valid_pdf = pdf
             .as_deref()
             .is_some_and(|bytes| bytes.starts_with(b"%PDF-"));
         if !status.success() || !valid_pdf {
-            return Ok(CompileOutcome::Failed { log, diagnostics });
-        }
-
-        Ok(CompileOutcome::Succeeded(
-            lino_application::compile::CompileOutput {
-                artifact: self.next_artifact()?,
-                pdf: pdf.expect("validated PDF is present"),
+            return Ok(CompileOutcome::Failed {
                 log,
                 diagnostics,
-                compiler: "latexmk + xelatex".into(),
-            },
-        ))
+                symbols,
+            });
+        }
+        let sync = fs::metadata(output("synctex"))
+            .ok()
+            .filter(|metadata| metadata.len() <= MAX_SYNC_BYTES)
+            .and_then(|_| fs::read_to_string(output("synctex")).ok())
+            .map(|text| Arc::new(synctex::parse(&text, &workspace.source.to_string_lossy())));
+
+        Ok(CompileOutcome::Succeeded(CompileOutput {
+            artifact: self.next_artifact()?,
+            pdf: pdf.expect("validated PDF is present"),
+            log,
+            diagnostics,
+            compiler: format!("latexmk + {}", request.profile.engine()),
+            sync,
+            symbols,
+        }))
     }
 }
 
@@ -170,62 +326,128 @@ fn map_io(error: io::Error) -> CompileError {
     CompileError::Io(error.to_string())
 }
 
-fn copy_tree(source: &Path, target: &Path, files: &mut usize, bytes: &mut u64) -> io::Result<()> {
-    fs::create_dir_all(target)?;
-    for entry in fs::read_dir(source)? {
+fn read_log(path: &Path) -> Result<String, CompileError> {
+    let mut bytes = Vec::new();
+    File::open(path)
+        .map_err(map_io)?
+        .take(MAX_LOG_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(map_io)?;
+    if bytes.len() > MAX_LOG_BYTES {
+        return Err(CompileError::OutputLimit);
+    }
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// What a mirror pass saw: every project file by relative path, and the bibliographies.
+#[derive(Default)]
+struct Copied {
+    files: usize,
+    bytes: u64,
+    seen: std::collections::HashSet<PathBuf>,
+    bibliographies: Vec<PathBuf>,
+}
+
+/// Brings the build's copy of the project up to date, copying only files whose size or
+/// time changed. Hidden folders such as `.git` are left out; TeX never reads them. So is
+/// the build cache when it sits inside the project, or the copy would hold itself.
+/// `source` and `builds` are canonical.
+fn mirror(
+    source: &Path,
+    target: &Path,
+    relative: &Path,
+    builds: &Path,
+    copied: &mut Copied,
+) -> io::Result<()> {
+    fs::create_dir_all(target.join(relative))?;
+    for entry in fs::read_dir(source.join(relative))? {
         let entry = entry?;
         let file_type = entry.file_type()?;
-        let from = entry.path();
-        let to = target.join(entry.file_name());
+        let name = entry.file_name();
+        let path = relative.join(&name);
         if file_type.is_symlink() {
             continue;
         }
         if file_type.is_dir() {
-            copy_tree(&from, &to, files, bytes)?;
+            if !name.to_string_lossy().starts_with('.') && source.join(&path) != builds {
+                mirror(source, target, &path, builds, copied)?;
+            }
             continue;
         }
         if !file_type.is_file() {
             continue;
         }
-        *files += 1;
-        if *files > MAX_PROJECT_FILES {
+        copied.files += 1;
+        if copied.files > MAX_PROJECT_FILES {
             return Err(io::Error::other("LaTeX project has too many files"));
         }
-        let size = entry.metadata()?.len();
-        *bytes = bytes.saturating_add(size);
-        if *bytes > MAX_PROJECT_BYTES {
+        let metadata = entry.metadata()?;
+        copied.bytes = copied.bytes.saturating_add(metadata.len());
+        if copied.bytes > MAX_PROJECT_BYTES {
             return Err(io::Error::other("LaTeX project is too large"));
         }
-        fs::copy(from, to)?;
+        let to = target.join(&path);
+        if path.extension().is_some_and(|extension| extension == "bib") {
+            copied.bibliographies.push(to.clone());
+        }
+        copied.seen.insert(path);
+        let current = fs::metadata(&to).ok();
+        let modified = metadata.modified().ok();
+        if current.is_some_and(|current| {
+            current.len() == metadata.len() && current.modified().ok() == modified
+        }) {
+            continue;
+        }
+        fs::copy(entry.path(), &to)?;
+        if let Some(modified) = modified {
+            File::options()
+                .write(true)
+                .open(&to)?
+                .set_modified(modified)?;
+        }
     }
     Ok(())
 }
 
-fn parse_diagnostics(log: &str) -> Vec<CompileDiagnostic> {
-    let location = Regex::new(
-        r"^(?P<file>[^:\n]+):(?P<line>[0-9]+)(?::(?P<column>[0-9]+))?:\s*(?P<message>.*)$",
-    )
-    .expect("static diagnostic expression");
-    log.lines()
-        .filter_map(|line| {
-            let captures = location.captures(line)?;
-            let message = captures.name("message")?.as_str().trim();
-            let severity = if message.to_ascii_lowercase().contains("warning") {
-                CompileDiagnosticSeverity::Warning
-            } else {
-                CompileDiagnosticSeverity::Error
-            };
-            Some(CompileDiagnostic {
-                file: Some(captures.name("file")?.as_str().to_owned()),
-                line: captures
-                    .name("line")
-                    .and_then(|value| value.as_str().parse().ok()),
-                column: captures
-                    .name("column")
-                    .and_then(|value| value.as_str().parse().ok()),
-                severity,
-                message: message.to_owned(),
-            })
-        })
-        .collect()
+/// Removes files from the build's copy that the project no longer has.
+fn remove_stale(
+    target: &Path,
+    relative: &Path,
+    seen: &std::collections::HashSet<PathBuf>,
+) -> io::Result<()> {
+    for entry in fs::read_dir(target.join(relative))? {
+        let entry = entry?;
+        let path = relative.join(entry.file_name());
+        let file_type = entry.file_type()?;
+        if file_type.is_dir() {
+            remove_stale(target, &path, seen)?;
+        } else if !seen.contains(&path) {
+            fs::remove_file(entry.path())?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_build_cache_inside_the_project_is_not_mirrored_into_itself() {
+        let project = tempfile::tempdir().unwrap();
+        let project = project.path().canonicalize().unwrap();
+        fs::write(project.join("main.tex"), "x").unwrap();
+        fs::create_dir_all(project.join("chapters")).unwrap();
+        fs::write(project.join("chapters/one.tex"), "y").unwrap();
+        let builds = project.join("data/LaTeX Builds");
+        let source = builds.join("0123456789abcdef/src");
+        fs::create_dir_all(&source).unwrap();
+        let mut copied = Copied::default();
+        mirror(&project, &source, Path::new(""), &builds, &mut copied).unwrap();
+        assert!(source.join("main.tex").is_file());
+        assert!(source.join("chapters/one.tex").is_file());
+        assert!(source.join("data").is_dir());
+        assert!(!source.join("data/LaTeX Builds").exists());
+        assert_eq!(copied.files, 2);
+    }
 }

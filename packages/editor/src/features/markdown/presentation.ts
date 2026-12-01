@@ -16,6 +16,7 @@ const hiddenMarks = new Set([
 ]);
 const inlineStyles: Readonly<Record<string, string>> = {
   Highlight: 'ot-highlight',
+  InlineCode: 'ot-inline-code',
   Superscript: 'ot-superscript',
   Subscript: 'ot-subscript',
   FrontMatter: 'ot-frontmatter',
@@ -33,11 +34,21 @@ class RuleWidget extends WidgetType {
     return false;
   }
 }
+// Nested lists alternate glyphs so depth stays legible without the source indentation cues.
+const bulletGlyphs = ['•', '◦', '▪'];
 class BulletWidget extends WidgetType {
+  readonly depth: number;
+  constructor(depth: number) {
+    super();
+    this.depth = depth;
+  }
+  override eq(other: BulletWidget): boolean {
+    return this.depth === other.depth;
+  }
   override toDOM(): HTMLElement {
     const bullet = document.createElement('span');
     bullet.className = 'ot-list-bullet';
-    bullet.textContent = '•';
+    bullet.textContent = bulletGlyphs[this.depth % bulletGlyphs.length];
     bullet.setAttribute('aria-hidden', 'true');
     return bullet;
   }
@@ -146,6 +157,22 @@ function decorations(view: EditorView): DecorationSet {
           const last = view.state.doc.lineAt(Math.min(node.to, visible.to)).number;
           for (let line = first; line <= last; line++) styleLine(view.state.doc.line(line).from, 'ot-quote-line');
         }
+        if (node.name === 'TaskMarker' && /^\[[xX]\]$/.test(view.state.sliceDoc(node.from, node.to)))
+          styleLine(node.from, 'ot-task-done');
+        if (node.name === 'FrontMatter') {
+          const first = view.state.doc.lineAt(node.from).number;
+          const last = view.state.doc.lineAt(node.to).number;
+          for (
+            let line = view.state.doc.lineAt(Math.max(node.from, visible.from)).number;
+            line <= view.state.doc.lineAt(Math.min(node.to, visible.to)).number;
+            line++
+          ) {
+            const from = view.state.doc.line(line).from;
+            styleLine(from, 'ot-frontmatter-line');
+            if (line === first) styleLine(from, 'ot-frontmatter-first');
+            if (line === last) styleLine(from, 'ot-frontmatter-last');
+          }
+        }
         if (node.name === 'HorizontalRule' && !active(node.from, node.to)) {
           ranges.push(Decoration.replace({ widget: new RuleWidget() }).range(node.from, node.to));
           return false;
@@ -155,7 +182,16 @@ function decorations(view: EditorView): DecorationSet {
           !active(node.node.parent!.from, node.node.parent!.to) &&
           /^[-+*]$/.test(view.state.sliceDoc(node.from, node.to))
         ) {
-          ranges.push(Decoration.replace({ widget: new BulletWidget() }).range(node.from, node.to));
+          // A task's checkbox is its marker; a bullet beside it would be noise.
+          if (node.node.nextSibling?.name === 'Task') {
+            const to = view.state.sliceDoc(node.to, node.to + 1) === ' ' ? node.to + 1 : node.to;
+            ranges.push(Decoration.replace({}).range(node.from, to));
+            return;
+          }
+          let depth = -1;
+          for (let parent = node.node.parent; parent; parent = parent.parent)
+            if (parent.name === 'BulletList' || parent.name === 'OrderedList') depth++;
+          ranges.push(Decoration.replace({ widget: new BulletWidget(Math.max(depth, 0)) }).range(node.from, node.to));
           return;
         }
         const style = inlineStyles[node.name];

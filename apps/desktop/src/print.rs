@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use tao::{event_loop::EventLoopWindowTarget, window::WindowId};
 
 pub struct PrintRequest {
-    pub owner: WindowId,
+    pub owner: crate::host::TabId,
     pub format: Format,
     pub job: Arc<ExportJob>,
     pub target: Option<SaveTarget>,
@@ -56,7 +56,7 @@ fn paper() -> Paper {
 impl Host {
     pub fn paginate(
         &mut self,
-        owner: WindowId,
+        owner: crate::host::TabId,
         format: Format,
         job: Arc<ExportJob>,
         target: Option<SaveTarget>,

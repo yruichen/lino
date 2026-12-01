@@ -32,6 +32,8 @@ const prefs = {
   code_numbers: false,
   window_layout: 'focus',
   interface_density: 'comfortable',
+  latex_engine: 'xelatex',
+  latex_auto_compile: false,
 };
 const source = (text: string) => ({
   job_id: '1',

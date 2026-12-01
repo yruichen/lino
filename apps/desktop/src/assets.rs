@@ -2,7 +2,11 @@
 //! document images are read through the runtime, which enforces the session's
 //! resource rules, on a worker thread so a slow disk never blocks the window.
 use lino_runtime::DocumentRuntime;
-use std::{borrow::Cow, sync::Arc};
+use std::{
+    borrow::Cow,
+    collections::HashMap,
+    sync::{Arc, Mutex},
+};
 use wry::{
     http::{header::CONTENT_TYPE, Request, Response, StatusCode},
     RequestAsyncResponder,
@@ -30,7 +34,9 @@ pub fn missing() -> bool {
 fn mime(path: &str) -> &'static str {
     match path.rsplit('.').next().unwrap_or_default() {
         "html" => "text/html; charset=utf-8",
-        "js" => "text/javascript; charset=utf-8",
+        // Module workers such as PDF.js's load only with a JavaScript type.
+        "js" | "mjs" => "text/javascript; charset=utf-8",
+        "pdf" => "application/pdf",
         "css" => "text/css; charset=utf-8",
         "json" => "application/json",
         "svg" => "image/svg+xml",
@@ -54,8 +60,28 @@ fn respond(
         .unwrap_or_else(|_| Response::new(Cow::Borrowed(&[])))
 }
 
-pub fn serve(request: Request<Vec<u8>>) -> Response<Cow<'static, [u8]>> {
+/// Each tab's last compiled PDF and log, served to its preview at
+/// `editor/compiled/<tab>.pdf` and `editor/compiled/<tab>.log`.
+pub type CompiledPdfs = Arc<Mutex<HashMap<String, Arc<Vec<u8>>>>>;
+
+pub fn serve(request: Request<Vec<u8>>, pdfs: &CompiledPdfs) -> Response<Cow<'static, [u8]>> {
     let path = request.uri().path().trim_start_matches('/');
+    if let Some(name) = path.strip_prefix("editor/compiled/") {
+        let bytes = pdfs.lock().ok().and_then(|files| files.get(name).cloned());
+        let kind = if name.ends_with(".pdf") {
+            "application/pdf"
+        } else {
+            "text/plain; charset=utf-8"
+        };
+        return match bytes {
+            Some(bytes) => respond(StatusCode::OK, kind, Cow::Owned(bytes.to_vec())),
+            None => respond(
+                StatusCode::NOT_FOUND,
+                "text/plain",
+                Cow::Borrowed(b"Not found"),
+            ),
+        };
+    }
     match FILES.iter().find(|(name, _)| *name == path) {
         Some((name, bytes)) => respond(StatusCode::OK, mime(name), Cow::Borrowed(bytes)),
         None => respond(

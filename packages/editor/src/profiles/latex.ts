@@ -7,10 +7,12 @@ import {
   indentMore,
   redo,
   redoDepth,
+  toggleComment,
   undo,
   undoDepth,
 } from '@codemirror/commands';
-import { StreamLanguage } from '@codemirror/language';
+import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
+import { StreamLanguage, bracketMatching, codeFolding, foldGutter, foldKeymap } from '@codemirror/language';
 import { stex } from '@codemirror/legacy-modes/mode/stex';
 import { SearchQuery, getSearchQuery, setSearchQuery } from '@codemirror/search';
 import { EditorView, keymap } from '@codemirror/view';
@@ -27,11 +29,16 @@ import { editorLocalization } from '../localization/editor.ts';
 import { editorTheme, preferredAppearance, themePreferences } from '../themes/editor.ts';
 import { bodyFont, selectedTheme } from '../themes/catalog.ts';
 import { t } from '../localization/index.ts';
+import { latexCompletion, type LatexSymbols } from '../features/latex/completion.ts';
+import { latexDiagnostics, setLatexDiagnostics, type LineDiagnostic } from '../features/latex/diagnostics.ts';
+import { latexFolding, latexHeadings, type LatexHeading } from '../features/latex/structure.ts';
 
 /**
  * LaTeX deliberately uses a source-only profile. It shares the document
  * transport and CodeMirror input model with Markdown, but does not run the
- * Markdown presentation or mutation extensions over TeX source.
+ * Markdown presentation or mutation extensions over TeX source. It adds what
+ * TeX source needs instead: an outline of its sections, completion, folding,
+ * line comments and the last compile's errors on their lines.
  */
 export class LatexEditor {
   readonly view: EditorView;
@@ -46,6 +53,12 @@ export class LatexEditor {
   private exportCapture = false;
   private querySequence = 0n;
   private zoom = 1;
+  private symbols: LatexSymbols = { labels: [], citations: [] };
+  private outlineVisible = false;
+  private outlineSequence = '0';
+  private outlineVersion = 0;
+  private headings: LatexHeading[] = [];
+  private outlineTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     parent: HTMLElement,
@@ -64,10 +77,26 @@ export class LatexEditor {
           this.writable.of(EditorState.readOnly.of(false)),
           this.source.extension,
           history(),
-          keymap.of([...historyKeymap, ...defaultKeymap]),
+          // Completion and closing an environment take Enter before a new line does.
+          latexCompletion(() => this.symbols),
+          closeBrackets(),
+          // TeX quotes are `` and ''; only brackets and braces close themselves.
+          EditorState.languageData.of(() => [{ closeBrackets: { brackets: ['(', '[', '{'] } }]),
+          keymap.of([
+            { key: 'Mod-/', run: toggleComment },
+            ...closeBracketsKeymap,
+            ...foldKeymap,
+            ...historyKeymap,
+            ...defaultKeymap,
+          ]),
           editorTheme(),
           editorLocalization(),
           StreamLanguage.define(stex),
+          latexFolding,
+          codeFolding(),
+          foldGutter(),
+          bracketMatching(),
+          latexDiagnostics,
           documentSearch,
           nativeSearchUI.of(true),
           lineNavigation,
@@ -76,19 +105,13 @@ export class LatexEditor {
           EditorView.updateListener.of(update => {
             this.publish();
             this.onChange(update.docChanged);
+            if (update.docChanged) this.scheduleOutline();
+            else if (update.selectionSet) this.publishOutline();
           }),
         ],
       }),
     });
-    this.emit({
-      kind: 'outline',
-      token: 'latex',
-      entries: [],
-      current: null,
-      complete: true,
-      truncated: false,
-      exhausted: true,
-    });
+    this.headings = latexHeadings(this.view.state.doc);
     this.emit({
       kind: 'statistics',
       counts: { words: 0, characters: 0, nonWhitespace: 0, lines: 0 },
@@ -165,10 +188,68 @@ export class LatexEditor {
   appearance(): 'light' | 'dark' {
     return this.view.state.facet(EditorView.darkTheme) ? 'dark' : 'light';
   }
-  setOutlineVisible(_visible: boolean, _sequence: string): void {}
+  setOutlineVisible(visible: boolean, sequence: string): void {
+    this.outlineVisible = visible;
+    this.outlineSequence = sequence;
+    this.outlineVersion++;
+    this.publishOutline();
+  }
   continueOutline(): void {}
-  acceptsHeading(_from: number, _token: string): boolean {
-    return false;
+  acceptsHeading(from: number, token: string): boolean {
+    return token === this.outlineToken() && this.headings.some(heading => heading.from === from);
+  }
+  /** The last compile's errors and warnings on lines of this file. */
+  setDiagnostics(items: LineDiagnostic[]): void {
+    this.view.dispatch({ effects: setLatexDiagnostics.of(items) });
+  }
+  /** Labels and citation keys the last compile found across the project. */
+  setSymbols(symbols: LatexSymbols): void {
+    this.symbols = symbols;
+  }
+  private outlineToken(): string {
+    return `latex:${this.outlineSequence}:${this.outlineVersion}`;
+  }
+  // Headings are read again after a pause in typing; one scan covers a burst of edits.
+  private scheduleOutline(): void {
+    clearTimeout(this.outlineTimer);
+    this.outlineTimer = setTimeout(() => {
+      if (this.disposed) return;
+      const next = latexHeadings(this.view.state.doc);
+      const same =
+        next.length === this.headings.length &&
+        next.every((heading, index) => {
+          const previous = this.headings[index];
+          return (
+            heading.from === previous.from &&
+            heading.to === previous.to &&
+            heading.level === previous.level &&
+            heading.title === previous.title
+          );
+        });
+      this.headings = next;
+      if (!same) this.outlineVersion++;
+      this.publishOutline(!same);
+    }, 150);
+  }
+  private publishedToken = '';
+  private publishOutline(force = false): void {
+    if (this.disposed || !this.outlineVisible) return;
+    const token = this.outlineToken();
+    const head = this.view.state.selection.main.head;
+    const current = this.headings.filter(heading => heading.from <= head).at(-1)?.from ?? null;
+    this.emit({
+      kind: 'outline',
+      token,
+      entries:
+        force || token !== this.publishedToken
+          ? this.headings.map((heading, index) => ({ ...heading, id: `latex:${index}` }))
+          : undefined,
+      current,
+      complete: true,
+      truncated: this.headings.length >= 1000,
+      exhausted: true,
+    });
+    this.publishedToken = token;
   }
   prepareImageDrop(_x: number, _y: number): boolean {
     return false;
@@ -254,6 +335,7 @@ export class LatexEditor {
   }
   destroy(): void {
     this.disposed = true;
+    clearTimeout(this.outlineTimer);
     this.view.destroy();
   }
 }

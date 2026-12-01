@@ -16,6 +16,24 @@ const list = new RowList();
 let menuOpen = false;
 let shownRoot: string | null = null;
 
+/** Open folders and scroll position, shared through the host with the window's other tabs. */
+export interface SidebarView {
+  expanded: string[];
+  scroll: number;
+}
+let pendingScroll: number | null = null;
+let shareTimer: ReturnType<typeof setTimeout> | undefined;
+function shareView(): void {
+  clearTimeout(shareTimer);
+  shareTimer = setTimeout(() => {
+    const value: SidebarView = { expanded: [...expanded], scroll: list.element.scrollTop };
+    post({ kind: 'sidebar-view', value });
+  }, 150);
+}
+list.element.addEventListener('scroll', () => {
+  if (state.page === 'files') shareView();
+});
+
 export interface SidebarActions {
   quickOpen(): void;
   setPage(page: 'files' | 'outline'): void;
@@ -70,6 +88,7 @@ function fileRows(): Row[] {
             request(entry.path);
           }
           renderSidebar(actions);
+          shareView();
         },
       });
       if (open) visit(entry.path, depth + 1);
@@ -209,6 +228,10 @@ export function renderSidebar(next: SidebarActions): void {
   if (menuOpen) footer.append(folderMenu());
   body.push(footer);
   element.replaceChildren(...body);
+  if (pendingScroll !== null && state.page === 'files') {
+    list.element.scrollTop = pendingScroll;
+    pendingScroll = null;
+  }
 }
 
 export function scrollToCurrentHeading(): void {
@@ -224,6 +247,16 @@ document.addEventListener('click', () => {
 });
 
 export const sidebarHost = {
+  /** Takes the open folders and scroll position another tab of this window left. */
+  applyView(view: SidebarView): void {
+    if (state.root !== shownRoot) renderSidebar(actions);
+    expanded.clear();
+    for (const path of view.expanded) {
+      expanded.add(path);
+      request(path);
+    }
+    pendingScroll = view.scroll;
+  },
   listing(relative: string, entries: Entry[], truncated: boolean): void {
     requested.delete(relative);
     folders.set(relative, { entries, truncated });

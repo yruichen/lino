@@ -42,7 +42,8 @@ export function contextualControls<Value>(
                 badge?.querySelector('button')?.getBoundingClientRect() ??
                 view.coordsAtPos(pos) ??
                 view.scrollDOM.getBoundingClientRect();
-              return { left: rect.right - 220, right: rect.right, top: rect.top, bottom: rect.bottom };
+              // Right-aligned under the badge; 248 is the panel width in code.css.
+              return { left: rect.right - 248, right: rect.right, top: rect.top, bottom: rect.bottom };
             },
           }
         : {}),
