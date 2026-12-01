@@ -4,15 +4,21 @@
 use crate::{export::Format, host::Host, UserEvent};
 use lino_protocol::SaveTarget;
 use lino_runtime::export::ExportJob;
+#[cfg(target_os = "macos")]
 use serde_json::{json, Value};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+#[cfg(target_os = "macos")]
+use std::sync::Mutex;
 use tao::{event_loop::EventLoopWindowTarget, window::WindowId};
 
 pub struct PrintRequest {
     pub owner: crate::host::TabId,
+    // Only the macOS pagination reads the page and its format.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub format: Format,
     pub job: Arc<ExportJob>,
     pub target: Option<SaveTarget>,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub html: String,
 }
 
@@ -29,6 +35,7 @@ pub struct PrintSurface {
 #[cfg(not(target_os = "macos"))]
 pub struct PrintSurface;
 
+#[cfg(target_os = "macos")]
 #[derive(Clone, Copy)]
 struct Paper {
     width: f64,

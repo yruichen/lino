@@ -1,12 +1,16 @@
 //! The application menu bar, in the interface language. Items carry stable ids; the
 //! event loop maps them to actions.
 use crate::i18n::t;
+#[cfg(target_os = "macos")]
+use muda::AboutMetadata;
 use muda::{
     accelerator::{Accelerator, Code, Modifiers},
-    AboutMetadata, CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu,
+    CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu,
 };
 
 pub struct Menus {
+    // macOS and Windows attach the bar to the app and window; Linux does not attach it yet.
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
     pub bar: Menu,
     pub compact: CheckMenuItem,
     /// Items that belong to one kind of document; the active tab's kind enables them.

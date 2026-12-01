@@ -3,7 +3,7 @@ import AppKit
 @main struct Checks {
     @MainActor static func main() {
         let item = SearchToolbarItem()
-        precondition(item.preferredWidthForSearchField == 260)
+        precondition(item.preferredWidthForSearchField == 180)
         precondition(!item.resignsFirstResponderWithCancel)
         precondition(item.searchField.focusRingType == NSSearchField().focusRingType)
         precondition((item.searchField.cell as? NSSearchFieldCell)?.cancelButtonCell != nil)

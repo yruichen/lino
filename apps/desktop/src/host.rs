@@ -136,6 +136,8 @@ pub struct Host {
     /// new window needs it.
     pub pending: Vec<(Placement, Initial)>,
     /// Hidden pages laying out exports for PDF and printing, and those waiting to start.
+    // Printing surfaces exist only on macOS; elsewhere printing reports that it is missing.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub prints: HashMap<WindowId, crate::print::PrintSurface>,
     pub pdfs: assets::CompiledPdfs,
     pub print_requests: Vec<crate::print::PrintRequest>,
