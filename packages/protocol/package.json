@@ -1,6 +1,6 @@
 {
   "name": "@lino/protocol",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Generated Rust document protocol, request client and platform transports",
