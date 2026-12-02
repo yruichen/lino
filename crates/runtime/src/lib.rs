@@ -7,6 +7,7 @@ mod dispatch;
 mod events;
 pub mod export;
 mod external;
+pub mod library;
 mod preferences;
 mod projects;
 mod recovery;

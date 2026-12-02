@@ -8,11 +8,11 @@
 
 Visual editing. LaTeX with a live PDF. Your own files.
 
-[![Version](https://img.shields.io/badge/v0.3.0-Stable-28584b)](https://github.com/yruichen/lino/releases/tag/v0.3.0)
-[![macOS](https://img.shields.io/badge/macOS-14%2B%20%C2%B7%20Apple%20Silicon-555555)](https://github.com/yruichen/lino/releases/tag/v0.3.0)
+[![Version](https://img.shields.io/badge/v0.4.0-Stable-28584b)](https://github.com/yruichen/lino/releases/tag/v0.4.0)
+[![macOS](https://img.shields.io/badge/macOS-14%2B%20%C2%B7%20Apple%20Silicon-555555)](https://github.com/yruichen/lino/releases/tag/v0.4.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3b82f6)](LICENSE)
 
-[**Download**](https://github.com/yruichen/lino/releases/download/v0.3.0/Lino-v0.3.0-macos-arm64.zip) · [Homebrew](#homebrew) · [Features](#features) · [Build](#build-from-source) · [Report an issue](https://github.com/yruichen/lino/issues) · [简体中文](README.zh-CN.md)
+[**Download**](https://github.com/yruichen/lino/releases/download/v0.4.0/Lino-v0.4.0-macos-arm64.zip) · [Homebrew](#homebrew) · [Features](#features) · [Build](#build-from-source) · [Report an issue](https://github.com/yruichen/lino/issues) · [简体中文](README.zh-CN.md)
 
 </div>
 
@@ -24,9 +24,10 @@ Lino combines visual Markdown editing with a LaTeX workspace in one window. Writ
 
 - **Visual and source editing** — Read formatted Markdown as you edit. Switch to source with **⌘/**; both modes share the same undo history.
 - **Code, math and diagrams** — Syntax-highlighted code blocks, editable tables, KaTeX equations, Mermaid diagrams and image previews.
-- **LaTeX documents** — Edit `.tex` source and compile it to a PDF preview beside it, with XeLaTeX, LuaLaTeX or pdfLaTeX. Warnings and errors are listed by line, **⌘J** and double-clicking the PDF jump between source and page with SyncTeX, and references and citations complete as you type. Compiling requires `latexmk` and a TeX distribution such as MacTeX.
+- **LaTeX documents** — Edit `.tex` source and compile it to a PDF preview beside it, with XeLaTeX, LuaLaTeX or pdfLaTeX. Warnings and errors are listed by line, **⌘J** and double-clicking the PDF jump between source and page with SyncTeX, references and citations complete as you type, and a citation or reference the project doesn't define is underlined before you compile — hover it to see the entry, **⌘-click** to open it. Compiling requires `latexmk` and a TeX distribution such as MacTeX.
 - **LaTeX projects** — A multi-file project gets its own sidebar: the main file, its chapters in reading order, bibliographies, figures and per-file warning counts, plus a structure view of every section, label and citation across the project. **⌘B** in any chapter compiles the main file.
-- **BibTeX library** — A `.bib` file opens as a searchable, sortable library with a side panel for the chosen entry. Edit fields, keys and types, or add, duplicate and delete entries; each change is one undo step and leaves the rest of your file untouched. **Cite** writes `\cite{key}` into the LaTeX document you were last in. **⌘/** switches to the source.
+- **BibTeX library** — A `.bib` file opens as a searchable, sortable library with a side panel for the chosen entry. Edit fields, keys and types, or add, duplicate and delete entries; each change is one undo step and leaves the rest of your file untouched. Add an entry by pasting its DOI or arXiv ID: Lino looks it up on doi.org, tidies it and shows it before adding it. Entries that look like the same work are flagged. **Cite** writes `\cite{key}` into the LaTeX document you were last in, and copies the entry into the paper's own `.bib` when it isn't there yet. **⌘/** switches to the source.
+- **My Library** — Keep one `.bib` of everything you've read, in a place you choose; it can be a file exported by Zotero or another reference manager. While you type `\cite{`, its entries are offered alongside the project's, and choosing one brings it into the paper's `.bib`.
 - **File navigation** — A file tree and outline sidebar, **⌘P** Quick Open for files and headings, **⇧⌘P** for commands, and find and replace with regular expressions.
 - **Writing tools** — Focus and typewriter modes, word and selection counts, adjustable fonts, line spacing and page width.
 - **Light and dark themes** — Six paired themes, custom theme import and export, and background images.
@@ -51,9 +52,9 @@ brew install --cask yruichen/tap/lino
 
 ### Direct download
 
-**[Download Lino v0.3.0 for macOS →](https://github.com/yruichen/lino/releases/download/v0.3.0/Lino-v0.3.0-macos-arm64.zip)**
+**[Download Lino v0.4.0 for macOS →](https://github.com/yruichen/lino/releases/download/v0.4.0/Lino-v0.4.0-macos-arm64.zip)**
 
-Unzip the download and move **Lino.app** to **Applications**, or open the DMG and drag Lino to Applications. Release notes and checksums are on the [release page](https://github.com/yruichen/lino/releases/tag/v0.3.0).
+Unzip the download and move **Lino.app** to **Applications**, or open the DMG and drag Lino to Applications. Release notes and checksums are on the [release page](https://github.com/yruichen/lino/releases/tag/v0.4.0).
 
 Use **⌘N** for a new document, **⌘O** for a file or **⇧⌘O** for a folder. Opening files from Finder with **Open With** is not supported yet. macOS may request access to protected locations when you open them. If you previously denied access, review **System Settings → Privacy & Security → Files and Folders**, then reopen the location. Lino does not require an account, Accessibility access or Full Disk Access.
 

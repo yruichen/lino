@@ -2,7 +2,9 @@
 
 pub mod assets;
 pub mod compiler;
+pub mod doi;
 mod export;
+pub mod library;
 mod platform;
 pub mod project_files;
 pub mod recovery;

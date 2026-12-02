@@ -8,16 +8,37 @@ import {
 import { getIndentUnit, indentString } from '@codemirror/language';
 import { EditorSelection, type EditorState, type Extension, type SelectionRange } from '@codemirror/state';
 import { keymap, type EditorView } from '@codemirror/view';
+import { t } from '../../localization/index.ts';
 import { environmentBalance, openEnvironment } from './structure.ts';
 
 // Completion for LaTeX source: commands after `\`, environment names inside `\begin{}`,
 // the open environment inside `\end{}`, label keys inside reference commands and
 // citation keys inside citation commands. Labels and keys come from the document and,
-// after a compile, from the whole project (its `.aux` and `.bib` files).
+// after a compile, from the whole project (its `.aux` and `.bib` files). Citations also
+// offer My Library's entries the project lacks; choosing one has the host copy the entry
+// into the project's `.bib`.
 
 export interface LatexSymbols {
   labels: string[];
   citations: string[];
+  /** My Library's entries whose keys the project does not define yet. */
+  library?: { key: string; title: string | null }[];
+  /** The project's `.bib` entries and labels, for a key's hover card and ⌘-click; keys
+   * known only from a compile have none. Files are named from the main file's folder. */
+  entries?: {
+    key: string;
+    title: string | null;
+    author: string | null;
+    year: string | null;
+    file: string;
+    line: number;
+  }[];
+  sites?: { name: string; file: string; line: number }[];
+  /** This document, named as `entries` and `sites` name files. */
+  current?: string;
+  /** Whether the lists above are the whole project, so a key they lack is undefined: every
+   * `.bib` it names was read, and its main file is known. */
+  complete?: { citations: boolean; labels: boolean };
 }
 
 const COMMANDS: [string, string?][] = [
@@ -228,14 +249,14 @@ export function referenceInsertion(
 
 const unit = (state: EditorState) => indentString(state, getIndentUnit(state));
 
-export function latexCompletion(symbols: () => LatexSymbols): Extension {
+export function latexCompletion(symbols: () => LatexSymbols, fromLibrary: (key: string) => void = () => {}): Extension {
   return [
-    autocompletion({ override: [latexCompletionSource(symbols)], icons: false, activateOnTyping: true }),
+    autocompletion({ override: [latexCompletionSource(symbols, fromLibrary)], icons: false, activateOnTyping: true }),
     keymap.of([{ key: 'Enter', run: closeEnvironment }]),
   ];
 }
 
-export function latexCompletionSource(symbols: () => LatexSymbols) {
+export function latexCompletionSource(symbols: () => LatexSymbols, fromLibrary: (key: string) => void = () => {}) {
   return (context: CompletionContext): CompletionResult | null => {
     const line = context.state.doc.lineAt(context.pos);
     const before = line.text.slice(0, context.pos - line.from);
@@ -244,14 +265,34 @@ export function latexCompletionSource(symbols: () => LatexSymbols) {
     if (reference || citation) {
       const start = keyStart((reference ?? citation)![1], context.pos);
       const text = context.state.doc.toString();
-      const keys = reference
-        ? [...documentKeys(text, 'label'), ...symbols().labels]
-        : [...documentKeys(text, 'bibitem'), ...symbols().citations];
-      return {
-        from: start,
-        options: [...new Set(keys)].map(key => ({ label: key, type: reference ? 'variable' : 'text' })),
-        validFor: /^[^,}\s]*$/,
-      };
+      const keys = new Set(
+        reference
+          ? [...documentKeys(text, 'label'), ...symbols().labels]
+          : [...documentKeys(text, 'bibitem'), ...symbols().citations],
+      );
+      const options: Completion[] = [...keys].map(key => ({ label: key, type: reference ? 'variable' : 'text' }));
+      if (citation) {
+        const known = new Set([...keys].map(key => key.toLowerCase()));
+        const section = { name: t('bibliography.myLibrary'), rank: 1 };
+        for (const entry of symbols().library ?? []) {
+          if (known.has(entry.key.toLowerCase())) continue;
+          options.push({
+            label: entry.key,
+            detail: entry.title ?? undefined,
+            type: 'text',
+            section,
+            apply: (view, _completion, from, to) => {
+              view.dispatch({
+                changes: { from, to, insert: entry.key },
+                selection: EditorSelection.cursor(from + entry.key.length),
+                userEvent: 'input.complete',
+              });
+              fromLibrary(entry.key);
+            },
+          });
+        }
+      }
+      return { from: start, options, validFor: /^[^,}\s]*$/ };
     }
     const environment = /\\(begin|end)\{([^}]*)$/.exec(before);
     if (environment) {

@@ -18,6 +18,13 @@ const paths = {
   log: '<rect x="4.5" y="3.5" width="15" height="17" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
   download: '<path d="M12 4.5v10M7.5 10.5 12 15l4.5-4.5M5.5 19.5h13"/>',
   panelRight: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M14.5 4.5v15"/>',
+  sliders:
+    '<path d="M4 7h9.5M18.5 7H20M4 17h3.5M12.5 17H20"/><circle cx="16" cy="7" r="2.5"/><circle cx="10" cy="17" r="2.5"/>',
+  palette:
+    '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1 0 1.7-.7 1.7-1.6 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7h2a4.1 4.1 0 0 0 4.1-4.1c0-4-3.8-7.2-8.5-7.2z"/><circle cx="7.5" cy="11.5" r=".9"/><circle cx="10" cy="7.5" r=".9"/><circle cx="14.8" cy="7.5" r=".9"/>',
+  pen: '<path d="m15 5.5 3.5 3.5L8.5 19H5v-3.5z"/><path d="m12.5 8 3.5 3.5"/>',
+  text: '<path d="M4.5 7.5v-2h10v2M9.5 5.5v13M7.5 18.5h4M17.5 10v8.5M15.5 10h4M15.5 18.5h4"/>',
+  sigma: '<path d="M17.5 7V4.5h-11l6 7.5-6 7.5h11V17"/>',
 };
 export type IconName = keyof typeof paths;
 

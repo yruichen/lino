@@ -11,6 +11,7 @@ mod files;
 mod host;
 mod i18n;
 mod latex;
+mod library;
 mod menus;
 mod print;
 mod projects;

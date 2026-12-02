@@ -158,7 +158,25 @@ export interface Lino {
   navigateHeading(from: number, token: string): boolean;
   navigateLine(line: number): boolean;
   setLatexDiagnostics?(owner: string, items: { line: number; severity: 'error' | 'warning'; message: string }[]): void;
-  setLatexSymbols?(owner: string, symbols: { labels: string[]; citations: string[] }): void;
+  setLatexSymbols?(
+    owner: string,
+    symbols: {
+      labels: string[];
+      citations: string[];
+      library: { key: string; title: string | null }[];
+      entries?: {
+        key: string;
+        title: string | null;
+        author: string | null;
+        year: string | null;
+        file: string;
+        line: number;
+      }[];
+      sites?: { name: string; file: string; line: number }[];
+      current?: string;
+      complete: { citations: boolean; labels: boolean };
+    },
+  ): void;
   insertLatexReference?(owner: string, kind: 'ref' | 'cite', key: string): boolean;
   setOutlineVisible(visible: boolean, sequence: string, owner: string, generation: number): void;
   setViewportWidth(width: number, sequence: string, generation: number): void;

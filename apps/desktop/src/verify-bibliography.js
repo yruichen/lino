@@ -1,9 +1,12 @@
 // `--verify` on a BibTeX file: drives the real window through the library: entries read
 // into the table, search, sorting, the form's edits written to the source and undone one
 // at a time, a taken key refused, new, duplicated and deleted entries, the switch to the
-// source and back, saving, and Cite writing into a LaTeX document in another tab.
-// Uses a fixture folder holding refs.bib (knuth1984, lamport1986, and draft2020 with no
-// journal) and paper.tex, launched on refs.bib; never run against personal documents.
+// source and back, saving, Add by DOI refusing a non-identifier through the host (no
+// network), and Cite writing into a LaTeX document in another tab, whose
+// own open paper.bib takes the cited entry and the @string it uses.
+// Uses a copy of tests/fixtures/bibliography (refs.bib with knuth1984, lamport1986, and
+// draft2020 with no journal; paper.tex reading paper.bib), launched on refs.bib; never
+// run against personal documents.
 (async () => {
   const passed = [];
   const failed = [];
@@ -28,7 +31,8 @@
   const source = () => [...document.querySelectorAll('.cm-line')].map(line => line.textContent).join('\n');
   const button = name =>
     [...document.querySelectorAll('.ot-library-actions button')].find(item => item.getAttribute('aria-label') === name);
-  const enter = target => target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  const enter = target =>
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
   const choose = key =>
     rows()
       .find(row => row.querySelector('.key').textContent === key)
@@ -54,7 +58,10 @@
         cells('year').join() === '1984,1986,2020',
     );
     // The suite switches the interface to English after the library has drawn.
-    check('count-follows-the-language', await wait(() => document.querySelector('.ot-library-count').textContent === '3 entries'));
+    check(
+      'count-follows-the-language',
+      await wait(() => document.querySelector('.ot-library-count').textContent === '3 entries'),
+    );
     check('first-entry-is-chosen', await wait(() => field('@key')?.value === 'knuth1984'));
 
     // Every word of a search must match: an author's name and a journal from @string.
@@ -73,6 +80,20 @@
     document.body.focus();
     await window.lino.command('find');
     check('find-searches-the-library', document.activeElement === search);
+
+    // Add by DOI goes through the host and back. Text that is no identifier is refused
+    // before anything is sent, so the suite stays offline.
+    document.querySelector('.ot-library-lookup-button').click();
+    const lookupInput = document.querySelector('.ot-library-lookup-input');
+    check('add-by-doi-opens-its-row', await wait(() => document.activeElement === lookupInput));
+    lookupInput.value = 'not a doi';
+    lookupInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    check(
+      'a-non-identifier-is-refused-by-the-host',
+      await wait(() => document.querySelector('.ot-library-lookup-failed')?.textContent.includes('not a DOI')),
+    );
+    lookupInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    check('escape-closes-add-by-doi', await wait(() => document.querySelector('.ot-library-lookup').hidden));
 
     // A missing required field is named, and filling it in writes it.
     choose('draft2020');
@@ -124,7 +145,10 @@
     commit('title', 'A New Book');
     check('a-new-entry-takes-fields', await wait(() => /@book\{new2024,\n\s+title = \{A New Book\}/.test(source())));
     button('Duplicate').click();
-    check('duplicate-adds-a-copy-with-a-free-key', await wait(() => source().includes('@book{new2024b,') && rows().length === 5));
+    check(
+      'duplicate-adds-a-copy-with-a-free-key',
+      await wait(() => source().includes('@book{new2024b,') && rows().length === 5),
+    );
     await wait(() => field('@key')?.value === 'new2024b');
     button('Delete').click();
     check('delete-removes-the-entry', await wait(() => !source().includes('new2024b') && rows().length === 4));
@@ -142,18 +166,37 @@
     );
     window.lino.navigateLine(2);
     document.execCommand('insertText', false, '@misc{typed, title = {Typed In Source}}\n');
-    document.querySelector('.view-switch button').click();
+    // Pressing Library is enough: the switch acts on the press, and the button pressed
+    // stays through the redraws that follow, so no click is lost to them.
+    const libraryButton = document.querySelector('.view-switch button');
+    libraryButton.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+    check(
+      'pressing-library-shows-it',
+      await wait(() => document.querySelector('.ot-bibliography')?.dataset.view === 'library'),
+    );
+    await sleep(200);
+    check('a-held-library-button-survives-redraws', libraryButton.isConnected);
+    libraryButton.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+    libraryButton.click();
     check('source-edits-show-in-the-library', await wait(() => cells('key').includes('typed')));
 
     shell({ kind: 'menu', id: 'save' });
     check('bibliography-saves', await wait(() => status().includes('Saved'), 8000));
 
     // Cite writes into the LaTeX document last shown, which comes forward.
-    [...document.querySelectorAll('#sidebar .row')].find(row => row.querySelector('.label')?.textContent === 'paper.tex')?.click();
+    const sidebarFile = name =>
+      [...document.querySelectorAll('#sidebar .row')].find(row => row.querySelector('.label')?.textContent === name);
+    sidebarFile('paper.tex')?.click();
     check('latex-document-opens-beside', await wait(() => document.body.classList.contains('background'), 10000));
     await sleep(1500);
+    // The paper's own bibliography, open too, takes the entry a Cite brings.
+    sidebarFile('paper.bib')?.click();
+    await sleep(1500);
     // Only the tab in view hears of strip changes, so the window's menu switches back.
-    shell({ kind: 'menu', id: 'previous-tab' });
+    for (let step = 0; step < 3 && document.body.classList.contains('background'); step++) {
+      shell({ kind: 'menu', id: 'previous-tab' });
+      await wait(() => !document.body.classList.contains('background'), 1500);
+    }
     check('bibliography-tab-returns', await wait(() => !document.body.classList.contains('background'), 6000));
     choose('lamport1986');
     await wait(() => field('@key')?.value === 'lamport1986');

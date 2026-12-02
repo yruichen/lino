@@ -221,7 +221,28 @@ export function shareSymbols(): void {
     ...(project?.citations.map(citation => citation.key) ?? []),
     ...(forwarded?.symbols?.citations ?? []),
   ]);
-  lino()?.setLatexSymbols?.(owner, { labels: [...labels], citations: [...citations] });
+  const bibliographies = project?.files.filter(file => file.role === 'bibliography') ?? [];
+  lino()?.setLatexSymbols?.(owner, {
+    labels: [...labels],
+    citations: [...citations],
+    library: project?.library.map(({ key, title }) => ({ key, title })) ?? [],
+    entries: project?.citations.map(({ key, title, author, year, file, line }) => ({
+      key,
+      title,
+      author,
+      year,
+      file,
+      line,
+    })),
+    sites: project?.labels.map(({ name, file, line }) => ({ name, file, line })),
+    current: project?.current,
+    // A key is known to be missing only when every `.bib` the project names was read,
+    // and a label only when the whole project, from its main file, was.
+    complete: {
+      citations: bibliographies.length > 0 && bibliographies.every(file => !file.missing),
+      labels: !!project?.main,
+    },
+  });
 }
 
 export function renderPreview(): void {

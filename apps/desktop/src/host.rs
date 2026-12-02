@@ -121,6 +121,8 @@ pub struct TabProject {
     pub candidates: Vec<(String, PathBuf)>,
     /// This document, relative to `folder`.
     pub current: String,
+    /// The `.bib` files the project reads that exist, in reading order.
+    pub bibliographies: Vec<PathBuf>,
 }
 
 /// One main file's compile, shared by every tab showing one of its documents.
@@ -961,6 +963,34 @@ impl Host {
                     self.cite(id, key);
                 }
             }
+            "library-cite" => {
+                if let Some(key) = message["key"].as_str() {
+                    self.cite_from_library(id, key);
+                }
+            }
+            // A DOI or arXiv identifier typed into a library: online, so off this thread.
+            "look-up" => {
+                let request = message["requestId"].as_str().unwrap_or_default().to_owned();
+                let input = message["input"].as_str().unwrap_or_default().to_owned();
+                let proxy = self.proxy.clone();
+                std::thread::spawn(move || {
+                    let found = lino_runtime::library::look_up(&input);
+                    let script = format!(
+                        "window.lino.lookupResult({}, {})",
+                        script_string(&request),
+                        serde_json::to_string(&found).unwrap_or_else(|_| "null".into())
+                    );
+                    let _ = proxy.send_event(UserEvent::Eval(id, script));
+                });
+            }
+            // ⌘-click on a citation or reference: where the project defines it.
+            "open-project-file" => self.open_project_file(
+                id,
+                message["path"].as_str().unwrap_or_default(),
+                message["line"]
+                    .as_u64()
+                    .and_then(|line| u32::try_from(line).ok()),
+            ),
             "clipboard-write" => {
                 let request = message["requestId"].as_str().unwrap_or_default();
                 let text = message["text"].as_str().unwrap_or_default();
@@ -1052,7 +1082,13 @@ impl Host {
             }
             "preferences" => {
                 match serde_json::from_value::<EditorPreferences>(message["values"].clone()) {
-                    Ok(values) => self.set_preferences(id, values),
+                    // Only the host's own dialogs choose files: the background image and
+                    // My Library's file.
+                    Ok(mut values) => {
+                        values.background_image = self.preferences.values.background_image.clone();
+                        values.library_path = self.preferences.values.library_path.clone();
+                        self.set_preferences(id, values)
+                    }
                     Err(error) => self.report(id, &error.to_string()),
                 }
             }
@@ -1096,6 +1132,11 @@ impl Host {
             "reload" => self.reload(id),
             "background" => self.choose_background(id, message["remove"] == json!(true)),
             "import-theme" => self.import_theme(id),
+            "library" => match message["action"].as_str() {
+                Some("change") => self.change_library(id),
+                Some("reveal") => self.reveal_library(),
+                _ => self.my_library(Some(id)),
+            },
             "export-theme" => self.export_theme(id),
             "verify-report" => self.verify_report(id, message),
             // Stands in for another app editing the open file during `--verify`.
@@ -1180,7 +1221,7 @@ impl Host {
                 if let Some(path) = rfd::FileDialog::new()
                     .add_filter(
                         "Documents",
-                        &["md", "markdown", "mdown", "mkd", "txt", "tex"],
+                        &["md", "markdown", "mdown", "mkd", "txt", "tex", "bib"],
                     )
                     .pick_file()
                 {
@@ -1188,6 +1229,7 @@ impl Host {
                 }
             }
             "restore-draft" => self.restore_drafts(),
+            "my-library" => self.my_library(target),
             "clear-recent" => {
                 if let Err(error) = self.runtime.clear_navigation_recent() {
                     eprintln!("recent: {}", error.message);
@@ -1261,6 +1303,21 @@ impl Host {
                 .and_then(|active| self.tabs.get(&active))
                 .is_some_and(|doc| doc.document.latex && doc.document.dirty);
             let latex_menus = self.menus.latex_tools();
+            // The entry, with its @string, went to the paper's open paper.bib as an edit.
+            let paper_bib = root.join("paper.bib");
+            let brought = self
+                .open_tab_of(&paper_bib)
+                .and_then(|tab| self.tabs.get(&tab))
+                .is_some_and(|doc| doc.document.dirty)
+                && self
+                    .runtime
+                    .bibliography_text(&paper_bib)
+                    .is_ok_and(|text| {
+                        text.contains("@string{tugboat") && text.contains("@article{lamport1986,")
+                    })
+                && !std::fs::read_to_string(&paper_bib)
+                    .unwrap_or_default()
+                    .contains("lamport1986");
             self.select_tab(id);
             let mut check = |name: &str, ok: bool| {
                 if ok {
@@ -1282,6 +1339,7 @@ impl Host {
                     && !saved.contains("new2024b"),
             );
             check("cite-writes-in-the-latex-document", cited);
+            check("cite-brings-the-entry-to-the-papers-bib", brought);
             check("menus-follow-the-latex-tab", latex_menus);
             check(
                 "menus-offer-bibliography-tools",

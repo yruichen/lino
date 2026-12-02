@@ -327,6 +327,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
                 "Quick Open",
                 key(false, Code::KeyP),
             ),
+            &item("my-library", "library.title", "My Library", None),
             &separator(),
             &item("save", "menu.save", "Save", key(false, Code::KeyS)),
             &item("save-as", "menu.saveAs", "Save As…", key(true, Code::KeyS)),
@@ -540,7 +541,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
     bar.append(&window)?;
     #[cfg(target_os = "macos")]
     window.set_as_windows_menu_for_nsapp();
-    // Right-clicking the Dock icon: new and open, then the recent files.
+    // Right-clicking the Dock icon: new and open, My Library, then the recent files.
     let dock = Submenu::with_items(
         "Lino",
         true,
@@ -549,6 +550,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             &item("new-window", "menu.newWindow", "New Window", None),
             &item("open", "menu.open", "Open…", None),
             &item("open-folder", "workspace.openFolder", "Open Folder…", None),
+            &item("my-library", "library.title", "My Library", None),
             &separator(),
         ],
     )?;

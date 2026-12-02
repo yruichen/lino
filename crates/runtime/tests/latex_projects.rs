@@ -54,9 +54,12 @@ fn a_chapter_belongs_to_the_main_file_that_reads_it() {
             ("thesis.tex", THESIS),
             (
                 "chapters/intro.tex",
-                "\\chapter{Intro}\\label{ch:intro}\n\\section{Why}\n",
+                "\\chapter{Intro}\\label{ch:intro}\n\\section{Why} \\cite{Knuth1984}\n",
             ),
-            ("refs.bib", "@book{knuth1984, title = {The {\\TeX}book}}\n"),
+            (
+                "refs.bib",
+                "@book{knuth1984, title = {The {\\TeX}book}, author = {Knuth, Donald}, year = 1984}\n\n@misc{unused, title = {Never cited}}\n",
+            ),
             // A document of its own that does not read the chapter.
             ("notes.tex", "\\documentclass{article}\n"),
         ],
@@ -97,6 +100,24 @@ fn a_chapter_belongs_to_the_main_file_that_reads_it() {
     assert_eq!(view.labels[0].name, "ch:intro");
     assert_eq!(view.citations[0].key, "knuth1984");
     assert_eq!(view.citations[0].title.as_deref(), Some("The TeXbook"));
+    // What the hover card and ⌘-click need, and which entries the paper cites.
+    assert_eq!(
+        view.citations
+            .iter()
+            .map(|c| (
+                c.key.as_str(),
+                c.author.as_deref(),
+                c.year.as_deref(),
+                c.line,
+                c.cited
+            ))
+            .collect::<Vec<_>>(),
+        [
+            ("knuth1984", Some("Knuth"), Some("1984"), 1, true),
+            ("unused", None, None, 3, false),
+        ]
+    );
+    assert_eq!(view.cited, ["Knuth1984"]);
 
     // The main file is its own project's head.
     let own = runtime
@@ -248,4 +269,84 @@ fn a_chapter_compiles_its_main_file_with_the_open_files_unsaved_text() {
             WireProfile::LatexmkXelatex,
         )
         .is_err());
+}
+
+#[test]
+fn my_library_offers_what_the_project_lacks_and_an_entry_is_added_to_a_closed_bib() {
+    let folder = tempfile::tempdir().unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    write(
+        folder.path(),
+        &[
+            ("thesis.tex", THESIS),
+            ("chapters/intro.tex", "\\chapter{Intro}\n"),
+            (
+                "refs.bib",
+                "\u{feff}@book{knuth1984, title = {The {\\TeX}book}}\n",
+            ),
+        ],
+    );
+    let library = elsewhere.path().join("library.bib");
+    fs::write(
+        &library,
+        "@string{jcp = \"J. Chem. Phys.\"}\n@article{Smith2020, title = {A Study}, journal = jcp}\n@book{KNUTH1984, title = {Duplicate}}\n",
+    )
+    .unwrap();
+    let runtime = runtime();
+    let thesis = folder.path().join("thesis.tex");
+    assert!(runtime
+        .latex_project(&thesis, Some(folder.path()))
+        .unwrap()
+        .view
+        .library
+        .is_empty());
+    let current = runtime
+        .configure_preferences(&elsewhere.path().join("settings.json"), None, None)
+        .unwrap();
+    let mut values = current.values.clone();
+    values.library_path = library.to_string_lossy().into_owned();
+    runtime
+        .update_preferences(&current.revision, values)
+        .unwrap();
+    // Keys the project has already, in any letter case, are not offered again.
+    let view = runtime
+        .latex_project(&thesis, Some(folder.path()))
+        .unwrap()
+        .view;
+    assert_eq!(
+        view.library
+            .iter()
+            .map(|citation| (citation.key.as_str(), citation.title.as_deref()))
+            .collect::<Vec<_>>(),
+        [("Smith2020", Some("A Study"))]
+    );
+
+    let refs = folder.path().join("refs.bib");
+    let lino_runtime::library::Adoption::Append(added) = lino_runtime::library::adopt(
+        &runtime.bibliography_text(&library).unwrap(),
+        "Smith2020",
+        &runtime.bibliography_text(&refs).unwrap(),
+    ) else {
+        panic!("expected an entry to add");
+    };
+    runtime.append_to_bibliography(&refs, &added).unwrap();
+    assert_eq!(
+        fs::read_to_string(&refs).unwrap(),
+        "\u{feff}@book{knuth1984, title = {The {\\TeX}book}}\n\n@string{jcp = \"J. Chem. Phys.\"}\n\n@article{Smith2020, title = {A Study}, journal = jcp}\n"
+    );
+    // The project now cites it from its own file, so the library offers nothing more.
+    assert!(runtime
+        .latex_project(&thesis, Some(folder.path()))
+        .unwrap()
+        .view
+        .library
+        .is_empty());
+
+    // An open bibliography is changed through its editor, not on disk.
+    runtime.open_file(&refs, None).unwrap();
+    let before = fs::read(&refs).unwrap();
+    assert!(runtime
+        .append_to_bibliography(&refs, "@book{x, title={X}}\n")
+        .is_err());
+    assert_eq!(fs::read(&refs).unwrap(), before);
 }

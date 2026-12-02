@@ -203,6 +203,10 @@ body.collapsed #sidebar {
   color: var(--muted);
   font-size: 12px;
 }
+/* A `.bib` entry the paper never cites. */
+.row.uncited .label {
+  color: var(--muted);
+}
 .row.row-group {
   color: var(--muted);
   font-size: var(--section);
@@ -923,92 +927,141 @@ body.background *::after {
   place-items: center;
   background: rgb(0 0 0 / 0.18);
 }
+/* Settings follow the Claude app's sheet: a title bar, a plain page list with line icons and
+   hairline dividers, and pages whose rows are divided by single hairlines rather than boxed. */
 .settings {
   display: flex;
-  width: min(820px, calc(100vw - 48px));
-  height: min(620px, calc(100vh - 64px));
+  flex-direction: column;
+  width: min(900px, calc(100vw - 48px));
+  height: min(660px, calc(100vh - 64px));
   border: 1px solid var(--hairline);
-  border-radius: 16px;
+  border-radius: 14px;
   background: var(--bg);
   box-shadow: 0 30px 80px rgb(0 0 0 / 0.22);
   overflow: hidden;
   outline: none;
 }
-.settings-nav {
+.settings-header {
   flex: none;
-  width: 190px;
   display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: 18px 8px;
-  background: var(--sidebar);
-  border-right: 1px solid var(--hairline);
+  align-items: center;
+  justify-content: space-between;
+  height: 52px;
+  padding: 0 14px 0 20px;
+  border-bottom: 1px solid var(--hairline);
 }
-.settings-nav h2 {
-  margin: 0 10px 12px;
+.settings-header h2 {
+  margin: 0;
   font-size: 15px;
-  font-weight: 600;
-}
-.settings-content {
-  position: relative;
-  flex: 1;
-  overflow-y: auto;
-  padding: 20px 28px 28px;
-}
-.settings-content h3 {
-  margin: 0 0 12px;
-  font-size: 17px;
-  font-weight: 600;
+  font-weight: 500;
 }
 .settings-close {
-  position: absolute;
-  top: 16px;
-  right: 16px;
+  width: 30px;
+  height: 30px;
+}
+.settings-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+.settings-nav {
+  flex: none;
+  width: 216px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px 12px;
+  overflow-y: auto;
+  border-right: 1px solid var(--hairline);
+}
+.settings-nav .action {
+  height: 34px;
+  gap: 12px;
+}
+.settings-divider {
+  flex: none;
+  width: calc(100% - 20px);
+  margin: 8px 10px;
+  border: 0;
+  border-top: 1px solid var(--hairline);
+}
+.settings-search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  margin-bottom: 10px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--hover);
+  color: var(--muted);
+}
+.settings-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+.settings-search input::placeholder {
+  color: var(--muted);
+}
+.settings-search input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+.settings-content {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 22px 28px 32px;
+}
+.settings-content h3,
+.search-page {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 600;
 }
 .settings [hidden] {
   display: none !important;
 }
-.text-input.settings-search {
-  box-sizing: border-box;
-  width: calc(100% - 8px);
-  margin: 0 4px 10px;
-}
-/* Settings are grouped in rounded boxes; each row has its label and help on the left and
-   its control on the right, or below for wide controls. */
+/* A group is a heading and its rows; rows are divided by hairlines, with the label and help
+   on the left and the control on the right, or below for wide controls. */
 .group {
-  margin: 0 0 20px;
+  margin: 0 0 26px;
 }
-.group h4,
-.search-page {
-  margin: 0 0 6px 4px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
-}
-.search-page {
-  margin: 22px 0 10px;
+.group h4 {
+  margin: 22px 0 2px;
   font-size: 14px;
-  color: var(--text);
+  font-weight: 600;
+}
+.search-page {
+  margin-top: 26px;
 }
 .group-box {
-  border: 1px solid var(--hairline);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--text) 2.5%, var(--bg));
+  display: flex;
+  flex-direction: column;
 }
 .setting {
   display: flex;
   align-items: center;
-  gap: 16px;
-  min-height: 44px;
-  padding: 9px 14px;
+  gap: 24px;
+  min-height: 52px;
+  padding: 12px 0;
 }
-.setting + .setting {
+/* A hairline above every shown row that follows another shown row, so filtering by search
+   never leaves a line at the top of a group. */
+.setting:not([hidden]) ~ .setting:not([hidden]) {
   border-top: 1px solid var(--hairline);
 }
 .setting.wide {
   flex-direction: column;
   align-items: stretch;
-  gap: 10px;
+  gap: 12px;
 }
 .setting-text {
   flex: 1;
@@ -1018,9 +1071,9 @@ body.background *::after {
   display: none;
 }
 .setting-note {
-  margin: 3px 0 0;
-  font-size: 12px;
-  line-height: 1.4;
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
   color: var(--muted);
 }
 .setting-control {
@@ -1038,12 +1091,20 @@ body.background *::after {
   flex: 1;
   min-width: 0;
 }
-.setting-control .pill {
+.setting-control .pill,
+.setting-row .pill {
   margin-top: 0;
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: var(--hover);
+}
+.setting-control .pill:hover,
+.setting-row .pill:hover {
+  background: var(--selection);
 }
 .group-footer {
-  margin: 6px 4px 0;
-  font-size: 12px;
+  margin: 8px 0 0;
+  font-size: 12.5px;
   line-height: 1.45;
   color: var(--muted);
 }
@@ -1051,11 +1112,11 @@ body.background *::after {
   appearance: none;
   position: relative;
   flex: none;
-  width: 32px;
-  height: 18px;
+  width: 36px;
+  height: 20px;
   margin: 0;
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--text) 22%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text) 18%, transparent);
   transition: background 0.15s;
 }
 .switch::before {
@@ -1063,18 +1124,18 @@ body.background *::after {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
   transition: transform 0.15s;
 }
 .switch:checked {
   background: var(--accent);
 }
 .switch:checked::before {
-  transform: translateX(14px);
+  transform: translateX(16px);
 }
 .switch:focus-visible {
   outline: 2px solid var(--accent);
@@ -1115,16 +1176,40 @@ details.colors .color-grid {
   color: var(--text);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
 }
+/* Fields are quiet: a select reads as its value and a chevron, a text field as a soft grey
+   well; a box appears on hover or focus. */
 select,
 .text-input,
 .number-input {
-  height: 28px;
-  padding: 0 8px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--bg);
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--hover);
   color: var(--text);
   font: inherit;
+  outline: none;
+}
+select {
+  appearance: none;
+  padding-right: 28px;
+  background: transparent
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9.5 6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right 9px center;
+  text-align: right;
+}
+select:hover {
+  background-color: var(--hover);
+}
+.text-input:hover,
+.number-input:hover {
+  border-color: var(--hairline);
+}
+select:focus-visible,
+.text-input:focus,
+.number-input:focus {
+  border-color: var(--border);
+  background-color: var(--bg);
 }
 .text-input {
   width: 240px;
@@ -1150,7 +1235,7 @@ select,
   background: var(--hover);
 }
 .theme.chosen {
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--text) 45%, transparent);
 }
 .swatch {
   display: flex;

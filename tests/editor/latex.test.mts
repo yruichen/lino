@@ -8,6 +8,7 @@ import { LatexEditor } from '../../packages/editor/src/profiles/latex.ts';
 import { latexMarkup, latexMarkupCommands } from '../../packages/editor/src/features/latex/markup.ts';
 import { latexCounts } from '../../packages/editor/src/features/latex/statistics.ts';
 import { latexCompletionSource, referenceInsertion } from '../../packages/editor/src/features/latex/completion.ts';
+import { lineKeys } from '../../packages/editor/src/features/latex/references.ts';
 import type { EditorHostEvent } from '../../packages/protocol/src/client/editor-host.ts';
 
 const fixture = setupDOM();
@@ -133,6 +134,40 @@ test('LaTeX completion offers commands, environments, the open \\end, labels and
   assert.deepEqual(citation.labels, ['knuth1984']);
   assert.equal(citation.from, 'As in \\citep[p.~3]{lamport, '.length);
   assert.equal(complete('plain text').labels.length, 0);
+});
+
+test('citations also offer My Library entries the project lacks, and choosing one asks for its entry', () => {
+  withEditor('As in \\cite{sm', (editor, events) => {
+    editor.setSymbols({
+      labels: [],
+      citations: ['knuth1984'],
+      library: [
+        { key: 'Smith2020', title: 'A Study' },
+        { key: 'KNUTH1984', title: 'Known already' },
+      ],
+    });
+    const view = editor.view;
+    const result = latexCompletionSource(
+      () => ({ labels: [], citations: ['knuth1984'], library: [{ key: 'Smith2020', title: 'A Study' }] }),
+      key => events.push({ kind: 'library-cite', key }),
+    )(new CompletionContext(view.state, view.state.doc.length, true)) as CompletionResult;
+    assert.deepEqual(
+      result.options.map(option => [option.label, option.section ? 'library' : 'project']),
+      [
+        ['knuth1984', 'project'],
+        ['Smith2020', 'library'],
+      ],
+    );
+    const library = result.options[1];
+    (library.apply as (view: unknown, completion: unknown, from: number, to: number) => void)(
+      view,
+      library,
+      result.from,
+      view.state.doc.length,
+    );
+    assert.equal(view.state.doc.toString(), 'As in \\cite{Smith2020');
+    assert.deepEqual(events.at(-1), { kind: 'library-cite', key: 'Smith2020' });
+  });
 });
 
 test('a label or key chosen in the sidebar writes the command, or completes the key in one', () => {
@@ -261,5 +296,40 @@ test('LaTeX source shows line numbers', () => {
       element => element.textContent,
     );
     assert.ok(numbers.includes('1') && numbers.includes('12'));
+  });
+});
+
+test('citation keys and label references are found on a line, outside its comment', () => {
+  const line = String.raw`See \citep[see][p.~3]{a, b}, \cref{fig:x,tab:y} and \nocite{*} % \cite{c}`;
+  assert.deepEqual(
+    lineKeys(line, 10).map(({ kind, key, from, to }) => [kind, key, line.slice(from - 10, to - 10)]),
+    [
+      ['cite', 'a', 'a'],
+      ['cite', 'b', 'b'],
+      ['ref', 'fig:x', 'fig:x'],
+      ['ref', 'tab:y', 'tab:y'],
+    ],
+  );
+});
+
+test('keys the project does not define are underlined once the project is read whole', () => {
+  const source = String.raw`\cite{Known} \cite{missing} \ref{sec:a} \ref{nolabel} \label{own}\ref{own} \cite{item}
+\bibitem{item} \cite{fromlib}`;
+  withEditor(source, editor => {
+    const marked = () => [...editor.view.dom.querySelectorAll('.cm-latex-undefined')].map(mark => mark.textContent);
+    const symbols = {
+      labels: [],
+      citations: [],
+      entries: [{ key: 'known', title: 'T', author: 'A', year: '2000', file: 'refs.bib', line: 3 }],
+      sites: [{ name: 'sec:a', file: 'main.tex', line: 9 }],
+      library: [{ key: 'fromlib', title: 'L' }],
+    };
+    editor.setSymbols({ ...symbols, complete: { citations: false, labels: false } });
+    assert.deepEqual(marked(), []);
+    editor.setSymbols({ ...symbols, complete: { citations: true, labels: true } });
+    assert.deepEqual(marked(), ['missing', 'nolabel', 'fromlib']);
+    // The key being typed is left alone.
+    editor.view.dispatch({ selection: { anchor: source.indexOf('missing') + 3 } });
+    assert.deepEqual(marked(), ['nolabel', 'fromlib']);
   });
 });

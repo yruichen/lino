@@ -8,6 +8,7 @@ import {
   parseBibliography,
   plainTeX,
   plainValue,
+  sameWorks,
   searchable,
   yearOf,
 } from '../../packages/editor/src/features/bibliography/parse.ts';
@@ -164,4 +165,17 @@ test('entry types name their missing fields and what can be added', () => {
   assert.deepEqual(missingRequired(other), []);
   assert.equal(addableFields(article)[0], 'journal');
   assert.ok(!addableFields(article).includes('title'));
+});
+
+test('entries with the same DOI or the same long title are paired as the same work', () => {
+  const file =
+    parseBibliography(String.raw`@article{a, title = {Time, Clocks, and the Ordering of Events}, doi = {10.1145/359545.359563}}
+@inproceedings{b, title = {Another paper entirely}, doi = {https://doi.org/10.1145/359545.359563}}
+@misc{c, title = {time, clocks and the {ordering} of events}}
+@misc{d, title = {Introduction}}
+@misc{e, title = {Introduction}}
+@misc{f, title = {Unrelated work on clocks}}`);
+  const pairs = [...sameWorks(file)].map(([entry, twin]) => `${entry.key}→${twin.key}`).sort();
+  // a and b share a DOI; c has a's title; one-word titles never pair.
+  assert.deepEqual(pairs, ['a→b', 'b→a', 'c→a']);
 });

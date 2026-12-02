@@ -2,6 +2,18 @@
 
 export type LatexCitation = { key: string, title: string | null,
 /**
+ * Short: `Lamport`, `Knuth & Lamport`, `Lamport et al.`
+ */
+author: string | null, year: string | null,
+/**
  * The `.bib` file that has it.
  */
-file: string, };
+file: string,
+/**
+ * Where the entry starts in that file, from 1.
+ */
+line: number,
+/**
+ * Whether the project's sources cite it.
+ */
+cited: boolean, };

@@ -897,8 +897,11 @@ impl Host {
 
     /// After the first document appears: `--show`, `--snapshot` and `--verify`.
     fn first_document_shown(&mut self, id: TabId) {
-        if let Some(command) = self.options.show.take() {
-            self.shell(id, &format!("command({})", script_string(&command)));
+        // Several commands may be given, separated by commas, such as `toggle-sidebar,add-by-doi`.
+        if let Some(commands) = self.options.show.take() {
+            for command in commands.split(',').map(str::trim).filter(|c| !c.is_empty()) {
+                self.shell(id, &format!("command({})", script_string(command)));
+            }
         }
         if self.options.snapshot.is_some() {
             let proxy = self.proxy.clone();

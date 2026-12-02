@@ -7,6 +7,7 @@ import { AssetsClient } from '@lino/protocol/assets';
 import type { OpenedDocument } from '@lino/protocol/generated/OpenedDocument';
 import type { DocumentStatus } from '@lino/protocol/generated/DocumentStatus';
 import type { SaveTarget } from '@lino/protocol/generated/SaveTarget';
+import type { EntryLookup } from '@lino/protocol/generated/EntryLookup';
 import type { PreferenceSnapshot } from '@lino/protocol/generated/PreferenceSnapshot';
 import { PROTOCOL_VERSION, RESOURCE_VERSION } from '@lino/protocol/generated/version';
 import { MarkdownEditor } from './engine/editor.ts';
@@ -227,6 +228,14 @@ const api = {
    * the key when the cursor is already inside such a command. */
   insertLatexReference(owner: string, kind: 'ref' | 'cite', key: string): boolean {
     return editor instanceof LatexEditor && session?.status.session_id === owner && editor.insertReference(kind, key);
+  },
+  /** Adds an entry a citation brings to the end of the bibliography of session `owner`. */
+  appendBibliography(owner: string, text: string): boolean {
+    return editor instanceof BibliographyEditor && session?.status.session_id === owner && editor.appendText(text);
+  },
+  /** The host's answer to a DOI or arXiv look-up the library asked for. */
+  lookupResult(requestId: string, found: EntryLookup): void {
+    if (editor instanceof BibliographyEditor) editor.receiveLookup(requestId, found);
   },
   setOutlineVisible(visible: boolean, sequence: string, owner: string, generation: number): void {
     if (session?.status.session_id === owner && hostGeneration() === generation)

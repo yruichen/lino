@@ -75,13 +75,15 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
+  flex-wrap: wrap;
+  row-gap: 12px;
   padding: 28px 28px 14px;
 }
 .ot-library-heading {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  min-width: 0;
+  flex: none;
 }
 .ot-library-name {
   margin: 0;
@@ -100,12 +102,17 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  /* Takes the room the heading leaves; the search narrows before the tools wrap. */
+  flex: 1 1 0;
+  justify-content: flex-end;
 }
 .ot-library-find {
   display: flex;
   align-items: center;
   gap: 6px;
-  width: clamp(140px, 22vw, 260px);
+  flex: 0 1 260px;
+  min-width: 120px;
+  contain: inline-size;
   height: 30px;
   padding: 0 10px;
   border-radius: 8px;
@@ -162,6 +169,145 @@
   width: 100%;
   opacity: 0;
   appearance: none;
+}
+/* Add by DOI: a row under the heading, then what was found, before anything is added. */
+.ot-library-lookup-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 30px;
+  padding: 0 12px 0 10px;
+  border: 1px solid var(--lib-outline);
+  border-radius: 8px;
+  white-space: nowrap;
+}
+.ot-library-lookup-button:hover {
+  background: var(--lib-hover);
+}
+.ot-library-lookup {
+  margin: 0 28px 16px;
+  padding-top: 4px;
+}
+.ot-library-lookup[hidden] {
+  display: none;
+}
+.ot-library-lookup-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 5px 0 12px;
+  border: 1px solid var(--lib-outline);
+  border-radius: 10px;
+  background: var(--ot-input);
+  cursor: text;
+  transition: border-color 0.12s;
+}
+.ot-library-lookup-row:focus-within {
+  border-color: color-mix(in srgb, var(--ot-text) 32%, transparent);
+}
+.ot-library-lookup-mark {
+  display: grid;
+  place-items: center;
+  color: var(--lib-muted);
+}
+.ot-library-lookup-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--ot-text);
+  font: inherit;
+  outline: none;
+  text-overflow: ellipsis;
+}
+.ot-library-lookup-input::placeholder {
+  color: var(--lib-muted);
+}
+/* Look Up sits inside the field, a quiet grey button. */
+.ot-library-lookup-go {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 7px;
+  background: var(--lib-hover);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.ot-library-lookup-go:hover {
+  background: color-mix(in srgb, var(--ot-text) 11%, transparent);
+}
+.ot-library-lookup-go:disabled {
+  opacity: 0.5;
+}
+.ot-library-lookup-add,
+.ot-library-lookup-secondary {
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--lib-outline);
+  border-radius: 8px;
+  white-space: nowrap;
+}
+.ot-library-lookup-add:hover,
+.ot-library-lookup-secondary:hover {
+  background: var(--lib-hover);
+}
+.ot-library-lookup-close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  color: var(--lib-muted);
+}
+.ot-library-lookup-close:hover {
+  background: var(--lib-hover);
+  color: var(--ot-text);
+}
+.ot-library-lookup-note {
+  margin: 6px 4px 0;
+  color: var(--lib-muted);
+  font-size: 0.86em;
+}
+.ot-library-lookup-result:empty {
+  display: none;
+}
+.ot-library-lookup-result > p {
+  margin: 12px 2px 0;
+}
+.ot-library-lookup-busy {
+  color: var(--lib-muted);
+}
+.ot-library-lookup-failed {
+  color: light-dark(#9f2f2d, #ffb4ab);
+}
+.ot-library-lookup-preview {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--lib-line);
+  border-radius: 8px;
+}
+.ot-library-lookup-title {
+  font-weight: 600;
+  line-height: 1.4;
+}
+.ot-library-lookup-byline {
+  margin-top: 2px;
+  color: var(--lib-muted);
+  font-size: 0.93em;
+  overflow-wrap: anywhere;
+}
+.ot-library-lookup-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+.ot-library-lookup-have {
+  color: var(--lib-muted);
 }
 .ot-library-notice {
   display: flex;
@@ -292,6 +438,11 @@
 }
 .ot-library-row .ot-library-cell.repeated {
   color: light-dark(#b3261e, #ffb4ab);
+}
+/* A title that looks like the same work as another entry's. */
+.ot-library-row .ot-library-cell.title.twin {
+  text-decoration: underline dotted light-dark(#b88a1c, #ecd79b);
+  text-underline-offset: 3px;
 }
 .ot-library-row .ot-library-cell.title {
   font-weight: 500;
@@ -440,6 +591,20 @@
 }
 .ot-library-messages svg {
   margin-top: 2px;
+}
+.ot-library-messages span {
+  flex: 1;
+}
+.ot-library-messages .ot-library-link {
+  flex: none;
+  margin: -2px -4px -2px 0;
+  padding: 2px 8px;
+  border-radius: 6px;
+  color: inherit;
+  font-weight: 500;
+}
+.ot-library-messages .ot-library-link:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
 }
 .ot-library-messages .warning {
   color: light-dark(#6e5210, #ecd79b);

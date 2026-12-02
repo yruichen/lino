@@ -1,6 +1,7 @@
 //! Canonical JSON DTOs. Swift relays them; TypeScript is generated from here.
 
 mod assets;
+mod bibliography;
 mod capabilities;
 mod compile;
 mod documents;
@@ -15,6 +16,7 @@ mod updates;
 mod version;
 
 pub use assets::*;
+pub use bibliography::*;
 pub use compile::*;
 pub use documents::*;
 pub use envelope::*;
