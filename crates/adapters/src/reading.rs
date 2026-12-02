@@ -36,6 +36,10 @@ pub fn create_note(path: &Path, start: &[u8]) -> io::Result<()> {
 /// The PDF's bytes: a regular file no larger than [`MAX_PDF_BYTES`] that starts as a PDF
 /// does (within its first KiB, where readers look).
 pub fn read_pdf(path: &Path) -> Result<Vec<u8>, StorageError> {
+    // A folder is not a PDF; Windows refuses to open one at all, as if access were denied.
+    if !fs::metadata(path).map_err(io)?.is_file() {
+        return Err(StorageError::UnsupportedFile);
+    }
     let file = fs::File::open(path).map_err(io)?;
     let metadata = file.metadata().map_err(io)?;
     if !metadata.is_file() {
