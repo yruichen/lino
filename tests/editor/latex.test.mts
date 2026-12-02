@@ -3,9 +3,11 @@ import { test } from 'node:test';
 import { setupDOM } from './dom.mts';
 import { CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
 import { foldable } from '@codemirror/language';
-import { EditorState } from '@codemirror/state';
+import { EditorSelection, EditorState } from '@codemirror/state';
 import { LatexEditor } from '../../packages/editor/src/profiles/latex.ts';
-import { latexCompletionSource } from '../../packages/editor/src/features/latex/completion.ts';
+import { latexMarkup, latexMarkupCommands } from '../../packages/editor/src/features/latex/markup.ts';
+import { latexCounts } from '../../packages/editor/src/features/latex/statistics.ts';
+import { latexCompletionSource, referenceInsertion } from '../../packages/editor/src/features/latex/completion.ts';
 import type { EditorHostEvent } from '../../packages/protocol/src/client/editor-host.ts';
 
 const fixture = setupDOM();
@@ -75,7 +77,7 @@ test('LaTeX outline lists sections from the source, skipping comments, and follo
     assert.equal(editor.acceptsHeading(results.from, outline.token), true);
     assert.equal(editor.acceptsHeading(results.from, 'stale'), false);
     editor.view.dispatch({ selection: { anchor: editor.view.state.doc.line(11).from } });
-    const moved = events.at(-1);
+    const moved = events.filter(event => event.kind === 'outline').at(-1);
     assert.ok(moved?.kind === 'outline' && moved.current === results.from && moved.entries === undefined);
   });
 });
@@ -133,6 +135,25 @@ test('LaTeX completion offers commands, environments, the open \\end, labels and
   assert.equal(complete('plain text').labels.length, 0);
 });
 
+test('a label or key chosen in the sidebar writes the command, or completes the key in one', () => {
+  const insert = (text: string, kind: 'ref' | 'cite', key: string) => {
+    // `|` marks the cursor; `[` and `]` a selection.
+    const anchor = text.includes('[') ? text.indexOf('[') : text.indexOf('|');
+    const head = text.includes(']') ? text.indexOf(']') - 1 : anchor;
+    const doc = text.replace(/[|[\]]/g, '');
+    let state = EditorState.create({ doc, selection: EditorSelection.single(anchor, head) });
+    state = state.update(referenceInsertion(state, kind, key)).state;
+    const cursor = state.selection.main.head;
+    return `${state.doc.sliceString(0, cursor)}|${state.doc.sliceString(cursor)}`;
+  };
+  assert.equal(insert('See |.', 'ref', 'ch:intro'), 'See \\ref{ch:intro}|.');
+  assert.equal(insert('See [this].', 'ref', 'ch:intro'), 'See \\ref{ch:intro}|.');
+  assert.equal(insert('See \\ref{ch:|}.', 'ref', 'ch:intro'), 'See \\ref{ch:intro|}.');
+  assert.equal(insert('As in \\cite{lamport, kn|uth}', 'cite', 'knuth1984'), 'As in \\cite{lamport, knuth1984|}');
+  // A citation key does not go into a reference's braces.
+  assert.equal(insert('See \\ref{|}', 'cite', 'knuth1984'), 'See \\ref{\\cite{knuth1984}|}');
+});
+
 test('compile diagnostics mark their lines and move with edits', () => {
   withEditor(PAPER, editor => {
     editor.setDiagnostics([
@@ -156,5 +177,89 @@ test('compile diagnostics mark their lines and move with edits', () => {
     );
     editor.setDiagnostics([]);
     assert.equal(marked().length, 0);
+  });
+});
+
+function selectText(editor: LatexEditor, text: string): void {
+  const from = editor.read().indexOf(text);
+  assert.ok(from >= 0, `"${text}" is in the document`);
+  editor.view.dispatch({ selection: EditorSelection.range(from, from + text.length) });
+}
+
+test('Format commands write TeX markup and take it off again', () => {
+  withEditor('A word here.\n', editor => {
+    selectText(editor, 'word');
+    assert.equal(editor.command('bold'), true);
+    assert.equal(editor.read(), 'A \\textbf{word} here.\n');
+    assert.equal(
+      editor.view.state.sliceDoc(editor.view.state.selection.main.from, editor.view.state.selection.main.to),
+      'word',
+    );
+    editor.command('bold');
+    assert.equal(editor.read(), 'A word here.\n');
+    editor.command('italic');
+    editor.command('math-inline');
+    assert.equal(editor.read(), 'A \\textit{$word$} here.\n');
+    // One undo takes back one command.
+    editor.command('undo');
+    assert.equal(editor.read(), 'A \\textit{word} here.\n');
+  });
+});
+
+test('headings, lists and environments shape whole lines', () => {
+  withEditor('Intro\none\ntwo\n\n', editor => {
+    editor.view.dispatch({ selection: { anchor: 1 } });
+    editor.command('heading-2');
+    assert.equal(editor.read().split('\n')[0], '\\subsection{Intro}');
+    editor.command('heading-1');
+    assert.equal(editor.read().split('\n')[0], '\\section{Intro}');
+    editor.command('heading-1');
+    assert.equal(editor.read().split('\n')[0], 'Intro');
+    selectText(editor, 'one\ntwo');
+    editor.command('bullet-list');
+    assert.equal(editor.read(), 'Intro\n\\begin{itemize}\n  \\item one\n  \\item two\n\\end{itemize}\n\n');
+    // On an empty line, an empty environment waits for its text.
+    const empty = editor.read().length - 1;
+    editor.view.dispatch({ selection: { anchor: empty } });
+    editor.command('math-block');
+    assert.ok(editor.read().endsWith('\\begin{equation}\n  \n\\end{equation}\n'));
+    assert.equal(editor.view.state.selection.main.head, empty + '\\begin{equation}\n  '.length);
+  });
+});
+
+test('the menus and the LaTeX editor name the same Format commands', () => {
+  assert.deepEqual(Object.keys(latexMarkup).sort(), [...latexMarkupCommands].sort());
+  withEditor('x', editor => {
+    // Commands with no TeX form are left to the menus, which keep them off.
+    assert.equal(editor.command('highlight'), false);
+    assert.equal(editor.read(), 'x');
+  });
+});
+
+test('word count reads the prose a reader of the PDF sees', () => {
+  assert.equal(
+    latexCounts(PAPER).words,
+    ['Introduction', 'to', 'Text', 'Details', 'of', 'One', 'Results', 'More'].length,
+  );
+  assert.equal(
+    latexCounts(
+      'See \\ref{fig:one} and \\cite{knuth} where $a + b$ holds. % not this\n\\begin{equation}x=1\\end{equation}',
+    ).words,
+    ['See', 'and', 'where', 'holds'].length,
+  );
+  withEditor(PAPER, (editor, events) => {
+    const last = () => events.filter(event => event.kind === 'statistics').at(-1);
+    assert.equal(last()?.kind === 'statistics' && last()?.counts.words, 8);
+    selectText(editor, 'Text.');
+    assert.deepEqual(last()?.kind === 'statistics' && [last()?.counts.words, last()?.selection], [1, true]);
+  });
+});
+
+test('LaTeX source shows line numbers', () => {
+  withEditor(PAPER, editor => {
+    const numbers = [...editor.view.dom.querySelectorAll('.cm-lineNumbers .cm-gutterElement')].map(
+      element => element.textContent,
+    );
+    assert.ok(numbers.includes('1') && numbers.includes('12'));
   });
 });

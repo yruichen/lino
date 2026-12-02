@@ -6,7 +6,7 @@ import {
   type CompletionResult,
 } from '@codemirror/autocomplete';
 import { getIndentUnit, indentString } from '@codemirror/language';
-import { EditorSelection, type EditorState, type Extension } from '@codemirror/state';
+import { EditorSelection, type EditorState, type Extension, type SelectionRange } from '@codemirror/state';
 import { keymap, type EditorView } from '@codemirror/view';
 import { environmentBalance, openEnvironment } from './structure.ts';
 
@@ -200,6 +200,30 @@ function documentKeys(text: string, command: 'label' | 'bibitem'): string[] {
 function keyStart(inside: string, position: number): number {
   const typed = inside.split(',').at(-1)!;
   return position - typed.trimStart().length;
+}
+
+/** Puts a label (`ref`) or citation key (`cite`) at the cursor: inside the braces of a
+ * matching command it completes the key being typed; elsewhere it writes the whole
+ * command over the selection. */
+export function referenceInsertion(
+  state: EditorState,
+  kind: 'ref' | 'cite',
+  key: string,
+): { changes: { from: number; to: number; insert: string }; selection: SelectionRange } {
+  const { from, to } = state.selection.main;
+  const line = state.doc.lineAt(from);
+  const open = from === to && (kind === 'ref' ? REFERENCE : CITATION).exec(line.text.slice(0, from - line.from));
+  if (open) {
+    // The rest of the key under the cursor goes too, up to the list's next separator.
+    const after = /^[^,}\s]*/.exec(line.text.slice(from - line.from))![0].length;
+    const start = keyStart(open[1], from);
+    return {
+      changes: { from: start, to: from + after, insert: key },
+      selection: EditorSelection.cursor(start + key.length),
+    };
+  }
+  const insert = `\\${kind}{${key}}`;
+  return { changes: { from, to, insert }, selection: EditorSelection.cursor(from + insert.length) };
 }
 
 const unit = (state: EditorState) => indentString(state, getIndentUnit(state));

@@ -21,6 +21,7 @@ pub struct DocumentRuntime {
     pub(crate) preferences: Mutex<crate::preferences::PreferenceRuntime>,
     pub(crate) exports: Mutex<crate::export::Exports>,
     pub(crate) compiles: Mutex<crate::compile::Compiles>,
+    pub(crate) latex_sources: Mutex<crate::projects::SourceCache>,
     pub(crate) request_cache: Mutex<crate::dispatch::RequestCache>,
     pub(crate) storage: Arc<dyn StoragePort>,
     pub(crate) compiler: Arc<dyn CompilerPort>,
@@ -48,9 +49,8 @@ impl Default for DocumentRuntime {
 
 impl DocumentRuntime {
     pub fn from_ports(resources: Arc<FileStorage>, storage: Arc<dyn StoragePort>) -> Self {
-        let compiler: Arc<dyn CompilerPort> = Arc::new(
-            lino_adapters::compiler::LatexCompiler::new(resources.clone()),
-        );
+        let compiler: Arc<dyn CompilerPort> =
+            Arc::new(lino_adapters::compiler::LatexCompiler::new());
         Self::with_compiler(resources, storage, compiler)
     }
 
@@ -67,6 +67,7 @@ impl DocumentRuntime {
             navigation: Mutex::default(),
             exports: Mutex::default(),
             compiles: Mutex::default(),
+            latex_sources: Mutex::default(),
             request_cache: Mutex::default(),
             storage,
             compiler,

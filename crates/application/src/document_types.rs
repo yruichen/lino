@@ -5,17 +5,22 @@ pub enum DocumentKind {
     #[default]
     Markdown,
     Latex,
+    /// A BibTeX file, which the editor shows as a library of entries over its source.
+    Bibliography,
 }
 
 impl DocumentKind {
     pub const MARKDOWN_EXTENSIONS: &'static [&'static str] =
         &["md", "markdown", "mdown", "mkd", "txt"];
     pub const LATEX_EXTENSIONS: &'static [&'static str] = &["tex"];
+    pub const BIBLIOGRAPHY_EXTENSIONS: &'static [&'static str] = &["bib"];
 
     pub fn from_extension(extension: &str) -> Option<Self> {
         let extension = extension.to_ascii_lowercase();
         if Self::LATEX_EXTENSIONS.contains(&extension.as_str()) {
             Some(Self::Latex)
+        } else if Self::BIBLIOGRAPHY_EXTENSIONS.contains(&extension.as_str()) {
+            Some(Self::Bibliography)
         } else if Self::MARKDOWN_EXTENSIONS.contains(&extension.as_str()) {
             Some(Self::Markdown)
         } else {
@@ -35,6 +40,7 @@ impl DocumentKind {
         match self {
             Self::Markdown => "markdown",
             Self::Latex => "latex",
+            Self::Bibliography => "bibliography",
         }
     }
 
@@ -58,6 +64,10 @@ mod tests {
             Some(DocumentKind::Latex)
         );
         assert_eq!(DocumentKind::from_label("paper.tex"), DocumentKind::Latex);
+        assert_eq!(
+            DocumentKind::from_label("refs.BIB"),
+            DocumentKind::Bibliography
+        );
         assert_eq!(DocumentKind::from_extension("rs"), None);
     }
 }

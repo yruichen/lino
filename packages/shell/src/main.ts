@@ -4,14 +4,17 @@ import { icon } from './icons.ts';
 import { Palette, type Command } from './palette.ts';
 import { Settings } from './settings.ts';
 import { closeContextMenu, showContextMenu } from './context.ts';
-import { renderSidebar, scrollToCurrentHeading, sidebarHost, type SidebarView } from './sidebar.ts';
+import { cursorMoved, renderSidebar, scrollToCurrentHeading, sidebarHost, type SidebarView } from './sidebar.ts';
+import { projectEdited, projectShown } from './project.ts';
 import {
   compileLatex,
   documentChanged,
   highlightPdf,
+  isBibliography,
   isLatex,
   previewHidden,
   renderPreview,
+  shareSymbols,
   showInPdf,
   toggleLog,
   togglePreview,
@@ -41,9 +44,10 @@ const editorElement = document.getElementById('editor')!;
 const editorCommand = (id: string) => () => void lino()?.command(id);
 const hostCommand = (id: string) => () => post({ kind: 'menu', id });
 // A document's kind decides its tools: Markdown formats and previews in place; LaTeX stays
-// source and compiles to the PDF beside it. Neither offers the other's commands.
-const commands = (): Command[] =>
-  everyCommand().filter(command => !command.mode || command.mode === (isLatex() ? 'latex' : 'markdown'));
+// source and compiles to the PDF beside it; a bibliography is a library over its source.
+// None offers another's commands.
+const documentKind = () => (isLatex() ? 'latex' : isBibliography() ? 'bibliography' : 'markdown');
+const commands = (): Command[] => everyCommand().filter(command => !command.mode || command.mode === documentKind());
 const everyCommand = (): Command[] => [
   { id: 'new', title: t('menu.new', 'New Document'), shortcut: '⌘N', run: hostCommand('new') },
   { id: 'open', title: t('menu.open', 'Open…'), shortcut: '⌘O', run: hostCommand('open') },
@@ -73,6 +77,13 @@ const everyCommand = (): Command[] => [
   { id: 'zoom-out', title: t('writing.zoomOut', 'Zoom Out'), shortcut: '⌘-', run: editorCommand('zoom-out') },
   { id: 'zoom-reset', title: t('writing.zoomReset', 'Actual Size'), shortcut: '⌘0', run: editorCommand('zoom-reset') },
   ...latexCommands(),
+  {
+    id: 'toggle-library',
+    title: t('bibliography.toggle', 'Show Library or Source'),
+    shortcut: '⌘/',
+    mode: 'bibliography',
+    run: editorCommand('toggle-source'),
+  },
   ...markdownCommands().map(command => ({ ...command, mode: 'markdown' as const })),
 ];
 const latexCommands = (): Command[] => [
@@ -234,6 +245,45 @@ function renderToolbar(): void {
     }
     parts.push(title);
   }
+  // A LaTeX document's PDF has its own panel button at the window's right edge,
+  // mirroring the sidebar's at the left; it stays put whether the PDF shows or not.
+  if (isLatex()) {
+    const shown = !previewHidden();
+    const toggle = document.createElement('button');
+    toggle.className = 'icon-button';
+    const name = shown ? t('latex.hidePdf', 'Hide PDF') : t('latex.showPdf', 'Show PDF');
+    toggle.title = name;
+    toggle.setAttribute('aria-label', name);
+    toggle.setAttribute('aria-pressed', String(shown));
+    toggle.innerHTML = icon('panelRight', 17);
+    toggle.addEventListener('click', togglePreview);
+    const trailing = document.createElement('div');
+    trailing.className = 'toolbar-trailing';
+    trailing.append(toggle);
+    parts.push(trailing);
+  }
+  // A bibliography switches between its library and its source in the same place.
+  if (isBibliography()) {
+    const views = document.createElement('div');
+    views.className = 'segmented view-switch';
+    views.setAttribute('role', 'group');
+    views.title = `${t('bibliography.toggle', 'Show Library or Source')} (⌘/)`;
+    for (const [mode, name] of [
+      ['visual', t('bibliography.library', 'Library')],
+      ['source', t('bibliography.source', 'Source')],
+    ] as const) {
+      const button = document.createElement('button');
+      button.textContent = name;
+      button.classList.toggle('chosen', state.mode === mode);
+      button.setAttribute('aria-pressed', String(state.mode === mode));
+      button.addEventListener('click', editorCommand(mode));
+      views.append(button);
+    }
+    const trailing = document.createElement('div');
+    trailing.className = 'toolbar-trailing';
+    trailing.append(views);
+    parts.push(trailing);
+  }
   toolbar.replaceChildren(...parts);
   window.document.title = label;
 }
@@ -298,16 +348,10 @@ function renderStatus(): void {
     if (state.external === 'changed') external.addEventListener('click', () => post({ kind: 'reload' }));
     items.push(external);
   }
-  if (isLatex() && previewHidden()) {
-    const show = document.createElement('button');
-    show.className = 'status-action';
-    show.textContent = 'Show PDF';
-    show.addEventListener('click', togglePreview);
-    items.push(show);
-  }
   if (state.mode === 'source' && state.cursor) items.push(`Ln ${state.cursor.line}, Col ${state.cursor.column}`);
   if (Math.abs(state.zoom - 1) > 0.001) items.push(`${Math.round(state.zoom * 100)}%`);
-  if (state.words !== null)
+  // A bibliography counts entries in its library, not words.
+  if (state.words !== null && !isBibliography() && values()?.show_word_count !== false)
     items.push(
       state.selection
         ? t('navigation.selectionWords', '%ld words selected', state.words.toLocaleString())
@@ -319,8 +363,8 @@ function renderStatus(): void {
   }
   // Which kind of document this is, so its tools never come as a surprise.
   const mode = document.createElement('span');
-  mode.className = `status-mode ${isLatex() ? 'latex' : 'markdown'}`;
-  mode.textContent = isLatex() ? 'LaTeX' : 'Markdown';
+  mode.className = `status-mode ${documentKind()}`;
+  mode.textContent = isLatex() ? 'LaTeX' : isBibliography() ? 'BibTeX' : 'Markdown';
   status.replaceChildren(
     ...(state.document ? [mode] : []),
     ...items.map(text => {
@@ -362,6 +406,7 @@ window.addEventListener(hostEventName, event => {
       renderStatus();
       renderPreview();
       documentChanged(detail);
+      projectEdited(detail);
       if (sessionChanged) syncOutline();
       break;
     }
@@ -370,12 +415,16 @@ window.addEventListener(hostEventName, event => {
       state.selection = detail.selection;
       renderStatus();
       break;
-    case 'status':
+    case 'status': {
+      const switched = state.mode !== detail.status.mode;
       state.mode = detail.status.mode;
       state.cursor = { line: detail.status.cursorLine, column: detail.status.cursorColumn };
       state.zoom = detail.status.zoom;
+      if (switched && isBibliography()) renderToolbar();
       renderStatus();
+      cursorMoved();
       break;
+    }
     case 'outline':
       state.headingToken = detail.token;
       state.currentHeading = detail.current;
@@ -446,8 +495,12 @@ Object.assign(window, {
       }
       if (partial.current !== undefined || partial.external !== undefined) closeContextMenu();
       if (sidebarView) sidebarHost.applyView(sidebarView);
+      // The editor offers the project's labels and citation keys as they are read.
+      if ('project' in partial) shareSymbols();
       if (light && shape() === before) {
-        if (sidebarView) renderSidebar({ quickOpen: () => palette.show(false), setPage });
+        // The Project page counts each file's errors and warnings from the compile.
+        const counts = 'compile' in partial && projectShown() && state.page === 'files';
+        if (sidebarView || counts) renderSidebar({ quickOpen: () => palette.show(false), setPage });
         renderToolbar();
         if ('compile' in partial) renderPreview();
         return;
@@ -459,6 +512,22 @@ Object.assign(window, {
       else if (id === 'command-palette') palette.show(true);
       else if (id.startsWith('settings')) settings.show(id.split(':')[1]);
       else if (id === 'toggle-sidebar') toggleSidebar();
+      else if (id === 'show-files') setPage('files');
+      else if (id === 'show-outline') setPage('outline');
+      else if (id === 'compile') compileLatex();
+    },
+    /** A menu's editor command. Its shortcut reaches the menu before the page, so a text
+     * field outside the document keeps the keyboard: undo and redo act on the field and
+     * formatting does nothing there. Fields the editor draws as part of the document,
+     * such as a bibliography's form, leave the command to the editor. */
+    menuCommand(command: string): void {
+      const focused = document.activeElement;
+      const field =
+        focused instanceof HTMLElement &&
+        !focused.closest('[data-menu-commands="editor"]') &&
+        (focused.matches('input, textarea, select') || (focused.isContentEditable && !focused.closest('.cm-editor')));
+      if (!field) return void lino()?.command(command);
+      if (command === 'undo' || command === 'redo') document.execCommand(command);
     },
     listing: (relative: string, entries: Entry[], truncated: boolean) =>
       sidebarHost.listing(relative, entries, truncated),

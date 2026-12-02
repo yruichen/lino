@@ -29,13 +29,13 @@
   const drawn = () => pages().length > 0 && !!pages()[0].querySelector('canvas');
   const content = () => document.querySelector('.cm-content');
   const button = (selector, text) => [...document.querySelectorAll(selector)].find(item => item.textContent === text);
+  const tool = name => document.querySelector(`.preview-header button[aria-label="${name}"]`);
   const primary = navigator.platform.startsWith('Mac') ? { metaKey: true } : { ctrlKey: true };
   const key = (name, target = document.activeElement) =>
     target.dispatchEvent(new KeyboardEvent('keydown', { key: name, ...primary, bubbles: true, cancelable: true }));
   const succeeded = () => state().includes('ok') || state().includes('warned');
   const compiled = timeout => wait(() => succeeded() || state().includes('error'), timeout);
-  const recompiled = async timeout =>
-    (await wait(() => state().includes('busy'), 8000)) && (await compiled(timeout));
+  const recompiled = async timeout => (await wait(() => state().includes('busy'), 8000)) && (await compiled(timeout));
   try {
     await wait(() => window.lino && content());
     check('latex-mode-is-shown', await wait(() => document.querySelector('.status-mode')?.textContent === 'LaTeX'));
@@ -49,18 +49,26 @@
       await sleep(80);
       return [...document.querySelectorAll('.palette-item')].map(item => item.textContent);
     };
-    check('palette-offers-compile', (await offered('compile')).some(text => text.includes('Compile LaTeX')));
-    check('palette-offers-show-in-pdf', (await offered('line in pdf')).some(text => text.includes('Show Line in PDF')));
+    check(
+      'palette-offers-compile',
+      (await offered('compile')).some(text => text.includes('Compile LaTeX')),
+    );
+    check(
+      'palette-offers-show-in-pdf',
+      (await offered('line in pdf')).some(text => text.includes('Show Line in PDF')),
+    );
     check('palette-hides-markdown-formatting', !(await offered('bold')).some(text => text.includes('Bold')));
-    document.querySelector('.palette-input')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    document
+      .querySelector('.palette-input')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await sleep(100);
 
-    button('#sidebar .action', 'Outline')?.click();
+    // A LaTeX document's sidebar shows its project: Structure takes Outline's place.
+    check('structure-replaces-outline', await wait(() => button('#sidebar .action', 'Structure')));
+    button('#sidebar .action', 'Structure')?.click();
     check(
       'outline-lists-sections',
-      await wait(() =>
-        ['One', 'Two', 'Three'].every(title => button('#sidebar .row .label', title)),
-      ),
+      await wait(() => ['One', 'Two', 'Three'].every(title => button('#sidebar .row .label', title))),
     );
     [...document.querySelectorAll('#sidebar .row')].find(row => row.textContent === 'Three')?.click();
     check('outline-click-moves-to-the-section', await wait(() => status().includes('Ln 9')));
@@ -111,7 +119,7 @@
     content().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     await window.lino.command('undo');
 
-    button('.preview-header .preview-action', 'Log')?.click();
+    tool('Show the compile log')?.click();
     check(
       'log-is-shown',
       await wait(() => {
@@ -119,7 +127,7 @@
         return log && !log.hidden && log.textContent.includes('XeTeX');
       }),
     );
-    button('.preview-header .preview-action', 'PDF')?.click();
+    tool('Show the PDF')?.click();
     check('pdf-comes-back-from-the-log', await wait(() => !document.querySelector('.pdf-pages').hidden));
 
     // An error is placed in the source; the last PDF stays, marked out of date.
@@ -131,7 +139,10 @@
     const problem = document.querySelector('.preview-problem.error');
     check('error-names-its-line', problem?.querySelector('.preview-line')?.textContent === '7');
     check('error-marks-its-line', await wait(() => document.querySelector('.cm-latex-error')));
-    check('failed-compile-keeps-the-last-pdf', drawn() && document.getElementById('preview').classList.contains('stale'));
+    check(
+      'failed-compile-keeps-the-last-pdf',
+      drawn() && document.getElementById('preview').classList.contains('stale'),
+    );
     window.lino.navigateLine(1);
     problem?.click();
     check('clicking-an-error-goes-to-its-line', await wait(() => status().includes('Ln 7')));
@@ -158,15 +169,16 @@
 
     // With compiling after a pause on, typing alone compiles.
     window.shell.command('settings:latex');
-    document.querySelector('.settings .toggle input')?.click();
+    const pause = () => document.querySelector('.settings input.switch[aria-label="Compile after a pause in typing"]');
+    pause()?.click();
     await sleep(300);
     window.lino.navigateLine(4);
     content().focus();
     document.execCommand('insertText', false, 'Typed. ');
     check('a-pause-in-typing-compiles', (await recompiled(30000)) && succeeded());
     // Each change is sent with the values the host last confirmed, so wait between them.
-    document.querySelector('.settings .toggle input')?.click();
-    check('pause-setting-turns-off', await wait(() => !document.querySelector('.settings .toggle input')?.checked));
+    pause()?.click();
+    check('pause-setting-turns-off', await wait(() => pause() && !pause().checked));
     await sleep(300);
     button('.settings .segmented button', 'XeLaTeX')?.click();
     check(
@@ -182,10 +194,118 @@
     shell({ kind: 'menu', id: 'export-pdf' });
     check('pdf-saves', await wait(() => status().includes('PDF saved'), 10000));
 
-    document.querySelector('.preview-header .icon-button')?.click();
-    check('pdf-pane-hides', await wait(() => !document.getElementById('panes').classList.contains('split')));
-    [...document.querySelectorAll('.status-action')].find(item => item.textContent === 'Show PDF')?.click();
-    check('pdf-pane-comes-back', await wait(() => document.getElementById('panes').classList.contains('split') && drawn()));
+    // Dragging the divider: the pages take the new width on the next frame, keep the page
+    // in view, and redraw sharp once the width settles.
+    const viewer = () => document.querySelector('.pdf-pages');
+    const pageInView = () => pages().findIndex(page => page.offsetTop + page.offsetHeight > viewer().scrollTop + 1);
+    const frame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const fitsPane = () => Math.abs(pages()[0].offsetWidth - (viewer().clientWidth - 32)) <= 1;
+    const sharp = index => {
+      const page = pages()[index];
+      const canvas = page?.querySelector('canvas');
+      return !!canvas && Math.abs(canvas.width - page.offsetWidth * devicePixelRatio) <= 2;
+    };
+    // The width the reader chose stays theirs; this check puts it back.
+    const chosenWidth = localStorage.getItem('preview.width');
+    viewer().scrollTop = pages()[1].offsetTop + 40;
+    await sleep(150);
+    const reading = pageInView();
+    const divider = document.getElementById('divider');
+    const from = divider.getBoundingClientRect().left;
+    // The source rewraps as its pane narrows; each line number must sit level with its
+    // line in the very frame drawn, not catch up a frame later. Read at the start of the
+    // next frame, before the editor's own measuring runs there.
+    const numbersLevel = () => {
+      const lines = [...content().querySelectorAll('.cm-line')];
+      const numbers = [...document.querySelectorAll('.cm-lineNumbers .cm-gutterElement')].filter(
+        item => item.offsetHeight > 0 && /^\d+$/.test(item.textContent),
+      );
+      return (
+        numbers.length > 0 &&
+        numbers.every((number, index) => {
+          const line = lines[index]?.getBoundingClientRect();
+          const box = number.getBoundingClientRect();
+          return !!line && Math.abs(box.top - line.top) <= 1 && Math.abs(box.height - line.height) <= 1;
+        })
+      );
+    };
+    const asDrawn = read =>
+      new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(read()))));
+    divider.dispatchEvent(new MouseEvent('mousedown', { clientX: from, bubbles: true }));
+    let followed = true;
+    let kept = true;
+    let level = true;
+    for (const offset of [-40, -80, -160, -240, -320, -200, -60, 0, 60]) {
+      document.dispatchEvent(new MouseEvent('mousemove', { clientX: from + offset, bubbles: true }));
+      level &&= await asDrawn(numbersLevel);
+      await frame();
+      followed &&= fitsPane();
+      kept &&= pageInView() === reading;
+    }
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    check('line-numbers-keep-up-with-the-divider', level);
+    // Zoom resizes the text without any other event; the numbers follow each step at once.
+    let zoomLevel = true;
+    for (const step of [
+      'zoom-in',
+      'zoom-in',
+      'zoom-in',
+      'zoom-out',
+      'zoom-out',
+      'zoom-out',
+      'zoom-out',
+      'zoom-reset',
+    ]) {
+      await window.lino.command(step);
+      zoomLevel &&= await asDrawn(numbersLevel);
+    }
+    check('line-numbers-keep-up-with-zoom', zoomLevel);
+    check('pdf-follows-the-divider-each-frame', followed);
+    check('pdf-keeps-its-page-while-resizing', kept && reading === 1);
+    check('pdf-redraws-sharp-after-resizing', await wait(() => sharp(reading), 4000));
+    divider.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    try {
+      localStorage.setItem('preview.width', chosenWidth ?? '0');
+    } catch {}
+    await wait(() => sharp(reading), 4000);
+
+    // The PDF's panel button sits at the window's right edge and stays there either way.
+    const split = () => document.getElementById('panes').classList.contains('split');
+    const panel = name => document.querySelector(`#toolbar .toolbar-trailing button[aria-label="${name}"]`);
+    const shownAt = panel('Hide PDF')?.getBoundingClientRect();
+    panel('Hide PDF')?.click();
+    check('pdf-pane-hides', await wait(() => !split()));
+    const hiddenAt = panel('Show PDF')?.getBoundingClientRect();
+    check(
+      'pdf-button-stays-in-place',
+      !!shownAt && !!hiddenAt && shownAt.left === hiddenAt.left && shownAt.top === hiddenAt.top,
+    );
+    panel('Show PDF')?.click();
+    check('pdf-pane-comes-back', await wait(() => split() && drawn()));
+    check('pdf-comes-back-at-the-same-page', await wait(() => pageInView() === reading));
+    // Asking to compile shows a hidden PDF.
+    panel('Hide PDF')?.click();
+    await wait(() => !split());
+    content().focus();
+    key('b');
+    check('command-b-shows-the-pdf', await wait(() => split()));
+    await compiled(120000);
+
+    // So does the sidebar's, just after the traffic lights.
+    const sidebarButton = () =>
+      document.body.classList.contains('collapsed')
+        ? document.querySelector('#toolbar .toolbar-leading .icon-button')
+        : document.querySelector('#sidebar .titlebar .icon-button');
+    const openAt = sidebarButton()?.getBoundingClientRect();
+    sidebarButton()?.click();
+    await wait(() => document.body.classList.contains('collapsed'));
+    const closedAt = sidebarButton()?.getBoundingClientRect();
+    check(
+      'sidebar-button-stays-in-place',
+      !!openAt && !!closedAt && openAt.left === closedAt.left && openAt.top === closedAt.top,
+    );
+    sidebarButton()?.click();
+    await wait(() => !document.body.classList.contains('collapsed'));
   } catch (error) {
     failed.push(`exception: ${error}`);
   }

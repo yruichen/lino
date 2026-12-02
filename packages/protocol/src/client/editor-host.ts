@@ -1,6 +1,9 @@
 // Native view commands and UI projections. Document DTOs are generated from Rust.
 import shortcuts from '../generated/shortcuts.json' with { type: 'json' };
+import latexMarkup from '../generated/latex-markup.json' with { type: 'json' };
 export const markdownShortcuts = shortcuts;
+/** The Format commands a LaTeX document writes as TeX markup. */
+export const latexMarkupCommands: readonly string[] = latexMarkup;
 export const codeCommands = [
   'code-language',
   'code-indent',
@@ -184,6 +187,8 @@ export type EditorHostEvent =
       autosaveError: string | null;
     }
   | { kind: 'status'; status: EditorStatus }
+  /** A bibliography asks for `\cite{key}` in the LaTeX document the window last edited. */
+  | { kind: 'cite'; key: string }
   | { kind: 'clipboard-write'; requestId: string; text: string }
   | {
       kind: 'asset-operation';

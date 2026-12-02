@@ -16,7 +16,9 @@ import {
   markdownKeymap,
   insertNewlineContinueMarkupCommand,
 } from '@codemirror/lang-markdown';
+import { indentUnit } from '@codemirror/language';
 import { EditorView, highlightActiveLine, keymap } from '@codemirror/view';
+import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import {
   codeCommands,
   mediaCommands,
@@ -65,7 +67,7 @@ import { statistics } from '../features/analysis/model.ts';
 import { nativeAnalysisView } from '../features/analysis/native.ts';
 import { nativeAnalysisUI, analysisEmitter } from '../features/analysis/capabilities.ts';
 import { documentAnalysis } from '../features/analysis/view.ts';
-import { writingCommand, writingOptions, changeWriting } from '../features/writing/state.ts';
+import { writingCommand, writingOptions, changeWriting, type WritingOptions } from '../features/writing/state.ts';
 import { writingPresentation } from '../features/writing/view.ts';
 import { zoomLayout } from '../features/writing/zoom.ts';
 import { mathSyntax } from '../features/media/syntax.ts';
@@ -136,6 +138,7 @@ export class MarkdownEditor {
   private documentReadOnly = false;
   private readonly preferences = new Compartment();
   private preferenceGeneration = 0;
+  private openingView: Pick<EditorPreferences, 'focus_mode' | 'typewriter_mode'> | undefined;
   private nativeOutlineSequence = 0n;
   private nativeQuerySequence = 0n;
   private readonly emit: (event: EditorHostEvent) => void;
@@ -206,6 +209,7 @@ export class MarkdownEditor {
           this.preferences.of([
             Prec.high(keymap.of(continuingMarkdownKeymap)),
             EditorView.contentAttributes.of({ spellcheck: 'false' }),
+            highlightActiveLine(),
           ]),
           markdown({
             base: markdownLanguage,
@@ -240,7 +244,6 @@ export class MarkdownEditor {
             ? [statistics, nativeAnalysisUI.of(true), analysisEmitter.of(emit), nativeAnalysisView]
             : documentAnalysis,
           writingPresentation,
-          highlightActiveLine(),
           EditorView.lineWrapping,
           referenceIndex,
           referenceControls,
@@ -394,6 +397,14 @@ export class MarkdownEditor {
     const theme = selectedTheme(values);
     const size = values.use_theme_font_size ? theme.font_size : values.font_size;
     const height = values.use_theme_line_height ? theme.line_height : values.line_height;
+    // The document opens in the preferred mode. Focus and typewriter follow later changes
+    // to their settings too, but other preference changes keep this document's menu toggles.
+    const previous = this.openingView;
+    this.openingView = { focus_mode: values.focus_mode, typewriter_mode: values.typewriter_mode };
+    const writing: Partial<WritingOptions> = {};
+    if (previous?.focus_mode !== values.focus_mode) writing.focus = values.focus_mode;
+    if (previous?.typewriter_mode !== values.typewriter_mode) writing.typewriter = values.typewriter_mode;
+    const mode = !previous && values.open_mode === 'source' ? [changeMode.of('source')] : [];
     this.view.dispatch({
       effects: [
         this.preferences.reconfigure([
@@ -406,6 +417,10 @@ export class MarkdownEditor {
                 : markdownKeymap.filter(binding => binding.key !== 'Enter'),
             ),
           ),
+          values.auto_pair ? [closeBrackets(), keymap.of(closeBracketsKeymap)] : [],
+          values.highlight_current_line ? highlightActiveLine() : [],
+          // Settings from a host that predates this key carry none; they indent by two spaces.
+          indentUnit.of((values.indent_unit ?? '2') === 'tab' ? '\t' : ' '.repeat(Number(values.indent_unit ?? '2'))),
           EditorView.contentAttributes.of({ spellcheck: String(values.spell_check) }),
           EditorView.theme({
             '& > .cm-scroller > .cm-content': {
@@ -417,6 +432,8 @@ export class MarkdownEditor {
           }),
         ]),
         changeCodeOptions.of({ wrap: values.code_wrap, numbers: values.code_numbers }),
+        changeWriting.of(writing),
+        ...mode,
       ],
     });
   }

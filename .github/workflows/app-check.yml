@@ -9,14 +9,6 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  distribution:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - run: node --test tests/distribution/*.test.cjs
   editor:
     runs-on: ubuntu-latest
     steps:
@@ -25,6 +17,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
+      - run: node --test tests/distribution/*.test.cjs
       - run: npm ci
       - run: npm run format:check
       - run: npm run editor:check
@@ -62,16 +55,17 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+      # Compiled dependencies are reused between runs; only the workspace rebuilds.
+      - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node tools/check-architecture.cjs
       # The cross-platform shell (apps/desktop) links WebKitGTK, GTK and xdo on Linux.
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libxdo-dev
-      - run: cargo fmt --all --check
+      # Formatting, dependency rules and generated types read the same everywhere: once is enough.
+      - if: runner.os == 'Linux'
+        run: node tools/check-architecture.cjs && cargo fmt --all --check && npm run protocol:check
+      # Clippy checks every target and the tests compile and link them; no separate build.
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
-      - run: cargo build --workspace --locked
-      - run: npm run protocol:check
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings

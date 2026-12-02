@@ -35,7 +35,7 @@ export interface PersistenceStatus {
 export class SessionPersistence {
   private readonly actions: PersistenceActions;
   private readonly checkpointDelay: number;
-  private readonly autosaveDelay: number;
+  private autosaveDelay: number;
   private recoveryRevision: string | null = null;
   private recoveryError: unknown = null;
   private autosaveError: unknown = null;
@@ -88,13 +88,15 @@ export class SessionPersistence {
       this.autosaveTimer = undefined;
     }
   }
-  setAutosave(enabled: boolean): void {
+  /** A changed delay restarts a save that is still waiting, so it takes the new pause. */
+  setAutosave(enabled: boolean, delay = this.autosaveDelay): void {
     this.autosave = enabled;
     this.autosaveError = null;
-    if (!enabled && this.autosaveTimer) {
+    if ((!enabled || delay !== this.autosaveDelay) && this.autosaveTimer) {
       clearTimeout(this.autosaveTimer);
       this.autosaveTimer = undefined;
     }
+    this.autosaveDelay = delay;
     this.changed();
   }
   changed(): void {

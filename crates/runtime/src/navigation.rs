@@ -38,6 +38,9 @@ struct NavigationPreferencesWire {
     show_extensions: bool,
     compact: bool,
     sort: String,
+    // Added later; files written before it have none.
+    #[serde(default)]
+    latex_main_files: Vec<String>,
 }
 /// Whether a sidebar lists this file: documents Lino edits, plus images and PDFs it can show.
 pub fn browsable_file(name: &str) -> bool {
@@ -117,6 +120,7 @@ fn validate(snapshot: &NavigationSnapshot) -> Result<(), WireError> {
             .locations
             .iter()
             .chain(&snapshot.values.favorites)
+            .chain(&snapshot.values.latex_main_files)
             .chain(&snapshot.recent)
             .any(|p| !Path::new(p).is_absolute())
     {
@@ -168,9 +172,7 @@ impl DocumentRuntime {
             for location in legacy_locations {
                 if let Ok(files) = FileWorkspace::open(Path::new(&location)) {
                     let path = files.root().to_string_lossy().into_owned();
-                    if !snapshot.values.locations.contains(&path)
-                        && snapshot.values.locations.len() < 32
-                    {
+                    if !snapshot.values.locations.contains(&path) {
                         snapshot.values.locations.push(path);
                     }
                 }
@@ -243,6 +245,37 @@ impl DocumentRuntime {
         next.recent.retain(|p| p != &path);
         next.recent.insert(0, path);
         next.recent.truncate(64);
+        persist(&mut runtime, next)
+    }
+    /// Makes a LaTeX file the main file of the documents it reads in, ahead of any
+    /// earlier choice for them.
+    pub fn choose_latex_main(&self, path: &Path) -> Result<NavigationSnapshot, WireError> {
+        let path = navigation_path(path)
+            .map_err(storage_error)?
+            .to_string_lossy()
+            .into_owned();
+        let mut runtime = self
+            .navigation
+            .lock()
+            .map_err(|_| invalid("Navigation lock poisoned"))?;
+        if runtime.snapshot.values.latex_main_files.first() == Some(&path) {
+            return Ok(runtime.snapshot.clone());
+        }
+        let mut next = runtime.snapshot.clone();
+        next.values
+            .latex_main_files
+            .retain(|chosen| chosen != &path);
+        next.values.latex_main_files.insert(0, path);
+        persist(&mut runtime, next)
+    }
+    /// Forgets the recent files; the files themselves are untouched.
+    pub fn clear_navigation_recent(&self) -> Result<NavigationSnapshot, WireError> {
+        let mut runtime = self
+            .navigation
+            .lock()
+            .map_err(|_| invalid("Navigation lock poisoned"))?;
+        let mut next = runtime.snapshot.clone();
+        next.recent.clear();
         persist(&mut runtime, next)
     }
     pub fn invalidate_navigation(&self) {

@@ -22,6 +22,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         std::path::Path::new(&output).join("shortcuts.json"),
         serde_json::to_string_pretty(lino_protocol::MARKDOWN_SHORTCUTS)?,
     )?;
+    std::fs::write(
+        std::path::Path::new(&output).join("latex-markup.json"),
+        serde_json::to_string_pretty(lino_protocol::LATEX_MARKUP_COMMANDS)?,
+    )?;
     lino_protocol::ExportSource::export_all(&config)?;
     lino_protocol::CompileProfile::export_all(&config)?;
     lino_protocol::CompileJobState::export_all(&config)?;
@@ -31,6 +35,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     lino_protocol::PdfRect::export_all(&config)?;
     lino_protocol::SourcePosition::export_all(&config)?;
     lino_protocol::CompileSymbols::export_all(&config)?;
+    lino_protocol::LatexProjectView::export_all(&config)?;
     std::fs::write(std::path::Path::new(&output).join("version.ts"), format!(
         "// Generated from crates/protocol. Do not edit.\nexport const PROTOCOL_VERSION = {PROTOCOL_VERSION};\nexport const RESOURCE_VERSION = {RESOURCE_VERSION:?};\nexport const CAPABILITIES = {:?} as const;\n", CAPABILITIES))?;
     Ok(())

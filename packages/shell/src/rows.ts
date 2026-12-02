@@ -4,6 +4,8 @@ export interface Row {
   key: string;
   render(element: HTMLElement): void;
   activate?(event: MouseEvent): void;
+  /** A right click on the row. */
+  menu?(event: MouseEvent): void;
 }
 
 export class RowList {
@@ -21,6 +23,13 @@ export class RowList {
     this.element.addEventListener('click', event => {
       const target = (event.target as HTMLElement).closest<HTMLElement>('[data-index]');
       if (target) this.rows[Number(target.dataset.index)]?.activate?.(event);
+    });
+    this.element.addEventListener('contextmenu', event => {
+      const target = (event.target as HTMLElement).closest<HTMLElement>('[data-index]');
+      const row = target && this.rows[Number(target.dataset.index)];
+      if (!row?.menu) return;
+      event.preventDefault();
+      row.menu(event);
     });
   }
   set(rows: Row[], height: number): void {

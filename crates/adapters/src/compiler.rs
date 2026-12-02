@@ -6,6 +6,7 @@
 mod log;
 mod symbols;
 mod synctex;
+mod toolchain;
 
 use lino_application::{
     compile::{CompileError, CompileOutcome, CompileOutput, CompileProfile, CompileRequest},
@@ -16,7 +17,7 @@ use std::{
     fs::{self, File},
     io::{self, Read},
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::Stdio,
     sync::{
         atomic::{AtomicBool, AtomicU64, Ordering},
         Arc, Mutex, TryLockError,
@@ -35,7 +36,6 @@ const MAX_COMPILE_TIME: Duration = Duration::from_secs(10 * 60);
 const MAX_CACHED_PROJECTS: usize = 24;
 
 pub struct LatexCompiler {
-    storage: Arc<crate::storage::FileStorage>,
     next_artifact: AtomicU64,
     cache: Mutex<Option<PathBuf>>,
     /// One compile at a time per build folder; a newer one waits while a cancelled one stops.
@@ -53,10 +53,15 @@ struct Workspace {
     _temporary: Option<TempDir>,
 }
 
+impl Default for LatexCompiler {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl LatexCompiler {
-    pub fn new(storage: Arc<crate::storage::FileStorage>) -> Self {
+    pub fn new() -> Self {
         Self {
-            storage,
             next_artifact: AtomicU64::new(1),
             cache: Mutex::new(None),
             gates: Mutex::default(),
@@ -162,7 +167,10 @@ impl LatexCompiler {
 
 impl CompilerPort for LatexCompiler {
     fn is_available(&self) -> bool {
-        Command::new("latexmk")
+        let Some(mut command) = toolchain::latexmk() else {
+            return false;
+        };
+        command
             .arg("-version")
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -185,15 +193,12 @@ impl CompilerPort for LatexCompiler {
             return Err(CompileError::Cancelled);
         }
 
-        let source_path = self
-            .storage
-            .path(request.root_file.0)
-            .map_err(|error| CompileError::Io(error.to_string()))?;
-        let root_name = source_path
+        let root = &request.place.root;
+        let root_name = root
             .file_name()
             .ok_or_else(|| CompileError::Io("LaTeX root has no filename".into()))?
             .to_owned();
-        let project = source_path
+        let project = root
             .parent()
             .ok_or_else(|| CompileError::Io("LaTeX root has no parent directory".into()))?;
         let workspace = self.workspace(project, request.profile)?;
@@ -222,7 +227,17 @@ impl CompilerPort for LatexCompiler {
         )
         .map_err(map_io)?;
         remove_stale(&workspace.source, Path::new(""), &copied.seen).map_err(map_io)?;
-        fs::write(workspace.source.join(&root_name), request.source.text()).map_err(map_io)?;
+        // Open documents compile as they are in the editor, saved or not.
+        let place = &request.place;
+        for (relative, text) in std::iter::once((&place.source_path, &request.source))
+            .chain(place.overlays.iter().map(|(path, text)| (path, text)))
+        {
+            let target = workspace.source.join(inside(relative)?);
+            if let Some(folder) = target.parent() {
+                fs::create_dir_all(folder).map_err(map_io)?;
+            }
+            fs::write(target, text.text()).map_err(map_io)?;
+        }
 
         let console_path = workspace.output.join("lino-latexmk.log");
         let console = File::create(&console_path).map_err(map_io)?;
@@ -234,7 +249,8 @@ impl CompilerPort for LatexCompiler {
         };
         let root_name = root_name.to_string_lossy().into_owned();
         let started = SystemTime::now();
-        let mut child = Command::new("latexmk")
+        let mut child = toolchain::latexmk()
+            .ok_or(CompileError::CompilerUnavailable)?
             .args([
                 engine,
                 "-synctex=-1",
@@ -346,6 +362,21 @@ struct Copied {
     bytes: u64,
     seen: std::collections::HashSet<PathBuf>,
     bibliographies: Vec<PathBuf>,
+}
+
+/// A path relative to the project folder that stays inside it.
+fn inside(relative: &str) -> Result<&Path, CompileError> {
+    let path = Path::new(relative);
+    if relative.is_empty()
+        || !path
+            .components()
+            .all(|part| matches!(part, std::path::Component::Normal(_)))
+    {
+        return Err(CompileError::Io(format!(
+            "{relative} is not inside the project folder"
+        )));
+    }
+    Ok(path)
 }
 
 /// Brings the build's copy of the project up to date, copying only files whose size or

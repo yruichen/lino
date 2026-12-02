@@ -11,6 +11,7 @@ import type { PreferenceSnapshot } from '@lino/protocol/generated/PreferenceSnap
 import { PROTOCOL_VERSION, RESOURCE_VERSION } from '@lino/protocol/generated/version';
 import { MarkdownEditor } from './engine/editor.ts';
 import { LatexEditor } from './profiles/latex.ts';
+import { BibliographyEditor } from './profiles/bibliography.ts';
 import type { LatexSymbols } from './features/latex/completion.ts';
 import type { LineDiagnostic } from './features/latex/diagnostics.ts';
 import { DocumentSession } from './session/document.ts';
@@ -30,6 +31,7 @@ import { imageSizes } from './features/media/state.ts';
 import { selectedTheme } from './themes/catalog.ts';
 import { ExportPlan, type ExportPresentation } from './export/html.ts';
 import './styles/editor.css';
+import './styles/bibliography.css';
 
 setLocale(currentLocale());
 const root = document.getElementById('editor')!;
@@ -40,6 +42,7 @@ const assets = new AssetsClient(notifyHost);
 let session: DocumentSession | undefined;
 let autosave = false;
 let preferences: PreferenceSnapshot | undefined;
+const autosaveDelay = () => (preferences?.values.auto_save_delay ?? 2) * 1000;
 let exportPlan: ExportPlan | undefined;
 let exportAppearance: 'light' | 'dark' = 'light';
 let exportPresentation: ExportPresentation = {};
@@ -48,7 +51,7 @@ let viewportWidth = (window as Window & { __linoViewportWidth?: number }).__lino
 let viewportSequence = -1n;
 // The macOS host draws its own find field; a host that leaves it to the page uses the editor's panel.
 const nativeSearch = (window as Window & { __linoNativeSearch?: boolean }).__linoNativeSearch !== false;
-type EditorProfile = MarkdownEditor | LatexEditor;
+type EditorProfile = MarkdownEditor | LatexEditor | BibliographyEditor;
 let editor: EditorProfile = new MarkdownEditor(
   root,
   '',
@@ -220,6 +223,11 @@ const api = {
   setLatexSymbols(owner: string, symbols: LatexSymbols): void {
     if (editor instanceof LatexEditor && session?.status.session_id === owner) editor.setSymbols(symbols);
   },
+  /** Writes `\ref{key}` or `\cite{key}` at the cursor of the session `owner`, or completes
+   * the key when the cursor is already inside such a command. */
+  insertLatexReference(owner: string, kind: 'ref' | 'cite', key: string): boolean {
+    return editor instanceof LatexEditor && session?.status.session_id === owner && editor.insertReference(kind, key);
+  },
   setOutlineVisible(visible: boolean, sequence: string, owner: string, generation: number): void {
     if (session?.status.session_id === owner && hostGeneration() === generation)
       editor.setOutlineVisible(visible, sequence);
@@ -232,7 +240,8 @@ const api = {
   commitImageDrop: (paths: string[]) => editor.commitImageDrop(paths),
   formatFailure: (error: unknown) => formatError(error),
   focusEditor(): void {
-    editor.view.focus();
+    if (editor instanceof BibliographyEditor) editor.focus();
+    else editor.view.focus();
   },
   async preparePresentation(): Promise<void> {
     await backgroundReady;
@@ -286,7 +295,7 @@ const api = {
     await editor.applyPreferences(next.values);
     if (preferences !== next) return;
     autosave = next.values.auto_save;
-    session?.persistence.setAutosave(autosave);
+    session?.persistence.setAutosave(autosave, autosaveDelay());
     publish();
   },
   transportError: (id: string, message: string) => client.fail(id, message),
@@ -297,18 +306,16 @@ const api = {
     const holder = document.createElement('div');
     assets.invalidate();
     assets.setDocument(opened.status.session_id, opened.status.file_ref);
+    const changed = (docChanged: boolean) => session?.changed(docChanged);
     const next: EditorProfile =
       opened.status.document_kind === 'latex'
-        ? new LatexEditor(holder, opened.text, notifyHost, changed => session?.changed(changed))
-        : new MarkdownEditor(
-            holder,
-            opened.text,
-            notifyHost,
-            changed => session?.changed(changed),
-            text => clipboard.write(text),
-            assets,
-            { nativeSearch, nativeAnalysis: true },
-          );
+        ? new LatexEditor(holder, opened.text, notifyHost, changed)
+        : opened.status.document_kind === 'bibliography'
+          ? new BibliographyEditor(holder, opened.text, notifyHost, changed)
+          : new MarkdownEditor(holder, opened.text, notifyHost, changed, text => clipboard.write(text), assets, {
+              nativeSearch,
+              nativeAnalysis: true,
+            });
     if (viewportWidth !== undefined) next.setViewportWidth(viewportWidth);
     session?.destroy();
     editor.destroy();
@@ -320,7 +327,7 @@ const api = {
       applyBackground();
       await editor.applyPreferences(preferences.values);
     }
-    session.persistence.setAutosave(autosave);
+    session.persistence.setAutosave(autosave, autosaveDelay());
     publish();
   },
   async saveDocument(targetJson: string | null = null): Promise<void> {

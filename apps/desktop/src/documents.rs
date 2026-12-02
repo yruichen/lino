@@ -12,6 +12,9 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+/// The data folder's note of the files open at the last quit.
+const OPEN_FILES: &str = "open-files.json";
+
 enum Choice {
     Save,
     Discard,
@@ -116,6 +119,7 @@ impl Host {
             dirty: message["dirty"] == json!(true),
             saving: message["saving"] == json!(true),
             latex: message["documentKind"] == json!("latex"),
+            bibliography: message["documentKind"] == json!("bibliography"),
             label: message["label"].as_str().map(str::to_owned),
             session: message["sessionId"].as_str().map(str::to_owned),
             file_ref: message["fileRef"].as_str().map(str::to_owned),
@@ -124,12 +128,12 @@ impl Host {
         // current file only when what they show changes.
         let strip_changed = next.label != doc.document.label || next.dirty != doc.document.dirty;
         let moved = next.session != doc.document.session || next.file_ref != doc.document.file_ref;
-        let replaced = doc.document.session.is_some() && next.session != doc.document.session;
         // The file watcher reports other apps' changes; here only a new file or a finished
         // save needs a fresh look, not every burst of typing.
         let saved = doc.document.saving && !next.saving;
         let recheck = (moved || saved) && !next.saving;
-        let kind_changed = next.latex != doc.document.latex;
+        let kind_changed =
+            next.latex != doc.document.latex || next.bibliography != doc.document.bibliography;
         doc.document = next;
         let frame = doc.frame;
         if strip_changed {
@@ -145,9 +149,10 @@ impl Host {
         if moved {
             self.shell_update(id, json!({ "current": self.current_entry(id) }));
         }
-        // Another document in this tab: its compile and PDF belonged to the last one.
-        if replaced {
-            self.reset_compile(id);
+        // Another file, a save, or a change of kind may change which main file the
+        // document compiles with, and what its project holds.
+        if moved || saved || kind_changed {
+            self.read_project(id);
         }
     }
 
@@ -419,8 +424,9 @@ impl Host {
         self.save(id, as_new, |host, id, result| {
             host.end(id);
             match result {
-                // Saving a LaTeX document refreshes its PDF.
-                Ok(_) => host.compile(id),
+                // Saving a LaTeX document refreshes its PDF, unless the user compiles with ⌘B only.
+                Ok(_) if host.preferences.values.latex_compile_on_save => host.compile(id),
+                Ok(_) => {}
                 Err(error) => host.report(id, &error),
             }
         });
@@ -473,7 +479,7 @@ impl Host {
     /// Opens `path` in a new tab after this one.
     fn open_beside(&mut self, id: TabId, path: PathBuf) {
         let added = match self.tabs.get(&id).map(|tab| tab.frame) {
-            Some(frame) => self.add_tab(frame, Initial::Open(path)),
+            Some(frame) => self.add_tab(frame, Initial::Open(path), false),
             None => Err("The window has closed.".into()),
         };
         if let Err(error) = added {
@@ -545,7 +551,14 @@ impl Host {
             Ok(json) => {
                 if let Some(path) = &path {
                     let _ = self.runtime.note_navigation_file(path);
+                    self.refresh_recent();
                 }
+                // The line this file was opened to show, from the PDF or the project.
+                let canonical = path.as_ref().and_then(|path| path.canonicalize().ok());
+                let arrival = self
+                    .arrival
+                    .take_if(|(wanted, _)| Some(&*wanted) == canonical.as_ref())
+                    .map(|(_, line)| line);
                 self.call(
                     id,
                     "attachDocument",
@@ -553,6 +566,9 @@ impl Host {
                     move |host, id, result| {
                         if let Err(error) = result {
                             host.report(id, &error);
+                        }
+                        if let Some(line) = arrival {
+                            host.call(id, "navigateLine", vec![json!(line)], |_, _, _| {});
                         }
                         if replacing {
                             host.finish_replacement(id);
@@ -637,8 +653,118 @@ impl Host {
         if self.quitting {
             return;
         }
+        self.remember_open_files();
         self.quitting = true;
         self.quit_next();
+    }
+    /// With "reopen documents" on, notes the saved files open in each window, in tab order,
+    /// so the next launch without files opens them again. The focused window goes last so
+    /// it reopens in front. Unsaved documents are left to draft recovery.
+    pub fn remember_open_files(&self) {
+        if !self.preferences.values.reopen_documents {
+            return;
+        }
+        let focused = self
+            .active
+            .and_then(|id| self.tabs.get(&id))
+            .map(|tab| tab.frame);
+        let mut frames: Vec<_> = self.frames.iter().collect();
+        frames.sort_by_key(|(id, _)| Some(**id) == focused);
+        let windows: Vec<Vec<String>> = frames
+            .into_iter()
+            .map(|(_, frame)| {
+                frame
+                    .tabs
+                    .iter()
+                    .filter_map(|id| self.tabs.get(id)?.document.session.as_deref())
+                    .filter_map(|session| self.runtime.document_path(session).ok().flatten())
+                    .collect::<Vec<_>>()
+            })
+            .filter(|files| !files.is_empty())
+            .collect();
+        let bytes = serde_json::to_vec_pretty(&json!({ "windows": windows })).unwrap_or_default();
+        if let Err(error) = std::fs::write(self.data.join(OPEN_FILES), bytes) {
+            eprintln!("open files: {error}");
+        }
+    }
+    /// The windows of files noted at the last quit, keeping only files that still exist,
+    /// when reopening is on.
+    fn last_open_windows(&self) -> Vec<Vec<PathBuf>> {
+        if !self.preferences.values.reopen_documents {
+            return vec![];
+        }
+        let Ok(bytes) = std::fs::read(self.data.join(OPEN_FILES)) else {
+            return vec![];
+        };
+        let saved: Value = serde_json::from_slice(&bytes).unwrap_or_default();
+        saved["windows"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|window| {
+                window
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .map(PathBuf::from)
+                    .filter(|path| path.is_file())
+                    .collect::<Vec<_>>()
+            })
+            .filter(|files| !files.is_empty())
+            .collect()
+    }
+
+    // MARK: Launch
+
+    /// Lino has finished launching, so every file that asked to open has arrived: files
+    /// from the command line or Finder open first. Without them, the windows open at the
+    /// last quit come back when that is on, and a new document otherwise. Drafts kept
+    /// from a session that did not end normally are offered either way.
+    pub fn launch(&mut self, files: Vec<PathBuf>) {
+        self.launched = true;
+        let automated = self.options.verifying || self.options.snapshot.is_some();
+        let requested = !files.is_empty() || !self.pending.is_empty();
+        for file in files {
+            self.open_at_launch(file);
+        }
+        if !automated {
+            if !requested {
+                for window in self.last_open_windows() {
+                    for (index, file) in window.into_iter().enumerate() {
+                        let placement = if index == 0 {
+                            Placement::Window
+                        } else {
+                            Placement::Background
+                        };
+                        self.pending.push((placement, Initial::Open(file)));
+                    }
+                }
+            }
+            // Restored drafts join the window in front, after its files.
+            self.offer_drafts();
+        }
+        if self.pending.is_empty() {
+            self.pending.push((Placement::Tab, Initial::New));
+        }
+    }
+    /// A file to open while launching: the first opens in front and later ones keep their
+    /// order behind it; a file asked for twice opens once.
+    pub fn open_at_launch(&mut self, path: PathBuf) {
+        let key = path.canonicalize().unwrap_or_else(|_| path.clone());
+        let seen = self.pending.iter().any(|(_, initial)| match initial {
+            Initial::Open(other) => other.canonicalize().unwrap_or_else(|_| other.clone()) == key,
+            _ => false,
+        });
+        if seen {
+            return;
+        }
+        let placement = if self.pending.is_empty() {
+            Placement::Tab
+        } else {
+            Placement::Background
+        };
+        self.pending.push((placement, Initial::Open(path)));
     }
     pub fn quit_next(&mut self) {
         match self.frames.values().next().map(|frame| frame.active) {
@@ -654,27 +780,81 @@ impl Host {
 
     // MARK: Drafts
 
-    /// Offers each protected draft from an earlier session: restore it in a new tab,
-    /// discard it, or decide later.
-    pub fn restore_drafts(&mut self, announce_empty: bool) {
-        let entries = match self.runtime.list_recoveries() {
-            Ok(entries) => serde_json::to_value(entries).unwrap_or_default(),
-            Err(error) => return eprintln!("recovery: {}", error.message),
-        };
-        let entries = entries.as_array().cloned().unwrap_or_default();
-        if entries.is_empty() {
-            if announce_empty {
-                rfd::MessageDialog::new()
-                    .set_title("Lino")
-                    .set_description(self.text(
-                        "recovery.emptyTitle",
-                        "No Documents to Recover",
-                        &[],
-                    ))
-                    .show();
+    fn drafts(&self) -> Vec<Value> {
+        match self.runtime.list_recoveries() {
+            Ok(entries) => serde_json::to_value(entries)
+                .ok()
+                .and_then(|value| value.as_array().cloned())
+                .unwrap_or_default(),
+            Err(error) => {
+                eprintln!("recovery: {}", error.message);
+                vec![]
             }
+        }
+    }
+    /// At launch, one question covers every kept draft: restore them all, go through them
+    /// one by one, or leave them for File ▸ Recover Unsaved Documents. A single draft is
+    /// asked about directly. Restored copies go behind the documents opening in front.
+    fn offer_drafts(&mut self) {
+        let entries = self.drafts();
+        if entries.len() < 2 {
+            return self.review_drafts(entries);
+        }
+        let names = entries
+            .iter()
+            .map(|entry| format!("“{}”", entry["label"].as_str().unwrap_or("Untitled")))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let (all, review, later) = (
+            self.text("recovery.restoreAll", "Restore All", &[]),
+            self.text("recovery.review", "Choose…", &[]),
+            self.text("recovery.later", "Later", &[]),
+        );
+        let description = format!(
+            "{}\n\n{names}\n\n{}",
+            self.text("recovery.title", "Recover Unsaved Documents", &[]),
+            self.text(
+                "recovery.detail",
+                "Recovery opens an unsaved copy without overwriting the original file.",
+                &[]
+            )
+        );
+        match ask(None, description, [&all, &review, &later]) {
+            Choice::Save => {
+                // An unreadable draft is kept for a later look instead of failing in a tab.
+                for entry in entries.iter().filter(|entry| entry["problem"].is_null()) {
+                    if let Some(key) = entry["key"].as_str() {
+                        self.restore_draft(key.to_owned());
+                    }
+                }
+            }
+            Choice::Discard => self.review_drafts(entries),
+            Choice::Cancel => {}
+        }
+    }
+    fn restore_draft(&mut self, key: String) {
+        let placement = if self.pending.is_empty() {
+            Placement::Tab
+        } else {
+            Placement::Background
+        };
+        self.pending.push((placement, Initial::Restore(key)));
+    }
+    /// File ▸ Recover Unsaved Documents: each kept draft in turn, or a note that there is none.
+    pub fn restore_drafts(&mut self) {
+        let entries = self.drafts();
+        if entries.is_empty() {
+            rfd::MessageDialog::new()
+                .set_title("Lino")
+                .set_description(self.text("recovery.emptyTitle", "No Documents to Recover", &[]))
+                .show();
             return;
         }
+        self.review_drafts(entries);
+    }
+    /// Offers each draft: restore it in a new tab, discard it, or leave this and the rest
+    /// for later.
+    fn review_drafts(&mut self, entries: Vec<Value>) {
         for entry in entries {
             let Some(key) = entry["key"].as_str().map(str::to_owned) else {
                 continue;
@@ -702,7 +882,7 @@ impl Host {
                 ),
                 [&restore, &discard, &later],
             ) {
-                Choice::Save => self.pending.push((Placement::Tab, Initial::Restore(key))),
+                Choice::Save => self.restore_draft(key),
                 Choice::Discard => {
                     if let Err(error) = self.runtime.discard_recovery(&key) {
                         eprintln!("recovery: {}", error.message);
@@ -735,10 +915,15 @@ impl Host {
                 values.language = "en".into();
                 self.set_preferences(id, values);
             }
-            // A LaTeX launch file runs the compile and preview suite instead.
+            // A LaTeX launch file runs the compile and preview suite instead, a chapter
+            // of a LaTeX project the project suite, and a bibliography the library suite.
             self.eval(
                 id,
-                if self.options.verify_latex {
+                if self.options.verify_project {
+                    include_str!("verify-latex-project.js")
+                } else if self.options.verify_bibliography {
+                    include_str!("verify-bibliography.js")
+                } else if self.options.verify_latex {
                     include_str!("verify-latex.js")
                 } else {
                     include_str!("verify.js")

@@ -50,6 +50,10 @@ pub struct EditorPreferences {
     #[serde(default)]
     pub use_theme_line_height: bool,
     pub auto_save: bool,
+    #[serde(default = "auto_save_delay")]
+    pub auto_save_delay: u32,
+    #[serde(default)]
+    pub reopen_documents: bool,
     #[serde(default)]
     pub automatic_update_checks: bool,
     #[serde(default = "include_prereleases")]
@@ -63,8 +67,25 @@ pub struct EditorPreferences {
     pub content_width: String,
     pub spell_check: bool,
     pub continue_lists: bool,
+    /// Missing in older settings, which keep typing brackets and quotes unpaired.
+    #[serde(default)]
+    pub auto_pair: bool,
     pub code_wrap: bool,
     pub code_numbers: bool,
+    #[serde(default = "visual_mode")]
+    pub open_mode: String,
+    #[serde(default)]
+    pub focus_mode: bool,
+    #[serde(default)]
+    pub typewriter_mode: bool,
+    #[serde(default = "show_word_count")]
+    pub show_word_count: bool,
+    #[serde(default = "show_word_count")]
+    pub highlight_current_line: bool,
+    #[serde(default = "two_spaces")]
+    pub indent_unit: String,
+    #[serde(default = "open_in_tab")]
+    pub open_in: String,
     /// Settings written before the layout choice keep the sidebar they had.
     #[serde(default = "project_layout")]
     pub window_layout: String,
@@ -76,6 +97,31 @@ pub struct EditorPreferences {
     /// Compile a LaTeX document after a pause in typing, without saving it.
     #[serde(default)]
     pub latex_auto_compile: bool,
+    #[serde(default = "latex_auto_compile_delay")]
+    pub latex_auto_compile_delay: u32,
+    #[serde(default = "compile_on_save")]
+    pub latex_compile_on_save: bool,
+}
+fn auto_save_delay() -> u32 {
+    2
+}
+fn latex_auto_compile_delay() -> u32 {
+    1500
+}
+fn compile_on_save() -> bool {
+    true
+}
+fn visual_mode() -> String {
+    "visual".into()
+}
+fn show_word_count() -> bool {
+    true
+}
+fn two_spaces() -> String {
+    "2".into()
+}
+fn open_in_tab() -> String {
+    "tab".into()
 }
 fn xelatex() -> String {
     "xelatex".into()

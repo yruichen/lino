@@ -5,30 +5,42 @@ use crate::{
 use lino_application::ports::DiskVersion;
 use lino_application::{
     compile::{
-        CompileDiagnostic, CompileError, CompileOutcome, CompileProfile, CompileRequest, SyncIndex,
+        CompileDiagnostic, CompileError, CompileOutcome, CompilePlace, CompileProfile,
+        CompileRequest, SyncIndex,
     },
     document_types::DocumentKind,
     jobs::{CompileJobLifecycle, CompileJobState, JobId},
     projects::{ProjectGeneration, ProjectId, RootFileRef},
 };
-use lino_document::{EditorEpoch, FileRef, SessionId};
+use lino_document::{EditorEpoch, FileRef, SessionId, Snapshot};
 use lino_protocol::{
     CompileDiagnosticSeverity, CompileJobState as WireState, CompileProfile as WireProfile,
     CompileStatus, CompileSymbols, ErrorCode, PdfRect, SaveTarget, SourcePosition, WireError,
 };
 use std::{
     collections::HashMap,
+    path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc, Mutex, Weak,
     },
 };
 
+/// The engine a main file names in `% !TEX program`, else the one asked for.
+fn chosen_profile(main: &str, asked: WireProfile) -> CompileProfile {
+    CompileProfile::from_magic_comment(main).unwrap_or(match asked {
+        WireProfile::LatexmkXelatex => CompileProfile::LatexmkXelatex,
+        WireProfile::LatexmkLualatex => CompileProfile::LatexmkLualatex,
+        WireProfile::LatexmkPdflatex => CompileProfile::LatexmkPdflatex,
+    })
+}
+
 #[derive(Default)]
 pub(crate) struct Compiles {
     next: u64,
     next_project: u64,
-    projects: HashMap<RootFileRef, ProjectId>,
+    /// Each main file heads one project, whichever of its documents compiles it.
+    projects: HashMap<PathBuf, ProjectId>,
     jobs: Vec<Weak<CompileJob>>,
     generations: HashMap<ProjectId, ProjectGeneration>,
     latest: HashMap<ProjectId, lino_application::compile::CompileOutput>,
@@ -61,31 +73,8 @@ impl DocumentRuntime {
             RootFileRef(info.file.ok_or_else(|| {
                 error(ErrorCode::NotSaved, "LaTeX 文档必须先保存才能编译。", false)
             })?);
-        let (project_id, generation) = {
-            let mut compiles = self
-                .compiles
-                .lock()
-                .map_err(|_| error(ErrorCode::Internal, "Compile registry poisoned", false))?;
-            let next_project = if let Some(id) = compiles.projects.get(&root_file) {
-                *id
-            } else {
-                compiles.next_project = compiles.next_project.checked_add(1).ok_or_else(|| {
-                    error(
-                        ErrorCode::ResourceLimit,
-                        "Project identities exhausted",
-                        false,
-                    )
-                })?;
-                let id = ProjectId(compiles.next_project);
-                compiles.projects.insert(root_file, id);
-                id
-            };
-            let generation = *compiles
-                .generations
-                .entry(next_project)
-                .or_insert(ProjectGeneration(1));
-            (next_project, generation)
-        };
+        let root = self.resources.path(root_file.0).map_err(storage_error)?;
+        let (project_id, generation) = self.project_identity(&root)?;
         self.begin_compile(
             session,
             epoch,
@@ -99,6 +88,12 @@ impl DocumentRuntime {
     /// Keeps LaTeX build files under `root` between compiles.
     pub fn configure_build_cache(&self, root: std::path::PathBuf) {
         self.compiler.configure_cache(root);
+    }
+
+    /// Whether a TeX distribution with latexmk can be found now; it may be installed while
+    /// Lino runs.
+    pub fn latex_available(&self) -> bool {
+        self.compiler.is_available()
     }
 
     pub(crate) fn capabilities(&self) -> Vec<String> {
@@ -144,13 +139,150 @@ impl DocumentRuntime {
                 false,
             ));
         }
-        // A document that names its engine compiles with it, whatever was asked.
-        let profile =
-            CompileProfile::from_magic_comment(info.snapshot.text()).unwrap_or(match profile {
-                WireProfile::LatexmkXelatex => CompileProfile::LatexmkXelatex,
-                WireProfile::LatexmkLualatex => CompileProfile::LatexmkLualatex,
-                WireProfile::LatexmkPdflatex => CompileProfile::LatexmkPdflatex,
-            });
+        let root = self.resources.path(root_file.0).map_err(storage_error)?;
+        let place = CompilePlace {
+            source_path: root
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            root,
+            overlays: Vec::new(),
+        };
+        let profile = chosen_profile(info.snapshot.text(), profile);
+        self.start_compile(
+            (session_id, expected_epoch, root_file.0),
+            info.snapshot,
+            (project_id, generation, root_file),
+            profile,
+            place,
+        )
+    }
+
+    /// Compiles the project `main` heads from one of its documents: the main file, with
+    /// that document's text and every other open project file's in place of what is saved.
+    pub fn begin_project_compile(
+        self: &Arc<Self>,
+        session: &str,
+        epoch: &str,
+        main: &Path,
+        profile: WireProfile,
+    ) -> Result<Arc<CompileJob>, WireError> {
+        let session_id = SessionId(number(session)?);
+        let expected_epoch = EditorEpoch(number(epoch)?);
+        let info = self.info(session_id)?;
+        if info.epoch != expected_epoch {
+            return Err(error(ErrorCode::OldEpoch, "编辑视图已变化。", false));
+        }
+        if info.kind != DocumentKind::Latex {
+            return Err(error(
+                ErrorCode::UnsupportedOperation,
+                "This operation requires a LaTeX document.",
+                false,
+            ));
+        }
+        let owner_file = info
+            .file
+            .ok_or_else(|| error(ErrorCode::NotSaved, "LaTeX 文档必须先保存才能编译。", false))?;
+        let owner_path = self.resources.path(owner_file).map_err(storage_error)?;
+        let root = main
+            .canonicalize()
+            .map_err(|failure| error(ErrorCode::NotFound, &failure.to_string(), false))?;
+        let folder = root.parent().ok_or_else(|| {
+            error(
+                ErrorCode::InvalidMessage,
+                "The main file has no folder",
+                false,
+            )
+        })?;
+        let source_path = crate::projects::relative(folder, &owner_path).ok_or_else(|| {
+            error(
+                ErrorCode::InvalidMessage,
+                "This document is not in the main file's folder.",
+                false,
+            )
+        })?;
+        let mut overlays = Vec::new();
+        let mut root_text = (owner_path == root).then(|| info.snapshot.clone());
+        for (path, session, text) in self.open_texts(folder)? {
+            if session == session_id {
+                continue;
+            }
+            if path == root {
+                root_text = Some(text.clone());
+            }
+            if let Some(relative) = crate::projects::relative(folder, &path) {
+                overlays.push((relative, text));
+            }
+        }
+        // The main file names the engine, whichever file asked for the compile.
+        let profile = match root_text {
+            Some(text) => chosen_profile(text.text(), profile),
+            None => chosen_profile(
+                &lino_adapters::project_files::read_text(&root)
+                    .map(|(_, text)| text)
+                    .unwrap_or_default(),
+                profile,
+            ),
+        };
+        let root_file = {
+            let _gate = self
+                .file_gate
+                .lock()
+                .map_err(|_| error(ErrorCode::Internal, "File gate poisoned", false))?;
+            let (file, _) = self.resources.register(&root).map_err(storage_error)?;
+            // The registration only names the main file; it is not kept for a closed file.
+            self.release_unused_in_gate(Some(file));
+            RootFileRef(file)
+        };
+        let (project_id, generation) = self.project_identity(&root)?;
+        self.start_compile(
+            (session_id, expected_epoch, owner_file),
+            info.snapshot,
+            (project_id, generation, root_file),
+            profile,
+            CompilePlace {
+                root,
+                source_path,
+                overlays,
+            },
+        )
+    }
+
+    /// The project a main file heads, the same each time it compiles.
+    fn project_identity(&self, root: &Path) -> Result<(ProjectId, ProjectGeneration), WireError> {
+        let mut compiles = self
+            .compiles
+            .lock()
+            .map_err(|_| error(ErrorCode::Internal, "Compile registry poisoned", false))?;
+        let project = if let Some(id) = compiles.projects.get(root) {
+            *id
+        } else {
+            compiles.next_project = compiles.next_project.checked_add(1).ok_or_else(|| {
+                error(
+                    ErrorCode::ResourceLimit,
+                    "Project identities exhausted",
+                    false,
+                )
+            })?;
+            let id = ProjectId(compiles.next_project);
+            compiles.projects.insert(root.to_path_buf(), id);
+            id
+        };
+        let generation = *compiles
+            .generations
+            .entry(project)
+            .or_insert(ProjectGeneration(1));
+        Ok((project, generation))
+    }
+
+    fn start_compile(
+        self: &Arc<Self>,
+        (session_id, expected_epoch, owner_file): (SessionId, EditorEpoch, FileRef),
+        source: Snapshot,
+        (project_id, generation, root_file): (ProjectId, ProjectGeneration, RootFileRef),
+        profile: CompileProfile,
+        place: CompilePlace,
+    ) -> Result<Arc<CompileJob>, WireError> {
         let mut compiles = self
             .compiles
             .lock()
@@ -188,11 +320,13 @@ impl DocumentRuntime {
                 JobId(compiles.next),
                 session_id,
                 expected_epoch,
+                owner_file,
                 project_id,
                 root_file,
                 generation,
                 profile,
-                info.snapshot,
+                source,
+                place,
             ),
             state: Mutex::default(),
             cancelled: Arc::new(AtomicBool::new(false)),
@@ -496,7 +630,7 @@ impl CompileJob {
         let info = self.runtime.info(self.request.owner_session)?;
         Ok(info.epoch == self.request.owner_epoch
             && info.kind == DocumentKind::Latex
-            && info.file == Some(self.request.root_file.0)
+            && info.file == Some(self.request.owner_file)
             && info.snapshot.revision() == self.request.source_revision
             && self
                 .runtime

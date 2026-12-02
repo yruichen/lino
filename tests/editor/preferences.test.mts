@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { EditorSelection } from '@codemirror/state';
 import { undoDepth } from '@codemirror/commands';
+import { EditorView } from '@codemirror/view';
 import { codeOptions } from '../../packages/editor/src/features/code/state.ts';
+import { modeState } from '../../packages/editor/src/features/source-mode/state.ts';
+import { writingOptions } from '../../packages/editor/src/features/writing/state.ts';
 import { setupDOM, settleDOM } from './dom.mts';
 const fixture = setupDOM();
 const { MarkdownEditor } = await import('../../packages/editor/src/engine/editor.ts');
@@ -29,12 +32,24 @@ const values = {
   content_width: 'fixed',
   spell_check: true,
   continue_lists: true,
+  auto_pair: false,
   code_wrap: false,
   code_numbers: true,
+  open_mode: 'visual',
+  focus_mode: false,
+  typewriter_mode: false,
+  show_word_count: true,
+  highlight_current_line: true,
+  indent_unit: '2',
+  open_in: 'tab',
   window_layout: 'focus',
   interface_density: 'comfortable',
   latex_engine: 'xelatex',
   latex_auto_compile: false,
+  auto_save_delay: 2,
+  reopen_documents: false,
+  latex_auto_compile_delay: 1500,
+  latex_compile_on_save: true,
 };
 test('host viewport changes preserve text, selection and history', () => {
   const mount = fixture.mount(),
@@ -149,6 +164,133 @@ test('list continuation follows the effective preference without changing ordina
       new KeyboardEvent('keydown', { key: 'Backspace', code: 'Backspace', bubbles: true, cancelable: true }),
     );
     assert.equal(editor.read(), 'quoted');
+  } finally {
+    editor.destroy();
+    mount.remove();
+  }
+});
+test('auto-pairing follows the preference for typed brackets and quotes', async () => {
+  const mount = fixture.mount(),
+    editor = new MarkdownEditor(mount, 'say ', () => {});
+  const type = (text: string) => {
+    const { view } = editor,
+      { from, to } = view.state.selection.main;
+    const handled = view.state
+      .facet(EditorView.inputHandler)
+      .some(handler => handler(view, from, to, text, () => view.state.update({ changes: { from, to, insert: text } })));
+    if (!handled) view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length } });
+  };
+  try {
+    await editor.applyPreferences(values);
+    editor.select(4);
+    type('(');
+    assert.equal(editor.read(), 'say (');
+    await editor.applyPreferences({ ...values, auto_pair: true });
+    type('"');
+    assert.equal(editor.read(), 'say (""');
+    type('hi');
+    // Typing the closing quote steps over the one already inserted.
+    type('"');
+    assert.equal(editor.read(), 'say ("hi"');
+    type('[');
+    assert.equal(editor.read(), 'say ("hi"[]');
+    await editor.applyPreferences({ ...values, auto_pair: false });
+    editor.select(editor.view.state.doc.length);
+    type('[');
+    assert.equal(editor.read(), 'say ("hi"[][');
+  } finally {
+    editor.destroy();
+    mount.remove();
+  }
+});
+test('indentation uses the chosen unit and the current line tint can be turned off', async () => {
+  const mount = fixture.mount(),
+    editor = new MarkdownEditor(mount, 'item\n', () => {});
+  try {
+    await editor.applyPreferences({ ...values, indent_unit: '4' });
+    editor.select(0);
+    editor.command('indent');
+    assert.equal(editor.read(), '    item\n');
+    await editor.applyPreferences({ ...values, indent_unit: 'tab' });
+    editor.command('indent');
+    // One more level is one tab; the spaces already there are left as typed.
+    assert.equal(editor.read(), '\t    item\n');
+    await settleDOM();
+    assert.ok(mount.querySelector('.cm-activeLine'));
+    await editor.applyPreferences({ ...values, highlight_current_line: false });
+    await settleDOM();
+    assert.equal(mount.querySelector('.cm-activeLine'), null);
+  } finally {
+    editor.destroy();
+    mount.remove();
+  }
+});
+test('settings from a host that predates the indentation key indent by two spaces', async () => {
+  const mount = fixture.mount(),
+    editor = new MarkdownEditor(mount, 'item\n', () => {});
+  try {
+    const { indent_unit: _omitted, ...older } = values;
+    await editor.applyPreferences(older as typeof values);
+    editor.select(0);
+    editor.command('indent');
+    assert.equal(editor.read(), '  item\n');
+  } finally {
+    editor.destroy();
+    mount.remove();
+  }
+});
+test('LaTeX source follows the editing and appearance settings', async () => {
+  const { LatexEditor } = await import('../../packages/editor/src/profiles/latex.ts');
+  const mount = fixture.mount(),
+    editor = new LatexEditor(mount, 'item\n', () => {});
+  try {
+    await editor.applyPreferences({ ...values, indent_unit: '4', font_size: 20 });
+    editor.view.dispatch({ selection: { anchor: 0 } });
+    editor.command('indent');
+    assert.equal(editor.read(), '    item\n');
+    await settleDOM();
+    const content = mount.querySelector<HTMLElement>('.cm-content')!;
+    const style = fixture.dom.window.getComputedStyle(content);
+    assert.match(style.fontFamily, /monospace/);
+    assert.match(style.fontSize, /18px/);
+    // Source fills the pane from the line numbers to the right edge, not a centred column.
+    assert.equal(style.maxWidth, 'none');
+    assert.equal(style.flexGrow, '1');
+    const scroller = fixture.dom.window.getComputedStyle(mount.querySelector('.cm-scroller')!);
+    assert.equal(scroller.justifyContent, 'flex-start');
+    // The scrollbar's room is kept, so the text's width never depends on whether it overflows.
+    assert.equal(scroller.overflowY, 'scroll');
+    assert.ok(mount.querySelector('.cm-activeLine'));
+    await editor.applyPreferences({ ...values, highlight_current_line: false, body_font: 'Iosevka' });
+    await settleDOM();
+    assert.equal(mount.querySelector('.cm-activeLine'), null);
+    assert.match(fixture.dom.window.getComputedStyle(content).fontFamily, /^"Iosevka"/);
+  } finally {
+    editor.destroy();
+    mount.remove();
+  }
+});
+test('a document opens in the preferred mode and writing modes without losing per-document toggles', async () => {
+  const mount = fixture.mount(),
+    editor = new MarkdownEditor(mount, '# Title\n\nBody\n', () => {});
+  try {
+    await editor.applyPreferences({ ...values, open_mode: 'source', focus_mode: true });
+    assert.equal(editor.view.state.field(modeState), 'source');
+    assert.equal(editor.view.state.field(writingOptions).focus, true);
+    assert.equal(editor.view.state.field(writingOptions).typewriter, false);
+    editor.command('visual');
+    editor.command('focus-mode');
+    assert.equal(editor.view.state.field(writingOptions).focus, false);
+    // Unrelated changes keep this document's choices.
+    await editor.applyPreferences({ ...values, open_mode: 'source', focus_mode: true, font_size: 22 });
+    assert.equal(editor.view.state.field(modeState), 'visual');
+    assert.equal(editor.view.state.field(writingOptions).focus, false);
+    // Changing a writing-mode setting applies it; changing the opening mode does not switch an open document.
+    await editor.applyPreferences({ ...values, open_mode: 'visual', focus_mode: true, typewriter_mode: true });
+    assert.equal(editor.view.state.field(writingOptions).typewriter, true);
+    assert.equal(editor.view.state.field(modeState), 'visual');
+    assert.equal(undoDepth(editor.view.state), 0);
+    assert.equal(editor.read(), '# Title\n\nBody\n');
   } finally {
     editor.destroy();
     mount.remove();

@@ -5,7 +5,7 @@ export type EditorPreferences = { language: string, theme: string, theme_family:
 /**
  * Platform bookmark interpreted only by the native appearance adapter.
  */
-background_image: string, background_opacity: number, surface_opacity: number, glass_style: string, image_insertion: string, use_theme_font_size: boolean, use_theme_line_height: boolean, auto_save: boolean, automatic_update_checks: boolean, include_prerelease_updates: boolean, font_size: number,
+background_image: string, background_opacity: number, surface_opacity: number, glass_style: string, image_insertion: string, use_theme_font_size: boolean, use_theme_line_height: boolean, auto_save: boolean, auto_save_delay: number, reopen_documents: boolean, automatic_update_checks: boolean, include_prerelease_updates: boolean, font_size: number,
 /**
  * Percentage, so configuration has no floating-point rounding ambiguity.
  */
@@ -13,7 +13,11 @@ line_height: number, page_width: number,
 /**
  * Older settings retain their numeric width; adaptive is the new default.
  */
-content_width: string, spell_check: boolean, continue_lists: boolean, code_wrap: boolean, code_numbers: boolean,
+content_width: string, spell_check: boolean, continue_lists: boolean,
+/**
+ * Missing in older settings, which keep typing brackets and quotes unpaired.
+ */
+auto_pair: boolean, code_wrap: boolean, code_numbers: boolean, open_mode: string, focus_mode: boolean, typewriter_mode: boolean, show_word_count: boolean, highlight_current_line: boolean, indent_unit: string, open_in: string,
 /**
  * Settings written before the layout choice keep the sidebar they had.
  */
@@ -25,4 +29,4 @@ latex_engine: string,
 /**
  * Compile a LaTeX document after a pause in typing, without saving it.
  */
-latex_auto_compile: boolean, };
+latex_auto_compile: boolean, latex_auto_compile_delay: number, latex_compile_on_save: boolean, };

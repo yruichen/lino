@@ -1,4 +1,4 @@
-import { icon } from './icons.ts';
+import { icon, type IconName } from './icons.ts';
 import { PdfView } from './pdf.ts';
 import { changed, lino, post, state, values, type CompileInfo, type DocumentInfo } from './state.ts';
 import { t } from './i18n.ts';
@@ -53,17 +53,22 @@ const ENGINES: Record<string, string> = {
 };
 
 export const isLatex = () => state.document?.documentKind === 'latex';
+export const isBibliography = () => state.document?.documentKind === 'bibliography';
 export const previewHidden = () => hidden;
 
 export function togglePreview(): void {
   hidden = !hidden;
   remember('preview.hidden', String(hidden));
-  // The status line offers the way back.
+  // The toolbar's panel button offers the way back.
   changed();
 }
 
+/** Compiles on request, showing the PDF if it was hidden: asking for it means wanting
+ * to see it. Compiles on save or after a pause leave a hidden PDF hidden. */
 export function compileLatex(): void {
-  if (isLatex()) post({ kind: 'menu', id: 'compile' });
+  if (!isLatex()) return;
+  if (hidden) togglePreview();
+  post({ kind: 'menu', id: 'compile' });
 }
 
 /** Shows where the cursor's line was typeset. */
@@ -92,7 +97,7 @@ export function documentChanged(document: DocumentInfo): void {
   lastRevision = revision;
   if (!edited || !isLatex() || !document.hasFile || !values()?.latex_auto_compile) return;
   clearTimeout(autoTimer);
-  autoTimer = setTimeout(compileLatex, 1500);
+  autoTimer = setTimeout(compileLatex, values()?.latex_auto_compile_delay ?? 1500);
 }
 
 function applyWidth(): void {
@@ -131,41 +136,47 @@ new ResizeObserver(() => {
   if (panes.classList.contains('split')) applyWidth();
 }).observe(panes);
 
-function button(name: Parameters<typeof icon>[0] | null, label: string, run: () => void): HTMLButtonElement {
+/** A quiet toolbar button: an icon, named in its tooltip with its shortcut. */
+function button(
+  name: IconName,
+  label: string,
+  run: () => void,
+  options: { shortcut?: string; enabled?: boolean; pressed?: boolean } = {},
+): HTMLButtonElement {
   const element = document.createElement('button');
-  element.className = name ? 'icon-button' : 'preview-action';
-  element.title = label;
+  element.className = 'icon-button';
+  element.title = options.shortcut ? `${label}  ${options.shortcut}` : label;
   element.setAttribute('aria-label', label);
-  if (name) element.innerHTML = icon(name, 13);
-  else element.textContent = label;
+  if (options.pressed !== undefined) element.setAttribute('aria-pressed', String(options.pressed));
+  element.disabled = options.enabled === false;
+  element.innerHTML = icon(name, 15);
   element.addEventListener('click', run);
   return element;
 }
 
-const count = (number: number, one: string) => `${number} ${one}${number === 1 ? '' : 's'}`;
+const count = (number: number, kind: 'warning' | 'error') =>
+  number === 1 ? t(`latex.${kind}One`, `1 ${kind}`) : t(`latex.${kind}Many`, `%ld ${kind}s`, number.toLocaleString());
 
 function stateLabel(): { text: string; tone: string } {
   const compile = state.compile;
-  if (!compile) return { text: t('latex.compile', 'Compile LaTeX'), tone: '' };
+  if (!compile) return { text: t('latex.notCompiled', 'Not compiled'), tone: '' };
   const errors = compile.diagnostics?.filter(item => item.severity === 'error').length ?? 0;
   const warnings = compile.diagnostics?.filter(item => item.severity === 'warning').length ?? 0;
-  const engine = compile.engine ? ENGINES[compile.engine] : undefined;
   switch (compile.state) {
     case 'compiling':
     case 'queued':
     case 'preparing':
       return { text: t('latex.compiling', 'Compiling…'), tone: 'busy' };
     case 'succeeded':
-      if (compile.stale) return { text: 'Out of date', tone: 'stale' };
+      if (compile.stale) return { text: t('latex.outOfDate', 'Out of date'), tone: 'stale' };
       return {
-        text: [t('latex.compiled', 'Compiled'), engine, warnings ? count(warnings, 'warning') : '']
-          .filter(Boolean)
-          .join(' · '),
+        text: warnings ? count(warnings, 'warning') : t('latex.upToDate', 'Up to date'),
         tone: warnings ? 'warned' : 'ok',
       };
     case 'cancelled':
       return { text: t('latex.cancelled', 'Cancelled'), tone: 'stale' };
     default:
+      if (compile.missing) return { text: t('latex.missingState', 'TeX not found'), tone: 'error' };
       return {
         text: errors ? count(errors, 'error') : t('latex.failed', 'Compilation failed'),
         tone: 'error',
@@ -173,13 +184,13 @@ function stateLabel(): { text: string; tone: string } {
   }
 }
 
-/** Whether a diagnostic's file is this document: TeX names it from the project folder. */
+/** Whether a diagnostic's file is this document: TeX names it from the main file's folder. */
 function ownFile(file: string | null | undefined): boolean {
   const name = file?.replace(/^\.\//, '');
-  return !name || name === (state.compile?.root ?? state.document?.label);
+  return !name || name === (state.compile?.file ?? state.document?.label);
 }
 
-/** The editor marks this file's lines and offers the project's names once per compile. */
+/** The editor marks this file's lines once per compile. */
 function forward(compile: CompileInfo | null): void {
   if (compile === forwarded || !compile || compile.state === 'compiling') return;
   const owner = state.document?.sessionId;
@@ -196,7 +207,21 @@ function forward(compile: CompileInfo | null): void {
         message: item.message,
       })),
   );
-  if (compile.symbols) editor.setLatexSymbols?.(owner, compile.symbols);
+  shareSymbols();
+}
+
+/** Offers the editor the labels and citation keys of the project as last read and of
+ * the last compile, which also knows those that packages and `.aux` files add. */
+export function shareSymbols(): void {
+  const owner = state.document?.sessionId;
+  if (!owner || !isLatex()) return;
+  const project = state.project;
+  const labels = new Set([...(project?.labels.map(label => label.name) ?? []), ...(forwarded?.symbols?.labels ?? [])]);
+  const citations = new Set([
+    ...(project?.citations.map(citation => citation.key) ?? []),
+    ...(forwarded?.symbols?.citations ?? []),
+  ]);
+  lino()?.setLatexSymbols?.(owner, { labels: [...labels], citations: [...citations] });
 }
 
 export function renderPreview(): void {
@@ -211,21 +236,43 @@ export function renderPreview(): void {
   applyWidth();
   const compile = state.compile;
   const label = stateLabel();
+  // The state, then the engine that produced it, then the tools; the tools keep their
+  // places and are only dimmed when they have nothing to act on.
   const status = document.createElement('span');
   status.className = `preview-state ${label.tone}`;
   status.textContent = label.text;
+  const engine = document.createElement('span');
+  engine.className = 'preview-engine';
+  engine.textContent = compile?.engine ? (ENGINES[compile.engine] ?? '') : '';
   const spacer = document.createElement('span');
   spacer.className = 'preview-spacer';
-  const logButton = button(null, logOpen ? 'PDF' : 'Log', toggleLog);
-  logButton.title = logOpen ? 'Show the PDF' : 'Show the compile log';
+  const run = document.createElement('button');
+  run.className = 'preview-compile';
+  run.title = `${t('latex.compile', 'Compile LaTeX')}  ⌘B`;
+  run.disabled = label.tone === 'busy';
+  run.innerHTML = icon('play', 11);
+  const runLabel = document.createElement('span');
+  runLabel.textContent = t('latex.compileButton', 'Compile');
+  run.append(runLabel);
+  run.addEventListener('click', () => compileLatex());
   header.replaceChildren(
     status,
+    engine,
     spacer,
-    ...(label.tone === 'busy' ? [] : [button(null, `${t('latex.compile', 'Compile')}  ⌘B`, () => compileLatex())]),
-    ...(shownPdf && !logOpen ? [button(null, 'Show Line  ⌘J', showInPdf)] : []),
-    ...(compile?.log ? [logButton] : []),
-    ...(shownPdf ? [button(null, t('export.pdf', 'Save PDF…'), () => post({ kind: 'menu', id: 'export-pdf' }))] : []),
-    button('close', 'Hide PDF', togglePreview),
+    button('locate', t('latex.showLine', 'Show Line'), showInPdf, {
+      shortcut: '⌘J',
+      enabled: Boolean(shownPdf) && !logOpen,
+    }),
+    button(
+      'log',
+      logOpen ? t('latex.showPdfView', 'Show the PDF') : t('latex.showLog', 'Show the compile log'),
+      toggleLog,
+      { enabled: Boolean(compile?.log), pressed: logOpen },
+    ),
+    button('download', t('latex.savePdf', 'Save PDF…'), () => post({ kind: 'menu', id: 'export-pdf' }), {
+      enabled: Boolean(shownPdf),
+    }),
+    run,
   );
   problems.replaceChildren(...problemRows());
   problems.hidden = problems.childElementCount === 0;
@@ -244,11 +291,47 @@ export function renderPreview(): void {
   }
   const showingLog = logOpen && Boolean(compile?.log);
   logView.hidden = !showingLog;
-  view.element.hidden = showingLog;
-  empty.hidden = Boolean(shownPdf) || showingLog;
-  empty.textContent = state.document?.hasFile
-    ? 'Save or press ⌘B to compile the PDF.'
-    : 'Save the document to compile it.';
+  // Without TeX, the pane says how to get it, over any earlier PDF.
+  const missing = Boolean(compile?.missing);
+  view.element.hidden = showingLog || missing;
+  empty.hidden = (Boolean(shownPdf) && !missing) || showingLog;
+  if (missing) empty.replaceChildren(missingTex());
+  else
+    empty.textContent = !state.document?.hasFile
+      ? t('latex.saveToCompile', 'Save the document to compile it.')
+      : label.tone === 'busy'
+        ? ''
+        : compile?.state === 'failed'
+          ? t('latex.fixToCompile', 'Fix the errors above, then compile again.')
+          : values()?.latex_compile_on_save === false
+            ? t('latex.pressToCompile', 'Press ⌘B to compile the PDF.')
+            : t('latex.saveOrPressToCompile', 'Save or press ⌘B to compile the PDF.');
+}
+
+/** What to do when no TeX distribution is installed. */
+function missingTex(): HTMLElement {
+  const box = document.createElement('div');
+  box.className = 'preview-missing';
+  const title = document.createElement('h3');
+  title.textContent = t('latex.missingTitle', 'LaTeX needs a TeX distribution');
+  const detail = document.createElement('p');
+  detail.textContent = t(
+    'latex.missingDetail',
+    'Lino compiles with latexmk from a TeX distribution: MacTeX on macOS, MiKTeX on Windows or TeX Live on Linux. Install one, then compile again; Lino finds it without restarting.',
+  );
+  const get = document.createElement('button');
+  get.className = 'pill';
+  get.textContent = t('latex.getTex', 'Download TeX…');
+  get.addEventListener('click', () => post({ kind: 'get-tex' }));
+  const again = document.createElement('button');
+  again.className = 'pill';
+  again.textContent = t('latex.compileAgain', 'Compile Again');
+  again.addEventListener('click', compileLatex);
+  const actions = document.createElement('div');
+  actions.className = 'setting-row';
+  actions.append(get, again);
+  box.append(title, detail, actions);
+  return box;
 }
 
 /** Errors and warnings; a click on one with a line goes there in the source. */
@@ -261,7 +344,7 @@ function problemRows(): HTMLElement[] {
     .map(item => {
       const own = ownFile(item.file);
       const line = item.line;
-      const row = document.createElement(line && own ? 'button' : 'div');
+      const row = document.createElement(line ? 'button' : 'div');
       row.className = `preview-problem ${item.severity}`;
       const where = document.createElement('span');
       where.className = 'preview-line';
@@ -271,8 +354,10 @@ function problemRows(): HTMLElement[] {
       message.className = 'preview-message';
       message.textContent = item.message;
       row.append(where, message);
-      if (line && own)
+      // Another file of the project opens at the line.
+      if (line)
         row.addEventListener('click', () => {
+          if (!own) return post({ kind: 'open-project-file', path: item.file!.replace(/^\.\//, ''), line });
           lino()?.navigateLine(line);
           lino()?.focusEditor();
         });
@@ -302,7 +387,7 @@ async function show(url: string): Promise<void> {
 async function showLog(url: string): Promise<void> {
   try {
     const response = await fetch(url);
-    logView.textContent = response.ok ? await response.text() : 'The log is not available.';
+    logView.textContent = response.ok ? await response.text() : t('latex.logUnavailable', 'The log is not available.');
     logView.scrollTop = logView.scrollHeight;
   } catch (error) {
     logView.textContent = String(error);

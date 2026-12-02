@@ -1,5 +1,14 @@
 use lino_document::FileRef;
 
+mod graph;
+mod source;
+
+pub use graph::{
+    bib_entries, join, walk, BibEntry, FileRole, ProjectFile, ProjectGraph, ProjectLabel,
+    ProjectSection, ProjectSources,
+};
+pub use source::{scan, SourceEvent, SourceEventKind, SourceFacts};
+
 /// Opaque identity for a LaTeX project. It is never a filesystem path.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct ProjectId(pub u64);

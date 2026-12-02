@@ -1,0 +1,310 @@
+import type { LatexFileRole } from '@lino/protocol/generated/LatexFileRole';
+import type { LatexProjectFile } from '@lino/protocol/generated/LatexProjectFile';
+import { icon } from './icons.ts';
+import type { Row } from './rows.ts';
+import { showMenu } from './context.ts';
+import { baseName, lino, post, state, type DocumentInfo } from './state.ts';
+import { t } from './i18n.ts';
+
+// A LaTeX document's sidebar. The Project page groups what the main file reads (the main
+// file, included sources in reading order, bibliographies and figures) with each file's
+// errors and warnings from the last compile, then the folder's other files. The
+// Structure page lists the whole project's sections, labels and citations; a click on
+// a label or citation writes a reference to it at the cursor.
+
+export const projectShown = () => state.document?.documentKind === 'latex' && state.project !== null;
+
+/** The project's name in the sidebar: its main file, or this file while none is chosen. */
+export const projectTitle = () => baseName(state.project?.main ?? state.project?.current ?? '');
+
+let allFilesOpen = false;
+let filter = '';
+const filterInput = document.createElement('input');
+filterInput.type = 'search';
+filterInput.className = 'sidebar-filter';
+filterInput.spellcheck = false;
+
+/** Goes to a line of a project file: here when it is this document, else in its tab. */
+function goTo(file: string, line: number): void {
+  if (file === state.project?.current) {
+    lino()?.navigateLine(line);
+    lino()?.focusEditor();
+  } else post({ kind: 'open-project-file', path: file, line });
+}
+
+function insert(kind: 'ref' | 'cite', key: string): void {
+  const owner = state.document?.sessionId;
+  if (owner) lino()?.insertLatexReference?.(owner, kind, key);
+}
+
+/** Errors and warnings of the last compile by file, named from the main file's folder. */
+function issues(): Map<string, { errors: number; warnings: number }> {
+  const counts = new Map<string, { errors: number; warnings: number }>();
+  for (const item of state.compile?.diagnostics ?? []) {
+    if (!item.file || item.severity === 'info') continue;
+    const file = item.file.replace(/^\.\//, '');
+    const count = counts.get(file) ?? { errors: 0, warnings: 0 };
+    if (item.severity === 'error') count.errors++;
+    else count.warnings++;
+    counts.set(file, count);
+  }
+  return counts;
+}
+
+function groupRow(key: string, title: string, count: number, toggle?: { open: boolean; run(): void }): Row {
+  return {
+    key: `group:${key}`,
+    render(element) {
+      element.classList.add('row-group');
+      element.classList.toggle('toggles', Boolean(toggle));
+      element.style.paddingLeft = 'var(--edge)';
+      element.innerHTML = `${toggle ? `<i class="chevron">${icon(toggle.open ? 'chevronDown' : 'chevronRight', 12)}</i>` : ''}<span class="label"></span><span class="detail"></span>`;
+      element.querySelector('.label')!.textContent = title;
+      element.querySelector('.detail')!.textContent = count > 1 ? count.toLocaleString() : '';
+    },
+    activate: toggle ? () => toggle.run() : undefined,
+  };
+}
+
+/** Fills a row: a name, a muted detail, and what else follows them. */
+function fill(element: HTMLElement, label: string, detail: string, ...rest: HTMLElement[]): void {
+  const name = document.createElement('span');
+  name.className = 'label';
+  name.textContent = label;
+  const muted = document.createElement('span');
+  muted.className = 'detail';
+  muted.textContent = detail;
+  element.replaceChildren(name, muted, ...rest);
+}
+
+function goButton(title: string): HTMLElement {
+  const go = document.createElement('button');
+  go.className = 'row-go';
+  go.title = title;
+  go.setAttribute('aria-label', title);
+  go.innerHTML = icon('locate', 13);
+  return go;
+}
+
+const folderOf = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '');
+
+function fileRow(file: LatexProjectFile, indent: number, counts: ReturnType<typeof issues>): Row {
+  const source = file.role === 'main' || file.role === 'source';
+  return {
+    key: `file:${file.path}`,
+    render(element) {
+      element.classList.toggle('selected', file.path === state.project?.current);
+      element.classList.toggle('missing', file.missing);
+      element.style.paddingLeft = `calc(var(--edge) + ${indent * 14}px)`;
+      const count = counts.get(file.path);
+      const badges: HTMLElement[] = [];
+      for (const [kind, number] of [
+        ['error', count?.errors ?? 0],
+        ['warning', count?.warnings ?? 0],
+      ] as const) {
+        if (!number) continue;
+        const badge = document.createElement('span');
+        badge.className = `issue ${kind}`;
+        badge.textContent = number.toLocaleString();
+        badges.push(badge);
+      }
+      fill(element, baseName(file.path), folderOf(file.path), ...badges);
+      element.title = file.missing ? `${t('latex.missingFile', 'File not found')}: ${file.path}` : file.path;
+    },
+    activate() {
+      if (!file.missing) post({ kind: 'open-project-file', path: file.path });
+    },
+    menu(event) {
+      if (file.missing || !source || file.path === state.project?.main) return;
+      showMenu(
+        [{ label: t('latex.setMain', 'Set as Main File'), run: () => post({ kind: 'choose-main', path: file.path }) }],
+        event.clientX,
+        event.clientY,
+      );
+    },
+  };
+}
+
+const GROUPS: [LatexFileRole, string, string][] = [
+  ['main', 'latex.mainFile', 'Main File'],
+  ['source', 'latex.included', 'Included Files'],
+  ['bibliography', 'latex.bibliography', 'Bibliography'],
+  ['picture', 'latex.figures', 'Figures'],
+];
+
+/** The Project page: the project's files by role, then the folder's files. */
+export function projectRows(folderRows: () => Row[], rerender: () => void): Row[] {
+  const project = state.project!;
+  const counts = issues();
+  const rows: Row[] = [];
+  for (const [role, key, fallback] of GROUPS) {
+    // While a main file must be chosen, this file stands in for one and is not called main.
+    if (role === 'main' && project.main === null) continue;
+    const files = project.files.filter(file => file.role === role);
+    if (!files.length) continue;
+    rows.push(groupRow(role, t(key, fallback), files.length));
+    for (const file of files) rows.push(fileRow(file, role === 'source' ? Math.max(0, file.depth - 1) : 0, counts));
+  }
+  if (state.root) {
+    const run = () => {
+      allFilesOpen = !allFilesOpen;
+      rerender();
+    };
+    rows.push(groupRow('all', t('latex.allFiles', 'All Files'), 0, { open: allFilesOpen, run }));
+    if (allFilesOpen) rows.push(...folderRows());
+  }
+  return rows;
+}
+
+/** What the Project page says above its files: which main file to compile with, when
+ * several read this one, or that none does. */
+export function projectNotes(): HTMLElement[] {
+  const project = state.project!;
+  if (project.reason === 'choice') {
+    const box = document.createElement('div');
+    box.className = 'project-choice';
+    const text = document.createElement('p');
+    text.textContent = t('latex.chooseMainTitle', 'Several main files include this file. Which one compiles it?');
+    box.append(text);
+    for (const candidate of project.candidates) {
+      const choose = document.createElement('button');
+      choose.className = 'pill';
+      choose.textContent = candidate;
+      choose.title = t('latex.setMain', 'Set as Main File');
+      choose.addEventListener('click', () => post({ kind: 'choose-main', path: candidate }));
+      box.append(choose);
+    }
+    return [box];
+  }
+  if (project.reason === 'alone') {
+    const note = document.createElement('p');
+    note.className = 'project-note';
+    note.textContent = t('latex.alone', 'No main file includes this file, so it compiles on its own.');
+    return [note];
+  }
+  return [];
+}
+
+/** The section the cursor is in, by its index in the project's sections. */
+function currentSection(): number {
+  const project = state.project;
+  const line = state.cursor?.line;
+  let found = -1;
+  if (!project || !line) return found;
+  project.sections.forEach((section, index) => {
+    if (section.file === project.current && section.line <= line) found = index;
+  });
+  return found;
+}
+let shownSection = -1;
+/** Whether the cursor has moved into another section since the Structure page drew. */
+export function structureMoved(): boolean {
+  return currentSection() !== shownSection;
+}
+
+/** The Structure page's rows, and the index of the cursor's section among them. */
+export function structureRows(): { rows: Row[]; current: number } {
+  const project = state.project!;
+  const words = filter.trim().toLowerCase();
+  const match = (...texts: (string | null)[]) => !words || texts.some(text => text?.toLowerCase().includes(words));
+  const rows: Row[] = [];
+  shownSection = currentSection();
+  let current = -1;
+  const sections = project.sections
+    .map((section, index) => ({ section, index }))
+    .filter(({ section }) => match(section.title));
+  const top = Math.min(...sections.map(({ section }) => section.level));
+  let previousFile = project.main ?? project.current;
+  for (const { section, index } of sections) {
+    // A section's file is named where the reading moves into another file.
+    const detail = section.file === previousFile ? '' : baseName(section.file);
+    previousFile = section.file;
+    if (index === shownSection) current = rows.length;
+    rows.push({
+      key: `section:${index}`,
+      render(element) {
+        element.classList.toggle('selected', index === shownSection);
+        element.classList.toggle('heading-top', section.level === top);
+        element.style.paddingLeft = `calc(var(--edge) + ${(section.level - top) * 14}px)`;
+        fill(element, section.title || t('analysis.untitled', 'Untitled heading'), detail);
+        element.title = `${section.title} — ${section.file}:${section.line}`;
+      },
+      activate: () => goTo(section.file, section.line),
+    });
+  }
+  const labels = project.labels.filter(label => match(label.name));
+  if (labels.length) {
+    rows.push(groupRow('labels', t('latex.labels', 'Labels'), labels.length));
+    const go = t('latex.goToDefinition', 'Go to Definition');
+    for (const label of labels)
+      rows.push({
+        key: `label:${label.file}:${label.name}`,
+        render(element) {
+          element.style.paddingLeft = 'var(--edge)';
+          fill(element, label.name, baseName(label.file), goButton(go));
+          element.title = `\\ref{${label.name}} — ${label.file}:${label.line}`;
+        },
+        activate(event) {
+          if ((event.target as HTMLElement).closest('.row-go')) goTo(label.file, label.line);
+          else insert('ref', label.name);
+        },
+      });
+  }
+  const citations = project.citations.filter(citation => match(citation.key, citation.title));
+  if (citations.length) {
+    rows.push(groupRow('citations', t('latex.citations', 'Citations'), citations.length));
+    const open = t('latex.openBibliography', 'Open Bibliography');
+    for (const citation of citations)
+      rows.push({
+        key: `citation:${citation.file}:${citation.key}`,
+        render(element) {
+          element.style.paddingLeft = 'var(--edge)';
+          fill(element, citation.key, citation.title ?? '', goButton(open));
+          element.title = `\\cite{${citation.key}}${citation.title ? ` — ${citation.title}` : ''}`;
+        },
+        activate(event) {
+          if ((event.target as HTMLElement).closest('.row-go'))
+            post({ kind: 'open-project-file', path: citation.file });
+          else insert('cite', citation.key);
+        },
+      });
+  }
+  return { rows, current };
+}
+
+/** The Structure page's filter, kept across redraws so typing in it is never lost. */
+export function structureFilter(rerender: () => void): HTMLElement {
+  filterInput.placeholder = t('latex.filter', 'Filter');
+  filterInput.oninput = () => {
+    filter = filterInput.value;
+    rerender();
+  };
+  filterInput.onkeydown = event => {
+    if (event.key !== 'Escape') return;
+    filterInput.value = filter = '';
+    rerender();
+    lino()?.focusEditor();
+  };
+  return filterInput;
+}
+
+/** What the Structure page says when it has no rows. */
+export function structureEmpty(): string {
+  return filter.trim()
+    ? t('latex.noMatch', 'Nothing matches.')
+    : t('latex.noStructure', 'No sections, labels or citations yet.');
+}
+
+// The project is read again after a pause in typing, with the unsaved text in place, so
+// the structure follows the source.
+let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+let lastRevision: string | undefined;
+export function projectEdited(document: DocumentInfo): void {
+  const revision = `${document.sessionId}:${document.revision}`;
+  // Another document in the tab is read by the host as it arrives.
+  const edited = revision !== lastRevision && lastRevision?.startsWith(`${document.sessionId}:`);
+  lastRevision = revision;
+  if (!edited || document.documentKind !== 'latex' || !document.hasFile) return;
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => post({ kind: 'latex-project' }), 700);
+}

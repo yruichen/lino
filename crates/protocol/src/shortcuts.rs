@@ -189,3 +189,31 @@ pub const MARKDOWN_SHORTCUTS: &[EditorShortcut] = &[
         modifiers: &["command", "option", "control"],
     },
 ];
+
+/// The Format menu's commands a LaTeX document carries out, as TeX markup; the menus
+/// enable these for LaTeX and the LaTeX editor implements exactly these.
+pub const LATEX_MARKUP_COMMANDS: &[&str] = &[
+    "bold",
+    "italic",
+    "inline-code",
+    "superscript",
+    "subscript",
+    "link",
+    "heading-1",
+    "heading-2",
+    "heading-3",
+    "heading-4",
+    "heading-5",
+    "bullet-list",
+    "ordered-list",
+    "blockquote",
+    "code-block",
+    "indent",
+    "outdent",
+    "insert-table",
+    "math-inline",
+    "math-block",
+    "horizontal-rule",
+    "insert-footnote",
+    "insert-toc",
+];

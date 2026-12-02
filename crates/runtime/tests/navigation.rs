@@ -34,6 +34,32 @@ fn locations_favorites_order_and_removal_persist_without_touching_original_files
     assert_eq!(fs::read_to_string(file).unwrap(), "# Idea");
 }
 #[test]
+fn any_number_of_folders_is_kept_in_order() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = dir.path().join("navigation.json");
+    let runtime = DocumentRuntime::default();
+    let initial = runtime.configure_navigation(&store, vec![]).unwrap();
+    let mut values = NavigationPreferences::default();
+    for index in 0..100 {
+        let folder = dir.path().join(format!("Folder {index}"));
+        fs::create_dir(&folder).unwrap();
+        values.locations.push(
+            folder
+                .canonicalize()
+                .unwrap()
+                .to_string_lossy()
+                .into_owned(),
+        );
+    }
+    runtime
+        .update_navigation(initial.revision, values.clone())
+        .unwrap();
+    let reloaded = DocumentRuntime::default()
+        .configure_navigation(&store, vec![])
+        .unwrap();
+    assert_eq!(reloaded.values.locations, values.locations);
+}
+#[test]
 fn quick_open_searches_only_the_current_workspace_names_and_paths() {
     let dir = tempfile::tempdir().unwrap();
     let first = dir.path().join("Personal");

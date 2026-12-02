@@ -67,7 +67,6 @@ impl Host {
         if let Ok(snapshot) = self.runtime.navigation() {
             let mut values = snapshot.values.clone();
             edit(&mut values.locations);
-            values.locations.truncate(32);
             if let Err(error) = self.runtime.update_navigation(snapshot.revision, values) {
                 self.report(id, &error.message);
             }
@@ -151,6 +150,7 @@ impl Host {
             Ok(parsed) => parsed,
             Err(error) => return self.report(id, &error.to_string()),
         };
+        let resorted = parsed.sort != snapshot.values.sort;
         if let Err(error) = self.runtime.update_navigation(snapshot.revision, parsed) {
             return self.report(id, &error.message);
         }
@@ -159,6 +159,12 @@ impl Host {
             .navigation()
             .map(|snapshot| snapshot.values.locations.clone())
             .unwrap_or_default();
+        // A new order lists the shown folders again.
+        if resorted {
+            for page in self.frames.values().flat_map(|frame| frame.pages()) {
+                self.shell(page, "refresh()");
+            }
+        }
         // A removed folder stops being shown; the next one in the list takes its place.
         for frame in self.frames.keys().copied().collect::<Vec<_>>() {
             let root = self.frames[&frame]
@@ -200,16 +206,22 @@ impl Host {
             Err(error) => self.report(id, &error.message),
         }
     }
+    /// The tab that has the file open.
+    pub fn open_tab_of(&self, path: &Path) -> Option<TabId> {
+        let Ok(Some(session)) = self.runtime.file_session(path) else {
+            return None;
+        };
+        self.tabs
+            .iter()
+            .find(|(_, doc)| doc.document.session.as_deref() == Some(session.as_str()))
+            .map(|(id, _)| *id)
+    }
     /// Shows the tab that already has `path`, bringing its window forward; true when there
     /// was one.
     fn focus_open(&mut self, path: &Path) -> bool {
-        let Ok(Some(session)) = self.runtime.file_session(path) else {
-            return false;
-        };
-        let Some((&id, doc)) = self
-            .tabs
-            .iter()
-            .find(|(_, doc)| doc.document.session.as_deref() == Some(session.as_str()))
+        let Some((id, doc)) = self
+            .open_tab_of(path)
+            .and_then(|id| Some((id, self.tabs.get(&id)?)))
         else {
             return false;
         };
@@ -231,9 +243,18 @@ impl Host {
             self.open_if_empty(id, path);
         }
     }
+    /// A file chosen with File ▸ Open or from a recent list opens where Settings says:
+    /// as a tab, or in a window of its own.
+    pub fn open_chosen(&mut self, origin: Option<TabId>, path: PathBuf) {
+        let own_window = self.preferences.values.open_in == "window";
+        self.open_path_in(origin, path, own_window);
+    }
     /// Where a file opens: the tab that already has it, else this tab when it holds an
     /// untouched new document, else a new tab. Pictures and PDFs open in their default app.
     pub fn open_path(&mut self, origin: Option<TabId>, path: PathBuf) {
+        self.open_path_in(origin, path, false);
+    }
+    fn open_path_in(&mut self, origin: Option<TabId>, path: PathBuf, own_window: bool) {
         if !editable_file(&path.to_string_lossy()) {
             return open_externally(&path, false);
         }
@@ -245,6 +266,9 @@ impl Host {
         }
         if self.focus_open(&path) {
             return;
+        }
+        if own_window {
+            return self.pending.push((Placement::Window, Initial::Open(path)));
         }
         match origin.filter(|id| {
             self.tabs
@@ -261,8 +285,24 @@ impl Host {
         };
         let relative = relative.to_owned();
         let proxy = self.proxy.clone();
+        let newest_first = self
+            .runtime
+            .navigation()
+            .is_ok_and(|snapshot| snapshot.values.sort == "modified");
         std::thread::spawn(move || {
-            let (entries, truncated) = match folder.list(&relative, false) {
+            let listing = folder.list(&relative, false).map(|mut listing| {
+                // Folders stay first; the listing's name order breaks ties.
+                if newest_first {
+                    listing.entries.sort_by_key(|entry| {
+                        (
+                            std::cmp::Reverse(entry.directory),
+                            std::cmp::Reverse(entry.modified),
+                        )
+                    });
+                }
+                listing
+            });
+            let (entries, truncated) = match listing {
                 Ok(listing) => (
                     listing
                         .entries
