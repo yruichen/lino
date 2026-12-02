@@ -57,6 +57,17 @@ impl DocumentRuntime {
     /// version-checked atomic replacement a save uses. An open `.bib` is changed through
     /// its editor instead, so the change joins its undo history and unsaved state.
     pub fn append_to_bibliography(&self, path: &Path, text: &str) -> Result<(), WireError> {
+        self.append_to_closed_file(path, |_| text.to_owned())
+    }
+
+    /// Adds what `addition` makes of the current text to the end of a file no document
+    /// has open, keeping its byte order mark, with a save's version-checked atomic
+    /// replacement.
+    pub(crate) fn append_to_closed_file(
+        &self,
+        path: &Path,
+        addition: impl FnOnce(&str) -> String,
+    ) -> Result<(), WireError> {
         let _gate = self
             .file_gate
             .lock()
@@ -66,11 +77,12 @@ impl DocumentRuntime {
             if self.lock()?.file_session(file).is_some() {
                 return Err(error(
                     ErrorCode::InvalidMessage,
-                    "The bibliography is open; change it in its editor",
+                    "The file is open; change it in its editor",
                     false,
                 ));
             }
             let loaded = self.resources.load(file).map_err(storage_error)?;
+            let text = addition(&loaded.text);
             let mut bytes = Vec::with_capacity(loaded.text.len() + text.len() + 3);
             if loaded.format.utf8_bom {
                 bytes.extend_from_slice(&[0xef, 0xbb, 0xbf]);

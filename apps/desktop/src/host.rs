@@ -77,6 +77,9 @@ pub struct Frame {
     /// The sidebar's open folders and scroll position, shared by the window's tabs so
     /// switching tabs keeps the sidebar where it was.
     pub sidebar_view: Value,
+    /// Whether the window can be seen. A new window stays transparent until its first
+    /// document, background and fonts have drawn, so it appears once, whole.
+    pub revealed: bool,
 }
 impl Frame {
     /// Every page in the window: its tabs and the spare.
@@ -100,6 +103,8 @@ pub struct Tab {
     pub initial: Option<Initial>,
     /// A new tab stays hidden behind the shown one until its document is in place.
     pub reveal: bool,
+    /// The PDF this tab reads. A reading tab has no editor document.
+    pub reading: Option<PathBuf>,
     /// The watched file and its watcher; replaced when the document's file changes.
     pub watch: Option<(String, String, DocumentWatch)>,
     pub external: String,
@@ -150,6 +155,8 @@ pub struct Options {
     pub verify_project: bool,
     /// `--verify` on a `.bib` file: the library suite.
     pub verify_bibliography: bool,
+    /// `--verify` on a `.pdf` file: the reading suite.
+    pub verify_reading: bool,
 }
 
 pub struct Host {
@@ -188,6 +195,14 @@ pub struct Host {
     /// shown once the file opens.
     pub arrival: Option<(PathBuf, u32)>,
     pub print_requests: Vec<crate::print::PrintRequest>,
+    /// Reading state writes beside PDFs, one at a time, latest first.
+    pub reading_writes: crate::reading::ReadingWrites,
+    pub next_reading_write: u64,
+    /// The page a link asked a PDF to open at, until its reading tab has begun.
+    pub reading_jumps: HashMap<PathBuf, u32>,
+    /// Reading tabs whose note is attached but put away; and those attaching one.
+    pub notes_hidden: HashSet<TabId>,
+    pub notes_attaching: HashSet<TabId>,
     pub quitting: bool,
     pub exit: bool,
 }
@@ -281,7 +296,25 @@ impl Host {
             )),
             None => builder,
         };
-        let window = builder.build(target).map_err(|error| error.to_string())?;
+        // The window appears once its first tab has drawn: until then the sidebar, the
+        // document, its maths and the background would otherwise arrive one by one.
+        let window = builder
+            .with_visible(!cfg!(target_os = "macos"))
+            .build(target)
+            .map_err(|error| error.to_string())?;
+        Self::set_window_shown(&window, false);
+        #[cfg(target_os = "macos")]
+        window.set_visible(true);
+        {
+            // A page that never reports drawing still lets its window appear. A cold
+            // launch draws in about two seconds, so this stays clear of it.
+            let proxy = self.proxy.clone();
+            let frame = window.id();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(3000));
+                let _ = proxy.send_event(UserEvent::Reveal(frame));
+            });
+        }
         #[cfg(target_os = "windows")]
         unsafe {
             use tao::platform::windows::WindowExtWindows;
@@ -316,6 +349,7 @@ impl Host {
                 folder: None,
                 spare: None,
                 sidebar_view: Value::Null,
+                revealed: false,
             },
         );
         let tab = self.add_tab(frame, initial, false)?;
@@ -474,6 +508,7 @@ impl Host {
                 search: Arc::new(AtomicBool::new(false)),
                 initial: None,
                 reveal: false,
+                reading: None,
                 watch: None,
                 external: "unchanged".into(),
                 project: None,
@@ -532,6 +567,45 @@ impl Host {
         }
         #[cfg(not(target_os = "macos"))]
         let _ = (page, opaque);
+    }
+    /// On macOS a window waiting to appear is on screen but fully transparent, so its
+    /// pages keep laying out and drawing frames; a hidden window would hold them back.
+    /// Other platforms show the window at once until their hosts verify the same.
+    fn set_window_shown(window: &Window, shown: bool) {
+        #[cfg(target_os = "macos")]
+        {
+            use tao::platform::macos::WindowExtMacOS;
+            // SAFETY: tao hands out its live NSWindow, adjusted on the main thread.
+            let native = unsafe { &*(window.ns_window() as *const objc2_app_kit::NSWindow) };
+            native.setAlphaValue(if shown { 1.0 } else { 0.0 });
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = (window, shown);
+    }
+    /// The window's chosen tab has its document in place: once its background and fonts
+    /// are ready and the page has drawn them, the window appears.
+    pub fn reveal_when_drawn(&mut self, id: TabId) {
+        let waiting = self
+            .tabs
+            .get(&id)
+            .and_then(|tab| self.frames.get(&tab.frame));
+        if waiting.is_none_or(|entry| entry.revealed || entry.active != id) {
+            return;
+        }
+        self.call(id, "preparePresentation", vec![], |host, id, _| {
+            host.shell(id, "revealWhenDrawn()");
+        });
+    }
+    /// Shows a window that was waiting for its first tab to draw.
+    pub fn reveal(&mut self, frame: WindowId) {
+        let Some(entry) = self.frames.get_mut(&frame) else {
+            return;
+        };
+        if std::mem::replace(&mut entry.revealed, true) {
+            return;
+        }
+        Self::set_window_shown(&entry.window, true);
+        self.mark("revealed");
     }
     /// Chooses `id` in its window and titles the window. Its page comes into view
     /// transparent and up to date; `tab_painted` swaps it in once it has drawn, so neither
@@ -687,6 +761,13 @@ impl Host {
             return;
         };
         let frame = tab.frame;
+        if tab.reading.is_some() {
+            self.end_reading(id);
+        }
+        // A PDF its Papers page was reading for its identifier.
+        if let Ok(mut files) = self.pdfs.lock() {
+            files.remove(&format!("identify/{id}.pdf"));
+        }
         self.release_builds();
         let mut next = None;
         if let Some(entry) = self.frames.get_mut(&frame) {
@@ -1046,6 +1127,24 @@ impl Host {
             }
             "presentation" => self.save_presentation(message["value"].clone()),
             "painted" => self.tab_painted(id),
+            "reading-state" => self.save_reading(id, &message["state"]),
+            "reading-shown" => self.reading_shown(id),
+            "reading-quote" => {
+                let page = message["page"].as_u64().unwrap_or(0) as u32;
+                if let Some(text) = message["text"].as_str().filter(|_| page >= 1) {
+                    self.quote_in_note(id, text, page);
+                }
+            }
+            "open-note" => self.toggle_note(id),
+            "note-shown" => self.note_visibility(id, message["shown"] == json!(true)),
+            kind if kind.starts_with("paper-") => {
+                self.paper_message(id, kind, message);
+            }
+            "drawn" => {
+                if let Some(frame) = self.tabs.get(&id).map(|tab| tab.frame) {
+                    self.reveal(frame);
+                }
+            }
             "pdf-click" => {
                 let number = |name: &str| message[name].as_f64().unwrap_or_default();
                 self.show_source(id, number("page") as u32, number("x"), number("y"));
@@ -1191,11 +1290,15 @@ impl Host {
     /// The menu bar serves the active tab, so it follows that tab's kind of document. A
     /// LaTeX tab shown becomes the one a bibliography cites into.
     pub fn fit_menus(&mut self) {
-        let document = self
-            .active
-            .and_then(|id| self.tabs.get(&id))
-            .map(|doc| &doc.document);
+        let tab = self.active.and_then(|id| self.tabs.get(&id));
+        let document = tab.map(|doc| &doc.document);
         let tools = match document {
+            // A note beside the PDF takes the Markdown tools while it is in view.
+            _ if tab.is_some_and(|tab| tab.reading.is_some())
+                && !self.active.is_some_and(|id| self.note_shown(id)) =>
+            {
+                menus::Tools::Reading
+            }
             Some(document) if document.latex => menus::Tools::Latex,
             Some(document) if document.bibliography => menus::Tools::Bibliography,
             _ => menus::Tools::Markdown,
@@ -1221,7 +1324,7 @@ impl Host {
                 if let Some(path) = rfd::FileDialog::new()
                     .add_filter(
                         "Documents",
-                        &["md", "markdown", "mdown", "mkd", "txt", "tex", "bib"],
+                        &["md", "markdown", "mdown", "mkd", "txt", "tex", "bib", "pdf"],
                     )
                     .pick_file()
                 {
@@ -1246,6 +1349,9 @@ impl Host {
         let Some(id) = target.filter(|id| self.tabs.contains_key(id)) else {
             return;
         };
+        if self.reading_menu(id, menu) {
+            return;
+        }
         // Editor commands go through the page, which leaves a focused text field alone.
         if let Some(command) = menu.strip_prefix(menus::EDITOR_PREFIX) {
             return self.shell(id, &format!("menuCommand({})", script_string(command)));
@@ -1263,7 +1369,7 @@ impl Host {
             "compile" => self.compile(id),
             "print" => self.export(id, crate::export::Format::Print),
             "quick-open" | "command-palette" | "settings" | "toggle-sidebar" | "show-files"
-            | "show-outline" => {
+            | "show-outline" | "show-papers" => {
                 self.shell(id, &format!("command({})", script_string(menu)));
             }
             "word-count" => {
@@ -1294,6 +1400,136 @@ impl Host {
     fn verify_report(&mut self, id: TabId, message: &Value) {
         let mut passed: Vec<Value> = message["passed"].as_array().cloned().unwrap_or_default();
         let mut failed: Vec<Value> = message["failed"].as_array().cloned().unwrap_or_default();
+        if message["suite"] == json!("reading") {
+            let path = self.tabs.get(&id).and_then(|tab| tab.reading.clone());
+            let served = self
+                .pdfs
+                .lock()
+                .ok()
+                .and_then(|files| files.get(&crate::reading::served(id)).cloned());
+            let (state, problem) = path
+                .as_deref()
+                .map(lino_runtime::reading::load_reading_state)
+                .unwrap_or_default();
+            let page = message["page"].as_u64().unwrap_or_default() as u32;
+            let mut check = |name: &str, ok: bool| {
+                if ok {
+                    passed.push(json!(name))
+                } else {
+                    failed.push(json!(name))
+                }
+            };
+            // The note beside the PDF is in view at the end of both runs: the menus are
+            // the note's, while the tab still carries the PDF's name.
+            check(
+                "menus-follow-the-note-beside",
+                self.note_shown(id) && !self.menus.reading_tools(),
+            );
+            check(
+                "tab-keeps-the-pdf-name",
+                self.tabs
+                    .get(&id)
+                    .and_then(|tab| tab.document.label.as_deref())
+                    .is_some_and(|label| label.ends_with(".pdf")),
+            );
+            // The added paper is in My Library's file under a key of its own, after the
+            // entry that had its key, which is left as it was.
+            let library = self
+                .runtime
+                .library_file()
+                .and_then(|library| std::fs::read_to_string(library).ok())
+                .unwrap_or_default();
+            check(
+                "paper-is-added-to-my-library",
+                library.contains("@book{test2024,\n  author = {Other, Author},")
+                    && library.matches("@article{test2024b,").count() == 1
+                    && library.contains("10.5555/lino.reading.2024"),
+            );
+            check(
+                "pdf-is-unchanged",
+                path.as_ref()
+                    .and_then(|path| std::fs::read(path).ok())
+                    .zip(served)
+                    .is_some_and(|(now, opened)| now == *opened),
+            );
+            check(
+                "place-and-bookmark-are-kept-beside-the-pdf",
+                problem.is_none()
+                    && state.position.is_some_and(|position| position.page == page)
+                    && state.bookmarks.len() == 1
+                    && state.bookmarks[0].page == page
+                    && state.bookmarks[0].label == "Method",
+            );
+            check(
+                "highlight-is-kept-beside-the-pdf",
+                state.highlights.len() == 1
+                    && state.highlights[0].page == page
+                    && !state.highlights[0].text.trim().is_empty(),
+            );
+            if message["resumed"] != json!(true) {
+                let note = path
+                    .as_deref()
+                    .and_then(lino_runtime::reading::note_file)
+                    .unwrap_or_default();
+                let file = |path: &std::path::Path, stem: bool| {
+                    let name = if stem {
+                        path.file_stem()
+                    } else {
+                        path.file_name()
+                    };
+                    name.map(|name| name.to_string_lossy().into_owned())
+                        .unwrap_or_default()
+                };
+                let pdf = path.clone().unwrap_or_default();
+                let heading = format!("# {}\n", file(&pdf, true));
+                let link = format!("{}#page={page}))\n", file(&pdf, false).replace(' ', "%20"));
+                let quotes =
+                    |text: &str| text.lines().filter(|line| line.starts_with("> ")).count();
+                let saved = std::fs::read_to_string(&note).unwrap_or_default();
+                // The first quote went to the closed note's file; the second, with the
+                // note open, into its editor as an unsaved edit.
+                check(
+                    "note-is-made-beside-the-pdf-with-the-quote",
+                    saved.starts_with(&heading) && saved.contains(&link) && quotes(&saved) == 1,
+                );
+                let open = self
+                    .open_tab_of(&note)
+                    .and_then(|tab| self.tabs.get(&tab))
+                    .is_some_and(|tab| tab.document.dirty);
+                let edited = self.runtime.bibliography_text(&note).unwrap_or_default();
+                check(
+                    "open-note-holds-the-second-quote-unsaved",
+                    open && quotes(&edited) == 2,
+                );
+            } else {
+                // The Papers page: the preprint it read is remembered in the data folder,
+                // nothing new is beside it, and its row opened it in a reading tab.
+                let preprint = path
+                    .as_deref()
+                    .and_then(std::path::Path::parent)
+                    .map(|folder| folder.join("Preprints").join("preprint.pdf"))
+                    .unwrap_or_default();
+                self.runtime.keep_papers();
+                let cache =
+                    std::fs::read_to_string(self.data.join("papers.json")).unwrap_or_default();
+                check(
+                    "identified-pdfs-are-remembered-in-the-data-folder",
+                    cache.contains("preprint.pdf")
+                        && cache.contains("arXiv:2101.00001")
+                        && cache.contains("10.5555/lino.reading.2024"),
+                );
+                let beside = std::fs::read_dir(preprint.parent().unwrap_or(&preprint))
+                    .map(|entries| entries.count())
+                    .unwrap_or_default();
+                check("nothing-is-written-beside-an-identified-pdf", beside == 1);
+                check(
+                    "papers-row-opens-a-reading-tab",
+                    self.reading_tab_of(&preprint).is_some(),
+                );
+            }
+            println!("{}", json!({ "passed": passed, "failed": failed }));
+            std::process::exit(if failed.is_empty() { 0 } else { 1 });
+        }
         if message["suite"] == json!("bibliography") {
             let root = self.root(id).map(PathBuf::from).unwrap_or_default();
             let saved = std::fs::read_to_string(root.join("refs.bib")).unwrap_or_default();

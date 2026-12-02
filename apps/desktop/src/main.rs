@@ -13,8 +13,10 @@ mod i18n;
 mod latex;
 mod library;
 mod menus;
+mod papers;
 mod print;
 mod projects;
+mod reading;
 mod resources;
 #[cfg(target_os = "macos")]
 mod snapshot;
@@ -48,8 +50,12 @@ pub enum UserEvent {
     Spare(WindowId),
     /// A chosen tab did not report drawing in time; show it anyway.
     TabPainted(TabId),
+    /// A new window's first tab did not report drawing in time; show the window anyway.
+    Reveal(WindowId),
     /// A LaTeX compile of a main file ended, whether it succeeded, failed or was cancelled.
     Compiled(PathBuf, Arc<lino_runtime::CompileJob>),
+    /// A reading tab's PDF was read, or why it could not be.
+    Reading(TabId, Result<lino_protocol::OpenedReading, String>, PathBuf),
     /// A tab's LaTeX project was read; the number tells the latest read.
     Project(TabId, u64, Result<Box<lino_runtime::LatexProject>, String>),
     FileChanged(TabId),
@@ -110,6 +116,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     runtime
         .configure_navigation(&data.join("navigation.json"), vec![])
         .map_err(|error| error.message)?;
+    runtime.configure_papers(&data.join("papers.json"));
     let presentation = std::fs::read(data.join("window.json"))
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
@@ -146,6 +153,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let verify_bibliography = files
         .first()
         .is_some_and(|file| file.extension().is_some_and(|extension| extension == "bib"));
+    let verify_reading = files
+        .first()
+        .is_some_and(|file| lino_runtime::reading::readable(file));
     let mut host = Host {
         runtime,
         proxy,
@@ -169,6 +179,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             verify_latex,
             verify_project,
             verify_bibliography,
+            verify_reading,
         },
         pending: Vec::new(),
         launched: false,
@@ -178,6 +189,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         next_build: 0,
         arrival: None,
         print_requests: Vec::new(),
+        reading_writes: Default::default(),
+        next_reading_write: 0,
+        reading_jumps: HashMap::new(),
+        notes_hidden: HashSet::new(),
+        notes_attaching: HashSet::new(),
         quitting: false,
         exit: false,
     };
@@ -240,8 +256,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 UserEvent::FolderChanged(frame) => host.folder_changed(frame),
                 UserEvent::Spare(frame) => host.prepare_spare(frame),
                 UserEvent::TabPainted(id) => host.tab_painted(id),
+                UserEvent::Reveal(frame) => host.reveal(frame),
                 UserEvent::Compiled(main, job) => host.compiled(main, job),
                 UserEvent::Project(id, read, project) => host.project_read(id, read, project),
+                UserEvent::Reading(id, opened, path) => host.reading_loaded(id, opened, path),
                 UserEvent::FileChanged(id) => host.check_external(id),
                 UserEvent::ExternalState(id, state) => host.external_state(id, state),
                 UserEvent::Drop(id, paths, position) => host.drop_files(id, paths, position),
@@ -270,6 +288,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             host.start_print(target, request);
         }
         if host.exit {
+            host.runtime.keep_papers();
             *control_flow = ControlFlow::Exit;
         }
     });

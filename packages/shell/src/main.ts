@@ -31,8 +31,35 @@ import {
   type DocumentInfo,
   type Entry,
   type QuickFile,
+  type SidebarPage,
 } from './state.ts';
 import { t } from './i18n.ts';
+import {
+  focusReader,
+  goToPage,
+  highlightSelection,
+  noteAttached,
+  noteFocused,
+  noteShown,
+  openReading,
+  identifyPaper,
+  paperIdentified,
+  paperLookedUp,
+  toggleNote,
+  pageBookmarked,
+  readingCommand,
+  readingFailed,
+  readingName,
+  readingNote,
+  readingNotKept,
+  readingPage,
+  readingPages,
+  readingProblem,
+  readingShown,
+  readingZoom,
+  toggleBookmark,
+} from './reading.ts';
+import { paperFileIdentified, paperFileReady, paperList, relistPapers } from './papers.ts';
 import './styles.css';
 
 // One page for the whole window: sidebar, title bar, the editor and a status
@@ -43,11 +70,24 @@ const editorElement = document.getElementById('editor')!;
 
 const editorCommand = (id: string) => () => void lino()?.command(id);
 const hostCommand = (id: string) => () => post({ kind: 'menu', id });
+// Zoom acts on the pane with the keyboard: the editor, or a PDF being read.
+const zoomPane = (id: string) => (readingShown() && !noteFocused() ? readingCommand(id) : editorCommand(id)());
+const zoomCommand = (id: string) => () => zoomPane(id);
 // A document's kind decides its tools: Markdown formats and previews in place; LaTeX stays
-// source and compiles to the PDF beside it; a bibliography is a library over its source.
+// source and compiles to the PDF beside it; a bibliography is a library over its source;
+// a PDF is read, never edited, and its Markdown note beside it takes Markdown's tools.
 // None offers another's commands.
-const documentKind = () => (isLatex() ? 'latex' : isBibliography() ? 'bibliography' : 'markdown');
-const commands = (): Command[] => everyCommand().filter(command => !command.mode || command.mode === documentKind());
+const documentKind = () =>
+  readingShown() ? 'reading' : isLatex() ? 'latex' : isBibliography() ? 'bibliography' : 'markdown';
+/** Commands that act on an editor document, which a reading tab has only with its note. */
+const editing = new Set(['save', 'save-as', 'find', 'replace', 'undo', 'redo']);
+const commands = (): Command[] =>
+  everyCommand().filter(command => {
+    const kind = documentKind();
+    const note = kind === 'reading' && noteShown();
+    if (command.mode && command.mode !== kind && !(note && command.mode === 'markdown')) return false;
+    return !(kind === 'reading' && !note && editing.has(command.id));
+  });
 const everyCommand = (): Command[] => [
   { id: 'new', title: t('menu.new', 'New Document'), shortcut: '⌘N', run: hostCommand('new') },
   { id: 'open', title: t('menu.open', 'Open…'), shortcut: '⌘O', run: hostCommand('open') },
@@ -70,13 +110,34 @@ const everyCommand = (): Command[] => [
   },
   { id: 'show-files', title: t('navigation.files', 'Show Files'), run: () => setPage('files') },
   { id: 'show-outline', title: t('writing.outline', 'Show Outline'), run: () => setPage('outline') },
+  { id: 'show-papers', title: t('reading.showPapers', 'Show Papers'), run: () => setPage('papers') },
   { id: 'find', title: t('menu.find', 'Find'), shortcut: '⌘F', run: editorCommand('find') },
   { id: 'replace', title: t('menu.replace', 'Find and Replace'), run: editorCommand('replace') },
   { id: 'undo', title: t('menu.undo', 'Undo'), shortcut: '⌘Z', run: editorCommand('undo') },
   { id: 'redo', title: t('menu.redo', 'Redo'), shortcut: '⇧⌘Z', run: editorCommand('redo') },
-  { id: 'zoom-in', title: t('writing.zoomIn', 'Zoom In'), shortcut: '⌘=', run: editorCommand('zoom-in') },
-  { id: 'zoom-out', title: t('writing.zoomOut', 'Zoom Out'), shortcut: '⌘-', run: editorCommand('zoom-out') },
-  { id: 'zoom-reset', title: t('writing.zoomReset', 'Actual Size'), shortcut: '⌘0', run: editorCommand('zoom-reset') },
+  { id: 'zoom-in', title: t('writing.zoomIn', 'Zoom In'), shortcut: '⌘=', run: zoomCommand('zoom-in') },
+  { id: 'zoom-out', title: t('writing.zoomOut', 'Zoom Out'), shortcut: '⌘-', run: zoomCommand('zoom-out') },
+  { id: 'zoom-reset', title: t('writing.zoomReset', 'Actual Size'), shortcut: '⌘0', run: zoomCommand('zoom-reset') },
+  {
+    id: 'bookmark-page',
+    title: t('reading.bookmarkPage', 'Bookmark This Page'),
+    shortcut: '⌘D',
+    mode: 'reading',
+    run: toggleBookmark,
+  },
+  {
+    id: 'highlight-selection',
+    title: t('reading.highlightTitle', 'Highlight and quote in the note'),
+    shortcut: '⌃⌘H',
+    mode: 'reading',
+    run: () => void highlightSelection(),
+  },
+  {
+    id: 'open-note',
+    title: t('reading.toggleNoteCommand', 'Show or Hide Note'),
+    mode: 'reading',
+    run: () => post({ kind: 'open-note' }),
+  },
   ...latexCommands(),
   {
     id: 'toggle-library',
@@ -159,7 +220,8 @@ function savePresentation(): void {
     value: { width: state.sidebarWidth, page: state.page, collapsed: state.collapsed },
   });
 }
-function setPage(page: 'files' | 'outline'): void {
+function setPage(page: SidebarPage): void {
+  if (page === 'papers') relistPapers();
   state.page = page;
   state.collapsed = false;
   changed();
@@ -221,7 +283,7 @@ function saveState(document: DocumentInfo): string {
 function renderToolbar(): void {
   const parts: HTMLElement[] = [];
   if (state.collapsed) parts.push(toolbarLeading());
-  const label = state.document?.label ?? t('document.untitled', 'Untitled');
+  const label = readingShown() ? readingName() : (state.document?.label ?? t('document.untitled', 'Untitled'));
   // One document keeps a quiet centred title; a second tab brings up the strip.
   if (state.tabs.length > 1) parts.push(renderTabs());
   else {
@@ -259,6 +321,25 @@ function renderToolbar(): void {
       button.setAttribute('aria-pressed', String(state.mode === mode));
     }
     parts.push(viewTrailing);
+  }
+  // A PDF being read shows where the reader is and marks the page in view.
+  if (readingShown() && readingPages()) {
+    pageIndicator.textContent = `${readingPage() + 1} / ${readingPages()}`;
+    const marked = pageBookmarked();
+    const name = marked
+      ? t('reading.removeBookmark', 'Remove Bookmark')
+      : t('reading.bookmarkPage', 'Bookmark This Page');
+    bookmarkButton.title = `${name} (⌘D)`;
+    bookmarkButton.setAttribute('aria-label', name);
+    bookmarkButton.setAttribute('aria-pressed', String(marked));
+    bookmarkButton.classList.toggle('marked', marked);
+    const notes = noteShown()
+      ? t('reading.hideNote', 'Hide Note (%@)', readingNote())
+      : t('reading.showNote', 'Show Note (%@)', readingNote());
+    noteButton.title = notes;
+    noteButton.setAttribute('aria-label', notes);
+    noteButton.setAttribute('aria-pressed', String(noteShown()));
+    parts.push(readingTrailing);
   }
   placeChildren(toolbar, parts);
   window.document.title = label;
@@ -328,6 +409,20 @@ function viewButton(mode: 'visual' | 'source'): HTMLButtonElement {
 const libraryButton = viewButton('visual');
 const sourceButton = viewButton('source');
 viewSwitch.append(libraryButton, sourceButton);
+// A PDF's page number and bookmark button.
+const pageIndicator = document.createElement('span');
+pageIndicator.className = 'page-indicator';
+const bookmarkButton = document.createElement('button');
+bookmarkButton.className = 'icon-button';
+bookmarkButton.innerHTML = icon('bookmark', 16);
+bookmarkButton.addEventListener('click', toggleBookmark);
+// The paper's note, where highlights are quoted.
+const noteButton = document.createElement('button');
+noteButton.className = 'icon-button';
+noteButton.innerHTML = icon('file', 16);
+noteButton.addEventListener('click', () => post({ kind: 'open-note' }));
+const readingTrailing = trailingWith(pageIndicator);
+readingTrailing.append(bookmarkButton, noteButton);
 const viewTrailing = trailingWith(viewSwitch);
 
 /** The window's tabs; the strip's empty space still moves the window. */
@@ -378,6 +473,7 @@ function renderTabs(): HTMLElement {
 
 let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 function renderStatus(): void {
+  if (readingShown()) return renderReadingStatus();
   const items: (string | HTMLElement)[] = [];
   if (state.notice) items.push(state.notice);
   if (state.external === 'changed' || state.external === 'deleted') {
@@ -416,6 +512,24 @@ function renderStatus(): void {
       return item;
     }),
   );
+}
+
+/** A PDF being read: its kind, the page, the zoom, and whether its notes can be kept. */
+function renderReadingStatus(): void {
+  const mode = document.createElement('span');
+  mode.className = 'status-mode reading';
+  mode.textContent = 'PDF';
+  const items = [mode];
+  const text = (value: string) => {
+    const item = document.createElement('span');
+    item.textContent = value;
+    items.push(item);
+  };
+  if (state.notice) text(state.notice);
+  if (readingPages()) text(t('reading.pageOf', 'Page %@ of %@', String(readingPage() + 1), String(readingPages())));
+  if (Math.abs(readingZoom() - 1) > 0.001) text(`${Math.round(readingZoom() * 100)}%`);
+  if (readingProblem()) text(readingProblem());
+  status.replaceChildren(...items);
 }
 
 function render(): void {
@@ -549,6 +663,28 @@ Object.assign(window, {
       }
       changed();
     },
+    openReading,
+    goToPage,
+    readingFailed,
+    /** Zoom from the menu acts on the pane with the keyboard; the rest on the PDF. */
+    readingCommand(command: string): void {
+      if (command.startsWith('zoom-')) zoomPane(command);
+      else readingCommand(command);
+    },
+    readingNotKept,
+    focusReader,
+    noteAttached,
+    toggleNote,
+    paperIdentified,
+    paperLookedUp,
+    paperList,
+    paperFileReady,
+    paperFileIdentified,
+    identifyPaper,
+    /** A new window waits, transparent, until its first document has drawn. */
+    revealWhenDrawn(): void {
+      requestAnimationFrame(() => requestAnimationFrame(() => post({ kind: 'drawn' })));
+    },
     command(id: string): void {
       if (id === 'quick-open') palette.show(false);
       else if (id === 'command-palette') palette.show(true);
@@ -556,6 +692,7 @@ Object.assign(window, {
       else if (id === 'toggle-sidebar') toggleSidebar();
       else if (id === 'show-files') setPage('files');
       else if (id === 'show-outline') setPage('outline');
+      else if (id === 'show-papers') setPage('papers');
       else if (id === 'compile') compileLatex();
       // Any other palette command by id, such as `--show add-by-doi`.
       else

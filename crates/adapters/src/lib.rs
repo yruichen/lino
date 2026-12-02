@@ -7,6 +7,7 @@ mod export;
 pub mod library;
 mod platform;
 pub mod project_files;
+pub mod reading;
 pub mod recovery;
 mod search;
 pub mod settings;

@@ -37,6 +37,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     lino_protocol::CompileSymbols::export_all(&config)?;
     lino_protocol::LatexProjectView::export_all(&config)?;
     lino_protocol::EntryLookup::export_all(&config)?;
+    lino_protocol::OpenedReading::export_all(&config)?;
+    lino_protocol::PaperIdentity::export_all(&config)?;
+    lino_protocol::PaperList::export_all(&config)?;
+    lino_protocol::PaperFileIdentity::export_all(&config)?;
     std::fs::write(std::path::Path::new(&output).join("version.ts"), format!(
         "// Generated from crates/protocol. Do not edit.\nexport const PROTOCOL_VERSION = {PROTOCOL_VERSION};\nexport const RESOURCE_VERSION = {RESOURCE_VERSION:?};\nexport const CAPABILITIES = {:?} as const;\n", CAPABILITIES))?;
     Ok(())

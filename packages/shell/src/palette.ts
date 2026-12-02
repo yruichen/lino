@@ -9,7 +9,7 @@ export interface Command {
   title: string;
   shortcut?: string;
   /** Offered only for this kind of document; otherwise for any. */
-  mode?: 'markdown' | 'latex' | 'bibliography';
+  mode?: 'markdown' | 'latex' | 'bibliography' | 'reading';
   run(): void;
 }
 interface Item {

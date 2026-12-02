@@ -426,7 +426,7 @@ pub(crate) fn balanced(bytes: &[u8], from: usize, close: u8) -> Option<usize> {
 }
 
 /// A field's value, braced or quoted, from an entry's fields.
-fn field(fields: &str, name: &str) -> Option<String> {
+pub(crate) fn field(fields: &str, name: &str) -> Option<String> {
     let lower = fields.to_ascii_lowercase();
     let bytes = fields.as_bytes();
     let mut search = 0;

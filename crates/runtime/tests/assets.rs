@@ -114,6 +114,12 @@ fn local_document_links_are_scoped_to_the_bound_file_and_never_resolve_arbitrary
             .code,
         ErrorCode::StaleRevision
     );
+    // A note's quote links to its PDF, which opens for reading.
+    fs::write(dir.path().join("A paper.pdf"), "%PDF-1.4").unwrap();
+    assert!(runtime
+        .document_link_path(id, file, "A%20paper.pdf")
+        .unwrap()
+        .ends_with("A paper.pdf"));
     for source in [
         "../outside.md",
         "%2e%2e/outside.md",

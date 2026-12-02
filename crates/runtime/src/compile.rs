@@ -96,17 +96,6 @@ impl DocumentRuntime {
         self.compiler.is_available()
     }
 
-    pub(crate) fn capabilities(&self) -> Vec<String> {
-        let mut capabilities = lino_protocol::CAPABILITIES
-            .iter()
-            .map(|value| (*value).to_owned())
-            .collect::<Vec<_>>();
-        if self.compiler.is_available() {
-            capabilities.push("latex-compile".into());
-        }
-        capabilities
-    }
-
     pub fn begin_compile(
         self: &Arc<Self>,
         session: &str,

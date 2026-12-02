@@ -22,8 +22,94 @@ function release(document: PDFDocumentProxy): void {
   void document.loadingTask.destroy();
 }
 
+/** What names a paper: its PDF's metadata, then its first page's text, bounded. */
+async function identityOf(pdf: PDFDocumentProxy, limit = 64 * 1024): Promise<string> {
+  const parts: string[] = [];
+  try {
+    const { info, metadata } = await pdf.getMetadata();
+    for (const value of Object.values((info ?? {}) as Record<string, unknown>))
+      if (typeof value === 'string') parts.push(value);
+    // The XMP packet, where publishers often put `prism:doi` or `dc:identifier`.
+    const raw: unknown = metadata?.getRaw();
+    if (typeof raw === 'string') parts.push(raw.slice(0, 16 * 1024));
+  } catch {
+    // Metadata is a hint; the first page still says which paper this is.
+  }
+  try {
+    const content = await (await pdf.getPage(1)).getTextContent();
+    parts.push(content.items.map(item => ('str' in item ? item.str + (item.hasEOL ? '\n' : ' ') : '')).join(''));
+  } catch {
+    // A page without text: scanned, or broken.
+  }
+  return parts.join('\n').slice(0, limit);
+}
+
+/** What names the paper in the PDF at `url`, read without drawing it; empty when it
+ * cannot be read. */
+export async function identityAt(url: string): Promise<string> {
+  const pdfjs = await load();
+  let pdf: PDFDocumentProxy | undefined;
+  try {
+    const data = new Uint8Array(await (await fetch(url)).arrayBuffer());
+    pdf = await pdfjs.getDocument({ data }).promise;
+    return await identityOf(pdf);
+  } catch {
+    return '';
+  } finally {
+    if (pdf) release(pdf);
+  }
+}
+
 const gap = 12;
 const margin = 16;
+
+/** The text of `range` within a page's text layer, with its line breaks. */
+function textIn(range: Range, layer: HTMLElement): string {
+  let text = '';
+  const walker = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!range.intersectsNode(node)) continue;
+    if (node instanceof HTMLBRElement) text += '\n';
+    else if (node.nodeType === Node.TEXT_NODE) {
+      const value = node.nodeValue ?? '';
+      const start = node === range.startContainer ? range.startOffset : 0;
+      const end = node === range.endContainer ? range.endOffset : value.length;
+      text += value.slice(start, end);
+    }
+  }
+  return text;
+}
+
+/** A selection's boxes merged into one per line: pieces whose heights mostly overlap. */
+function lines(rects: DOMRect[]): DOMRect[] {
+  const merged: DOMRect[] = [];
+  for (const rect of rects.filter(rect => rect.width > 0.5 && rect.height > 0.5).sort((a, b) => a.top - b.top)) {
+    const line = merged.find(other => {
+      const overlap = Math.min(other.bottom, rect.bottom) - Math.max(other.top, rect.top);
+      return overlap > Math.min(other.height, rect.height) * 0.5;
+    });
+    if (!line) {
+      merged.push(DOMRect.fromRect(rect));
+      continue;
+    }
+    const left = Math.min(line.left, rect.left);
+    const top = Math.min(line.top, rect.top);
+    line.width = Math.max(line.right, rect.right) - left;
+    line.height = Math.max(line.bottom, rect.bottom) - top;
+    line.x = left;
+    line.y = top;
+  }
+  return merged;
+}
+
+/** A piece kept within its page, or nothing when it lies outside. */
+function clip(rect: PageRect): PageRect | undefined {
+  const x = Math.max(0, rect.x);
+  const y = Math.max(0, rect.y);
+  const width = Math.min(1, rect.x + rect.width) - x;
+  const height = Math.min(1, rect.y + rect.height) - y;
+  return width > 0 && height > 0 ? { x, y, width, height } : undefined;
+}
 
 interface Slot {
   page: PDFPageProxy;
@@ -32,6 +118,30 @@ interface Slot {
   drawn: number;
   /** The drawing under way; a newer one cancels it. */
   task?: RenderTask;
+  /** The page's selectable text, laid over the drawing once it is first drawn. */
+  text?: HTMLElement;
+  /** Highlights over the drawing, under the text. */
+  marks?: HTMLElement;
+}
+
+/** A piece of a page as fractions of its width and height from its top-left corner. */
+export interface PageRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+/** A highlight drawn on a page (from 0). */
+export interface PageMark {
+  id: string;
+  index: number;
+  rects: PageRect[];
+}
+/** The selected text on one page (from 0). */
+export interface PageSelection {
+  index: number;
+  rects: PageRect[];
+  text: string;
 }
 /** How long the width stays still before pages redraw sharp at it. */
 const SETTLE = 150;
@@ -51,19 +161,42 @@ export class PdfView {
   private width = 0;
   /** Where the reader is, kept while the pane is hidden, which loses its scroll. */
   private place = { index: 0, fraction: 0 };
+  /** Times the width-fitting scale; 1 fits the widest page to the pane. */
+  private zoom = 1;
+  private readonly moved?: (place: { index: number; fraction: number }) => void;
+  /** The largest scale fitting the pane gives; zooming may go past it. */
+  private readonly fitLimit: number;
+  /** Whether pages carry selectable text. */
+  private readonly selectable: boolean;
+  private marks: PageMark[] = [];
 
   /**
    * @param locate receives a page (from 1) and a point on it in PDF points from its
    *   top-left corner, when the reader ⌘-clicks or double-clicks the page.
+   * @param moved receives the first page in view (from 0) and how far down it the view
+   *   starts, whenever the reader scrolls.
+   * @param fitLimit caps the scale that fits the pane, so a wide window keeps pages at a
+   *   reading size instead of filling it.
+   * @param selectable lays each page's text over it, so it can be selected and copied.
    */
-  constructor(locate: (page: number, x: number, y: number) => void) {
+  constructor(
+    locate: (page: number, x: number, y: number) => void,
+    moved?: (place: { index: number; fraction: number }) => void,
+    fitLimit = Infinity,
+    selectable = false,
+  ) {
+    this.moved = moved;
+    this.fitLimit = fitLimit;
+    this.selectable = selectable;
     this.element.className = 'pdf-pages';
     // Reported once a frame, after layout, so pages keep pace with a dragged divider.
     new ResizeObserver(() => this.resized()).observe(this.element);
     this.element.addEventListener(
       'scroll',
       () => {
-        if (this.element.clientWidth) this.place = this.anchor();
+        if (!this.element.clientWidth) return;
+        this.place = this.anchor();
+        this.moved?.(this.place);
       },
       { passive: true },
     );
@@ -77,7 +210,105 @@ export class PdfView {
     this.element.addEventListener('click', event => {
       if (event.metaKey || event.ctrlKey) pick(event);
     });
-    this.element.addEventListener('dblclick', pick);
+    // Selectable text is selected by a double-click, as any text is.
+    if (!selectable) this.element.addEventListener('dblclick', pick);
+  }
+
+  /** Draws these highlights, replacing those drawn before. */
+  setMarks(marks: PageMark[]): void {
+    this.marks = marks;
+    this.slots.forEach((slot, index) => this.placeMarks(slot, index));
+  }
+
+  /** The highlight under a point in the window, if any. */
+  markAt(clientX: number, clientY: number): PageMark | undefined {
+    const index = this.slots.findIndex(slot => {
+      const box = slot.element.getBoundingClientRect();
+      return clientX >= box.left && clientX <= box.right && clientY >= box.top && clientY <= box.bottom;
+    });
+    if (index < 0) return undefined;
+    const box = this.slots[index].element.getBoundingClientRect();
+    const x = (clientX - box.left) / box.width;
+    const y = (clientY - box.top) / box.height;
+    return this.marks.find(
+      mark =>
+        mark.index === index &&
+        mark.rects.some(rect => x >= rect.x && x <= rect.x + rect.width && y >= rect.y && y <= rect.y + rect.height),
+    );
+  }
+
+  /** The text selected in these pages, page by page, with the lines it covers. */
+  selection(): PageSelection[] {
+    const selection = document.getSelection();
+    if (!selection || selection.isCollapsed || !selection.rangeCount) return [];
+    const range = selection.getRangeAt(0);
+    const result: PageSelection[] = [];
+    this.slots.forEach((slot, index) => {
+      const layer = slot.text;
+      if (!layer || !range.intersectsNode(layer)) return;
+      const part = range.cloneRange();
+      if (!layer.contains(part.startContainer)) part.setStart(layer, 0);
+      if (!layer.contains(part.endContainer)) part.setEnd(layer, layer.childNodes.length);
+      const text = textIn(part, layer);
+      const box = slot.element.getBoundingClientRect();
+      const rects = lines([...part.getClientRects()])
+        .map(rect =>
+          clip({
+            x: (rect.left - box.left) / box.width,
+            y: (rect.top - box.top) / box.height,
+            width: rect.width / box.width,
+            height: rect.height / box.height,
+          }),
+        )
+        .filter((rect): rect is PageRect => rect !== undefined);
+      if (text.trim() && rects.length) result.push({ index, rects, text });
+    });
+    return result;
+  }
+
+  private placeMarks(slot: Slot, index: number): void {
+    const marks = this.marks.filter(mark => mark.index === index);
+    if (!marks.length && !slot.marks) return;
+    if (!slot.marks) {
+      slot.marks = document.createElement('div');
+      slot.marks.className = 'pdf-marks';
+      slot.element.append(slot.marks);
+    }
+    slot.marks.replaceChildren(
+      ...marks.flatMap(mark =>
+        mark.rects.map(rect => {
+          const piece = document.createElement('div');
+          piece.className = 'pdf-mark';
+          piece.dataset.mark = mark.id;
+          Object.assign(piece.style, {
+            left: `${rect.x * 100}%`,
+            top: `${rect.y * 100}%`,
+            width: `${rect.width * 100}%`,
+            height: `${rect.height * 100}%`,
+          });
+          return piece;
+        }),
+      ),
+    );
+  }
+
+  /** Lays the page's text over its drawing, where it can be selected. */
+  private async layText(slot: Slot): Promise<void> {
+    if (slot.text) return;
+    const layer = document.createElement('div');
+    layer.className = 'textLayer';
+    slot.text = layer;
+    slot.element.append(layer);
+    const pdfjs = await load();
+    try {
+      await new pdfjs.TextLayer({
+        textContentSource: slot.page.streamTextContent(),
+        container: layer,
+        viewport: slot.page.getViewport({ scale: 1 }),
+      }).render();
+    } catch {
+      // A page whose text cannot be read is still drawn; it only cannot be selected.
+    }
   }
 
   /** Brings the first rectangle into view and marks them for a moment. */
@@ -104,14 +335,19 @@ export class PdfView {
     setTimeout(() => marks.forEach(mark => mark.remove()), 1800);
   }
 
-  /** Shows a PDF; a later call wins over one still loading. */
-  async show(data: Uint8Array): Promise<void> {
+  /** Shows a PDF; a later call wins over one still loading. `at` opens it at a page (from
+   * 0) and a fraction down it instead of where the previous PDF was. */
+  async show(data: Uint8Array, at?: { index: number; fraction: number }): Promise<void> {
     const token = ++this.loading;
     const pdfjs = await load();
     const next = await pdfjs.getDocument({ data }).promise;
     const pages = await Promise.all(Array.from({ length: next.numPages }, (_, index) => next.getPage(index + 1)));
     if (token !== this.loading) return release(next);
-    const anchor = this.element.clientWidth ? this.anchor() : this.place;
+    const anchor = at
+      ? { index: Math.min(Math.max(0, at.index), pages.length - 1), fraction: at.fraction }
+      : this.element.clientWidth
+        ? this.anchor()
+        : this.place;
     const previous = this.document;
     this.document = next;
     const width = this.element.clientWidth;
@@ -127,6 +363,7 @@ export class PdfView {
     this.element.replaceChildren(...slots.map(slot => slot.element));
     this.element.scrollTop = top;
     this.place = anchor;
+    slots.forEach((slot, index) => this.placeMarks(slot, index));
     for (const slot of slots) this.observer.observe(slot.element);
     if (previous) release(previous);
     // The width changed while these pages drew: they take it now.
@@ -146,9 +383,67 @@ export class PdfView {
     this.document = undefined;
   }
 
+  get pageCount(): number {
+    return this.slots.length;
+  }
+
+  /** Scrolls to a page (from 0), `fraction` of the way down it. */
+  goTo(index: number, fraction = 0): void {
+    if (!this.slots.length) return;
+    this.place = { index: Math.min(Math.max(0, index), this.slots.length - 1), fraction };
+    this.element.scrollTop = this.offsetOf(this.slots, this.place);
+  }
+
+  /** Zooms relative to fitting the widest page, keeping the same place in view. */
+  setZoom(zoom: number): void {
+    const next = Math.min(4, Math.max(0.5, zoom));
+    if (next === this.zoom) return;
+    this.zoom = next;
+    this.relayout();
+  }
+  get zoomLevel(): number {
+    return this.zoom;
+  }
+
+  /** What names the paper: the PDF's metadata, then its first page's text, bounded. */
+  async identityText(): Promise<string> {
+    return this.document ? identityOf(this.document) : '';
+  }
+
+  /** The PDF's own table of contents with the page (from 0) each entry leads to, depth
+   * first; entries without a page are left out. */
+  async contents(limit = 2000): Promise<{ title: string; index: number; level: number }[]> {
+    const pdf = this.document;
+    if (!pdf) return [];
+    const result: { title: string; index: number; level: number }[] = [];
+    type Item = Awaited<ReturnType<PDFDocumentProxy['getOutline']>>[number];
+    const visit = async (items: Item[], level: number): Promise<void> => {
+      for (const item of items) {
+        if (result.length >= limit) return;
+        try {
+          const destination = typeof item.dest === 'string' ? await pdf.getDestination(item.dest) : item.dest;
+          const target = destination?.[0];
+          const index =
+            typeof target === 'number'
+              ? target
+              : target && typeof target === 'object'
+                ? await pdf.getPageIndex(target as Parameters<PDFDocumentProxy['getPageIndex']>[0])
+                : -1;
+          if (index >= 0) result.push({ title: item.title.trim(), index, level });
+        } catch {
+          // A broken entry is skipped; the rest of the contents still lead somewhere.
+        }
+        if (item.items?.length) await visit(item.items, level + 1);
+      }
+    };
+    await visit((await pdf.getOutline()) ?? [], 0);
+    return result;
+  }
+
   private fitScale(pages: PDFPageProxy[]): number {
     const widest = Math.max(...pages.map(page => page.getViewport({ scale: 1 }).width), 1);
-    return Math.max(0.25, (this.element.clientWidth - margin * 2) / widest);
+    const fit = Math.min(this.fitLimit, (this.element.clientWidth - margin * 2) / widest);
+    return Math.max(0.25, fit * this.zoom);
   }
 
   private slot(page: PDFPageProxy): Slot {
@@ -163,6 +458,8 @@ export class PdfView {
     const viewport = slot.page.getViewport({ scale: this.scale });
     slot.element.style.width = `${Math.floor(viewport.width)}px`;
     slot.element.style.height = `${Math.floor(viewport.height)}px`;
+    // The page's text follows its scale without being laid out again.
+    slot.element.style.setProperty('--total-scale-factor', String(this.scale));
   }
 
   /** The first page in view and how far down it the view starts, as a fraction. */
@@ -233,6 +530,7 @@ export class PdfView {
       slot.element.querySelector('canvas')?.remove();
       slot.element.prepend(canvas);
     }
+    if (this.selectable) void this.layText(slot);
   }
 
   /** The pane changed width. Pages take the new size at once, their drawings stretched
@@ -241,8 +539,13 @@ export class PdfView {
     const width = this.element.clientWidth;
     if (width === this.width) return;
     this.width = width;
+    this.relayout();
+  }
+
+  /** Pages take the current scale at once, keeping the same place in view. */
+  private relayout(): void {
     // Hidden: nothing to lay out, and `place` keeps the reader's page for later.
-    if (!width || !this.slots.length) return;
+    if (!this.element.clientWidth || !this.slots.length) return;
     this.scale = this.fitScale(this.slots.map(slot => slot.page));
     for (const slot of this.slots) this.size(slot);
     this.element.scrollTop = this.offsetOf(this.slots, this.place);

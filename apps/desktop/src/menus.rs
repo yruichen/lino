@@ -52,12 +52,14 @@ pub enum Tools {
     Markdown,
     Latex,
     Bibliography,
+    /// A PDF read in its own tab: nothing to format, compile or export.
+    Reading,
 }
 
 impl Menus {
     /// Fits the menus to the active document: LaTeX compiles, saves its PDF and formats
     /// with TeX markup; Markdown formats, switches source mode and exports; a bibliography
-    /// only switches between its library and its source.
+    /// only switches between its library and its source; a PDF being read has none of these.
     pub fn fit(&self, tools: Tools) {
         let latex = tools == Tools::Latex;
         self.compile.set_enabled(latex);
@@ -66,9 +68,11 @@ impl Menus {
                 Tools::Markdown => true,
                 Tools::Latex => latex_markup(item),
                 Tools::Bibliography => item.id().0 == "toggle-source",
+                Tools::Reading => false,
             });
         }
-        self.export_pdf.set_enabled(tools != Tools::Bibliography);
+        self.export_pdf
+            .set_enabled(!matches!(tools, Tools::Bibliography | Tools::Reading));
         if self.latex_bold_shown.replace(latex) != latex {
             let (shown, hidden) = if latex {
                 (&self.bold_latex, &self.bold)
@@ -125,6 +129,13 @@ impl Menus {
                 .markdown
                 .iter()
                 .all(|item| item.is_enabled() == (item.id().0 == "toggle-source"))
+    }
+    /// Whether the menus are fitted to a PDF being read: nothing to format, compile or
+    /// export.
+    pub fn reading_tools(&self) -> bool {
+        !self.compile.is_enabled()
+            && !self.export_pdf.is_enabled()
+            && self.markdown.iter().all(|item| !item.is_enabled())
     }
     /// Whether the menus are fitted to a LaTeX document.
     pub fn latex_tools(&self) -> bool {
@@ -482,6 +493,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             ),
             &item("show-files", "navigation.files", "Files", None),
             &item("show-outline", "writing.outline", "Outline", None),
+            &item("show-papers", "reading.papers", "Papers", None),
             &compact,
             &separator(),
             &toggle_source,

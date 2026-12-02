@@ -218,6 +218,15 @@ body.collapsed #sidebar {
 .row.row-group .detail {
   font-weight: 400;
 }
+/* A PDF's bookmark and contents rows end with their page number. */
+.row .page-number {
+  flex: none;
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
 .row.missing .label {
   color: var(--muted);
   font-style: italic;
@@ -552,6 +561,244 @@ body.background *::after {
   min-width: 0;
   min-height: 0;
   height: auto;
+}
+
+/* A PDF read in its own tab takes the editor's place. */
+#reader {
+  display: none;
+}
+body.reading #editor,
+body.reading #divider,
+body.reading #preview {
+  display: none;
+}
+body.reading #reader {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--sidebar);
+}
+#reader {
+  position: relative;
+}
+
+/* The paper's note beside its PDF: the PDF on the left, the note on the right. */
+#note-divider {
+  display: none;
+}
+body.reading.note-beside #reader {
+  order: 0;
+}
+body.reading.note-beside #note-divider {
+  order: 1;
+  display: block;
+  flex: none;
+  position: relative;
+  width: 1px;
+  background: var(--hairline);
+}
+#note-divider::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -3px;
+  width: 7px;
+  cursor: col-resize;
+}
+body.reading.note-beside #editor {
+  order: 2;
+  display: block;
+  flex: none;
+  width: var(--note-width, 42%);
+  min-width: 0;
+}
+#reader .pdf-pages:focus {
+  outline: none;
+}
+
+/* A page's selectable text: PDF.js lays each run of text, transparent, over where it is
+   drawn (after its own pdf_viewer.css). `--total-scale-factor` is set on the page. */
+.pdf-page .textLayer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  text-align: initial;
+  letter-spacing: normal;
+  word-spacing: normal;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  z-index: 2;
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+.pdf-page .textLayer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.pdf-page .textLayer > :not(.markedContent),
+.pdf-page .textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+.pdf-page .textLayer .markedContent {
+  display: contents;
+}
+.pdf-page .textLayer span[role='img'] {
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+.pdf-page .textLayer ::selection {
+  background: rgb(35 131 226 / 0.28);
+  color: transparent;
+}
+.pdf-page .textLayer br::selection {
+  background: transparent;
+}
+.pdf-page .textLayer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Highlights sit over the drawing and under the text, like a highlighter's ink. */
+.pdf-marks {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.pdf-mark {
+  position: absolute;
+  background: rgb(255 212 0 / 0.42);
+  mix-blend-mode: multiply;
+  border-radius: 2px;
+}
+
+/* Which paper this is, above its pages: quiet text, outlined buttons. */
+.reader-paper {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px 0 16px;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--bg);
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.reader-paper[hidden] {
+  display: none;
+}
+.reader-paper .paper-who {
+  flex: none;
+  color: var(--text);
+  font-weight: 500;
+}
+.reader-paper .paper-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.reader-paper .paper-id,
+.reader-paper .paper-key {
+  flex: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+}
+.reader-paper button {
+  flex: none;
+  padding: 2px 9px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: default;
+}
+.reader-paper button:hover {
+  background: var(--hover);
+}
+
+/* The button beside selected text. */
+.reader-selection-menu {
+  position: absolute;
+  z-index: 20;
+  display: flex;
+  padding: 3px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--bg);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
+}
+.reader-selection-menu[hidden] {
+  display: none;
+}
+.reader-selection-menu button {
+  padding: 3px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: default;
+}
+.reader-selection-menu button:hover {
+  background: var(--hover);
+}
+.row.highlight-row .swatch {
+  flex: none;
+  width: 3px;
+  height: 14px;
+  margin-right: 8px;
+  border-radius: 2px;
+  background: rgb(230 190 0);
+}
+.reader-problem {
+  margin: auto;
+  max-width: 420px;
+  padding: 24px;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.5;
+}
+.page-indicator {
+  align-self: center;
+  line-height: 1;
+  padding: 0 6px;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.icon-button.marked svg {
+  fill: currentColor;
 }
 
 /* A LaTeX document's PDF, beside the source */
@@ -1438,4 +1685,69 @@ body.resizing * {
 .range-input {
   width: 160px;
   accent-color: var(--accent);
+}
+
+/* The Papers page: which papers to show, then one row per PDF. */
+.paper-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 var(--edge) 6px;
+}
+.paper-filters button {
+  padding: 1px 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: default;
+}
+.paper-filters button:hover {
+  background: var(--hover);
+}
+.paper-filters button[aria-pressed='true'] {
+  border-color: var(--text);
+  color: var(--text);
+}
+.row.paper-row svg {
+  flex: none;
+  color: var(--muted);
+}
+.row.paper-row .label {
+  flex: 0 1 auto;
+  min-width: 4em;
+}
+/* The author gives way before the title does. */
+.row.paper-row .paper-who {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.row.paper-row .paper-marks {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding-left: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.row.paper-row .paper-marks .swatch {
+  width: 3px;
+  height: 11px;
+  margin-right: 3px;
+  border-radius: 2px;
+  background: rgb(230 190 0);
+  display: inline-block;
+}
+.row.paper-row .paper-marks .page-number {
+  margin: 0;
+  padding: 0;
 }

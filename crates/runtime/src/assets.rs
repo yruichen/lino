@@ -193,8 +193,11 @@ impl DocumentRuntime {
             .assets(session, expected_file)?
             .resolve(source)
             .map_err(storage_error)?;
+        // A PDF opens for reading, as a quote's page link asks.
         if let Some(extension) = path.extension().and_then(|value| value.to_str()) {
-            if !DocumentKind::supports_extension(extension) {
+            if !DocumentKind::supports_extension(extension)
+                && !lino_application::reading::readable_extension(extension)
+            {
                 return Err(error(
                     ErrorCode::UnsupportedOperation,
                     "This local link is not a supported text document",

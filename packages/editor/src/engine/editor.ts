@@ -440,6 +440,17 @@ export class MarkdownEditor {
   composing(): boolean {
     return this.view.composing || this.view.state.field(compositionState);
   }
+  /** Adds a block to the end as a paragraph of its own (a blank line before it), as one
+   * undoable edit that leaves the cursor and view where they are. */
+  appendBlock(text: string): boolean {
+    if (this.view.state.readOnly || this.composing() || this.disposed) return false;
+    const doc = this.view.state.doc;
+    const end = doc.length;
+    const tail = doc.sliceString(Math.max(0, end - 2), end);
+    const separator = end === 0 || tail === '\n\n' ? '' : tail.endsWith('\n') ? '\n' : '\n\n';
+    this.view.dispatch({ changes: { from: end, insert: separator + text }, userEvent: 'input' });
+    return true;
+  }
   canReplaceEmpty(): boolean {
     return this.view.state.doc.length === 0 && undoDepth(this.view.state) === 0 && redoDepth(this.view.state) === 0;
   }
