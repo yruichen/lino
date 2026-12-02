@@ -642,9 +642,11 @@
 "latex.missingFile" = "Datei nicht gefunden";
 "latex.goToDefinition" = "Zur Definition";
 "latex.openBibliography" = "Literaturdatei öffnen";
+"latex.notCited" = "Nicht zitiert";
 "latex.noStructure" = "Noch keine Abschnitte, Labels oder Zitate.";
 "latex.noMatch" = "Keine Treffer.";
 "bibliography.toggle" = "Bibliothek oder Quelltext zeigen";
+"bibliography.addByDoi" = "Eintrag per DOI oder arXiv hinzufügen…";
 "bibliography.library" = "Bibliothek";
 "bibliography.source" = "Quelltext";
 "bibliography.citeCopied" = "Kein LaTeX-Dokument ist geöffnet, daher liegt %@ in der Zwischenablage.";

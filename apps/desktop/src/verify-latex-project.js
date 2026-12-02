@@ -1,11 +1,12 @@
 // `--verify` on a chapter of a LaTeX project: drives the real window through the project
 // tools: the Project page's files by role, ⌘B in a chapter compiling the main file, the
 // chapter's own warnings, SyncTeX from the chapter, the whole project's structure with
-// labels and citations, references written from the sidebar, the filter, the structure
-// following unsaved edits, saving the PDF under the main file's name, and opening a
-// section of another chapter.
-// Uses a fixture folder holding Thesis/thesis.tex (reads chapters/intro and
-// chapters/method, cites from refs.bib with key knuth1984), launched on
+// labels and citations, references written from the sidebar, an undefined reference
+// underlined before compiling, hover cards for a reference and a citation, ⌘-click to a
+// citation's `.bib`, the filter, the structure following unsaved edits, saving the PDF
+// under the main file's name, and opening a section of another chapter.
+// Uses a copy of tests/fixtures/latex-project (Thesis/thesis.tex reads chapters/intro
+// and chapters/method, cites from refs.bib with key knuth1984), launched on
 // Thesis/chapters/method.tex (an unresolved \ref on line 2); never run against personal
 // documents. Needs latexmk, XeLaTeX and BibTeX.
 (async () => {
@@ -39,6 +40,26 @@
   const succeeded = () => state().includes('ok') || state().includes('warned');
   const compiled = timeout => wait(() => succeeded() || state().includes('error'), timeout);
   const line = number => content().querySelectorAll('.cm-line')[number - 1]?.textContent ?? '';
+  const undefinedKeys = () => [...content().querySelectorAll('.cm-latex-undefined')].map(mark => mark.textContent);
+  const card = () => document.querySelector('.cm-latex-card')?.textContent ?? '';
+  /** Moves or presses the pointer over the middle of the first `text` in the editor. */
+  const pointAt = (type, text, extra = {}) => {
+    const walker = document.createTreeWalker(content(), NodeFilter.SHOW_TEXT);
+    for (let node; (node = walker.nextNode()); ) {
+      const at = node.textContent.indexOf(text);
+      if (at < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, at + 1);
+      range.setEnd(node, at + text.length - 1);
+      const rect = range.getBoundingClientRect();
+      const [x, y] = [rect.left + rect.width / 2, rect.top + rect.height / 2];
+      const options = { clientX: x, clientY: y, bubbles: true, cancelable: true, button: 0, ...extra };
+      return document.elementFromPoint(x, y).dispatchEvent(new MouseEvent(type, options));
+    }
+    return false;
+  };
+  const tabNamed = prefix =>
+    [...document.querySelectorAll('#toolbar .tab-label')].some(item => item.textContent.startsWith(prefix));
   try {
     await wait(() => window.lino && content());
     check('sidebar-offers-project-and-structure', await wait(() => action('Project') && action('Structure')));
@@ -61,7 +82,10 @@
       ),
     );
     check('project-marks-this-file', row('method.tex')?.classList.contains('selected'));
-    check('project-is-named-after-its-main-file', document.querySelector('#sidebar .section')?.textContent === 'thesis.tex');
+    check(
+      'project-is-named-after-its-main-file',
+      document.querySelector('#sidebar .section')?.textContent === 'thesis.tex',
+    );
 
     // ⌘B in a chapter typesets the main file, with every chapter in it.
     content().focus();
@@ -99,6 +123,12 @@
       'structure-lists-citations-with-titles',
       row('knuth1984')?.querySelector('.detail')?.textContent === 'The TeXbook',
     );
+    check('a-cited-entry-is-not-dimmed', !row('knuth1984')?.classList.contains('uncited'));
+
+    // Keys are checked against the project as it is read, before any compile is needed.
+    check('only-the-undefined-reference-is-underlined', await wait(() => undefinedKeys().join() === 'verify:missing'));
+    pointAt('mousemove', 'sec:intro');
+    check('hovering-a-reference-says-where-it-is', await wait(() => card().includes('chapters/intro.tex'), 3000));
 
     // A label or citation clicked in the sidebar is written at the cursor.
     window.lino.navigateLine(4);
@@ -108,6 +138,22 @@
     window.lino.navigateLine(4);
     row('knuth1984')?.click();
     check('clicking-a-citation-writes-it', await wait(() => line(4).startsWith('\\cite{knuth1984}The method')));
+    window.lino.navigateLine(1);
+    pointAt('mousemove', 'knuth1984');
+    check(
+      'hovering-a-citation-shows-its-entry',
+      await wait(() => card().includes('The TeXbook') && card().includes('Knuth · 1984'), 3000),
+    );
+    // ⌘-click goes to the entry in its `.bib`, in a tab of its own.
+    pointAt('mousedown', 'knuth1984', primary);
+    check(
+      'command-click-opens-the-entrys-bib',
+      await wait(() => tabNamed('refs') && document.body.classList.contains('background'), 10000),
+    );
+    for (let step = 0; step < 3 && document.body.classList.contains('background'); step++) {
+      shell({ kind: 'menu', id: 'previous-tab' });
+      await wait(() => !document.body.classList.contains('background'), 1500);
+    }
     await window.lino.command('undo');
 
     const filter = document.querySelector('#sidebar .sidebar-filter');

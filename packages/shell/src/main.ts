@@ -85,6 +85,12 @@ const everyCommand = (): Command[] => [
     mode: 'bibliography',
     run: editorCommand('toggle-source'),
   },
+  {
+    id: 'add-by-doi',
+    title: t('bibliography.addByDoi', 'Add Entry by DOI or arXiv…'),
+    mode: 'bibliography',
+    run: editorCommand('add-by-doi'),
+  },
   ...markdownCommands().map(command => ({ ...command, mode: 'markdown' as const })),
 ];
 const latexCommands = (): Command[] => [
@@ -214,22 +220,7 @@ function saveState(document: DocumentInfo): string {
 
 function renderToolbar(): void {
   const parts: HTMLElement[] = [];
-  if (state.collapsed) {
-    const toggle = document.createElement('button');
-    toggle.className = 'icon-button';
-    toggle.title = 'Show sidebar (⌘\\)';
-    toggle.innerHTML = icon('sidebar', 17);
-    toggle.addEventListener('click', toggleSidebar);
-    const search = document.createElement('button');
-    search.className = 'icon-button';
-    search.title = 'Search (⌘P)';
-    search.innerHTML = icon('search', 16);
-    search.addEventListener('click', () => palette.show(false));
-    const leading = document.createElement('div');
-    leading.className = 'toolbar-leading';
-    leading.append(toggle, search);
-    parts.push(leading);
-  }
+  if (state.collapsed) parts.push(toolbarLeading());
   const label = state.document?.label ?? t('document.untitled', 'Untitled');
   // One document keeps a quiet centred title; a second tab brings up the strip.
   if (state.tabs.length > 1) parts.push(renderTabs());
@@ -250,44 +241,94 @@ function renderToolbar(): void {
   // mirroring the sidebar's at the left; it stays put whether the PDF shows or not.
   if (isLatex()) {
     const shown = !previewHidden();
-    const toggle = document.createElement('button');
-    toggle.className = 'icon-button';
     const name = shown ? t('latex.hidePdf', 'Hide PDF') : t('latex.showPdf', 'Show PDF');
-    toggle.title = name;
-    toggle.setAttribute('aria-label', name);
-    toggle.setAttribute('aria-pressed', String(shown));
-    toggle.innerHTML = icon('panelRight', 17);
-    toggle.addEventListener('click', togglePreview);
-    const trailing = document.createElement('div');
-    trailing.className = 'toolbar-trailing';
-    trailing.append(toggle);
-    parts.push(trailing);
+    pdfToggle.title = name;
+    pdfToggle.setAttribute('aria-label', name);
+    pdfToggle.setAttribute('aria-pressed', String(shown));
+    parts.push(pdfTrailing);
   }
   // A bibliography switches between its library and its source in the same place.
   if (isBibliography()) {
-    const views = document.createElement('div');
-    views.className = 'segmented view-switch';
-    views.setAttribute('role', 'group');
-    views.title = `${t('bibliography.toggle', 'Show Library or Source')} (⌘/)`;
-    for (const [mode, name] of [
-      ['visual', t('bibliography.library', 'Library')],
-      ['source', t('bibliography.source', 'Source')],
+    viewSwitch.title = `${t('bibliography.toggle', 'Show Library or Source')} (⌘/)`;
+    for (const [button, mode, name] of [
+      [libraryButton, 'visual', t('bibliography.library', 'Library')],
+      [sourceButton, 'source', t('bibliography.source', 'Source')],
     ] as const) {
-      const button = document.createElement('button');
       button.textContent = name;
       button.classList.toggle('chosen', state.mode === mode);
       button.setAttribute('aria-pressed', String(state.mode === mode));
-      button.addEventListener('click', editorCommand(mode));
-      views.append(button);
     }
-    const trailing = document.createElement('div');
-    trailing.className = 'toolbar-trailing';
-    trailing.append(views);
-    parts.push(trailing);
+    parts.push(viewTrailing);
   }
-  toolbar.replaceChildren(...parts);
+  placeChildren(toolbar, parts);
   window.document.title = label;
 }
+
+/** Puts `nodes` in `parent` in order, leaving those already in place untouched: the title
+ * bar redraws while a button may be held down (a press that takes focus from the editor
+ * sends status updates), and a button replaced between press and release loses its click. */
+function placeChildren(parent: HTMLElement, nodes: HTMLElement[]): void {
+  const kept = new Set<Element>(nodes);
+  for (const child of [...parent.children]) if (!kept.has(child)) child.remove();
+  nodes.forEach((node, index) => {
+    if (parent.children[index] !== node) parent.insertBefore(node, parent.children[index] ?? null);
+  });
+}
+
+// The title bar's controls are made once and updated in place, so a held press survives a redraw.
+let leadingControls: HTMLElement | undefined;
+function toolbarLeading(): HTMLElement {
+  if (leadingControls) return leadingControls;
+  const toggle = document.createElement('button');
+  toggle.className = 'icon-button';
+  toggle.title = 'Show sidebar (⌘\\)';
+  toggle.innerHTML = icon('sidebar', 17);
+  toggle.addEventListener('click', toggleSidebar);
+  const search = document.createElement('button');
+  search.className = 'icon-button';
+  search.title = 'Search (⌘P)';
+  search.innerHTML = icon('search', 16);
+  search.addEventListener('click', () => palette.show(false));
+  leadingControls = document.createElement('div');
+  leadingControls.className = 'toolbar-leading';
+  leadingControls.append(toggle, search);
+  return leadingControls;
+}
+function trailingWith(control: HTMLElement): HTMLElement {
+  const trailing = document.createElement('div');
+  trailing.className = 'toolbar-trailing';
+  trailing.append(control);
+  return trailing;
+}
+// A LaTeX document's PDF panel button.
+const pdfToggle = document.createElement('button');
+pdfToggle.className = 'icon-button';
+pdfToggle.innerHTML = icon('panelRight', 17);
+pdfToggle.addEventListener('click', () => togglePreview());
+const pdfTrailing = trailingWith(pdfToggle);
+// A bibliography's Library/Source switch.
+const viewSwitch = document.createElement('div');
+viewSwitch.className = 'segmented view-switch';
+viewSwitch.setAttribute('role', 'group');
+// A segment is chosen as it is pressed, as the tab strip's tabs are: a press that takes focus
+// from the source editor sets off redraws and saving, and a click waiting for the release
+// could be lost on the way. Choosing the shown view again does nothing, so the click that
+// follows a press, or one from the keyboard, is harmless.
+function viewButton(mode: 'visual' | 'source'): HTMLButtonElement {
+  const button = document.createElement('button');
+  const choose = editorCommand(mode);
+  button.addEventListener('mousedown', event => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    choose();
+  });
+  button.addEventListener('click', choose);
+  return button;
+}
+const libraryButton = viewButton('visual');
+const sourceButton = viewButton('source');
+viewSwitch.append(libraryButton, sourceButton);
+const viewTrailing = trailingWith(viewSwitch);
 
 /** The window's tabs; the strip's empty space still moves the window. */
 function renderTabs(): HTMLElement {
@@ -516,6 +557,11 @@ Object.assign(window, {
       else if (id === 'show-files') setPage('files');
       else if (id === 'show-outline') setPage('outline');
       else if (id === 'compile') compileLatex();
+      // Any other palette command by id, such as `--show add-by-doi`.
+      else
+        commands()
+          .find(command => command.id === id)
+          ?.run();
     },
     /** A menu's editor command. Its shortcut reaches the menu before the page, so a text
      * field outside the document keeps the keyboard: undo and redo act on the field and

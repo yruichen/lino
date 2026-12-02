@@ -21,6 +21,9 @@ pub struct LatexProjectView {
     pub sections: Vec<LatexProjectSection>,
     pub labels: Vec<LatexProjectLabel>,
     pub citations: Vec<LatexCitation>,
+    /// The keys the sources cite, each once, in document order.
+    #[serde(default)]
+    pub cited: Vec<String>,
     /// My Library's entries whose keys the project's own `.bib` files lack; choosing one
     /// copies it into the project. Empty when there is no library or the project reads it.
     #[serde(default)]
@@ -88,6 +91,17 @@ pub struct LatexProjectLabel {
 pub struct LatexCitation {
     pub key: String,
     pub title: Option<String>,
+    /// Short: `Lamport`, `Knuth & Lamport`, `Lamport et al.`
+    #[serde(default)]
+    pub author: Option<String>,
+    #[serde(default)]
+    pub year: Option<String>,
     /// The `.bib` file that has it.
     pub file: String,
+    /// Where the entry starts in that file, from 1.
+    #[serde(default)]
+    pub line: u32,
+    /// Whether the project's sources cite it.
+    #[serde(default)]
+    pub cited: bool,
 }

@@ -642,9 +642,11 @@
 "latex.missingFile" = "File not found";
 "latex.goToDefinition" = "Go to Definition";
 "latex.openBibliography" = "Open Bibliography";
+"latex.notCited" = "Not cited";
 "latex.noStructure" = "No sections, labels or citations yet.";
 "latex.noMatch" = "Nothing matches.";
 "bibliography.toggle" = "Show Library or Source";
+"bibliography.addByDoi" = "Add Entry by DOI or arXiv…";
 "bibliography.library" = "Library";
 "bibliography.source" = "Source";
 "bibliography.citeCopied" = "No LaTeX document is open, so %@ is on the clipboard.";

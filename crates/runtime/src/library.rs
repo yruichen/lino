@@ -8,7 +8,7 @@ use crate::{
 pub use lino_application::library::{adopt, Adoption, LibraryKeeper};
 use lino_application::ports::StoragePort;
 use lino_document::SessionId;
-use lino_protocol::{ErrorCode, WireError};
+use lino_protocol::{EntryLookup, ErrorCode, LookupFailure, WireError};
 use std::path::{Path, PathBuf};
 
 /// Creates an empty library, or adopts the file already at `path` unchanged.
@@ -84,5 +84,34 @@ impl DocumentRuntime {
         })();
         self.release_unused_in_gate(Some(file));
         result
+    }
+}
+
+/// Looks up a DOI or arXiv identifier and gives its entry tidied for a library. It goes
+/// online, so the host calls it off the window thread and only when the user asks.
+pub fn look_up(input: &str) -> EntryLookup {
+    use lino_adapters::doi::{bibtex, FetchError};
+    use lino_application::{lookup, projects::bib_entries};
+    let failed = |reason| EntryLookup::Failed { reason };
+    let Some(identifier) = lookup::identify(input) else {
+        return failed(LookupFailure::NotAnIdentifier);
+    };
+    let sent = match bibtex(&identifier.doi()) {
+        Ok(sent) => sent,
+        Err(FetchError::NotFound) => return failed(LookupFailure::NotFound),
+        Err(FetchError::Unreachable) => return failed(LookupFailure::Unreachable),
+        Err(FetchError::Unreadable) => return failed(LookupFailure::Unreadable),
+    };
+    let Some(entry) = lookup::tidy(&sent, &identifier) else {
+        return failed(LookupFailure::Unreadable);
+    };
+    let shown = bib_entries(&entry.text).into_iter().next();
+    EntryLookup::Found {
+        key: entry.key,
+        doi: entry.doi,
+        title: shown.as_ref().and_then(|shown| shown.title.clone()),
+        author: shown.as_ref().and_then(|shown| shown.author.clone()),
+        year: shown.and_then(|shown| shown.year),
+        text: entry.text,
     }
 }

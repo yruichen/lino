@@ -1,13 +1,15 @@
 import { toggleComment } from '@codemirror/commands';
 import { StreamLanguage, bracketMatching, codeFolding, foldGutter, foldKeymap } from '@codemirror/language';
 import { stex } from '@codemirror/legacy-modes/mode/stex';
-import type { ViewUpdate } from '@codemirror/view';
+import type { EditorView, ViewUpdate } from '@codemirror/view';
 import type { EditorCommand, EditorHostEvent } from '@lino/protocol/editor-host';
 import { latexCompletion, referenceInsertion, type LatexSymbols } from '../features/latex/completion.ts';
 import { latexDiagnostics, setLatexDiagnostics, type LineDiagnostic } from '../features/latex/diagnostics.ts';
 import { latexFolding, latexHeadings, type LatexHeading } from '../features/latex/structure.ts';
 import { latexMarkup, latexMarkupCommands } from '../features/latex/markup.ts';
 import { latexCounts } from '../features/latex/statistics.ts';
+import { latexReferences, symbolsChanged } from '../features/latex/references.ts';
+import { navigateSourcePosition } from '../features/navigation/line.ts';
 import { SourceEditor } from './source.ts';
 
 /**
@@ -32,6 +34,8 @@ export class LatexEditor extends SourceEditor {
     onChange: (docChanged: boolean) => void = () => {},
   ) {
     const symbols = { current: { labels: [], citations: [] } as LatexSymbols };
+    // The view exists only once the base editor is built.
+    const own: { view?: EditorView } = {};
     super(parent, raw, emit, onChange, {
       // Completion and closing an environment take Enter before a new line does.
       leading: [
@@ -39,6 +43,16 @@ export class LatexEditor extends SourceEditor {
           () => symbols.current,
           key => emit({ kind: 'library-cite', key }),
         ),
+        latexReferences({
+          symbols: () => symbols.current,
+          open: (file, line) => {
+            const view = own.view;
+            if (file !== symbols.current.current) emit({ kind: 'open-project-file', path: file, line });
+            else if (view && line >= 1 && line <= view.state.doc.lines)
+              navigateSourcePosition(view, view.state.doc.line(line).from);
+          },
+          bring: key => emit({ kind: 'library-cite', key }),
+        }),
       ],
       keys: [{ key: 'Mod-/', run: toggleComment }, ...foldKeymap],
       // TeX quotes are `` and ''; only brackets and braces close themselves.
@@ -47,6 +61,7 @@ export class LatexEditor extends SourceEditor {
       afterNumbers: [foldGutter(), bracketMatching(), latexDiagnostics],
     });
     this.symbols = symbols;
+    own.view = this.view;
     this.headings = latexHeadings(this.view.state.doc);
     this.publishStatistics();
     this.publish();
@@ -85,6 +100,7 @@ export class LatexEditor extends SourceEditor {
   /** Labels and citation keys the last compile found across the project. */
   setSymbols(symbols: LatexSymbols): void {
     this.symbols.current = symbols;
+    this.view.dispatch({ effects: symbolsChanged.of(null) });
   }
   /** Writes a reference to a label or a citation of a key at the cursor. */
   insertReference(kind: 'ref' | 'cite', key: string): boolean {

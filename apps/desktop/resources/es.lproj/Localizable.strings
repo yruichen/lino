@@ -642,9 +642,11 @@
 "latex.missingFile" = "Archivo no encontrado";
 "latex.goToDefinition" = "Ir a la definición";
 "latex.openBibliography" = "Abrir bibliografía";
+"latex.notCited" = "Sin citar";
 "latex.noStructure" = "Aún no hay secciones, etiquetas ni citas.";
 "latex.noMatch" = "No hay coincidencias.";
 "bibliography.toggle" = "Mostrar biblioteca o código";
+"bibliography.addByDoi" = "Añadir entrada por DOI o arXiv…";
 "bibliography.library" = "Biblioteca";
 "bibliography.source" = "Código";
 "bibliography.citeCopied" = "No hay ningún documento LaTeX abierto, así que %@ está en el portapapeles.";

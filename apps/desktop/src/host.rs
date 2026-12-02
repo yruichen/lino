@@ -968,6 +968,29 @@ impl Host {
                     self.cite_from_library(id, key);
                 }
             }
+            // A DOI or arXiv identifier typed into a library: online, so off this thread.
+            "look-up" => {
+                let request = message["requestId"].as_str().unwrap_or_default().to_owned();
+                let input = message["input"].as_str().unwrap_or_default().to_owned();
+                let proxy = self.proxy.clone();
+                std::thread::spawn(move || {
+                    let found = lino_runtime::library::look_up(&input);
+                    let script = format!(
+                        "window.lino.lookupResult({}, {})",
+                        script_string(&request),
+                        serde_json::to_string(&found).unwrap_or_else(|_| "null".into())
+                    );
+                    let _ = proxy.send_event(UserEvent::Eval(id, script));
+                });
+            }
+            // ⌘-click on a citation or reference: where the project defines it.
+            "open-project-file" => self.open_project_file(
+                id,
+                message["path"].as_str().unwrap_or_default(),
+                message["line"]
+                    .as_u64()
+                    .and_then(|line| u32::try_from(line).ok()),
+            ),
             "clipboard-write" => {
                 let request = message["requestId"].as_str().unwrap_or_default();
                 let text = message["text"].as_str().unwrap_or_default();

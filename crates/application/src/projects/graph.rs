@@ -59,6 +59,8 @@ pub struct ProjectGraph {
     /// In document order across files.
     pub sections: Vec<ProjectSection>,
     pub labels: Vec<ProjectLabel>,
+    /// The keys the sources cite, each once (as first written), in document order.
+    pub cited: Vec<String>,
 }
 
 impl ProjectGraph {
@@ -78,6 +80,7 @@ pub fn walk(main: &str, sources: &mut impl ProjectSources) -> ProjectGraph {
         sources,
         graph: ProjectGraph::default(),
         seen: HashSet::new(),
+        cited: HashSet::new(),
         picture_folders: vec![String::new()],
     };
     walker.source(main.to_owned(), FileRole::Main, 0);
@@ -88,6 +91,8 @@ struct Walker<'a, S> {
     sources: &'a mut S,
     graph: ProjectGraph,
     seen: HashSet<String>,
+    /// Cited keys in lower case: BibTeX matches keys without regard to case.
+    cited: HashSet<String>,
     picture_folders: Vec<String>,
 }
 
@@ -147,6 +152,15 @@ impl<S: ProjectSources> Walker<'_, S> {
                             level: *level,
                             title: title.clone(),
                         });
+                    }
+                }
+                SourceEventKind::Citation(keys) => {
+                    for key in keys {
+                        if self.graph.cited.len() < MAX_ITEMS
+                            && self.cited.insert(key.to_lowercase())
+                        {
+                            self.graph.cited.push(key.clone());
+                        }
                     }
                 }
                 SourceEventKind::Label(name) => {
@@ -239,25 +253,102 @@ fn parent(path: &str) -> &str {
     path.rfind('/').map_or("", |index| &path[..index])
 }
 
-/// An entry of a `.bib` database.
+/// An entry of a `.bib` database, as a citation's hover card shows it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BibEntry {
     pub key: String,
     pub title: Option<String>,
+    /// Who wrote it, short: `Lamport`, `Knuth & Lamport`, `Lamport et al.`; the editors
+    /// when there are no authors.
+    pub author: Option<String>,
+    pub year: Option<String>,
+    /// Where the entry starts, from 1.
+    pub line: u32,
 }
 
-/// The entries of a `.bib` file, with their titles as the reader sees them.
+/// The entries of a `.bib` file, with their fields as the reader sees them. One pass
+/// over the text: lines are counted as the blocks go by.
 pub fn bib_entries(text: &str) -> Vec<BibEntry> {
+    let (mut line, mut counted) = (1u32, 0usize);
     bib_blocks(text)
         .filter_map(|block| {
             let (key, fields) = block.entry(text)?;
+            line += text[counted..block.span.start].matches('\n').count() as u32;
+            counted = block.span.start;
+            let date = field(fields, "year").or_else(|| field(fields, "date"));
             Some(BibEntry {
                 key: key.to_owned(),
                 title: field(fields, "title").map(|title| plain(&title)),
+                author: field(fields, "author")
+                    .or_else(|| field(fields, "editor"))
+                    .and_then(|names| short_names(&names)),
+                year: date.and_then(|date| {
+                    let digits: String = plain(&date)
+                        .chars()
+                        .take_while(char::is_ascii_digit)
+                        .collect();
+                    (digits.len() == 4).then_some(digits)
+                }),
+                line,
             })
         })
         .take(MAX_ITEMS)
         .collect()
+}
+
+/// `Lamport`, `Knuth & Lamport` or `Lamport et al.` from a BibTeX name list.
+fn short_names(names: &str) -> Option<String> {
+    let names = split_top(names, " and ");
+    let surnames: Vec<String> = names
+        .iter()
+        .filter(|name| !name.trim().eq_ignore_ascii_case("others"))
+        .filter_map(|name| surname(name))
+        .collect();
+    let more = names.len() > surnames.len().min(2);
+    match (surnames.as_slice(), more) {
+        ([], _) => None,
+        ([only], false) => Some(only.clone()),
+        ([first, second], false) => Some(format!("{first} & {second}")),
+        ([first, ..], _) => Some(format!("{first} et al.")),
+    }
+}
+
+/// A name's family part: before the comma in `Last, First`, else its last word; a name
+/// in braces, such as an organisation, is kept whole.
+pub(crate) fn surname(name: &str) -> Option<String> {
+    let name = name.trim();
+    let family = if let Some(first) = split_top(name, ",").first().filter(|_| name.contains(',')) {
+        first.trim().to_owned()
+    } else {
+        split_top(name, " ").last()?.trim().to_owned()
+    };
+    let family = plain(&family);
+    (!family.is_empty()).then_some(family)
+}
+
+/// Splits on `separator` outside braces, matching letters without regard to case.
+fn split_top<'a>(text: &'a str, separator: &str) -> Vec<&'a str> {
+    let lower = text.to_ascii_lowercase();
+    let (mut parts, mut depth, mut start, mut index) = (Vec::new(), 0usize, 0, 0);
+    let bytes = text.as_bytes();
+    while index < bytes.len() {
+        match bytes[index] {
+            b'{' => depth += 1,
+            b'}' => depth = depth.saturating_sub(1),
+            // Bytes, not text: `index` may fall inside a multi-byte character.
+            _ if depth == 0 && lower.as_bytes()[index..].starts_with(separator.as_bytes()) => {
+                parts.push(&text[start..index]);
+                index += separator.len();
+                start = index;
+                continue;
+            }
+            _ => {}
+        }
+        index += 1;
+    }
+    parts.push(&text[start..]);
+    parts.retain(|part| !part.trim().is_empty());
+    parts
 }
 
 /// One `@kind{…}` block of a `.bib` file.
@@ -321,7 +412,7 @@ pub(crate) fn bib_blocks(text: &str) -> impl Iterator<Item = BibBlock> + '_ {
 }
 
 /// Where the group opened just before `from` closes, over nested braces.
-fn balanced(bytes: &[u8], from: usize, close: u8) -> Option<usize> {
+pub(crate) fn balanced(bytes: &[u8], from: usize, close: u8) -> Option<usize> {
     let mut depth = 0usize;
     for (offset, byte) in bytes[from..].iter().enumerate() {
         match *byte {
@@ -362,6 +453,14 @@ fn field(fields: &str, name: &str) -> Option<String> {
             Some(b'"') => {
                 let end = cursor + 1 + fields[cursor + 1..].find('"')?;
                 Some(fields[cursor + 1..end].to_owned())
+            }
+            // A bare number, as in `year = 1986`; a bare `@string` name is not text.
+            Some(byte) if byte.is_ascii_digit() => {
+                let digits = &fields[cursor..];
+                let end = digits
+                    .find(|char: char| !char.is_ascii_digit())
+                    .unwrap_or(digits.len());
+                Some(digits[..end].to_owned())
             }
             _ => None,
         };
@@ -465,13 +564,56 @@ mod tests {
             vec![
                 BibEntry {
                     key: "knuth1984".into(),
-                    title: Some("The TeXbook".into())
+                    title: Some("The TeXbook".into()),
+                    author: Some("Knuth".into()),
+                    year: None,
+                    line: 2,
                 },
                 BibEntry {
                     key: "lamport".into(),
-                    title: Some("A LaTeX guide".into())
+                    title: Some("A LaTeX guide".into()),
+                    author: None,
+                    year: None,
+                    line: 6,
                 },
             ]
         );
+    }
+
+    #[test]
+    fn bib_entries_name_authors_short_and_find_the_year() {
+        let entries = bib_entries(concat!(
+            "@article{one, author = {Lamport, Leslie}, year = 1986}\n",
+            "@article{two, author = {Donald E. Knuth and G{\\\"o}del, Kurt}, date = {2020-05-01}}\n",
+            "@article{three, author = {A. One and B. Two and C. Three}, year = {in press}}\n",
+            "@article{four, author = {{World Health Organization} and others}}\n",
+            "@book{five, editor = {Émile Zola}}\n",
+        ));
+        let shown: Vec<_> = entries
+            .iter()
+            .map(|entry| (entry.author.as_deref(), entry.year.as_deref(), entry.line))
+            .collect();
+        assert_eq!(
+            shown,
+            vec![
+                (Some("Lamport"), Some("1986"), 1),
+                (Some("Knuth & Go\u{308}del"), Some("2020"), 2),
+                (Some("One et al."), None, 3),
+                (Some("World Health Organization et al."), None, 4),
+                (Some("Zola"), None, 5),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_walk_lists_cited_keys_once_in_document_order() {
+        let mut sources = Folder(HashMap::from([
+            (
+                "main.tex",
+                "\\cite{b, a}\\input{part}\\citep[p.~3]{A}\\nocite{*}\n% \\cite{hidden}\n",
+            ),
+            ("part.tex", "\\textcites[see][]{c}{d}\\parencite*{b}"),
+        ]));
+        assert_eq!(walk("main.tex", &mut sources).cited, ["b", "a", "c", "d"]);
     }
 }

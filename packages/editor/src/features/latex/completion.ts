@@ -23,6 +23,22 @@ export interface LatexSymbols {
   citations: string[];
   /** My Library's entries whose keys the project does not define yet. */
   library?: { key: string; title: string | null }[];
+  /** The project's `.bib` entries and labels, for a key's hover card and ⌘-click; keys
+   * known only from a compile have none. Files are named from the main file's folder. */
+  entries?: {
+    key: string;
+    title: string | null;
+    author: string | null;
+    year: string | null;
+    file: string;
+    line: number;
+  }[];
+  sites?: { name: string; file: string; line: number }[];
+  /** This document, named as `entries` and `sites` name files. */
+  current?: string;
+  /** Whether the lists above are the whole project, so a key they lack is undefined: every
+   * `.bib` it names was read, and its main file is known. */
+  complete?: { citations: boolean; labels: boolean };
 }
 
 const COMMANDS: [string, string?][] = [

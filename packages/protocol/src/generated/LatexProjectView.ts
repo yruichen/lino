@@ -33,6 +33,10 @@ files: Array<LatexProjectFile>,
  */
 sections: Array<LatexProjectSection>, labels: Array<LatexProjectLabel>, citations: Array<LatexCitation>,
 /**
+ * The keys the sources cite, each once, in document order.
+ */
+cited: Array<string>,
+/**
  * My Library's entries whose keys the project's own `.bib` files lack; choosing one
  * copies it into the project. Empty when there is no library or the project reads it.
  */

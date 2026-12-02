@@ -54,9 +54,12 @@ fn a_chapter_belongs_to_the_main_file_that_reads_it() {
             ("thesis.tex", THESIS),
             (
                 "chapters/intro.tex",
-                "\\chapter{Intro}\\label{ch:intro}\n\\section{Why}\n",
+                "\\chapter{Intro}\\label{ch:intro}\n\\section{Why} \\cite{Knuth1984}\n",
             ),
-            ("refs.bib", "@book{knuth1984, title = {The {\\TeX}book}}\n"),
+            (
+                "refs.bib",
+                "@book{knuth1984, title = {The {\\TeX}book}, author = {Knuth, Donald}, year = 1984}\n\n@misc{unused, title = {Never cited}}\n",
+            ),
             // A document of its own that does not read the chapter.
             ("notes.tex", "\\documentclass{article}\n"),
         ],
@@ -97,6 +100,24 @@ fn a_chapter_belongs_to_the_main_file_that_reads_it() {
     assert_eq!(view.labels[0].name, "ch:intro");
     assert_eq!(view.citations[0].key, "knuth1984");
     assert_eq!(view.citations[0].title.as_deref(), Some("The TeXbook"));
+    // What the hover card and ⌘-click need, and which entries the paper cites.
+    assert_eq!(
+        view.citations
+            .iter()
+            .map(|c| (
+                c.key.as_str(),
+                c.author.as_deref(),
+                c.year.as_deref(),
+                c.line,
+                c.cited
+            ))
+            .collect::<Vec<_>>(),
+        [
+            ("knuth1984", Some("Knuth"), Some("1984"), 1, true),
+            ("unused", None, None, 3, false),
+        ]
+    );
+    assert_eq!(view.cited, ["Knuth1984"]);
 
     // The main file is its own project's head.
     let own = runtime

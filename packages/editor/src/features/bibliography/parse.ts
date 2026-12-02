@@ -446,3 +446,37 @@ export function yearOf(entry: BibEntry, strings?: Map<string, string>): string {
 export function searchable(text: string): string {
   return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
+
+/** Pairs entries that look like the same work: the same DOI, or the same title once case,
+ * accents, punctuation and spacing are set aside. Short titles ("Introduction") are too
+ * common to tell works apart, so only titles of three words or more count. Each entry
+ * maps to the first one it matches. One pass over the entries. */
+export function sameWorks(file: BibFile): Map<BibEntry, BibEntry> {
+  const twins = new Map<BibEntry, BibEntry>();
+  const seen = new Map<string, BibEntry>();
+  const pair = (entry: BibEntry, mark: string) => {
+    const first = seen.get(mark);
+    if (!first) return seen.set(mark, entry);
+    if (!twins.has(entry)) twins.set(entry, first);
+    if (!twins.has(first)) twins.set(first, entry);
+  };
+  for (const entry of file.entries) {
+    const doi = doiOf(entry, file.strings);
+    if (doi) pair(entry, `doi ${doi}`);
+    const words = searchable(plainValue(fieldOf(entry, 'title'), file.strings)).match(/[\p{L}\p{N}]+/gu) ?? [];
+    if (words.length >= 3) pair(entry, `title ${words.join(' ')}`);
+  }
+  return twins;
+}
+
+/** An entry's DOI as a comparable key: lower case, without a `https://doi.org/` or `doi:`
+ * prefix; empty when it has none. */
+export function doiOf(entry: BibEntry, strings?: Map<string, string>): string {
+  return normalDoi(plainValue(fieldOf(entry, 'doi'), strings));
+}
+export function normalDoi(doi: string): string {
+  return doi
+    .toLowerCase()
+    .replace(/^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)/, '')
+    .trim();
+}

@@ -254,17 +254,24 @@ export function structureRows(): { rows: Row[]; current: number } {
   if (citations.length) {
     rows.push(groupRow('citations', t('latex.citations', 'Citations'), citations.length));
     const open = t('latex.openBibliography', 'Open Bibliography');
+    const uncited = t('latex.notCited', 'Not cited');
     for (const citation of citations)
       rows.push({
         key: `citation:${citation.file}:${citation.key}`,
         render(element) {
           element.style.paddingLeft = 'var(--edge)';
-          fill(element, citation.key, citation.title ?? '', goButton(open));
-          element.title = `\\cite{${citation.key}}${citation.title ? ` — ${citation.title}` : ''}`;
+          // Entries the paper never cites are dimmed and say so.
+          element.classList.toggle('uncited', !citation.cited);
+          const detail = citation.cited
+            ? (citation.title ?? '')
+            : [uncited, citation.title].filter(Boolean).join(' · ');
+          fill(element, citation.key, detail, goButton(open));
+          const byline = [citation.author, citation.year].filter(Boolean).join(', ');
+          element.title = [`\\cite{${citation.key}}`, citation.title, byline].filter(Boolean).join(' — ');
         },
         activate(event) {
           if ((event.target as HTMLElement).closest('.row-go'))
-            post({ kind: 'open-project-file', path: citation.file });
+            post({ kind: 'open-project-file', path: citation.file, line: citation.line || undefined });
           else insert('cite', citation.key);
         },
       });

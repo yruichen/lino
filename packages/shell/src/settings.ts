@@ -1,20 +1,22 @@
 import type { EditorPreferences } from '@lino/protocol/generated/EditorPreferences';
 import type { ThemeDefinition } from '@lino/protocol/generated/ThemeDefinition';
-import { icon } from './icons.ts';
+import { icon, type IconName } from './icons.ts';
 import { baseName, post, setPreference, state, values } from './state.ts';
 import { t } from './i18n.ts';
 
 // Settings change the shared preferences through the runtime, which validates
 // and saves them; the page redraws from the snapshot the host sends back.
 type Page = 'general' | 'appearance' | 'writing' | 'editing' | 'latex' | 'files';
-const pages: [Page, string, string][] = [
-  ['general', 'settings.general', 'General'],
-  ['appearance', 'settings.appearance', 'Appearance'],
-  ['writing', 'settings.writing', 'Writing'],
-  ['editing', 'settings.editing', 'Editing'],
-  ['latex', 'settings.latex', 'LaTeX'],
-  ['files', 'settings.files', 'Files'],
+const pages: [Page, string, string, IconName][] = [
+  ['general', 'settings.general', 'General', 'sliders'],
+  ['appearance', 'settings.appearance', 'Appearance', 'palette'],
+  ['writing', 'settings.writing', 'Writing', 'pen'],
+  ['editing', 'settings.editing', 'Editing', 'text'],
+  ['latex', 'settings.latex', 'LaTeX', 'sigma'],
+  ['files', 'settings.files', 'Files', 'folder'],
 ];
+// The navigation draws a hairline after these pages: the app, the text, the files.
+const groupEnds = new Set<Page>(['appearance', 'latex']);
 const languages: [string, string][] = [
   ['system', 'System'],
   ['en', 'English'],
@@ -50,8 +52,9 @@ const saveDelays = [1, 2, 5, 10, 30];
 const compileDelays = [500, 1000, 1500, 3000, 5000];
 const seconds_ = (value: number) => t('settings.seconds', '%@ s', value.toLocaleString());
 
-// A page is a list of groups; a group is a rounded box of rows, each with its label and
-// help on the left and its control on the right. Wide controls sit under their label.
+// A page is a list of groups; a group is a titled list of rows divided by hairlines, each
+// with its label and help on the left and its control on the right. Wide controls sit
+// under their label.
 function row(label: string, control: HTMLElement | null, detail?: string, wide = false): HTMLElement {
   const element = document.createElement('div');
   element.className = 'setting';
@@ -805,6 +808,7 @@ function narrow(groups: HTMLElement[], query: string): boolean {
 export class Settings {
   private readonly backdrop = document.createElement('div');
   private readonly search = document.createElement('input');
+  private readonly searchField = document.createElement('label');
   private page: Page = 'general';
   private visible = false;
   constructor() {
@@ -816,7 +820,9 @@ export class Settings {
       if (event.key === 'Escape') this.close();
     });
     this.search.type = 'search';
-    this.search.className = 'text-input settings-search';
+    this.searchField.className = 'settings-search';
+    this.searchField.innerHTML = icon('search', 15);
+    this.searchField.append(this.search);
     this.search.addEventListener('input', () => this.render());
     this.search.addEventListener('keydown', event => {
       // Escape clears a search before it closes Settings.
@@ -855,33 +861,40 @@ export class Settings {
     const sheet = document.createElement('div');
     sheet.className = 'settings';
     sheet.tabIndex = -1;
-    const nav = document.createElement('nav');
-    nav.className = 'settings-nav';
+    // A title bar across the sheet, then the page list beside the page.
+    const header = document.createElement('header');
+    header.className = 'settings-header';
     const title = document.createElement('h2');
     title.textContent = t('menu.settings', 'Settings').replace('…', '');
+    const close = document.createElement('button');
+    close.className = 'icon-button settings-close';
+    close.title = t('menu.close', 'Close');
+    close.innerHTML = icon('close', 18);
+    close.addEventListener('click', () => this.close());
+    header.append(title, close);
+    const nav = document.createElement('nav');
+    nav.className = 'settings-nav';
     this.search.placeholder = t('workspace.quickSearch', 'Search');
-    nav.append(title, this.search);
-    for (const [page, key, label] of pages) {
+    nav.append(this.searchField);
+    for (const [page, key, label, glyph] of pages) {
       const button = document.createElement('button');
       button.className = 'action';
       button.classList.toggle('chosen', !query && page === this.page);
-      button.textContent = t(key, label);
+      button.innerHTML = `${icon(glyph, 17)}<span class="label"></span>`;
+      button.querySelector('.label')!.textContent = t(key, label);
       button.addEventListener('click', () => {
         this.page = page;
         this.search.value = '';
         this.render();
       });
       nav.append(button);
+      if (groupEnds.has(page))
+        nav.append(Object.assign(document.createElement('hr'), { className: 'settings-divider' }));
     }
     const content = document.createElement('div');
     content.className = 'settings-content';
     const heading = document.createElement('h3');
-    const close = document.createElement('button');
-    close.className = 'icon-button settings-close';
-    close.title = t('menu.close', 'Close');
-    close.innerHTML = icon('close', 16);
-    close.addEventListener('click', () => this.close());
-    content.append(heading, close);
+    content.append(heading);
     if (query) {
       // Searching shows the matching rows of every page, each under its page's name.
       heading.textContent = t('workspace.quickSearch', 'Search');
@@ -906,7 +919,10 @@ export class Settings {
       heading.textContent = t(key, label);
       content.append(...builders[this.page](value));
     }
-    sheet.append(nav, content);
+    const body = document.createElement('div');
+    body.className = 'settings-body';
+    body.append(nav, content);
+    sheet.append(header, body);
     const scroll = this.backdrop.querySelector('.settings-content')?.scrollTop ?? 0;
     this.backdrop.replaceChildren(sheet);
     content.scrollTop = scroll;

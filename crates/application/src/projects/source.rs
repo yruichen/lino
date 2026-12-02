@@ -63,7 +63,40 @@ pub enum SourceEventKind {
         title: String,
     },
     Label(String),
+    /// The keys a citation command names, as written; `\nocite{*}` names none.
+    Citation(Vec<String>),
 }
+
+/// Commands whose last argument is a list of citation keys: natbib's, biblatex's and
+/// the standard ones.
+const CITATIONS: [&str; 26] = [
+    "cite",
+    "Cite",
+    "nocite",
+    "citep",
+    "citet",
+    "citealp",
+    "citealt",
+    "citeauthor",
+    "citeyear",
+    "citeyearpar",
+    "citenum",
+    "parencite",
+    "Parencite",
+    "textcite",
+    "Textcite",
+    "autocite",
+    "Autocite",
+    "footcite",
+    "footcitetext",
+    "fullcite",
+    "smartcite",
+    "Smartcite",
+    "supercite",
+    "cites",
+    "parencites",
+    "textcites",
+];
 
 /// Reads a source's project facts in one pass.
 pub fn scan(text: &str) -> SourceFacts {
@@ -328,6 +361,30 @@ fn command(name: &str, line: u32, cursor: &mut Cursor, facts: &mut SourceFacts) 
                 }
             }
         }
+        name if CITATIONS.contains(&name) => {
+            cursor.star();
+            // `\cites` and its kin take several `[pre][post]{keys}` groups in a row.
+            let mut keys = Vec::new();
+            loop {
+                cursor.options();
+                cursor.options();
+                let Some(list) = cursor.argument() else {
+                    break;
+                };
+                keys.extend(
+                    list.split(',')
+                        .map(str::trim)
+                        .filter(|key| !key.is_empty() && *key != "*")
+                        .map(str::to_owned),
+                );
+                if !name.ends_with("cites") {
+                    break;
+                }
+            }
+            if !keys.is_empty() {
+                push(SourceEventKind::Citation(keys));
+            }
+        }
         "label" => {
             if let Some(name) = cursor.argument() {
                 let name = name.trim();
@@ -405,8 +462,18 @@ pub(super) fn plain(title: &str) -> String {
                         chars.next();
                     }
                 } else if let Some(next) = chars.next() {
-                    // `\&`, `\%`, `\_` stand for the character itself.
-                    text.push(next);
+                    match accent(next) {
+                        // `\"u` and `\"{u}`: the letter with its accent, as in `Gödel`.
+                        Some(mark) => {
+                            chars.next_if_eq(&'{');
+                            if let Some(letter) = chars.next_if(|letter| letter.is_alphabetic()) {
+                                text.push(letter);
+                                text.push(mark);
+                            }
+                        }
+                        // `\&`, `\%`, `\_` stand for the character itself.
+                        None => text.push(next),
+                    }
                 }
             }
             '{' | '}' | '$' => {}
@@ -415,6 +482,20 @@ pub(super) fn plain(title: &str) -> String {
         }
     }
     text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The combining mark a symbol accent command puts on the next letter.
+fn accent(symbol: char) -> Option<char> {
+    Some(match symbol {
+        '"' => '\u{308}',
+        '\'' => '\u{301}',
+        '`' => '\u{300}',
+        '^' => '\u{302}',
+        '~' => '\u{303}',
+        '=' => '\u{304}',
+        '.' => '\u{307}',
+        _ => return None,
+    })
 }
 
 #[cfg(test)]

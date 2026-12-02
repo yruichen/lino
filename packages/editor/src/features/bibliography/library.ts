@@ -4,6 +4,9 @@ import {
   fieldOf,
   parseBibliography,
   plainValue,
+  doiOf,
+  normalDoi,
+  sameWorks,
   searchable,
   yearOf,
   type BibEntry,
@@ -24,6 +27,8 @@ import {
 } from './edits.ts';
 import { NEW_ENTRY_TYPES, addableFields, missingRequired } from './types.ts';
 import { fieldIcon, icon, type IconName } from './icons.ts';
+import { LookupPanel } from './lookup.ts';
+import type { EntryLookup } from '@lino/protocol/generated/EntryLookup';
 
 /** What the library reads from and does to the document it shows. */
 export interface LibraryHost {
@@ -36,6 +41,8 @@ export interface LibraryHost {
   edit(changes: Change, select?: number): void;
   cite(key: string): void;
   showSource(position: number): void;
+  /** Looks a DOI or arXiv identifier up through the host; without it there is no Add by DOI. */
+  lookUp?(input: string): Promise<EntryLookup>;
 }
 
 type Column = 'key' | 'authors' | 'title' | 'year' | 'type';
@@ -106,6 +113,7 @@ export class Library {
   private readonly newButton = this.newEntryButton('ot-library-new-button', 'ot-library-new');
   private readonly newRow = this.newEntryButton('ot-library-new-row', 'ot-library-new-menu');
   private readonly notice = element('div', 'ot-library-notice');
+  private readonly lookup: LookupPanel | undefined;
   private readonly header = element('div', 'ot-library-header');
   private readonly body = element('div', 'ot-library-rows');
   private readonly spacer = element('div', 'ot-library-spacer');
@@ -120,6 +128,8 @@ export class Library {
   private shown: Row[] = [];
   /** How many entries use each key, compared without case as BibTeX does. */
   private keys = new Map<string, number>();
+  /** An entry that looks like the same work as another: same DOI, or same title. */
+  private twins = new Map<BibEntry, BibEntry>();
   private sort: { column: Column; descending: boolean } | null = null;
   private terms: string[] = [];
   private selected: BibEntry | undefined;
@@ -150,7 +160,17 @@ export class Library {
     find.innerHTML = icon('search', 15);
     find.append(this.search);
     const tools = element('div', 'ot-library-tools');
-    tools.append(find, this.newButton);
+    const lookUp = host.lookUp?.bind(host);
+    this.lookup = lookUp
+      ? new LookupPanel({
+          lookUp,
+          existing: doi => this.withDoi(doi),
+          add: (text, key) => this.addLookedUp(text, key),
+          show: position => host.select(position),
+          readOnly: () => host.readOnly(),
+        })
+      : undefined;
+    tools.append(find, ...(this.lookup ? [this.lookup.button] : []), this.newButton);
     top.append(heading, tools);
     this.search.type = 'search';
     this.search.addEventListener('input', () => this.filter(this.search.value));
@@ -188,7 +208,7 @@ export class Library {
     this.detail.dataset.menuCommands = 'editor';
     this.notice.hidden = true;
     const list = element('div', 'ot-library-list');
-    list.append(this.notice, table);
+    list.append(...(this.lookup ? [this.lookup.element] : []), this.notice, table);
     this.element.append(top, list, this.detail);
     parent.append(this.element);
     new ResizeObserver(() => this.schedule()).observe(this.body);
@@ -201,6 +221,7 @@ export class Library {
     });
   }
   private label(): void {
+    this.lookup?.label();
     this.name.textContent = t('bibliography.library');
     this.search.placeholder = t('bibliography.search');
     this.search.setAttribute('aria-label', t('bibliography.search'));
@@ -288,6 +309,7 @@ export class Library {
       const key = entry.key.toLowerCase();
       this.keys.set(key, (this.keys.get(key) ?? 0) + 1);
     }
+    this.twins = sameWorks(this.file);
     this.rows = this.file.entries.map((entry, index) => {
       const field = (name: string) => plainValue(fieldOf(entry, name), this.file.strings);
       const row = {
@@ -407,6 +429,7 @@ export class Library {
         const cell = element('div', `ot-library-cell ${column}`, column === 'type' ? undefined : row[column]);
         cell.setAttribute('role', 'gridcell');
         if (column === 'key' && (this.keys.get(row.key.toLowerCase()) ?? 0) > 1) cell.classList.add('repeated');
+        if (column === 'title' && this.twins.has(row.entry)) cell.classList.add('twin');
         // A type reads as a tag in its own colour, so kinds of work stand apart at a glance.
         if (column === 'type') cell.append(typeTag(row.type));
         item.append(cell);
@@ -458,7 +481,7 @@ export class Library {
       this.addingFor = entry.from;
     }
     const drawn = entry
-      ? `${entry.from}\n${readOnly}\n${this.keys.get(entry.key.toLowerCase())}\n${this.adding}\n${this.text!.slice(entry.from, entry.to)}`
+      ? `${entry.from}\n${readOnly}\n${this.keys.get(entry.key.toLowerCase())}\n${this.twins.get(entry)?.from}\n${this.adding}\n${this.text!.slice(entry.from, entry.to)}`
       : `${readOnly}\n${this.rows.length}`;
     if (drawn === this.drawn && !this.focusAfter) return;
     this.drawn = drawn;
@@ -532,6 +555,14 @@ export class Library {
     if (missing.length) messages.append(callout('warning', t('bibliography.missing', { fields: missing.join(', ') })));
     if ((this.keys.get(entry.key.toLowerCase()) ?? 0) > 1)
       messages.append(callout('warning', t('bibliography.keyRepeated')));
+    const twin = this.twins.get(entry);
+    if (twin) {
+      const note = callout('warning', t('bibliography.sameWork', { key: twin.key }));
+      const show = element('button', 'ot-library-link', t('bibliography.show'));
+      show.addEventListener('click', () => this.host.select(twin.from));
+      note.append(show);
+      messages.append(note);
+    }
     const error = callout('error', '');
     error.hidden = true;
     error.setAttribute('role', 'alert');
@@ -690,6 +721,30 @@ export class Library {
     input?.setAttribute('aria-invalid', 'true');
   }
 
+  /** Opens Add by DOI, when the host can look entries up. */
+  openLookup(): boolean {
+    if (!this.lookup || this.host.readOnly()) return false;
+    this.lookup.open();
+    return true;
+  }
+  /** The entry that has this DOI, compared as `doiOf` does. */
+  private withDoi(doi: string): BibEntry | undefined {
+    this.read();
+    const wanted = normalDoi(doi);
+    return this.file.entries.find(entry => doiOf(entry, this.file.strings) === wanted);
+  }
+  /** An entry found by DOI, added at the end under a key no other entry uses. */
+  private addLookedUp(text: string, key: string): void {
+    if (this.host.readOnly()) return;
+    this.read();
+    const taken = new Set(this.file.entries.map(entry => entry.key.toLowerCase()));
+    const unique = uniqueKey(key.toLowerCase(), taken);
+    const entry = unique === key ? text : text.replace(`{${key},`, `{${unique},`);
+    const { change, at } = insertEntry(this.text!, entry);
+    this.clearSearch();
+    this.host.edit(change, at);
+    this.schedule(true);
+  }
   private taken(): Set<string> {
     return new Set(this.file.entries.map(entry => entry.key));
   }

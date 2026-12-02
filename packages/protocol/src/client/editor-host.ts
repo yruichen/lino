@@ -62,6 +62,7 @@ export const editorCommands = [
   'visual',
   'source',
   'toggle-source',
+  'add-by-doi',
   'undo',
   'redo',
   'insert-table',
@@ -191,6 +192,10 @@ export type EditorHostEvent =
   | { kind: 'cite'; key: string }
   /** A LaTeX document cited an entry from My Library's suggestions; its project needs the entry. */
   | { kind: 'library-cite'; key: string }
+  /** Look up a DOI or arXiv identifier; the answer comes back through `lookupResult`. */
+  | { kind: 'look-up'; requestId: string; input: string }
+  /** Show a line of another file of the LaTeX project, such as where a citation's entry is. */
+  | { kind: 'open-project-file'; path: string; line: number }
   | { kind: 'clipboard-write'; requestId: string; text: string }
   | {
       kind: 'asset-operation';

@@ -642,9 +642,11 @@
 "latex.missingFile" = "Fichier introuvable";
 "latex.goToDefinition" = "Aller à la définition";
 "latex.openBibliography" = "Ouvrir la bibliographie";
+"latex.notCited" = "Non citée";
 "latex.noStructure" = "Pas encore de sections, d’étiquettes ni de citations.";
 "latex.noMatch" = "Aucun résultat.";
 "bibliography.toggle" = "Afficher la bibliothèque ou la source";
+"bibliography.addByDoi" = "Ajouter une entrée par DOI ou arXiv…";
 "bibliography.library" = "Bibliothèque";
 "bibliography.source" = "Source";
 "bibliography.citeCopied" = "Aucun document LaTeX n’est ouvert : %@ est dans le presse-papiers.";

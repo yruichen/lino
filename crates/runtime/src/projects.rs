@@ -278,6 +278,8 @@ impl DocumentRuntime {
         let head_name = relative(&folder, &head).unwrap_or_default();
         let project = reader(&folder);
         let graph = walk(&head_name, &mut reader(&folder));
+        let cited: std::collections::HashSet<String> =
+            graph.cited.iter().map(|key| key.to_lowercase()).collect();
         let citations: Vec<LatexCitation> = graph
             .files
             .iter()
@@ -287,9 +289,8 @@ impl DocumentRuntime {
                     .entries_at(&folder.join(&file.path))
                     .iter()
                     .map(|entry| LatexCitation {
-                        key: entry.key.clone(),
-                        title: entry.title.clone(),
-                        file: file.path.clone(),
+                        cited: cited.contains(&entry.key.to_lowercase()),
+                        ..citation(entry, file.path.clone())
                     })
                     .collect::<Vec<_>>()
             })
@@ -338,6 +339,7 @@ impl DocumentRuntime {
                 })
                 .collect(),
             citations,
+            cited: graph.cited,
             library,
         };
         Ok(LatexProject {
@@ -389,12 +391,21 @@ impl DocumentRuntime {
         .entries_at(&library)
         .iter()
         .filter(|entry| !known.contains(&entry.key.to_lowercase()))
-        .map(|entry| LatexCitation {
-            key: entry.key.clone(),
-            title: entry.title.clone(),
-            file: shown.clone(),
-        })
+        .map(|entry| citation(entry, shown.clone()))
         .collect()
+    }
+}
+
+/// An entry as the page shows it, found in `file`.
+fn citation(entry: &BibEntry, file: String) -> LatexCitation {
+    LatexCitation {
+        key: entry.key.clone(),
+        title: entry.title.clone(),
+        author: entry.author.clone(),
+        year: entry.year.clone(),
+        file,
+        line: entry.line,
+        cited: false,
     }
 }
 

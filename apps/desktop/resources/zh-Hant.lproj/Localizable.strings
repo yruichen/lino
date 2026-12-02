@@ -642,9 +642,11 @@
 "latex.missingFile" = "找不到檔案";
 "latex.goToDefinition" = "前往定義";
 "latex.openBibliography" = "打開參考文獻檔案";
+"latex.notCited" = "未引用";
 "latex.noStructure" = "還沒有章節、標籤或引用。";
 "latex.noMatch" = "沒有符合的項目。";
 "bibliography.toggle" = "顯示文獻庫或原始碼";
+"bibliography.addByDoi" = "依 DOI 或 arXiv 加入條目…";
 "bibliography.library" = "文獻庫";
 "bibliography.source" = "原始碼";
 "bibliography.citeCopied" = "沒有開啟的 LaTeX 文件，已將 %@ 拷貝到剪貼簿。";

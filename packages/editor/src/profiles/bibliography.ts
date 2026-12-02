@@ -7,9 +7,12 @@ import { Library } from '../features/bibliography/library.ts';
 import { fieldOf, parseBibliography, plainValue, type BibEntry } from '../features/bibliography/parse.ts';
 import type { Change } from '../features/bibliography/edits.ts';
 import { SourceEditor } from './source.ts';
+import type { EntryLookup } from '@lino/protocol/generated/EntryLookup';
 
 /** The outline lists entries by key and title, up to this many. */
 const OUTLINE_LIMIT = 1000;
+/** Look-up requests across this page's libraries, for their ids. */
+let lookups = 0;
 
 /**
  * A BibTeX file shows as a library: its entries in a table and the chosen one's fields
@@ -27,6 +30,8 @@ export class BibliographyEditor extends SourceEditor {
   private outlineTimer: ReturnType<typeof setTimeout> | undefined;
   private publishedToken = '';
   private entries: BibEntry[] = [];
+  /** Look-ups sent to the host, by request, until their answer comes back. */
+  private readonly lookups = new Map<string, (found: EntryLookup) => void>();
 
   constructor(
     parent: HTMLElement,
@@ -51,9 +56,21 @@ export class BibliographyEditor extends SourceEditor {
       edit: (change, select) => this.edit(change, select),
       cite: key => this.emit({ kind: 'cite', key }),
       showSource: position => this.showSource(position),
+      lookUp: input =>
+        new Promise<EntryLookup>(resolve => {
+          const requestId = `lookup-${++lookups}`;
+          this.lookups.set(requestId, resolve);
+          this.emit({ kind: 'look-up', requestId, input });
+        }),
     });
     this.entries = parseBibliography(this.view.state.doc.toString()).entries;
     this.setSource(false, false);
+  }
+  /** The host's answer to a DOI or arXiv look-up this library asked for. */
+  receiveLookup(requestId: string, found: EntryLookup): void {
+    const resolve = this.lookups.get(requestId);
+    this.lookups.delete(requestId);
+    resolve?.(found);
   }
   protected get frame(): HTMLElement {
     return this.wrapper;
@@ -171,6 +188,10 @@ export class BibliographyEditor extends SourceEditor {
   }
 
   command(command: EditorCommand): boolean {
+    if (command === 'add-by-doi') {
+      if (this.showingSource) this.setSource(false);
+      return this.library.openLookup();
+    }
     if (command === 'toggle-source' || command === 'source' || command === 'visual') {
       const source = command === 'toggle-source' ? !this.showingSource : command === 'source';
       if (source !== this.showingSource) this.setSource(source);
