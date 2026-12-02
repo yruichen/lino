@@ -302,6 +302,7 @@ export const ko: Messages = {
   'bibliography.noMatch': '검색과 일치하는 항목이 없습니다.',
   'bibliography.noSelection': '항목을 선택하면 필드가 표시됩니다.',
   'bibliography.cite': '인용',
+  'bibliography.myLibrary': '내 라이브러리',
   'bibliography.citeHint': '마지막으로 편집한 LaTeX 문서에서 이 항목을 인용',
   'bibliography.duplicate': '복제',
   'bibliography.delete': '삭제',

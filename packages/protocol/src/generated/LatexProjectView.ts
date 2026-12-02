@@ -31,4 +31,9 @@ files: Array<LatexProjectFile>,
 /**
  * In document order across files.
  */
-sections: Array<LatexProjectSection>, labels: Array<LatexProjectLabel>, citations: Array<LatexCitation>, };
+sections: Array<LatexProjectSection>, labels: Array<LatexProjectLabel>, citations: Array<LatexCitation>,
+/**
+ * My Library's entries whose keys the project's own `.bib` files lack; choosing one
+ * copies it into the project. Empty when there is no library or the project reads it.
+ */
+library: Array<LatexCitation>, };

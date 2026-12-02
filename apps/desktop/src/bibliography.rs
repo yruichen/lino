@@ -1,8 +1,14 @@
 //! A bibliography's Cite: `\cite{key}` goes to the LaTeX document last shown, in any
 //! window, which comes forward with the citation at its cursor. With no LaTeX document
 //! open, the citation goes to the clipboard instead.
+//!
+//! A key cited from a `.bib` the paper does not read (My Library, or another paper's)
+//! brings its entry along: it is added to the paper's own `.bib`, so the paper compiles
+//! and can be sent on as it is.
 use crate::host::{Host, TabId};
+use lino_runtime::library::{adopt, Adoption};
 use serde_json::{json, Value};
+use std::path::Path;
 
 impl Host {
     pub fn cite(&mut self, from: TabId, key: &str) {
@@ -45,6 +51,8 @@ impl Host {
         }
         self.select_tab(target);
         self.focus_editor(target);
+        let source = self.document_file(from);
+        let key = key.to_owned();
         self.call(
             target,
             "insertLatexReference",
@@ -57,8 +65,93 @@ impl Host {
                         "%@ could not be written here; this document can't be edited right now.",
                         &[&citation],
                     );
-                    host.notice(target, &notice);
+                    return host.notice(target, &notice);
                 }
+                if let Some(source) = source {
+                    host.bring_entry(target, &source, &key);
+                }
+            },
+        );
+    }
+
+    /// A key typed from My Library's suggestions in a LaTeX document.
+    pub fn cite_from_library(&mut self, paper: TabId, key: &str) {
+        if let Some(library) = self.runtime.library_file() {
+            self.bring_entry(paper, &library, key);
+        }
+    }
+
+    /// The paper now cites `key` from the `.bib` at `source`: unless its project reads
+    /// that file or defines the key already, the entry is added to the project's first
+    /// `.bib`. An open `.bib` takes it as an edit in its own tab, to save or undo there.
+    fn bring_entry(&mut self, paper: TabId, source: &Path, key: &str) {
+        // Until the project has been read, what it reads is unknown; nothing is copied.
+        let Some(project) = self.tabs.get(&paper).and_then(|doc| doc.project.as_ref()) else {
+            return;
+        };
+        let source = source
+            .canonicalize()
+            .unwrap_or_else(|_| source.to_path_buf());
+        if project.bibliographies.contains(&source) {
+            return;
+        }
+        let Some(target) = project.bibliographies.first().cloned() else {
+            let notice = self.text(
+                "bibliography.noBib",
+                "This document reads no .bib file, so %@ will be undefined when it compiles. Name one with \\bibliography{…} or \\addbibresource{…}.",
+                &[key],
+            );
+            return self.notice(paper, &notice);
+        };
+        let texts = self
+            .runtime
+            .bibliography_text(&source)
+            .and_then(|source| Ok((source, self.runtime.bibliography_text(&target)?)));
+        let added = match texts {
+            Ok((source, paper_text)) => match adopt(&source, key, &paper_text) {
+                Adoption::Append(added) => added,
+                Adoption::Present | Adoption::Missing => return,
+            },
+            Err(error) => return self.report(paper, &error.message),
+        };
+        let name = target
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let notice = self.text("bibliography.entryAdded", "Added %@ to %@.", &[key, &name]);
+        let Some(tab) = self.open_tab_of(&target) else {
+            return match self.runtime.append_to_bibliography(&target, &added) {
+                Ok(()) => {
+                    self.notice(paper, &notice);
+                    self.read_project(paper);
+                }
+                Err(error) => self.report(paper, &error.message),
+            };
+        };
+        let Some(session) = self
+            .tabs
+            .get(&tab)
+            .and_then(|doc| doc.document.session.clone())
+        else {
+            return;
+        };
+        let failed = self.text(
+            "bibliography.entryRefused",
+            "%@ could not be added to %@; that file can't be edited right now.",
+            &[key, &name],
+        );
+        self.call(
+            tab,
+            "appendBibliography",
+            vec![json!(session), json!(added)],
+            move |host, _, result| {
+                let shown = if matches!(result, Ok(Value::Bool(true))) {
+                    host.read_project(paper);
+                    notice
+                } else {
+                    failed
+                };
+                host.notice(paper, &shown);
             },
         );
     }

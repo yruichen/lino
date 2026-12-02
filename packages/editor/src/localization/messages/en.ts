@@ -303,6 +303,7 @@ export const en = {
   'bibliography.noMatch': 'No entries match the search.',
   'bibliography.noSelection': 'Choose an entry to see its fields.',
   'bibliography.cite': 'Cite',
+  'bibliography.myLibrary': 'My Library',
   'bibliography.citeHint': 'Cite this entry in the LaTeX document you last edited',
   'bibliography.duplicate': 'Duplicate',
   'bibliography.delete': 'Delete',

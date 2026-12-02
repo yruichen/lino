@@ -78,6 +78,14 @@ export class BibliographyEditor extends SourceEditor {
       userEvent: 'input.library',
     });
   }
+  /** Adds text at the end, such as an entry a paper's citation brings from My Library,
+   * as a step of its own to undo. */
+  appendText(text: string): boolean {
+    if (this.view.state.readOnly || this.composing() || this.disposed) return false;
+    const end = this.view.state.doc.length;
+    this.edit({ from: end, to: end, insert: text });
+    return true;
+  }
   private setSource(source: boolean, focus = true): void {
     if (source) this.library.settle();
     this.showingSource = source;

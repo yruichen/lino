@@ -189,6 +189,8 @@ export type EditorHostEvent =
   | { kind: 'status'; status: EditorStatus }
   /** A bibliography asks for `\cite{key}` in the LaTeX document the window last edited. */
   | { kind: 'cite'; key: string }
+  /** A LaTeX document cited an entry from My Library's suggestions; its project needs the entry. */
+  | { kind: 'library-cite'; key: string }
   | { kind: 'clipboard-write'; requestId: string; text: string }
   | {
       kind: 'asset-operation';

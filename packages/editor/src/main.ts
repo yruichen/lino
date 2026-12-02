@@ -228,6 +228,10 @@ const api = {
   insertLatexReference(owner: string, kind: 'ref' | 'cite', key: string): boolean {
     return editor instanceof LatexEditor && session?.status.session_id === owner && editor.insertReference(kind, key);
   },
+  /** Adds an entry a citation brings to the end of the bibliography of session `owner`. */
+  appendBibliography(owner: string, text: string): boolean {
+    return editor instanceof BibliographyEditor && session?.status.session_id === owner && editor.appendText(text);
+  },
   setOutlineVisible(visible: boolean, sequence: string, owner: string, generation: number): void {
     if (session?.status.session_id === owner && hostGeneration() === generation)
       editor.setOutlineVisible(visible, sequence);

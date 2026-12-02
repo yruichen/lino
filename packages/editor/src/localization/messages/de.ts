@@ -331,6 +331,7 @@ export const de: Messages = {
   'bibliography.noMatch': 'Kein Eintrag passt zur Suche.',
   'bibliography.noSelection': 'Wählen Sie einen Eintrag, um seine Felder zu sehen.',
   'bibliography.cite': 'Zitieren',
+  'bibliography.myLibrary': 'Meine Bibliothek',
   'bibliography.citeHint': 'Diesen Eintrag im zuletzt bearbeiteten LaTeX-Dokument zitieren',
   'bibliography.duplicate': 'Duplizieren',
   'bibliography.delete': 'Löschen',

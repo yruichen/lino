@@ -328,6 +328,7 @@ export const fr: Messages = {
   'bibliography.noMatch': 'Aucune entrée ne correspond à la recherche.',
   'bibliography.noSelection': 'Choisissez une entrée pour voir ses champs.',
   'bibliography.cite': 'Citer',
+  'bibliography.myLibrary': 'Ma bibliothèque',
   'bibliography.citeHint': 'Citer cette entrée dans le dernier document LaTeX modifié',
   'bibliography.duplicate': 'Dupliquer',
   'bibliography.delete': 'Supprimer',

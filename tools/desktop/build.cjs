@@ -63,6 +63,12 @@ if (process.platform === 'darwin' && !debug) {
 <key>LSHandlerRank</key><string>Alternate</string>
 <key>LSItemContentTypes</key><array><string>org.lino.latex</string></array>
 </dict>
+<dict>
+<key>CFBundleTypeName</key><string>BibTeX bibliography</string>
+<key>CFBundleTypeRole</key><string>Editor</string>
+<key>LSHandlerRank</key><string>Alternate</string>
+<key>LSItemContentTypes</key><array><string>org.lino.bibtex</string></array>
+</dict>
 </array>
 <key>UTImportedTypeDeclarations</key><array>
 <dict>
@@ -80,6 +86,14 @@ if (process.platform === 'darwin' && !debug) {
 <key>UTTypeTagSpecification</key><dict>
 <key>public.filename-extension</key><array><string>tex</string></array>
 <key>public.mime-type</key><string>text/x-tex</string>
+</dict></dict>
+<dict>
+<key>UTTypeIdentifier</key><string>org.lino.bibtex</string>
+<key>UTTypeDescription</key><string>BibTeX bibliography</string>
+<key>UTTypeConformsTo</key><array><string>public.plain-text</string></array>
+<key>UTTypeTagSpecification</key><dict>
+<key>public.filename-extension</key><array><string>bib</string></array>
+<key>public.mime-type</key><string>text/x-bibtex</string>
 </dict></dict>
 </array>
 </dict></plist>\n`,

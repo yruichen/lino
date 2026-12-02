@@ -221,7 +221,11 @@ export function shareSymbols(): void {
     ...(project?.citations.map(citation => citation.key) ?? []),
     ...(forwarded?.symbols?.citations ?? []),
   ]);
-  lino()?.setLatexSymbols?.(owner, { labels: [...labels], citations: [...citations] });
+  lino()?.setLatexSymbols?.(owner, {
+    labels: [...labels],
+    citations: [...citations],
+    library: project?.library.map(({ key, title }) => ({ key, title })) ?? [],
+  });
 }
 
 export function renderPreview(): void {

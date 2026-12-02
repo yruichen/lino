@@ -135,6 +135,40 @@ test('LaTeX completion offers commands, environments, the open \\end, labels and
   assert.equal(complete('plain text').labels.length, 0);
 });
 
+test('citations also offer My Library entries the project lacks, and choosing one asks for its entry', () => {
+  withEditor('As in \\cite{sm', (editor, events) => {
+    editor.setSymbols({
+      labels: [],
+      citations: ['knuth1984'],
+      library: [
+        { key: 'Smith2020', title: 'A Study' },
+        { key: 'KNUTH1984', title: 'Known already' },
+      ],
+    });
+    const view = editor.view;
+    const result = latexCompletionSource(
+      () => ({ labels: [], citations: ['knuth1984'], library: [{ key: 'Smith2020', title: 'A Study' }] }),
+      key => events.push({ kind: 'library-cite', key }),
+    )(new CompletionContext(view.state, view.state.doc.length, true)) as CompletionResult;
+    assert.deepEqual(
+      result.options.map(option => [option.label, option.section ? 'library' : 'project']),
+      [
+        ['knuth1984', 'project'],
+        ['Smith2020', 'library'],
+      ],
+    );
+    const library = result.options[1];
+    (library.apply as (view: unknown, completion: unknown, from: number, to: number) => void)(
+      view,
+      library,
+      result.from,
+      view.state.doc.length,
+    );
+    assert.equal(view.state.doc.toString(), 'As in \\cite{Smith2020');
+    assert.deepEqual(events.at(-1), { kind: 'library-cite', key: 'Smith2020' });
+  });
+});
+
 test('a label or key chosen in the sidebar writes the command, or completes the key in one', () => {
   const insert = (text: string, kind: 'ref' | 'cite', key: string) => {
     // `|` marks the cursor; `[` and `]` a selection.

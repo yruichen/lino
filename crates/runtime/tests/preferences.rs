@@ -125,6 +125,7 @@ fn older_settings_get_writing_saving_and_latex_defaults_and_delays_stay_in_range
         "highlight_current_line",
         "indent_unit",
         "open_in",
+        "library_path",
     ] {
         assert!(fields.remove(key).is_some(), "{key}");
     }
@@ -142,6 +143,7 @@ fn older_settings_get_writing_saving_and_latex_defaults_and_delays_stay_in_range
     assert!(values.highlight_current_line);
     assert_eq!(values.indent_unit, "2");
     assert_eq!(values.open_in, "tab");
+    assert_eq!(values.library_path, "");
     let bytes = fs::read(&path).unwrap();
     for invalid in [
         |v: &mut lino_protocol::EditorPreferences| v.auto_save_delay = 0,
@@ -149,6 +151,7 @@ fn older_settings_get_writing_saving_and_latex_defaults_and_delays_stay_in_range
         |v: &mut lino_protocol::EditorPreferences| v.open_mode = "preview".into(),
         |v: &mut lino_protocol::EditorPreferences| v.indent_unit = "3".into(),
         |v: &mut lino_protocol::EditorPreferences| v.open_in = "pane".into(),
+        |v: &mut lino_protocol::EditorPreferences| v.library_path = "a\nb.bib".into(),
     ] {
         let mut candidate = current.values.clone();
         invalid(&mut candidate);
@@ -161,6 +164,7 @@ fn older_settings_get_writing_saving_and_latex_defaults_and_delays_stay_in_range
     chosen.auto_save_delay = 10;
     chosen.reopen_documents = true;
     chosen.latex_compile_on_save = false;
+    chosen.library_path = "/Users/me/Documents/Lino/library.bib".into();
     restored
         .update_preferences(&current.revision, chosen)
         .unwrap();
@@ -170,6 +174,10 @@ fn older_settings_get_writing_saving_and_latex_defaults_and_delays_stay_in_range
     assert_eq!(reloaded.values.auto_save_delay, 10);
     assert!(reloaded.values.reopen_documents);
     assert!(!reloaded.values.latex_compile_on_save);
+    assert_eq!(
+        reloaded.values.library_path,
+        "/Users/me/Documents/Lino/library.bib"
+    );
 }
 
 #[test]

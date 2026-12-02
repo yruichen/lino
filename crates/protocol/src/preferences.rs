@@ -101,6 +101,9 @@ pub struct EditorPreferences {
     pub latex_auto_compile_delay: u32,
     #[serde(default = "compile_on_save")]
     pub latex_compile_on_save: bool,
+    /// The `.bib` file that is My Library, chosen by the host; empty until set up.
+    #[serde(default)]
+    pub library_path: String,
 }
 fn auto_save_delay() -> u32 {
     2

@@ -29,4 +29,8 @@ latex_engine: string,
 /**
  * Compile a LaTeX document after a pause in typing, without saving it.
  */
-latex_auto_compile: boolean, latex_auto_compile_delay: number, latex_compile_on_save: boolean, };
+latex_auto_compile: boolean, latex_auto_compile_delay: number, latex_compile_on_save: boolean,
+/**
+ * The `.bib` file that is My Library, chosen by the host; empty until set up.
+ */
+library_path: string, };

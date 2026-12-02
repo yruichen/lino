@@ -69,6 +69,7 @@ fn model(value: EditorPreferences) -> Preferences {
         latex_auto_compile: value.latex_auto_compile,
         latex_auto_compile_delay: value.latex_auto_compile_delay,
         latex_compile_on_save: value.latex_compile_on_save,
+        library_path: value.library_path,
     }
 }
 fn theme_model(value: lino_protocol::ThemeDefinition) -> lino_application::themes::ThemeDefinition {
@@ -154,6 +155,7 @@ fn snapshot(state: &PreferenceState) -> PreferenceSnapshot {
             latex_auto_compile: value.latex_auto_compile,
             latex_auto_compile_delay: value.latex_auto_compile_delay,
             latex_compile_on_save: value.latex_compile_on_save,
+            library_path: value.library_path.clone(),
         },
     }
 }

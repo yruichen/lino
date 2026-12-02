@@ -6,6 +6,7 @@ use crate::{
     host::{Host, TabId, TabProject},
     UserEvent,
 };
+use lino_protocol::LatexFileRole;
 use lino_runtime::LatexProject;
 use serde_json::json;
 use std::path::{Component, Path, PathBuf};
@@ -66,6 +67,14 @@ impl Host {
             .as_ref()
             .is_none_or(|known| known.main != project.main);
         doc.project = Some(TabProject {
+            // Read before the folder moves into the project below.
+            bibliographies: project
+                .view
+                .files
+                .iter()
+                .filter(|file| file.role == LatexFileRole::Bibliography && !file.missing)
+                .filter_map(|file| project.folder.join(&file.path).canonicalize().ok())
+                .collect(),
             folder: project.folder,
             main: project.main.clone(),
             candidates: project

@@ -636,7 +636,29 @@ function latex(value: EditorPreferences): HTMLElement[] {
         '⌘B always compiles. Compiling after a pause updates the PDF as you type, without saving the file; a shorter pause uses more processor time.',
       ),
     ),
+    library(value),
   ];
+}
+
+// My Library is a .bib the user keeps; Settings shows where it is, and the host's dialogs
+// create or choose it.
+function library(value: EditorPreferences): HTMLElement {
+  const path = value.library_path;
+  const actions = path
+    ? buttons(
+        button(t('library.open', 'Open'), () => post({ kind: 'library' })),
+        button(t('workspace.reveal', 'Show in Finder'), () => post({ kind: 'library', action: 'reveal' })),
+        button(t('library.changeButton', 'Change…'), () => post({ kind: 'library', action: 'change' })),
+      )
+    : buttons(button(t('library.setUp', 'Set Up…'), () => post({ kind: 'library' })));
+  return group(
+    t('library.title', 'My Library'),
+    [row(path ? baseName(path) : t('library.none', 'No library yet'), actions, path || undefined)],
+    t(
+      'library.detail',
+      'A .bib file of your references that you cite from in any LaTeX document. Lino remembers only where it is; the file stays yours to back up, sync and open in other apps.',
+    ),
+  );
 }
 
 let folderFilter = '';

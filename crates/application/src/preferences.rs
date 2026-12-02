@@ -62,6 +62,9 @@ pub struct Preferences {
     pub latex_auto_compile_delay: u32,
     /// Saving a LaTeX document also compiles it.
     pub latex_compile_on_save: bool,
+    /// The `.bib` file that is My Library; empty until one is created or chosen. Only the
+    /// path is kept here; the file itself stays where the user keeps it.
+    pub library_path: String,
 }
 impl Default for Preferences {
     fn default() -> Self {
@@ -105,6 +108,7 @@ impl Default for Preferences {
             latex_auto_compile: false,
             latex_auto_compile_delay: 1500,
             latex_compile_on_save: true,
+            library_path: String::new(),
         }
     }
 }
@@ -137,6 +141,9 @@ impl Preferences {
         }
         if self.body_font.chars().any(char::is_control) {
             return Err("Invalid body font name");
+        }
+        if self.library_path.chars().any(char::is_control) {
+            return Err("Invalid library path");
         }
         if !["focus", "project"].contains(&self.window_layout.as_str()) {
             return Err("Unsupported window layout");

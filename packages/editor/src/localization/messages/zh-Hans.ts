@@ -292,6 +292,7 @@ export const zhHans: Messages = {
   'bibliography.noMatch': '没有匹配搜索的条目。',
   'bibliography.noSelection': '选择一个条目以查看其字段。',
   'bibliography.cite': '引用',
+  'bibliography.myLibrary': '我的文献库',
   'bibliography.citeHint': '在最近编辑的 LaTeX 文档中引用此条目',
   'bibliography.duplicate': '复制',
   'bibliography.delete': '删除',

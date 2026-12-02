@@ -21,6 +21,10 @@ pub struct LatexProjectView {
     pub sections: Vec<LatexProjectSection>,
     pub labels: Vec<LatexProjectLabel>,
     pub citations: Vec<LatexCitation>,
+    /// My Library's entries whose keys the project's own `.bib` files lack; choosing one
+    /// copies it into the project. Empty when there is no library or the project reads it.
+    #[serde(default)]
+    pub library: Vec<LatexCitation>,
 }
 
 /// How the main file was found.

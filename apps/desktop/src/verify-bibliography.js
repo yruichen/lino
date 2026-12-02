@@ -1,9 +1,11 @@
 // `--verify` on a BibTeX file: drives the real window through the library: entries read
 // into the table, search, sorting, the form's edits written to the source and undone one
 // at a time, a taken key refused, new, duplicated and deleted entries, the switch to the
-// source and back, saving, and Cite writing into a LaTeX document in another tab.
-// Uses a fixture folder holding refs.bib (knuth1984, lamport1986, and draft2020 with no
-// journal) and paper.tex, launched on refs.bib; never run against personal documents.
+// source and back, saving, and Cite writing into a LaTeX document in another tab, whose
+// own open paper.bib takes the cited entry and the @string it uses.
+// Uses a copy of tests/fixtures/bibliography (refs.bib with knuth1984, lamport1986, and
+// draft2020 with no journal; paper.tex reading paper.bib), launched on refs.bib; never
+// run against personal documents.
 (async () => {
   const passed = [];
   const failed = [];
@@ -149,11 +151,19 @@
     check('bibliography-saves', await wait(() => status().includes('Saved'), 8000));
 
     // Cite writes into the LaTeX document last shown, which comes forward.
-    [...document.querySelectorAll('#sidebar .row')].find(row => row.querySelector('.label')?.textContent === 'paper.tex')?.click();
+    const sidebarFile = name =>
+      [...document.querySelectorAll('#sidebar .row')].find(row => row.querySelector('.label')?.textContent === name);
+    sidebarFile('paper.tex')?.click();
     check('latex-document-opens-beside', await wait(() => document.body.classList.contains('background'), 10000));
     await sleep(1500);
+    // The paper's own bibliography, open too, takes the entry a Cite brings.
+    sidebarFile('paper.bib')?.click();
+    await sleep(1500);
     // Only the tab in view hears of strip changes, so the window's menu switches back.
-    shell({ kind: 'menu', id: 'previous-tab' });
+    for (let step = 0; step < 3 && document.body.classList.contains('background'); step++) {
+      shell({ kind: 'menu', id: 'previous-tab' });
+      await wait(() => !document.body.classList.contains('background'), 1500);
+    }
     check('bibliography-tab-returns', await wait(() => !document.body.classList.contains('background'), 6000));
     choose('lamport1986');
     await wait(() => field('@key')?.value === 'lamport1986');

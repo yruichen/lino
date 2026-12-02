@@ -308,6 +308,7 @@ export const ja: Messages = {
   'bibliography.noMatch': '検索に一致するエントリはありません。',
   'bibliography.noSelection': 'エントリを選ぶとフィールドが表示されます。',
   'bibliography.cite': '引用',
+  'bibliography.myLibrary': 'マイライブラリ',
   'bibliography.citeHint': '最後に編集した LaTeX 文書でこのエントリを引用',
   'bibliography.duplicate': '複製',
   'bibliography.delete': '削除',

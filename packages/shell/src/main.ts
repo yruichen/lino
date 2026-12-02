@@ -60,6 +60,7 @@ const everyCommand = (): Command[] => [
   { id: 'save', title: t('menu.save', 'Save'), shortcut: '⌘S', run: hostCommand('save') },
   { id: 'save-as', title: t('menu.saveAs', 'Save As…'), shortcut: '⇧⌘S', run: hostCommand('save-as') },
   { id: 'quick-open', title: t('workspace.quick', 'Quick Open'), shortcut: '⌘P', run: () => palette.show(false) },
+  { id: 'my-library', title: t('library.title', 'My Library'), run: hostCommand('my-library') },
   { id: 'settings', title: t('menu.settings', 'Settings'), shortcut: '⌘,', run: () => settings.show() },
   {
     id: 'toggle-sidebar',

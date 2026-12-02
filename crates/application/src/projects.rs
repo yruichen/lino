@@ -3,6 +3,7 @@ use lino_document::FileRef;
 mod graph;
 mod source;
 
+pub(crate) use graph::{bib_blocks, BibBlock};
 pub use graph::{
     bib_entries, join, walk, BibEntry, FileRole, ProjectFile, ProjectGraph, ProjectLabel,
     ProjectSection, ProjectSources,

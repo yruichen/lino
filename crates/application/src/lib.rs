@@ -6,6 +6,7 @@ pub mod document_types;
 pub mod documents;
 pub mod export;
 pub mod jobs;
+pub mod library;
 pub mod ports;
 pub mod preferences;
 pub mod projects;

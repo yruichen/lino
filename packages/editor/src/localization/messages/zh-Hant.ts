@@ -292,6 +292,7 @@ export const zhHant: Messages = {
   'bibliography.noMatch': '沒有符合搜尋的條目。',
   'bibliography.noSelection': '選擇一個條目以檢視其欄位。',
   'bibliography.cite': '引用',
+  'bibliography.myLibrary': '我的文獻庫',
   'bibliography.citeHint': '在最近編輯的 LaTeX 文件中引用此條目',
   'bibliography.duplicate': '複製',
   'bibliography.delete': '刪除',

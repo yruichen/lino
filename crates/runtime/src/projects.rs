@@ -278,7 +278,7 @@ impl DocumentRuntime {
         let head_name = relative(&folder, &head).unwrap_or_default();
         let project = reader(&folder);
         let graph = walk(&head_name, &mut reader(&folder));
-        let citations = graph
+        let citations: Vec<LatexCitation> = graph
             .files
             .iter()
             .filter(|file| file.role == FileRole::Bibliography && !file.missing)
@@ -294,6 +294,7 @@ impl DocumentRuntime {
                     .collect::<Vec<_>>()
             })
             .collect();
+        let library = self.library_citations(&folder, &graph, &citations);
         let view = LatexProjectView {
             main: main.as_ref().and_then(|main| relative(&folder, main)),
             reason,
@@ -337,6 +338,7 @@ impl DocumentRuntime {
                 })
                 .collect(),
             citations,
+            library,
         };
         Ok(LatexProject {
             folder,
@@ -344,6 +346,55 @@ impl DocumentRuntime {
             candidates,
             view,
         })
+    }
+}
+
+impl DocumentRuntime {
+    /// My Library's entries a project could cite but its own `.bib` files lack. A project
+    /// that reads the library itself gets none, as its citations list them already.
+    fn library_citations(
+        &self,
+        folder: &Path,
+        graph: &lino_application::projects::ProjectGraph,
+        citations: &[LatexCitation],
+    ) -> Vec<LatexCitation> {
+        let Some(library) = self.library_file() else {
+            return Vec::new();
+        };
+        let read = graph
+            .files
+            .iter()
+            .filter(|file| file.role == FileRole::Bibliography && !file.missing)
+            .any(|file| folder.join(&file.path).canonicalize().ok().as_ref() == Some(&library));
+        let Some(home) = library.parent().filter(|_| !read) else {
+            return Vec::new();
+        };
+        let open: HashMap<PathBuf, Snapshot> = self
+            .open_texts(home)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|(path, _, _)| *path == library)
+            .map(|(path, _, text)| (path, text))
+            .collect();
+        let known: std::collections::HashSet<String> = citations
+            .iter()
+            .map(|citation| citation.key.to_lowercase())
+            .collect();
+        let shown = library.to_string_lossy().into_owned();
+        Reader {
+            folder: home.to_path_buf(),
+            open: &open,
+            cache: &self.latex_sources,
+        }
+        .entries_at(&library)
+        .iter()
+        .filter(|entry| !known.contains(&entry.key.to_lowercase()))
+        .map(|entry| LatexCitation {
+            key: entry.key.clone(),
+            title: entry.title.clone(),
+            file: shown.clone(),
+        })
+        .collect()
     }
 }
 

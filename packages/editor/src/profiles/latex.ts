@@ -34,7 +34,12 @@ export class LatexEditor extends SourceEditor {
     const symbols = { current: { labels: [], citations: [] } as LatexSymbols };
     super(parent, raw, emit, onChange, {
       // Completion and closing an environment take Enter before a new line does.
-      leading: [latexCompletion(() => symbols.current)],
+      leading: [
+        latexCompletion(
+          () => symbols.current,
+          key => emit({ kind: 'library-cite', key }),
+        ),
+      ],
       keys: [{ key: 'Mod-/', run: toggleComment }, ...foldKeymap],
       // TeX quotes are `` and ''; only brackets and braces close themselves.
       brackets: ['(', '[', '{'],

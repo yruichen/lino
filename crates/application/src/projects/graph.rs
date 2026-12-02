@@ -248,51 +248,76 @@ pub struct BibEntry {
 
 /// The entries of a `.bib` file, with their titles as the reader sees them.
 pub fn bib_entries(text: &str) -> Vec<BibEntry> {
-    let bytes = text.as_bytes();
-    let mut entries = Vec::new();
-    let mut index = 0;
-    while let Some(offset) = text[index..].find('@') {
-        let start = index + offset + 1;
-        let kind_end = start
-            + text[start..]
-                .find(|char: char| !char.is_ascii_alphabetic())
-                .unwrap_or(text.len() - start);
-        let kind = text[start..kind_end].to_ascii_lowercase();
-        let mut cursor = kind_end;
-        while bytes.get(cursor).is_some_and(u8::is_ascii_whitespace) {
-            cursor += 1;
+    bib_blocks(text)
+        .filter_map(|block| {
+            let (key, fields) = block.entry(text)?;
+            Some(BibEntry {
+                key: key.to_owned(),
+                title: field(fields, "title").map(|title| plain(&title)),
+            })
+        })
+        .take(MAX_ITEMS)
+        .collect()
+}
+
+/// One `@kind{…}` block of a `.bib` file.
+pub(crate) struct BibBlock {
+    /// In lower case: `article`, `string`, `comment`…
+    pub kind: String,
+    /// From the `@` to just past the closing brace (the end of the text when it has none).
+    pub span: std::ops::Range<usize>,
+    /// Between the braces.
+    pub body: std::ops::Range<usize>,
+}
+impl BibBlock {
+    /// An entry's key and fields; none for `@string`, `@comment`, `@preamble` or an
+    /// entry without a key.
+    pub fn entry<'a>(&self, text: &'a str) -> Option<(&'a str, &'a str)> {
+        if self.kind.is_empty() || ["string", "comment", "preamble"].contains(&self.kind.as_str()) {
+            return None;
         }
-        let close = match bytes.get(cursor) {
-            Some(b'{') => b'}',
-            Some(b'(') => b')',
-            _ => {
-                index = kind_end.max(start);
-                continue;
-            }
-        };
-        let body_start = cursor + 1;
-        let body_end = balanced(bytes, body_start, close).unwrap_or(text.len());
-        index = body_end.max(body_start);
-        if kind.is_empty() || ["string", "comment", "preamble"].contains(&kind.as_str()) {
-            continue;
-        }
-        let body = &text[body_start..body_end];
-        let Some((key, fields)) = body.split_once(',') else {
-            continue;
-        };
+        let (key, fields) = text[self.body.clone()].split_once(',')?;
         let key = key.trim();
-        if key.is_empty() || key.contains(char::is_whitespace) {
-            continue;
-        }
-        entries.push(BibEntry {
-            key: key.to_owned(),
-            title: field(fields, "title").map(|title| plain(&title)),
-        });
-        if entries.len() >= MAX_ITEMS {
-            break;
-        }
+        (!key.is_empty() && !key.contains(char::is_whitespace)).then_some((key, fields))
     }
-    entries
+}
+
+/// The `@` blocks of a `.bib` file, in order.
+pub(crate) fn bib_blocks(text: &str) -> impl Iterator<Item = BibBlock> + '_ {
+    let bytes = text.as_bytes();
+    let mut index = 0;
+    std::iter::from_fn(move || {
+        while let Some(offset) = text[index..].find('@') {
+            let at = index + offset;
+            let start = at + 1;
+            let kind_end = start
+                + text[start..]
+                    .find(|char: char| !char.is_ascii_alphabetic())
+                    .unwrap_or(text.len() - start);
+            let kind = text[start..kind_end].to_ascii_lowercase();
+            let mut cursor = kind_end;
+            while bytes.get(cursor).is_some_and(u8::is_ascii_whitespace) {
+                cursor += 1;
+            }
+            let close = match bytes.get(cursor) {
+                Some(b'{') => b'}',
+                Some(b'(') => b')',
+                _ => {
+                    index = kind_end.max(start);
+                    continue;
+                }
+            };
+            let body_start = cursor + 1;
+            let body_end = balanced(bytes, body_start, close).unwrap_or(text.len());
+            index = body_end.max(body_start);
+            return Some(BibBlock {
+                kind,
+                span: at..(body_end + 1).min(text.len()),
+                body: body_start..body_end,
+            });
+        }
+        None
+    })
 }
 
 /// Where the group opened just before `from` closes, over nested braces.
