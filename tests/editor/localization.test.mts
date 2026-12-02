@@ -41,8 +41,8 @@ test('a real timed-out save request shows an unconfirmed result and same-file re
   }
 });
 
-test('every native resource matches the English keys and format arguments', () => {
-  const resourceRoot = new URL('../../apps/macos/Resources/', import.meta.url);
+test('every shell string table matches the English keys and format arguments', () => {
+  const resourceRoot = new URL('../../apps/desktop/resources/', import.meta.url);
   const read = (locale: string) => {
     const source = readFileSync(new URL(`${locale}.lproj/Localizable.strings`, resourceRoot), 'utf8');
     const entries = [...source.matchAll(/^"([^"]+)" = "(.*)";$/gm)];

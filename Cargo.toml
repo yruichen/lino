@@ -6,7 +6,6 @@ members = [
     "crates/adapters",
     "crates/protocol",
     "crates/runtime",
-    "crates/ffi",
     "apps/desktop",
 ]
 resolver = "2"
@@ -24,4 +23,3 @@ lino-application = { path = "crates/application" }
 lino-adapters = { path = "crates/adapters" }
 lino-protocol = { path = "crates/protocol" }
 lino-runtime = { path = "crates/runtime" }
-lino-ffi = { path = "crates/ffi" }

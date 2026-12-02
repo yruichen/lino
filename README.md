@@ -98,7 +98,7 @@ open ".local/build/Lino Desktop.app"
 
 Lino's window, menus and file access are written in Rust, and its interface and editor are web pages shown in the system WebView; shared document services are also Rust. The built app requires neither Node.js nor a development server. Quit Lino before rebuilding. See [apps/desktop](apps/desktop/README.md) for options and smoke tests.
 
-Releases up to v0.2.0 shipped a Swift/AppKit app, which remains in `apps/macos` (`npm run app:build`) but is no longer released.
+Releases up to v0.2.0 shipped a Swift/AppKit app. Its code was removed after v0.3.0 and remains in the Git history.
 
 ## Contributing
 

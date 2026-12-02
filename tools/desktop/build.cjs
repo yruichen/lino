@@ -29,10 +29,12 @@ if (process.platform === 'darwin' && !debug) {
   fs.mkdirSync(path.join(contents, 'MacOS'), { recursive: true });
   fs.mkdirSync(path.join(contents, 'Resources'), { recursive: true });
   fs.copyFileSync(path.join(root, 'target/release/lino-desktop'), path.join(contents, 'MacOS/lino-desktop'));
-  require('../macos/icon.cjs').writeAppIcon(
+  require('./icon.cjs').writeAppIcon(
     path.join(root, 'assets/brand/lino.png'),
     path.join(contents, 'Resources/AppIcon.icns'),
   );
+  // The licenses of everything the app is built from travel inside it.
+  require('./licenses.cjs').writeLicenses(root, path.join(contents, 'Resources/Licenses'));
   const { version } = require(path.join(root, 'package.json'));
   fs.writeFileSync(
     path.join(contents, 'Info.plist'),

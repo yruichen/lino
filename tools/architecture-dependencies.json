@@ -85,14 +85,6 @@
       ],
       "platform_dependencies": false
     },
-    "lino-ffi": {
-      "path": "crates/ffi",
-      "allow": [
-        "lino-runtime",
-        "lino-protocol"
-      ],
-      "platform_dependencies": false
-    },
     "lino-desktop": {
       "path": "apps/desktop",
       "allow": [
