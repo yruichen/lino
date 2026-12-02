@@ -419,7 +419,8 @@ export class MarkdownEditor {
           ),
           values.auto_pair ? [closeBrackets(), keymap.of(closeBracketsKeymap)] : [],
           values.highlight_current_line ? highlightActiveLine() : [],
-          indentUnit.of(values.indent_unit === 'tab' ? '\t' : ' '.repeat(Number(values.indent_unit))),
+          // Settings from a host that predates this key carry none; they indent by two spaces.
+          indentUnit.of((values.indent_unit ?? '2') === 'tab' ? '\t' : ' '.repeat(Number(values.indent_unit ?? '2'))),
           EditorView.contentAttributes.of({ spellcheck: String(values.spell_check) }),
           EditorView.theme({
             '& > .cm-scroller > .cm-content': {

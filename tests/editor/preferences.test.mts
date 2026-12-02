@@ -225,6 +225,20 @@ test('indentation uses the chosen unit and the current line tint can be turned o
     mount.remove();
   }
 });
+test('settings from a host that predates the indentation key indent by two spaces', async () => {
+  const mount = fixture.mount(),
+    editor = new MarkdownEditor(mount, 'item\n', () => {});
+  try {
+    const { indent_unit: _omitted, ...older } = values;
+    await editor.applyPreferences(older as typeof values);
+    editor.select(0);
+    editor.command('indent');
+    assert.equal(editor.read(), '  item\n');
+  } finally {
+    editor.destroy();
+    mount.remove();
+  }
+});
 test('LaTeX source follows the editing and appearance settings', async () => {
   const { LatexEditor } = await import('../../packages/editor/src/profiles/latex.ts');
   const mount = fixture.mount(),
