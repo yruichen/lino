@@ -1,9 +1,9 @@
-// Generates the cross-platform shell's translations from the macOS app's string tables,
-// so the shell and the macOS app share one source. Output is generated and not committed.
+// Generates the shell's translations from its string tables, one `<language>.lproj/Localizable.strings`
+// per interface language. Output is generated and not committed.
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '../..');
-const resources = path.join(root, 'apps/macos/Resources');
+const resources = path.join(root, 'apps/desktop/resources');
 const output = path.join(root, '.local/generated/desktop/strings.json');
 
 function parse(text) {

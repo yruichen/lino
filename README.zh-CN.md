@@ -98,7 +98,7 @@ open ".local/build/Lino Desktop.app"
 
 Lino 的窗口、菜单与文件访问由 Rust 实现，界面与编辑器是系统 WebView 中的网页，共享文档服务同样使用 Rust。构建后的应用无需 Node.js 或开发服务器。重新构建前请退出 Lino。参数与冒烟测试见 [apps/desktop](apps/desktop/README.md)。
 
-v0.2.0 及更早版本发布的是 Swift/AppKit 应用，代码仍在 `apps/macos`（`npm run app:build`），但不再随发行版提供。
+v0.2.0 及更早版本发布的是 Swift/AppKit 应用，其代码已在 v0.3.0 之后移除，可在 Git 历史中查阅。
 
 ## 参与贡献
 

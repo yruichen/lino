@@ -11,11 +11,6 @@ const supplements = [
     file: 'ts-rs-12.0.1.LICENSE',
   },
   {
-    repository: 'https://github.com/mozilla/uniffi-rs',
-    revision: '7bc621ee9d0d15371d792612707ba5ed4111f950',
-    file: 'uniffi-0.32.2.LICENSE',
-  },
-  {
     repository: 'https://github.com/madsmtm/objc2',
     revision: '8d214f5477365ffcbcbb7de058c86ed9a518efb7',
     file: 'objc2-encode-4.1.0.LICENSE',
@@ -43,6 +38,9 @@ const supplements = [
 ];
 const licenseName = /^(?:licen[cs]e|copying|copyright|notice)(?:[._-]|$)/i;
 const objc2MitSource = 'https://github.com/madsmtm/objc2/blob/757cd841d0293341dbefd9b99d7548dec244ffde/LICENSE.txt';
+// Optional packages a dependency loads only under Node, never in the app's pages: PDF.js
+// draws with a native canvas when run in Node, and the app ships its browser build.
+const nodeOnly = new Set(['@napi-rs/canvas']);
 
 function writeLicenses(root, destination) {
   const notices = [];
@@ -83,6 +81,7 @@ function writeLicenses(root, destination) {
     }
     const dependencies = { ...pkg.dependencies, ...pkg.optionalDependencies, ...pkg.peerDependencies };
     for (const name of Object.keys(dependencies).sort()) {
+      if (nodeOnly.has(name) && name in (pkg.optionalDependencies ?? {})) continue;
       let parent = directory;
       while (!fs.existsSync(path.join(parent, 'node_modules', name, 'package.json')) && path.dirname(parent) !== parent)
         parent = path.dirname(parent);
@@ -92,25 +91,17 @@ function writeLicenses(root, destination) {
         throw new Error(`Missing installed dependency ${name} of ${pkg.name}. Run npm ci.`);
     }
   }
+  // The app embeds both pages: the editor and the shell around it (PDF.js among its packages).
   visitNpm(path.join(root, 'packages/editor'));
+  visitNpm(path.join(root, 'packages/shell'));
 
   const target = process.arch === 'arm64' ? 'aarch64-apple-darwin' : 'x86_64-apple-darwin';
   const metadata = JSON.parse(
-    execFileSync(
-      'cargo',
-      [
-        'metadata',
-        '--format-version',
-        '1',
-        '--locked',
-        '--offline',
-        '--filter-platform',
-        target,
-        '--features',
-        'lino-ffi/bindgen',
-      ],
-      { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
-    ),
+    execFileSync('cargo', ['metadata', '--format-version', '1', '--locked', '--offline', '--filter-platform', target], {
+      cwd: root,
+      encoding: 'utf8',
+      maxBuffer: 16 * 1024 * 1024,
+    }),
   );
   const packages = new Map(metadata.packages.map(pkg => [pkg.id, pkg]));
   const nodes = new Map(metadata.resolve.nodes.map(node => [node.id, node]));

@@ -3,10 +3,9 @@ on:
   push:
     branches: [main]
     paths: ['website/**', 'assets/brand/**', 'assets/screenshots/**', 'tools/website/**', 'tools/releases/**', '.github/workflows/pages.yml']
+  # Releases redeploy the site themselves, so no schedule is needed.
   release:
     types: [published, edited, unpublished, deleted]
-  schedule:
-    - cron: '23 * * * *'
   workflow_dispatch:
 permissions:
   contents: read
