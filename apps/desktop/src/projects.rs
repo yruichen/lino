@@ -35,12 +35,18 @@ impl Host {
         std::thread::spawn(move || {
             let project = runtime
                 .latex_project(&path, boundary.as_deref())
+                .map(Box::new)
                 .map_err(|error| error.message);
             let _ = proxy.send_event(UserEvent::Project(id, read, project));
         });
     }
     /// A reading of the tab's project; an older one than the latest is dropped.
-    pub fn project_read(&mut self, id: TabId, read: u64, project: Result<LatexProject, String>) {
+    pub fn project_read(
+        &mut self,
+        id: TabId,
+        read: u64,
+        project: Result<Box<LatexProject>, String>,
+    ) {
         let Some(doc) = self.tabs.get_mut(&id) else {
             return;
         };
@@ -48,7 +54,7 @@ impl Host {
             return;
         }
         let project = match project {
-            Ok(project) => project,
+            Ok(project) => *project,
             Err(error) => {
                 doc.compile_waiting = false;
                 return self.report(id, &error);

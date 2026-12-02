@@ -19,7 +19,9 @@ mod resources;
 mod snapshot;
 mod theme;
 
-use host::{Host, Initial, Options, Placement, TabId};
+use host::{Host, Options, TabId};
+#[cfg(target_os = "macos")]
+use host::{Initial, Placement};
 use lino_runtime::DocumentRuntime;
 use std::{
     collections::{HashMap, HashSet},
@@ -48,7 +50,7 @@ pub enum UserEvent {
     /// A LaTeX compile of a main file ended, whether it succeeded, failed or was cancelled.
     Compiled(PathBuf, Arc<lino_runtime::CompileJob>),
     /// A tab's LaTeX project was read; the number tells the latest read.
-    Project(TabId, u64, Result<lino_runtime::LatexProject, String>),
+    Project(TabId, u64, Result<Box<lino_runtime::LatexProject>, String>),
     FileChanged(TabId),
     ExternalState(TabId, String),
     Drop(TabId, Vec<PathBuf>, (i32, i32)),
