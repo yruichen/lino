@@ -12,7 +12,6 @@ use std::{
     time::Instant,
 };
 use tao::{
-    dpi::LogicalPosition,
     event_loop::EventLoopProxy,
     window::{Theme, Window, WindowId},
 };
@@ -242,9 +241,9 @@ pub fn locale(values: &EditorPreferences) -> String {
 /// Where the window buttons sit: centred in the page's title bar, which is 44 points
 /// tall, or 36 in the compact density (`--titlebar` in the shell's stylesheet).
 #[cfg(target_os = "macos")]
-fn traffic_lights(values: &EditorPreferences) -> LogicalPosition<f64> {
+fn traffic_lights(values: &EditorPreferences) -> tao::dpi::LogicalPosition<f64> {
     let compact = values.interface_density == "compact";
-    LogicalPosition::new(16.0, if compact { 17.0 } else { 21.0 })
+    tao::dpi::LogicalPosition::new(16.0, if compact { 17.0 } else { 21.0 })
 }
 
 impl Host {

@@ -1,8 +1,7 @@
 //! Windows and their pages: creating a window and a tab's page, keeping a spare page
 //! ready, laying pages out and revealing a window once its page has drawn.
 use super::{
-    locale, script_string, traffic_lights, DocumentState, Frame, Host, Initial, Placement, Tab,
-    TabId, GENERATION,
+    locale, script_string, DocumentState, Frame, Host, Initial, Placement, Tab, TabId, GENERATION,
 };
 use crate::{assets, theme, UserEvent};
 use lino_runtime::workspace::WorkspaceRuntime;
@@ -67,7 +66,7 @@ impl Host {
                 .with_titlebar_transparent(true)
                 .with_fullsize_content_view(true)
                 .with_title_hidden(true)
-                .with_traffic_light_inset(traffic_lights(&self.preferences.values))
+                .with_traffic_light_inset(super::traffic_lights(&self.preferences.values))
         };
         // New windows step down and right from the active one, as document windows do.
         let builder = match self

@@ -1,6 +1,6 @@
 //! Preferences and presentation: applying the chosen values to every window and page,
 //! saving changes, and keeping the sidebar's layout across launches.
-use super::{locale, traffic_lights, Host, TabId};
+use super::{locale, Host, TabId};
 use crate::theme;
 use lino_protocol::EditorPreferences;
 use serde_json::{json, Value};
@@ -29,7 +29,8 @@ impl Host {
         #[cfg(target_os = "macos")]
         {
             use tao::platform::macos::WindowExtMacOS;
-            doc.window.set_traffic_light_inset(traffic_lights(values));
+            doc.window
+                .set_traffic_light_inset(super::traffic_lights(values));
         }
         self.menus
             .compact
