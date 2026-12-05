@@ -1,0 +1,77 @@
+// The status line: notices, a file changed elsewhere, the cursor, zoom, word count, save
+// state and the document's kind; for a PDF being read, its page and zoom instead.
+import { isBibliography, isLatex } from './preview.ts';
+import { post, state, values, type DocumentInfo } from './state.ts';
+import { t } from './i18n.ts';
+import { readingPage, readingPages, readingProblem, readingShown, readingZoom } from './reading.ts';
+import { documentKind } from './commands.ts';
+
+const status = document.getElementById('status')!;
+
+function saveState(document: DocumentInfo): string {
+  if (document.saving) return t('navigation.saving', 'Saving…');
+  if (document.autosaveError) return 'Autosave paused';
+  if (document.recoveryState === 'error') return 'Draft not protected';
+  if (document.dirty) return document.hasFile ? 'Edited' : 'Not saved';
+  return document.hasFile ? t('status.saved', 'Saved') : '';
+}
+
+export function renderStatus(): void {
+  if (readingShown()) return renderReadingStatus();
+  const items: (string | HTMLElement)[] = [];
+  if (state.notice) items.push(state.notice);
+  if (state.external === 'changed' || state.external === 'deleted') {
+    const external = document.createElement('button');
+    external.className = 'status-action';
+    external.textContent =
+      state.external === 'deleted'
+        ? t('status.externalDeleted', 'Deleted by another app')
+        : t('status.externalChanged', 'Changed by another app — Reload');
+    if (state.external === 'changed') external.addEventListener('click', () => post({ kind: 'reload' }));
+    items.push(external);
+  }
+  if (state.mode === 'source' && state.cursor) items.push(`Ln ${state.cursor.line}, Col ${state.cursor.column}`);
+  if (Math.abs(state.zoom - 1) > 0.001) items.push(`${Math.round(state.zoom * 100)}%`);
+  // A bibliography counts entries in its library, not words.
+  if (state.words !== null && !isBibliography() && values()?.show_word_count !== false)
+    items.push(
+      state.selection
+        ? t('navigation.selectionWords', '%ld words selected', state.words.toLocaleString())
+        : t('navigation.words', '%ld words', state.words.toLocaleString()),
+    );
+  if (state.document) {
+    const saved = saveState(state.document);
+    if (saved) items.push(saved);
+  }
+  // Which kind of document this is, so its tools never come as a surprise.
+  const mode = document.createElement('span');
+  mode.className = `status-mode ${documentKind()}`;
+  mode.textContent = isLatex() ? 'LaTeX' : isBibliography() ? 'BibTeX' : 'Markdown';
+  status.replaceChildren(
+    ...(state.document ? [mode] : []),
+    ...items.map(text => {
+      if (typeof text !== 'string') return text;
+      const item = document.createElement('span');
+      item.textContent = text;
+      return item;
+    }),
+  );
+}
+
+/** A PDF being read: its kind, the page, the zoom, and whether its notes can be kept. */
+function renderReadingStatus(): void {
+  const mode = document.createElement('span');
+  mode.className = 'status-mode reading';
+  mode.textContent = 'PDF';
+  const items = [mode];
+  const text = (value: string) => {
+    const item = document.createElement('span');
+    item.textContent = value;
+    items.push(item);
+  };
+  if (state.notice) text(state.notice);
+  if (readingPages()) text(t('reading.pageOf', 'Page %@ of %@', String(readingPage() + 1), String(readingPages())));
+  if (Math.abs(readingZoom() - 1) > 0.001) text(`${Math.round(readingZoom() * 100)}%`);
+  if (readingProblem()) text(readingProblem());
+  status.replaceChildren(...items);
+}

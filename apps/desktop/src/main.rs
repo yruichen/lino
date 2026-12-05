@@ -23,6 +23,7 @@ mod resources;
 #[cfg(target_os = "macos")]
 mod snapshot;
 mod theme;
+mod verification;
 mod welcome;
 
 use host::{Host, Options, TabId};

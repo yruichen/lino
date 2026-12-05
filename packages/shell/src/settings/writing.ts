@@ -1,0 +1,163 @@
+// The Writing and Editing pages: how text is set and how the editor behaves.
+import type { EditorPreferences } from '@lino/protocol/generated/EditorPreferences';
+import { setPreference } from '../state.ts';
+import { t } from '../i18n.ts';
+import { group, row, segmented, select, set, switchRow } from './controls.ts';
+
+const widths: [string, string, number | null][] = [
+  ['Narrow', 'fixed', 640],
+  ['Medium', 'adaptive', null],
+  ['Wide', 'fixed', 1040],
+  ['Full', 'fixed', 2000],
+];
+const spacings = [140, 160, 180, 200];
+const fonts = [
+  'Georgia',
+  'Charter',
+  'Iowan Old Style',
+  'Palatino',
+  'Times New Roman',
+  'Helvetica Neue',
+  'Avenir Next',
+  'Inter',
+  'PingFang SC',
+  'Songti SC',
+  'Menlo',
+];
+
+export function writing(value: EditorPreferences): HTMLElement[] {
+  const font = document.createElement('input');
+  font.className = 'text-input';
+  font.placeholder = t('settings.themeFont', 'Theme font');
+  font.value = value.body_font;
+  font.setAttribute('list', 'setting-fonts');
+  const list = document.createElement('datalist');
+  list.id = 'setting-fonts';
+  for (const name of fonts) list.append(new Option(name));
+  font.addEventListener('change', () => set('body_font', font.value.trim()));
+  const fontField = document.createElement('div');
+  fontField.append(font, list);
+  const size = document.createElement('input');
+  size.type = 'number';
+  size.min = '10';
+  size.max = '40';
+  size.className = 'number-input';
+  size.value = String(value.font_size);
+  size.addEventListener('change', () => {
+    const points = Math.round(Number(size.value));
+    if (points >= 10 && points <= 40)
+      setPreference(next => {
+        next.font_size = points;
+        next.use_theme_font_size = false;
+      });
+  });
+  const heights = [...spacings];
+  if (!value.use_theme_line_height && !heights.includes(value.line_height)) heights.push(value.line_height);
+  const spacing = select(
+    [
+      ['0', t('settings.lineSpacingTheme', 'Theme')],
+      ...heights.sort((a, b) => a - b).map(height => [String(height), String(height / 100)] as [string, string]),
+    ],
+    value.use_theme_line_height ? '0' : String(value.line_height),
+    chosen =>
+      setPreference(next => {
+        next.use_theme_line_height = chosen === '0';
+        if (chosen !== '0') next.line_height = Number(chosen);
+      }),
+  );
+  const width = widths.findIndex(
+    ([, mode, pixels]) => mode === value.content_width && (pixels === null || pixels === value.page_width),
+  );
+  return [
+    group(t('settings.text', 'Text'), [
+      row(t('settings.bodyFont', 'Body font'), fontField),
+      switchRow(t('settings.useThemeSize', 'Use the theme’s size'), value.use_theme_font_size, checked =>
+        set('use_theme_font_size', checked),
+      ),
+      ...(value.use_theme_font_size ? [] : [row(t('settings.fontSize', 'Font size'), size)]),
+      row(t('settings.lineHeight', 'Line spacing'), spacing),
+      row(
+        t('settings.pageWidth', 'Page width'),
+        segmented(
+          widths.map(([label], index) => [String(index), t(`settings.width${label}`, label)] as [string, string]),
+          String(width),
+          index =>
+            setPreference(next => {
+              const [, mode, pixels] = widths[Number(index)];
+              next.content_width = mode;
+              if (pixels !== null) next.page_width = pixels;
+            }),
+        ),
+      ),
+    ]),
+    group(
+      t('settings.writingModes', 'Writing modes'),
+      [
+        row(
+          t('settings.openMode', 'Open documents in'),
+          segmented(
+            [
+              ['visual', t('editor.visual', 'Edit')],
+              ['source', t('editor.source', 'Source')],
+            ],
+            value.open_mode,
+            mode => set('open_mode', mode),
+          ),
+        ),
+        switchRow(t('writing.focus', 'Focus Mode'), value.focus_mode, checked => set('focus_mode', checked)),
+        switchRow(t('writing.typewriter', 'Typewriter Mode'), value.typewriter_mode, checked =>
+          set('typewriter_mode', checked),
+        ),
+      ],
+      t(
+        'settings.writingModesDetail',
+        'Documents open with these modes. The command palette (⇧⌘P) still switches them for one document.',
+      ),
+    ),
+    group(t('settings.statusBar', 'Status bar'), [
+      switchRow(t('writing.statistics', 'Word Count'), value.show_word_count, checked =>
+        set('show_word_count', checked),
+      ),
+    ]),
+  ];
+}
+
+export function editing(value: EditorPreferences): HTMLElement[] {
+  return [
+    group(t('settings.typing', 'Typing'), [
+      switchRow(t('settings.checkSpelling', 'Check spelling'), value.spell_check, checked =>
+        set('spell_check', checked),
+      ),
+      switchRow(t('settings.continueLists', 'Continue lists on Return'), value.continue_lists, checked =>
+        set('continue_lists', checked),
+      ),
+      switchRow(t('settings.autoPair', 'Auto-pair brackets and quotes'), value.auto_pair, checked =>
+        set('auto_pair', checked),
+      ),
+      switchRow(t('settings.highlightLine', 'Highlight the current line'), value.highlight_current_line, checked =>
+        set('highlight_current_line', checked),
+      ),
+    ]),
+    group(t('settings.indentation', 'Indentation'), [
+      row(
+        t('settings.indentWith', 'Indent with'),
+        segmented(
+          [
+            ['2', t('settings.indentSpaces', '%@ spaces', '2')],
+            ['4', t('settings.indentSpaces', '%@ spaces', '4')],
+            ['tab', t('settings.indentTab', 'Tab')],
+          ],
+          value.indent_unit,
+          unit => set('indent_unit', unit),
+        ),
+        t('settings.indentDetail', 'Used by Increase Indent and by Tab in code blocks.'),
+      ),
+    ]),
+    group(t('settings.code', 'Code blocks'), [
+      switchRow(t('settings.codeWrap', 'Wrap long lines'), value.code_wrap, checked => set('code_wrap', checked)),
+      switchRow(t('settings.codeNumbers', 'Show line numbers'), value.code_numbers, checked =>
+        set('code_numbers', checked),
+      ),
+    ]),
+  ];
+}

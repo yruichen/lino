@@ -1,0 +1,145 @@
+// The window's commands, as Quick Open lists them and `--show` runs them by id: which the
+// shown document offers, and what each one does.
+import type { Command } from './palette.ts';
+import { compileLatex, isBibliography, isLatex, showInPdf, toggleLog, togglePreview } from './preview.ts';
+import { lino, post } from './state.ts';
+import { t } from './i18n.ts';
+import { highlightSelection, noteFocused, noteShown, readingCommand, readingShown, toggleBookmark } from './reading.ts';
+import { setPage, toggleSidebar } from './presentation.ts';
+
+/** What commands open over the page, which belong to the page that runs them. */
+export interface CommandActions {
+  quickOpen(): void;
+  settings(page?: string): void;
+}
+
+export const editorCommand = (id: string) => () => void lino()?.command(id);
+const hostCommand = (id: string) => () => post({ kind: 'menu', id });
+// Zoom acts on the pane with the keyboard: the editor, or a PDF being read.
+export const zoomPane = (id: string) => (readingShown() && !noteFocused() ? readingCommand(id) : editorCommand(id)());
+const zoomCommand = (id: string) => () => zoomPane(id);
+// A document's kind decides its tools: Markdown formats and previews in place; LaTeX stays
+// source and compiles to the PDF beside it; a bibliography is a library over its source;
+// a PDF is read, never edited, and its Markdown note beside it takes Markdown's tools.
+// None offers another's commands.
+export const documentKind = () =>
+  readingShown() ? 'reading' : isLatex() ? 'latex' : isBibliography() ? 'bibliography' : 'markdown';
+/** Commands that act on an editor document, which a reading tab has only with its note. */
+const editing = new Set(['save', 'save-as', 'find', 'replace', 'undo', 'redo']);
+export const commands = (actions: CommandActions): Command[] =>
+  everyCommand(actions).filter(command => {
+    const kind = documentKind();
+    const note = kind === 'reading' && noteShown();
+    if (command.mode && command.mode !== kind && !(note && command.mode === 'markdown')) return false;
+    return !(kind === 'reading' && !note && editing.has(command.id));
+  });
+const everyCommand = (actions: CommandActions): Command[] => [
+  { id: 'new', title: t('menu.new', 'New Document'), shortcut: '⌘N', run: hostCommand('new') },
+  { id: 'open', title: t('menu.open', 'Open…'), shortcut: '⌘O', run: hostCommand('open') },
+  {
+    id: 'open-folder',
+    title: t('workspace.openFolder', 'Open Folder…'),
+    shortcut: '⇧⌘O',
+    run: hostCommand('open-folder'),
+  },
+  { id: 'save', title: t('menu.save', 'Save'), shortcut: '⌘S', run: hostCommand('save') },
+  { id: 'save-as', title: t('menu.saveAs', 'Save As…'), shortcut: '⇧⌘S', run: hostCommand('save-as') },
+  { id: 'quick-open', title: t('workspace.quick', 'Quick Open'), shortcut: '⌘P', run: () => actions.quickOpen() },
+  { id: 'my-library', title: t('library.title', 'My Library'), run: hostCommand('my-library') },
+  { id: 'settings', title: t('menu.settings', 'Settings'), shortcut: '⌘,', run: () => actions.settings() },
+  {
+    id: 'toggle-sidebar',
+    title: t('navigation.toggleSidebar', 'Toggle Sidebar'),
+    shortcut: '⌘\\',
+    run: () => toggleSidebar(),
+  },
+  { id: 'show-files', title: t('navigation.files', 'Show Files'), run: () => setPage('files') },
+  { id: 'show-outline', title: t('writing.outline', 'Show Outline'), run: () => setPage('outline') },
+  { id: 'show-papers', title: t('reading.showPapers', 'Show Papers'), run: () => setPage('papers') },
+  { id: 'find', title: t('menu.find', 'Find'), shortcut: '⌘F', run: editorCommand('find') },
+  { id: 'replace', title: t('menu.replace', 'Find and Replace'), run: editorCommand('replace') },
+  { id: 'undo', title: t('menu.undo', 'Undo'), shortcut: '⌘Z', run: editorCommand('undo') },
+  { id: 'redo', title: t('menu.redo', 'Redo'), shortcut: '⇧⌘Z', run: editorCommand('redo') },
+  { id: 'zoom-in', title: t('writing.zoomIn', 'Zoom In'), shortcut: '⌘=', run: zoomCommand('zoom-in') },
+  { id: 'zoom-out', title: t('writing.zoomOut', 'Zoom Out'), shortcut: '⌘-', run: zoomCommand('zoom-out') },
+  { id: 'zoom-reset', title: t('writing.zoomReset', 'Actual Size'), shortcut: '⌘0', run: zoomCommand('zoom-reset') },
+  {
+    id: 'bookmark-page',
+    title: t('reading.bookmarkPage', 'Bookmark This Page'),
+    shortcut: '⌘D',
+    mode: 'reading',
+    run: toggleBookmark,
+  },
+  {
+    id: 'highlight-selection',
+    title: t('reading.highlightTitle', 'Highlight and quote in the note'),
+    shortcut: '⌃⌘H',
+    mode: 'reading',
+    run: () => void highlightSelection(),
+  },
+  {
+    id: 'open-note',
+    title: t('reading.toggleNoteCommand', 'Show or Hide Note'),
+    mode: 'reading',
+    run: () => post({ kind: 'open-note' }),
+  },
+  ...latexCommands(actions),
+  {
+    id: 'toggle-library',
+    title: t('bibliography.toggle', 'Show Library or Source'),
+    shortcut: '⌘/',
+    mode: 'bibliography',
+    run: editorCommand('toggle-source'),
+  },
+  {
+    id: 'add-by-doi',
+    title: t('bibliography.addByDoi', 'Add Entry by DOI or arXiv…'),
+    mode: 'bibliography',
+    run: editorCommand('add-by-doi'),
+  },
+  ...markdownCommands().map(command => ({ ...command, mode: 'markdown' as const })),
+];
+const latexCommands = (actions: CommandActions): Command[] => [
+  { id: 'compile', title: t('latex.compile', 'Compile LaTeX'), shortcut: '⌘B', mode: 'latex', run: compileLatex },
+  { id: 'toggle-preview', title: 'Show or Hide PDF', mode: 'latex', run: togglePreview },
+  { id: 'show-in-pdf', title: 'Show Line in PDF', shortcut: '⌘J', mode: 'latex', run: showInPdf },
+  { id: 'compile-log', title: 'Show or Hide Compile Log', mode: 'latex', run: toggleLog },
+  { id: 'latex-settings', title: 'LaTeX Settings…', mode: 'latex', run: () => actions.settings('latex') },
+  { id: 'export-pdf', title: 'Save PDF…', mode: 'latex', run: hostCommand('export-pdf') },
+];
+const markdownCommands = (): Command[] => [
+  {
+    id: 'toggle-source',
+    title: t('menu.toggleSource', 'Toggle Source Mode'),
+    shortcut: '⌘/',
+    run: editorCommand('toggle-source'),
+  },
+  { id: 'bold', title: t('format.bold', 'Bold'), shortcut: '⌘B', run: editorCommand('bold') },
+  { id: 'italic', title: t('format.italic', 'Italic'), run: editorCommand('italic') },
+  { id: 'strikethrough', title: t('format.strikethrough', 'Strikethrough'), run: editorCommand('strikethrough') },
+  { id: 'highlight', title: t('format.highlight', 'Highlight'), run: editorCommand('highlight') },
+  { id: 'inline-code', title: t('format.inlineCode', 'Inline Code'), run: editorCommand('inline-code') },
+  { id: 'link', title: t('format.link', 'Link'), run: editorCommand('link') },
+  ...[1, 2, 3, 4, 5, 6].map(level => ({
+    id: `heading-${level}`,
+    title: t('format.headingLevel', `Heading ${level}`, level),
+    run: editorCommand(`heading-${level}`),
+  })),
+  { id: 'paragraph', title: t('format.paragraph', 'Paragraph'), run: editorCommand('paragraph') },
+  { id: 'bullet-list', title: t('format.bulletList', 'Bulleted List'), run: editorCommand('bullet-list') },
+  { id: 'ordered-list', title: t('format.orderedList', 'Numbered List'), run: editorCommand('ordered-list') },
+  { id: 'task-list', title: t('format.taskList', 'Task List'), run: editorCommand('task-list') },
+  { id: 'blockquote', title: t('format.blockquote', 'Quote'), run: editorCommand('blockquote') },
+  { id: 'code-block', title: t('format.codeBlock', 'Code Block'), run: editorCommand('code-block') },
+  { id: 'insert-table', title: t('format.insertTable', 'Insert Table'), run: editorCommand('insert-table') },
+  { id: 'math-block', title: t('format.mathBlock', 'Math Block'), run: editorCommand('math-block') },
+  { id: 'insert-diagram', title: t('format.diagram', 'Diagram'), run: editorCommand('insert-diagram') },
+  { id: 'horizontal-rule', title: t('format.rule', 'Horizontal Rule'), run: editorCommand('horizontal-rule') },
+  { id: 'insert-footnote', title: t('format.footnote', 'Footnote'), run: editorCommand('insert-footnote') },
+  { id: 'insert-toc', title: t('format.toc', 'Table of Contents'), run: editorCommand('insert-toc') },
+  { id: 'insert-frontmatter', title: t('format.metadata', 'Front Matter'), run: editorCommand('insert-frontmatter') },
+  { id: 'focus-mode', title: t('writing.focus', 'Focus Mode'), run: editorCommand('focus-mode') },
+  { id: 'typewriter-mode', title: t('writing.typewriter', 'Typewriter Mode'), run: editorCommand('typewriter-mode') },
+  { id: 'export-html', title: t('export.html', 'Export HTML…'), run: hostCommand('export-html') },
+  { id: 'export-pdf', title: t('export.pdf', 'Export PDF…'), run: hostCommand('export-pdf') },
+];
