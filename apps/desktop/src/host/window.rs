@@ -292,6 +292,10 @@ impl Host {
             })
             .build_as_child(window.as_ref())
             .map_err(|error| error.to_string())?;
+        #[cfg(target_os = "macos")]
+        if self.options.verifying || self.options.snapshot.is_some() {
+            Self::ignore_occlusion(&page);
+        }
         self.tabs.insert(
             id,
             Tab {
@@ -369,6 +373,25 @@ impl Host {
         }
         #[cfg(not(target_os = "macos"))]
         let _ = (page, opaque);
+    }
+    /// An automated run's window is fully transparent, and may also sit behind other
+    /// windows or a locked screen; macOS reports such a window as occluded, and WebKit
+    /// then treats its pages as hidden: no animation frames, so no PDF drawing and no
+    /// IntersectionObserver callbacks, and timers throttled more the longer the page stays
+    /// hidden, until a smoke suite's waits stretch to seconds each and the run seems to
+    /// hang. Its pages keep drawing whatever covers the window.
+    #[cfg(target_os = "macos")]
+    fn ignore_occlusion(page: &WebView) {
+        use objc2::runtime::NSObjectProtocol;
+        use wry::WebViewExtMacOS;
+        let view = page.webview();
+        // A private WebKit setting (since macOS 10.13), left alone where it is gone.
+        if view.respondsToSelector(objc2::sel!(_setWindowOcclusionDetectionEnabled:)) {
+            // SAFETY: the selector exists, takes a BOOL and returns nothing.
+            unsafe {
+                let _: () = objc2::msg_send![&*view, _setWindowOcclusionDetectionEnabled: false];
+            }
+        }
     }
     /// On macOS a window waiting to appear is on screen but fully transparent, so its
     /// pages keep laying out and drawing frames; a hidden window would hold them back.
