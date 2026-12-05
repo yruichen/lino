@@ -77,7 +77,8 @@ export interface SidebarActions {
   setPage(page: SidebarPage): void;
 }
 
-const rowHeight = () => (state.preferences?.values.interface_density === 'compact' ? 28 : 34);
+/** The distance between list rows, which the stylesheet sets for each density. */
+const rowHeight = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--row-step')) || 34;
 
 function action(symbol: IconName, label: string, hint: string, chosen: boolean, run: () => void): HTMLElement {
   const button = document.createElement('button');

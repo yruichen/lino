@@ -489,22 +489,13 @@
 "setup.openFile" = "ファイルを開く…";
 "setup.openGuide" = "Lino へようこそ…";
 
-/* First-run actions */
-"setup.installTitle" = "Lino をインストール";
-"setup.installSubtitle" = "“アプリケーション”にインストールし、自動的に開きます。";
-"setup.installAndOpen" = "インストールして Lino を開く";
+/* Welcome page */
 "setup.newDocument" = "新規書類";
 "setup.writeSubtitle" = "白紙から始めるか、作業中のものを開きましょう。";
-"setup.tryFirst" = "インストールせずに試す";
-"setup.returnToLino" = "起動中の Lino を表示";
-"setup.installing" = "インストール中…";
-"setup.retryInstall" = "もう一度試す";
-"setup.quitExisting" = "Lino はすでに開いています。作業を保存してそちらを終了してから、もう一度お試しください。";
-"setup.installFailed" = "Lino のインストールを完了できませんでした。もう一度試すか、ひとまずこのコピーを使用してください。";
 "setup.defaultApplication" = "Markdown のデフォルトアプリ";
-"setup.defaultNeedsInstall" = "これは試用コピーです。デフォルトを設定する前に、Lino をもう一度開いて“インストールして Lino を開く”を選んでください。";
-"setup.showBackup" = "以前のコピーを Finder に表示";
-"setup.restoreFailed" = "インストール先のフォルダが変更されました。以前のコピーは安全に保持されており、Finder で確認できます。";
+"welcome.start" = "はじめる";
+"welcome.noRecent" = "開いた書類やフォルダがここに表示されます。";
+"welcome.drafts" = "保存されていない書類が %ld 件復元できます。";
 "dialog.conflictTitle" = "“%@”が Lino の外部で変更されました。";
 "dialog.conflictDetail" = "ローカルの編集は保持されています。“上書き”は現在のファイルを編集内容で置き換えます。“別名で保存”は外部のファイルを残し、編集内容を別の場所に保存します。";
 "dialog.overwriteFile" = "ファイルを上書き";

@@ -654,9 +654,17 @@ function library(value: EditorPreferences): HTMLElement {
         button(t('library.changeButton', 'Change…'), () => post({ kind: 'library', action: 'change' })),
       )
     : buttons(button(t('library.setUp', 'Set Up…'), () => post({ kind: 'library' })));
+  const entry = row(path ? baseName(path) : t('library.none', 'No library yet'), actions, path ? '_' : undefined);
+  // The name is the label; under it, the folder, which breaks only after a slash.
+  const folder = entry.querySelector('.setting-note');
+  if (path && folder) {
+    const parent = path.slice(0, path.lastIndexOf('/') + 1) || path;
+    folder.replaceChildren(...parent.split(/(?<=\/)/).flatMap(part => [part, document.createElement('wbr')]));
+    folder.setAttribute('title', path);
+  }
   return group(
     t('library.title', 'My Library'),
-    [row(path ? baseName(path) : t('library.none', 'No library yet'), actions, path || undefined)],
+    [entry],
     t(
       'library.detail',
       'A .bib file of your references that you cite from in any LaTeX document. Lino remembers only where it is; the file stays yours to back up, sync and open in other apps.',

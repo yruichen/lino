@@ -31,6 +31,8 @@ pub type Continuation = Box<dyn FnOnce(&mut Host, TabId, Result<Value, String>)>
 #[derive(Clone, Debug)]
 pub enum Initial {
     New,
+    /// A new document with the welcome page over it (see welcome.rs).
+    Welcome,
     Open(PathBuf),
     Restore(String),
 }
@@ -101,8 +103,19 @@ pub struct Tab {
     pub search: Arc<AtomicBool>,
     /// The document to open once the editor is ready; none for a spare page.
     pub initial: Option<Initial>,
-    /// A new tab stays hidden behind the shown one until its document is in place.
+    /// A new tab is chosen at once but stays out of view, behind the shown one, until its
+    /// document is in place; it then comes into view if it is still the chosen tab.
     pub reveal: bool,
+    /// From the moment a tab is asked for until its document (or PDF) is in place.
+    pub opening: bool,
+    /// Closed while its document was on its way: it closes once the document is in place,
+    /// so the document's session closes with it.
+    pub close_when_open: bool,
+    /// Shows the welcome page once its new document is in place.
+    pub welcome: bool,
+    /// The number an untitled document goes by ("Untitled 2"), taken when it opens and
+    /// kept until it has a file; 0 before it opens.
+    pub untitled: u32,
     /// The PDF this tab reads. A reading tab has no editor document.
     pub reading: Option<PathBuf>,
     /// The watched file and its watcher; replaced when the document's file changes.
@@ -157,6 +170,10 @@ pub struct Options {
     pub verify_bibliography: bool,
     /// `--verify` on a `.pdf` file: the reading suite.
     pub verify_reading: bool,
+    /// `--verify` and `--snapshot` run in the background unless `--foreground` is given:
+    /// no Dock icon, never active, windows transparent and passing clicks through, so
+    /// the person at the computer keeps working while the page lays out and draws.
+    pub background: bool,
 }
 
 pub struct Host {
@@ -214,6 +231,14 @@ pub fn script_string(value: &str) -> String {
 /// The interface locale: the chosen language, or the system's for "system".
 pub fn locale(values: &EditorPreferences) -> String {
     crate::i18n::resolve(&values.language)
+}
+
+/// Where the window buttons sit: centred in the page's title bar, which is 44 points
+/// tall, or 36 in the compact density (`--titlebar` in the shell's stylesheet).
+#[cfg(target_os = "macos")]
+fn traffic_lights(values: &EditorPreferences) -> LogicalPosition<f64> {
+    let compact = values.interface_density == "compact";
+    LogicalPosition::new(16.0, if compact { 17.0 } else { 21.0 })
 }
 
 fn page_script(locale: &str, background: &str, text: &str, dark: bool) -> String {
@@ -282,7 +307,7 @@ impl Host {
                 .with_titlebar_transparent(true)
                 .with_fullsize_content_view(true)
                 .with_title_hidden(true)
-                .with_traffic_light_inset(LogicalPosition::new(16.0, 21.0))
+                .with_traffic_light_inset(traffic_lights(&self.preferences.values))
         };
         // New windows step down and right from the active one, as document windows do.
         let builder = match self
@@ -303,6 +328,13 @@ impl Host {
             .build(target)
             .map_err(|error| error.to_string())?;
         Self::set_window_shown(&window, false);
+        #[cfg(target_os = "macos")]
+        if self.options.background {
+            use tao::platform::macos::WindowExtMacOS;
+            // SAFETY: tao hands out its live NSWindow, adjusted on the main thread.
+            let native = unsafe { &*(window.ns_window() as *const objc2_app_kit::NSWindow) };
+            native.setIgnoresMouseEvents(true);
+        }
         #[cfg(target_os = "macos")]
         window.set_visible(true);
         {
@@ -356,9 +388,10 @@ impl Host {
         self.show_folder(frame, folder);
         Ok(tab)
     }
-    /// A new tab after the shown one in `frame`, from the spare page when there is one.
-    /// The shown tab stays in view until the new tab's document is in place; a window's
-    /// first tab shows at once. A background tab goes last and is never brought forward.
+    /// A new tab after the chosen one in `frame`, from the spare page when there is one.
+    /// It is chosen at once, so the strip and the keys follow it, while the shown tab stays
+    /// in view until the new tab's document is in place; a window's first tab shows at once.
+    /// A background tab goes last and is never brought forward.
     pub fn add_tab(
         &mut self,
         frame: WindowId,
@@ -378,11 +411,14 @@ impl Host {
             Some(tab) => {
                 tab.initial = Some(initial);
                 tab.reveal = !first && !background;
+                tab.opening = true;
                 tab.editor_ready
             }
             None => return Err("The window has closed.".into()),
         };
         if let Some(entry) = self.frames.get_mut(&frame) {
+            // After the chosen tab, which is the last new tab when several are asked for in
+            // quick succession, so they keep the order they were asked for in.
             let at = entry
                 .tabs
                 .iter()
@@ -391,10 +427,10 @@ impl Host {
                 .map_or(entry.tabs.len(), |index| index + 1);
             entry.tabs.insert(at, id);
         }
-        if first {
-            self.select_tab(id);
-        } else {
+        if background && !first {
             self.push_tabs(frame);
+        } else {
+            self.select_tab(id);
         }
         // A spare page that is already ready opens the document now; otherwise its ready
         // message does.
@@ -473,6 +509,9 @@ impl Host {
             ))
             .with_background_color(theme::rgba(colors, "bg"))
             .with_visible(false)
+            // A click on a window in the background acts at once, as in other editors:
+            // a tab, its close button or New should not need a second click.
+            .with_accept_first_mouse(true)
             // Only the window page itself: any other navigation would drop the open document.
             .with_navigation_handler(|url| url.starts_with(&assets::page("editor/shell.html")))
             .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
@@ -508,6 +547,10 @@ impl Host {
                 search: Arc::new(AtomicBool::new(false)),
                 initial: None,
                 reveal: false,
+                opening: false,
+                close_when_open: false,
+                welcome: false,
+                untitled: 0,
                 reading: None,
                 watch: None,
                 external: "unchanged".into(),
@@ -604,12 +647,21 @@ impl Host {
         if std::mem::replace(&mut entry.revealed, true) {
             return;
         }
-        Self::set_window_shown(&entry.window, true);
+        if !self.options.background {
+            Self::set_window_shown(&entry.window, true);
+        }
         self.mark("revealed");
     }
-    /// Chooses `id` in its window and titles the window. Its page comes into view
-    /// transparent and up to date; `tab_painted` swaps it in once it has drawn, so neither
-    /// a page that never drew nor the window background shows in between.
+    /// Brings a window to the front for the person using Lino; a background run leaves
+    /// the active app alone.
+    pub fn bring_forward(&self, window: &Window) {
+        if !self.options.background {
+            window.set_focus();
+        }
+    }
+    /// Chooses `id` in its window and titles the window. A tab whose document is still on
+    /// its way shows as chosen in the strip of the page in view and comes into view once
+    /// its document is in place (`first_document_attached`); any other comes into view now.
     pub fn select_tab(&mut self, id: TabId) {
         let Some(frame) = self.tabs.get(&id).map(|tab| tab.frame) else {
             return;
@@ -619,7 +671,6 @@ impl Host {
         };
         let previous = std::mem::replace(&mut entry.active, id);
         let shown = entry.shown;
-        let retiring = entry.retiring.is_some();
         self.active = Some(id);
         self.fit_menus();
         if previous == id {
@@ -634,6 +685,26 @@ impl Host {
                 self.shell_update(previous, json!({ "activeTab": id }));
             }
         }
+        if id != shown && self.tabs.get(&id).is_some_and(|tab| tab.reveal) {
+            return self.push_tabs(frame);
+        }
+        self.bring_into_view(id);
+    }
+    /// Brings the window's chosen tab `id` into view. Its page comes in transparent and up
+    /// to date; `tab_painted` swaps it in once it has drawn, so neither a page that never
+    /// drew nor the window background shows in between.
+    pub(crate) fn bring_into_view(&mut self, id: TabId) {
+        let Some(frame) = self.tabs.get(&id).map(|tab| tab.frame) else {
+            return;
+        };
+        let Some((shown, retiring)) = self
+            .frames
+            .get(&frame)
+            .filter(|entry| entry.active == id)
+            .map(|entry| (entry.shown, entry.retiring.is_some()))
+        else {
+            return;
+        };
         // Pages out of view miss strip and sidebar changes; bring this one up to date
         // first. Scripts reach the page in order, so it draws current.
         self.shell_update(
@@ -642,6 +713,7 @@ impl Host {
                 "tabs": self.tab_strip(frame),
                 "tab": id,
                 "activeTab": id,
+                "chosenTab": id,
                 "presentation": self.presentation,
                 "sidebarView": self.frames.get(&frame).map(|entry| &entry.sidebar_view),
             }),
@@ -711,8 +783,30 @@ impl Host {
         let next = entry.tabs[(index + if forward { 1 } else { count - 1 }) % count];
         self.select_tab(next);
     }
-    fn tab_strip(&self, frame: WindowId) -> Value {
+    /// What a tab is called: its file's name, or "Untitled", "Untitled 2", … by the
+    /// number its untitled document took.
+    pub fn tab_label(&self, tab: &Tab) -> String {
+        if let Some(label) = &tab.document.label {
+            return label.clone();
+        }
         let untitled = self.text("document.untitled", "Untitled", &[]);
+        match tab.untitled {
+            0 | 1 => untitled,
+            number => format!("{untitled} {number}"),
+        }
+    }
+    /// The lowest number no open untitled document goes by, as macOS document apps count.
+    pub fn next_untitled(&self) -> u32 {
+        (1..)
+            .find(|number| {
+                !self
+                    .tabs
+                    .values()
+                    .any(|tab| tab.untitled == *number && tab.document.label.is_none())
+            })
+            .unwrap_or(1)
+    }
+    fn tab_strip(&self, frame: WindowId) -> Value {
         let tabs = self
             .frames
             .get(&frame)
@@ -724,7 +818,7 @@ impl Host {
                     let tab = self.tabs.get(id)?;
                     Some(json!({
                         "id": id,
-                        "label": tab.document.label.as_deref().unwrap_or(&untitled),
+                        "label": self.tab_label(tab),
                         "dirty": tab.document.dirty,
                     }))
                 })
@@ -736,22 +830,30 @@ impl Host {
             return;
         };
         if let Some(active) = self.tabs.get(&entry.active) {
-            let untitled = self.text("document.untitled", "Untitled", &[]);
-            entry
-                .window
-                .set_title(active.document.label.as_deref().unwrap_or(&untitled));
+            entry.window.set_title(&self.tab_label(active));
         }
     }
-    /// Sends the tab strip to the shown page, and titles the window. Hidden pages catch
-    /// up when shown, so the cost does not grow with the number of tabs.
+    /// Sends the tab strip to the page in view and to the chosen tab's page coming into
+    /// view, and titles the window. Pages out of view catch up when shown, so the cost does
+    /// not grow with the number of tabs. A chosen tab still opening shows as chosen in the
+    /// strip of the page in view.
     pub fn push_tabs(&self, frame: WindowId) {
-        let Some(active) = self.frames.get(&frame).map(|entry| entry.active) else {
+        let Some(entry) = self.frames.get(&frame) else {
             return;
         };
-        self.shell_update(
-            active,
-            json!({ "tabs": self.tab_strip(frame), "tab": active, "activeTab": active }),
-        );
+        let (shown, active) = (entry.shown, entry.active);
+        let coming = Some(active)
+            .filter(|id| *id != shown && self.tabs.get(id).is_some_and(|tab| !tab.reveal));
+        let strip = self.tab_strip(frame);
+        for page in std::iter::once(shown).chain(coming) {
+            if !self.tabs.contains_key(&page) {
+                continue;
+            }
+            self.shell_update(
+                page,
+                json!({ "tabs": strip, "tab": page, "activeTab": page, "chosenTab": active }),
+            );
+        }
         self.title_frame(frame);
     }
     /// Drops a tab and its page. A window without tabs closes; with no windows left the
@@ -915,6 +1017,11 @@ impl Host {
         };
         doc.window
             .set_background_color(Some(theme::rgba(colors, "bg")));
+        #[cfg(target_os = "macos")]
+        {
+            use tao::platform::macos::WindowExtMacOS;
+            doc.window.set_traffic_light_inset(traffic_lights(values));
+        }
         self.menus
             .compact
             .set_checked(values.interface_density == "compact");
@@ -1200,6 +1307,7 @@ impl Host {
             "open-entry" => self.open_entry(id, message["path"].as_str().unwrap_or_default()),
             "list" => self.list(id, message["path"].as_str().unwrap_or_default()),
             kind if kind.starts_with("entry-") => self.entry_message(id, kind, message),
+            "welcome" => self.welcome_message(id, message),
             "search" => self.search(
                 id,
                 message["id"].as_u64().unwrap_or_default(),
@@ -1319,6 +1427,7 @@ impl Host {
             "quit" => self.quit_all(),
             "new" => self.pending.push((Placement::Tab, Initial::New)),
             "new-window" => self.pending.push((Placement::Window, Initial::New)),
+            "welcome" => self.open_welcome(target),
             "next-tab" => self.cycle_tab(true),
             "previous-tab" => self.cycle_tab(false),
             "open" => {
@@ -1350,6 +1459,11 @@ impl Host {
         let Some(id) = target.filter(|id| self.tabs.contains_key(id)) else {
             return;
         };
+        // A tab chosen while its document is still on its way has nothing to act on yet;
+        // Close waits for the document (see `close_tab`).
+        if self.tabs[&id].opening && menu != "close" {
+            return;
+        }
         if self.reading_menu(id, menu) {
             return;
         }

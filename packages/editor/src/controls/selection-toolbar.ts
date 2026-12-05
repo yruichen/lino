@@ -12,16 +12,41 @@ type ToolbarLabel =
   | 'format.highlight'
   | 'format.link'
   | 'format.clearInline';
-type ToolbarAction = { command: FormatCommand; label: ToolbarLabel; symbol: string };
+// Line icons drawn in the text's colour, the same weight as the window's own icons.
+type ToolbarAction = { command: FormatCommand; label: ToolbarLabel; paths: string };
 const actions: ToolbarAction[] = [
-  { command: 'bold', label: 'format.bold', symbol: 'B' },
-  { command: 'italic', label: 'format.italic', symbol: 'I' },
-  { command: 'strikethrough', label: 'format.strikethrough', symbol: 'S' },
-  { command: 'inline-code', label: 'format.inlineCode', symbol: '</>' },
-  { command: 'highlight', label: 'format.highlight', symbol: 'H' },
-  { command: 'link', label: 'format.link', symbol: '↗' },
-  { command: 'clear-formatting', label: 'format.clearInline', symbol: '×' },
+  {
+    command: 'bold',
+    label: 'format.bold',
+    paths: '<path d="M7 5h5.5a3.5 3.5 0 0 1 0 7H7zM7 12h6.5a3.5 3.5 0 0 1 0 7H7z"/>',
+  },
+  { command: 'italic', label: 'format.italic', paths: '<path d="M18 5h-7M13 19H6M14.5 5l-5 14"/>' },
+  {
+    command: 'strikethrough',
+    label: 'format.strikethrough',
+    paths:
+      '<path d="M16 7.5C15.4 5.9 13.9 5 12 5c-2.4 0-4 1.3-4 3.2 0 1.4.9 2.3 2.6 2.8M5 12h14M8.2 16.4C8.8 18 10.3 19 12.2 19c2.5 0 4.1-1.3 4.1-3.3 0-.6-.1-1.1-.4-1.5"/>',
+  },
+  { command: 'inline-code', label: 'format.inlineCode', paths: '<path d="m15.5 17 5-5-5-5M8.5 7l-5 5 5 5"/>' },
+  {
+    command: 'highlight',
+    label: 'format.highlight',
+    paths: '<path d="m14.5 5.5 4 4L11 17H7v-4z"/><path d="M4 20h16"/>',
+  },
+  {
+    command: 'link',
+    label: 'format.link',
+    paths:
+      '<path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.6-5.6l-1.4 1.4"/><path d="M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.6 5.6l1.4-1.4"/>',
+  },
+  {
+    command: 'clear-formatting',
+    label: 'format.clearInline',
+    paths: '<path d="M5 7V5h12v2M11 5l-3 14M6 19h5M15 14l5 5M20 14l-5 5"/>',
+  },
 ];
+const icon = (paths: string) =>
+  `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 
 function createToolbar(view: EditorView, locale: Locale): TooltipView {
   const dom = document.createElement('div');
@@ -33,7 +58,7 @@ function createToolbar(view: EditorView, locale: Locale): TooltipView {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = `ot-format-${action.command}`;
-    button.textContent = action.symbol;
+    button.innerHTML = icon(action.paths);
     button.title = translateToolbar(action.label);
     button.setAttribute('aria-label', translateToolbar(action.label));
     button.addEventListener('mousedown', event => event.preventDefault());

@@ -96,8 +96,10 @@ git clone https://github.com/yruichen/lino.git
 cd lino
 npm ci
 npm run desktop:build
-open ".local/build/Lino Desktop.app"
+open ".local/build/Lino Dev.app"
 ```
+
+`Lino Dev` 是开发副本：设置与草稿单独存放，也不接管双击打开的文件，可与已安装的 Lino 并存。要构建用于安装的应用，运行 `npm run desktop:package` 并使用 `.local/distribution` 中的 DMG。
 
 Lino 的窗口、菜单与文件访问由 Rust 实现，界面与编辑器是系统 WebView 中的网页，共享文档服务同样使用 Rust。构建后的应用无需 Node.js 或开发服务器。重新构建前请退出 Lino。参数与冒烟测试见 [apps/desktop](apps/desktop/README.md)。
 

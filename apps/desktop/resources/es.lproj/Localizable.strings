@@ -489,22 +489,13 @@
 "setup.openFile" = "Abrir archivo…";
 "setup.openGuide" = "Te damos la bienvenida a Lino…";
 
-/* First-run actions */
-"setup.installTitle" = "Instalar Lino";
-"setup.installSubtitle" = "Se instala en Aplicaciones y se abre automáticamente.";
-"setup.installAndOpen" = "Instalar y abrir Lino";
+/* Welcome page */
 "setup.newDocument" = "Nuevo documento";
 "setup.writeSubtitle" = "Empieza con una página en blanco o abre algo en lo que estés trabajando.";
-"setup.tryFirst" = "Probar sin instalar";
-"setup.returnToLino" = "Mostrar Lino en ejecución";
-"setup.installing" = "Instalando…";
-"setup.retryInstall" = "Reintentar";
-"setup.quitExisting" = "Lino ya está abierto. Guarda tu trabajo, sal de esa copia e inténtalo de nuevo.";
-"setup.installFailed" = "Lino no pudo terminar de instalarse. Puedes volver a intentarlo o usar esta copia por ahora.";
 "setup.defaultApplication" = "App predeterminada para Markdown";
-"setup.defaultNeedsInstall" = "Esta es una copia de prueba. Vuelve a abrir Lino y elige Instalar y abrir Lino antes de establecer una app predeterminada.";
-"setup.showBackup" = "Mostrar la copia anterior en el Finder";
-"setup.restoreFailed" = "La carpeta de instalación cambió. Tu copia anterior se conserva de forma segura; puedes encontrarla en el Finder.";
+"welcome.start" = "Empezar";
+"welcome.noRecent" = "Aquí aparecerán los documentos y carpetas que abras.";
+"welcome.drafts" = "Se pueden recuperar %ld documentos sin guardar.";
 "dialog.conflictTitle" = "“%@” cambió fuera de Lino.";
 "dialog.conflictDetail" = "Se conservan tus ediciones locales. Sobrescribir reemplaza el archivo actual con tus ediciones. Guardar como conserva el archivo externo y guarda tus ediciones en otro lugar.";
 "dialog.overwriteFile" = "Sobrescribir archivo";

@@ -45,7 +45,7 @@ impl Host {
     pub fn open_reading_at(&mut self, path: PathBuf, own_window: bool, page: Option<u32>) {
         if let Some(id) = self.reading_tab_of(&path) {
             if let Some(tab) = self.tabs.get(&id) {
-                tab.window.set_focus();
+                self.bring_forward(&tab.window);
             }
             self.select_tab(id);
             if let Some(page) = page {

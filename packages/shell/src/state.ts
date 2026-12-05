@@ -107,6 +107,9 @@ export interface State {
   tabs: TabInfo[];
   tab: number | null;
   activeTab: number | null;
+  /** The window's chosen tab, marked in the strip. A new tab is chosen at once but stays
+   * out of view until its document is in place, so the page in view marks it meanwhile. */
+  chosenTab: number | null;
   compile: CompileInfo | null;
   /** A LaTeX document's project: its main file, files, sections, labels and citations. */
   project: LatexProjectView | null;
@@ -138,6 +141,7 @@ export const state: State = {
   tabs: [],
   tab: null,
   activeTab: null,
+  chosenTab: null,
   compile: null,
   project: null,
 };

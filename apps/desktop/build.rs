@@ -23,6 +23,8 @@ fn collect(base: &Path, dir: &Path, prefix: &str, out: &mut Vec<(String, PathBuf
 
 fn main() {
     let repo = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("../..");
+    // Chooses the released app's data folder in main.rs.
+    println!("cargo:rerun-if-env-changed=LINO_RELEASE");
     let mut files = Vec::new();
     for (prefix, dir) in [
         ("editor", repo.join("packages/editor/dist")),

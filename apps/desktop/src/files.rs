@@ -237,7 +237,7 @@ impl Host {
         else {
             return false;
         };
-        doc.window.set_focus();
+        self.bring_forward(&doc.window);
         self.select_tab(id);
         let _ = self.runtime.note_navigation_file(path);
         true

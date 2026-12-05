@@ -75,10 +75,18 @@ impl Host {
                 return self.begin_reading(id, path.clone());
             }
         }
+        if let (Initial::Welcome, Some(tab)) = (&initial, self.tabs.get_mut(&id)) {
+            tab.welcome = true;
+        }
+        // Taken now, so the number stays with this document while others open and close.
+        let number = self.next_untitled();
+        if let Some(tab) = self.tabs.get_mut(&id) {
+            tab.untitled = number;
+        }
         let (opened, path) = match initial {
             Initial::Open(path) => (self.runtime.open_file(&path, None), Some(path)),
             Initial::Restore(key) => (self.runtime.restore_recovery(&key, None), None),
-            Initial::New => (self.runtime.new_document(None), None),
+            Initial::New | Initial::Welcome => (self.runtime.new_document(None), None),
         };
         let opened = opened
             .map_err(|error| error.message)
@@ -99,22 +107,34 @@ impl Host {
         }
         self.attach(id, opened, path, false);
     }
-    /// A new tab's document is in place: show the tab, then load the window's next spare
-    /// page once the shown one has settled.
+    /// A new tab's document is in place: show the tab if it is still the chosen one, then
+    /// load the window's next spare page once the shown one has settled. Of new tabs asked
+    /// for in quick succession only the last comes into view, so the window does not flash
+    /// through the others as each one's document arrives.
     pub fn first_document_attached(&mut self, id: TabId) {
         let Some(tab) = self.tabs.get_mut(&id) else {
             return;
         };
         let frame = tab.frame;
-        if std::mem::take(&mut tab.reveal) {
-            self.select_tab(id);
-        }
-        self.reveal_when_drawn(id);
+        tab.opening = false;
+        let close = tab.close_when_open;
+        let welcome = std::mem::take(&mut tab.welcome);
+        let reveal = std::mem::take(&mut tab.reveal);
         let proxy = self.proxy.clone();
         std::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_millis(600));
             let _ = proxy.send_event(UserEvent::Spare(frame));
         });
+        if close {
+            return self.close_tab(id);
+        }
+        if reveal {
+            self.bring_into_view(id);
+        }
+        if welcome {
+            self.show_welcome(id);
+        }
+        self.reveal_when_drawn(id);
     }
     pub fn document_changed(&mut self, id: TabId, message: &Value) {
         let Some(doc) = self.tabs.get_mut(&id) else {
@@ -258,8 +278,14 @@ impl Host {
             if value["dirty"] != json!(true) {
                 return then(host, id, Ok(Some(original)));
             }
-            let untitled = host.text("document.untitled", "Untitled", &[]);
-            let label = value["label"].as_str().unwrap_or(&untitled).to_owned();
+            let label = match value["label"].as_str() {
+                Some(label) => label.to_owned(),
+                None => host
+                    .tabs
+                    .get(&id)
+                    .map(|tab| host.tab_label(tab))
+                    .unwrap_or_default(),
+            };
             let title = if closing {
                 host.text(
                     "dialog.closeUnsavedTitle",
@@ -308,24 +334,27 @@ impl Host {
             }
         });
     }
+    /// Asks where to save a document that has no file yet. The dialog starts in the
+    /// window's open folder, where the document most likely belongs.
     fn choose_target(&mut self, id: TabId) -> Result<Option<SaveTarget>, String> {
+        let root = self
+            .root(id)
+            .map(PathBuf::from)
+            .filter(|root| root.is_dir());
         let Some(doc) = self.tabs.get(&id) else {
             return Ok(None);
         };
-        let name = format!(
-            "{}.md",
-            doc.document
-                .label
-                .as_deref()
-                .unwrap_or("Untitled")
-                .trim_end_matches(".md")
-        );
-        let Some(path) = rfd::FileDialog::new()
+        // The name the tab shows, such as "Untitled 2", in the interface language.
+        let name = format!("{}.md", self.tab_label(doc).trim_end_matches(".md"));
+        let dialog = rfd::FileDialog::new()
             .add_filter("Markdown", &["md", "markdown"])
             .set_file_name(name)
-            .set_parent(doc.window.as_ref())
-            .save_file()
-        else {
+            .set_parent(doc.window.as_ref());
+        let dialog = match root {
+            Some(root) => dialog.set_directory(root),
+            None => dialog,
+        };
+        let Some(path) = dialog.save_file() else {
             return Ok(None);
         };
         self.runtime
@@ -630,21 +659,30 @@ impl Host {
     }
     /// Closes a tab after asking about unsaved changes; the tab is shown while asking.
     pub fn close_tab(&mut self, id: TabId) {
-        let ready = self.tabs.get(&id).is_some_and(|doc| doc.editor_ready);
-        // A reading tab without its note has no document to save; its state is kept as
-        // the reader goes. With the note beside, it closes as a document does.
-        let reading = self
-            .tabs
-            .get(&id)
-            .is_some_and(|doc| doc.reading.is_some() && doc.document.session.is_none());
-        if !ready || reading {
+        let Some(doc) = self.tabs.get_mut(&id) else {
+            return;
+        };
+        // Its document is opened but not yet in the page: closing now would leave the
+        // document's session open behind it, so the tab closes once the document is in place.
+        if doc.opening && doc.editor_ready && doc.initial.is_none() && doc.reading.is_none() {
+            doc.close_when_open = true;
+            return;
+        }
+        // A tab without a document has nothing to save: a page still loading, a document
+        // that could not open, or a reading tab without its note (its state is kept as the
+        // reader goes). With the note beside, a reading tab closes as a document does.
+        if !doc.editor_ready || doc.document.session.is_none() {
             return self.remove_tab(id);
         }
+        // A document closed while it was opening is only shown if there is something to ask.
+        let show = !std::mem::take(&mut doc.close_when_open) || doc.document.dirty;
         // A tab in the middle of a save or export stays, and so does its window.
         if !self.begin(id) {
             return self.cancel_quit();
         }
-        self.select_tab(id);
+        if show {
+            self.select_tab(id);
+        }
         self.replacement_intent(id, true, |host, id, intent| match intent {
             Ok(Some(intent)) => host.call(
                 id,
@@ -770,8 +808,9 @@ impl Host {
             // Restored drafts join the window in front, after its files.
             self.offer_drafts();
         }
+        // With nothing to open, the window starts on the welcome page.
         if self.pending.is_empty() {
-            self.pending.push((Placement::Tab, Initial::New));
+            self.pending.push((Placement::Tab, Initial::Welcome));
         }
     }
     /// A file to open while launching: the first opens in front and later ones keep their
@@ -806,7 +845,7 @@ impl Host {
 
     // MARK: Drafts
 
-    fn drafts(&self) -> Vec<Value> {
+    pub(crate) fn drafts(&self) -> Vec<Value> {
         match self.runtime.list_recoveries() {
             Ok(entries) => serde_json::to_value(entries)
                 .ok()
@@ -963,7 +1002,14 @@ impl Host {
         }
     }
     /// Waits for one round trip to the page, so anything drawn before it is in the capture.
+    /// Captures what the window shows: its chosen tab, which other files opened at launch
+    /// may have replaced since the first document appeared.
     pub fn take_snapshot(&self, id: TabId) {
+        let id = self
+            .tabs
+            .get(&id)
+            .and_then(|tab| self.frames.get(&tab.frame))
+            .map_or(id, |entry| entry.shown);
         let Some(doc) = self.tabs.get(&id) else {
             return;
         };

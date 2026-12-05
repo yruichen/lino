@@ -13,6 +13,8 @@ mod i18n;
 mod latex;
 mod library;
 mod menus;
+#[cfg(target_os = "macos")]
+mod page_clicks;
 mod papers;
 mod print;
 mod projects;
@@ -21,6 +23,7 @@ mod resources;
 #[cfg(target_os = "macos")]
 mod snapshot;
 mod theme;
+mod welcome;
 
 use host::{Host, Options, TabId};
 #[cfg(target_os = "macos")]
@@ -53,6 +56,8 @@ pub enum UserEvent {
         String,
         Result<Option<PathBuf>, lino_protocol::WireError>,
     ),
+    /// macOS finished making Lino the app that opens Markdown files, or failed to.
+    DefaultApp(TabId, Result<(), String>),
     /// Time to load the window's next spare page.
     Spare(WindowId),
     /// A chosen tab did not report drawing in time; show it anyway.
@@ -76,6 +81,15 @@ pub enum UserEvent {
     PrintPage(WindowId, Result<Vec<u8>, String>),
 }
 
+/// Where the app keeps settings, drafts and folders, in the platform's data and cache
+/// folders. Only the released app (built with `LINO_RELEASE` by `desktop:package`) uses
+/// `Lino Desktop`; every other build keeps its own, so trying a change never touches the
+/// installed app's data.
+const DATA_FOLDER: &str = match option_env!("LINO_RELEASE") {
+    Some(_) => "Lino Desktop",
+    None => "Lino Dev",
+};
+
 fn option(arguments: &[String], name: &str) -> Option<PathBuf> {
     arguments
         .windows(2)
@@ -86,7 +100,7 @@ fn option(arguments: &[String], name: &str) -> Option<PathBuf> {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let started = Instant::now();
     let arguments: Vec<String> = std::env::args().collect();
-    // `lino-desktop [--data-dir DIR] [--snapshot PNG [--show COMMAND]] [--verify] [FILE…]`
+    // `lino-desktop [--data-dir DIR] [--snapshot PNG [--show COMMAND]] [--verify] [--foreground] [FILE…]`
     let files: Vec<PathBuf> = arguments
         .iter()
         .enumerate()
@@ -102,7 +116,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         std::process::exit(2);
     }
     let data = option(&arguments, "--data-dir")
-        .or_else(|| dirs::data_dir().map(|dir| dir.join("Lino Desktop")))
+        .or_else(|| dirs::data_dir().map(|dir| dir.join(DATA_FOLDER)))
         .unwrap_or_else(|| PathBuf::from(".lino-desktop"));
     std::fs::create_dir_all(&data)?;
     let runtime = Arc::new(DocumentRuntime::default());
@@ -111,7 +125,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     runtime.configure_build_cache(match option(&arguments, "--data-dir") {
         Some(_) => data.join("LaTeX Builds"),
         None => dirs::cache_dir()
-            .map(|dir| dir.join("Lino Desktop").join("LaTeX Builds"))
+            .map(|dir| dir.join(DATA_FOLDER).join("LaTeX Builds"))
             .unwrap_or_else(|| data.join("LaTeX Builds")),
     });
     let preferences = runtime
@@ -129,7 +143,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         .unwrap_or_default();
 
-    let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
+    let verifying = arguments.iter().any(|argument| argument == "--verify");
+    let snapshot = option(&arguments, "--snapshot");
+    let background = (verifying || snapshot.is_some())
+        && !arguments.iter().any(|argument| argument == "--foreground");
+    #[allow(unused_mut)]
+    let mut event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
+    // A test run keeps out of the way: no Dock icon or menu bar, and it never takes the
+    // active app's place.
+    #[cfg(target_os = "macos")]
+    if background {
+        use tao::platform::macos::{ActivationPolicy, EventLoopExtMacOS};
+        event_loop.set_activation_policy(ActivationPolicy::Accessory);
+        event_loop.set_activate_ignoring_other_apps(false);
+    }
     let proxy = event_loop.create_proxy();
     let menus = menus::build(
         preferences.values.interface_density == "compact",
@@ -141,6 +168,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     #[cfg(target_os = "macos")]
     menus.bar.init_for_nsapp();
+    #[cfg(target_os = "macos")]
+    page_clicks::install();
     let menu_proxy = Mutex::new(proxy.clone());
     muda::MenuEvent::set_event_handler(Some(Arc::new(move |event: muda::MenuEvent| {
         if let Ok(proxy) = menu_proxy.lock() {
@@ -148,7 +177,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     })));
 
-    let verifying = arguments.iter().any(|argument| argument == "--verify");
     let verify_latex = files
         .first()
         .is_some_and(|file| file.extension().is_some_and(|extension| extension == "tex"));
@@ -180,13 +208,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             started,
             timing: std::env::var_os("LINO_TIMING").is_some(),
             show: option(&arguments, "--show").map(|value| value.to_string_lossy().into_owned()),
-            snapshot: option(&arguments, "--snapshot"),
+            snapshot,
             verify: verifying,
             verifying,
             verify_latex,
             verify_project,
             verify_bibliography,
             verify_reading,
+            background,
         },
         pending: Vec::new(),
         launched: false,
@@ -254,7 +283,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Event::Reopen {
                 has_visible_windows: false,
                 ..
-            } => host.pending.push((Placement::Window, Initial::New)),
+            } => host.pending.push((Placement::Window, Initial::Welcome)),
             Event::UserEvent(event) => match event {
                 UserEvent::Page(id, body) => host.page_message(id, &body),
                 UserEvent::Menu(menu) => host.menu(None, &menu),
@@ -262,6 +291,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 UserEvent::Opened(id, opened, path) => host.attach(id, opened, path, true),
                 UserEvent::FolderChanged(frame) => host.folder_changed(frame),
                 UserEvent::EntryChanged(id, name, result) => host.entry_changed(id, &name, result),
+                UserEvent::DefaultApp(id, result) => host.default_app_changed(id, result),
                 UserEvent::Spare(frame) => host.prepare_spare(frame),
                 UserEvent::TabPainted(id) => host.tab_painted(id),
                 UserEvent::Reveal(frame) => host.reveal(frame),

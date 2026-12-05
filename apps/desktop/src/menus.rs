@@ -548,6 +548,8 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
                     Code::Tab,
                 )),
             ),
+            &separator(),
+            &item("welcome", "setup.openGuide", "Welcome to Lino…", None),
         ],
     )?;
     bar.append(&window)?;

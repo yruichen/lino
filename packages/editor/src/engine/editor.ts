@@ -17,7 +17,7 @@ import {
   insertNewlineContinueMarkupCommand,
 } from '@codemirror/lang-markdown';
 import { indentUnit } from '@codemirror/language';
-import { EditorView, highlightActiveLine, keymap } from '@codemirror/view';
+import { EditorView, drawSelection, highlightActiveLine, keymap } from '@codemirror/view';
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import {
   codeCommands,
@@ -89,6 +89,7 @@ import { htmlHasText, htmlToMarkdown } from '../features/markdown/paste.ts';
 import { guardTextBlocks } from '../features/markdown/selection.ts';
 import { componentMenus } from '../controls/components.ts';
 import { pointerPresentation } from '../controls/pointer.ts';
+import { textSelection } from '../view/selection/text-selection.ts';
 import '../controls/contextual.css';
 import '../styles/motion.css';
 import '../features/references/references.css';
@@ -218,6 +219,10 @@ export class MarkdownEditor {
             extensions: [mathSyntax, referenceSyntax],
           }),
           editorTheme(),
+          // The caret and selection are drawn: WebKit's own caret is as tall as whatever
+          // line box it sits in, and its selection paints a box per inline piece.
+          drawSelection(),
+          textSelection,
           modeState,
           compositionState,
           pointerPresentation,

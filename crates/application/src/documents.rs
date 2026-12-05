@@ -121,9 +121,6 @@ impl Documents {
             self.validate_close(intent)?;
         }
         let replaced = replace.as_ref().map(|intent| intent.session);
-        if self.sessions.len() - usize::from(replaced.is_some()) >= 32 {
-            return Err(DocumentError::ResourceLimit);
-        }
         if let Some(target) = &binding {
             if self.sessions.iter().any(|(id, session)| {
                 Some(*id) != replaced
@@ -674,6 +671,14 @@ mod tests {
                 .value(),
             1
         );
+    }
+    #[test]
+    fn the_number_of_open_documents_is_not_capped() {
+        let mut docs = Documents::default();
+        let opened: Vec<_> = (0..100)
+            .map(|_| docs.new_document(None).unwrap().id)
+            .collect();
+        assert!(opened.iter().all(|id| docs.info(*id).is_ok()));
     }
     #[test]
     fn an_unsaved_document_remains_dirty_after_returning_to_empty_text() {

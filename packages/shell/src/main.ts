@@ -34,6 +34,7 @@ import {
   type SidebarPage,
 } from './state.ts';
 import { t } from './i18n.ts';
+import { showWelcome, welcomeStateChanged, type Welcome } from './welcome.ts';
 import {
   focusReader,
   goToPage,
@@ -283,7 +284,12 @@ function saveState(document: DocumentInfo): string {
 function renderToolbar(): void {
   const parts: HTMLElement[] = [];
   if (state.collapsed) parts.push(toolbarLeading());
-  const label = readingShown() ? readingName() : (state.document?.label ?? t('document.untitled', 'Untitled'));
+  // An untitled document goes by the numbered name the host gives its tab ("Untitled 2").
+  const label = readingShown()
+    ? readingName()
+    : (state.document?.label ??
+      state.tabs.find(tab => tab.id === state.tab)?.label ??
+      t('document.untitled', 'Untitled'));
   // One document keeps a quiet centred title; a second tab brings up the strip.
   if (state.tabs.length > 1) parts.push(renderTabs());
   else {
@@ -299,6 +305,8 @@ function renderToolbar(): void {
     }
     parts.push(title);
   }
+  // New sits at the right end, before any controls a kind of document adds.
+  parts.push(newTab());
   // A LaTeX document's PDF has its own panel button at the window's right edge,
   // mirroring the sidebar's at the left; it stays put whether the PDF shows or not.
   if (isLatex()) {
@@ -425,50 +433,130 @@ const readingTrailing = trailingWith(pageIndicator);
 readingTrailing.append(bookmarkButton, noteButton);
 const viewTrailing = trailingWith(viewSwitch);
 
-/** The window's tabs; the strip's empty space still moves the window. */
+// The strip and each tab are made once and updated in place, like the other title bar
+// controls, so a press on a close or New button survives the redraw it causes.
+let tabStrip: HTMLElement | undefined;
+/** New, at the title bar's right end whether one document or many are open. It covers
+ * the bar's full height, so a press just above or below the icon makes a tab rather
+ * than moving the window. */
+let newTabButton: HTMLElement | undefined;
+/** Runs `action` when the button is pressed rather than released. Each tab is its own page
+ * with its own title bar, and a tab change brings another page to the front: a press
+ * made just after one, as in quick repeated clicks, would otherwise end on a different
+ * page and never count as a click. The keyboard still activates it with a click. */
+function onPress(button: HTMLElement, action: () => void): void {
+  button.addEventListener('mousedown', event => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    action();
+  });
+  button.addEventListener('click', event => {
+    event.stopPropagation();
+    if (event.detail === 0) action();
+  });
+}
+function newTab(): HTMLElement {
+  if (!newTabButton) {
+    newTabButton = document.createElement('button');
+    newTabButton.className = 'tab-new';
+    newTabButton.innerHTML = icon('plus', 15);
+    onPress(newTabButton, () => post({ kind: 'menu', id: 'new' }));
+  }
+  newTabButton.title = `${t('menu.new', 'New')} (⌘N)`;
+  newTabButton.setAttribute('aria-label', t('menu.new', 'New'));
+  return newTabButton;
+}
+const tabItems = new Map<number, HTMLElement>();
+
+function tabItem(id: number): HTMLElement {
+  const existing = tabItems.get(id);
+  if (existing) return existing;
+  const item = document.createElement('div');
+  item.className = 'tab';
+  item.setAttribute('role', 'tab');
+  const name = document.createElement('span');
+  name.className = 'tab-label';
+  const close = document.createElement('button');
+  close.className = 'tab-close';
+  close.innerHTML = icon('close', 12);
+  // Closing a tab in the background does not choose it first; closing on the press keeps
+  // quick closes from ending on the page that comes forward.
+  onPress(close, () => post({ kind: 'tab-close', id }));
+  item.append(name, close);
+  item.addEventListener('mousedown', event => {
+    if (event.button === 0 && id !== chosenTab()) post({ kind: 'tab-select', id });
+  });
+  // A middle click closes, as in browsers.
+  item.addEventListener('auxclick', event => {
+    if (event.button === 1) post({ kind: 'tab-close', id });
+  });
+  tabItems.set(id, item);
+  return item;
+}
+
+/** The window's tabs, which scroll sideways once they reach their narrowest; New stays
+ * at the end in view. The strip's empty space still moves the window. */
+let tabRow: HTMLElement | undefined;
+let shownTab: number | null = null;
+/** The tab marked in the strip: the window's chosen tab, which may be a new tab still
+ * opening while this page stays in view. */
+const chosenTab = (): number | null => state.chosenTab ?? state.tab;
+/** Fades the row's edge on a side where tabs continue out of view. */
+function markHiddenTabs(): void {
+  if (!tabRow) return;
+  const { scrollLeft, scrollWidth, clientWidth } = tabRow;
+  tabRow.classList.toggle('more-before', scrollLeft > 1);
+  tabRow.classList.toggle('more-after', scrollLeft + clientWidth < scrollWidth - 1);
+}
 function renderTabs(): HTMLElement {
-  const strip = document.createElement('div');
-  strip.className = 'tabs';
-  strip.dataset.drag = '';
-  strip.setAttribute('role', 'tablist');
-  for (const tab of state.tabs) {
-    const item = document.createElement('div');
-    item.className = 'tab';
+  if (!tabStrip) {
+    tabStrip = document.createElement('div');
+    tabStrip.className = 'tabs';
+    tabStrip.dataset.drag = '';
+    tabRow = document.createElement('div');
+    tabRow.className = 'tab-row';
+    tabRow.dataset.drag = '';
+    tabRow.setAttribute('role', 'tablist');
+    // A mouse wheel scrolls the row sideways.
+    tabRow.addEventListener(
+      'wheel',
+      event => {
+        if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+        tabRow!.scrollLeft += event.deltaY;
+        event.preventDefault();
+      },
+      { passive: false },
+    );
+    tabStrip.append(tabRow);
+    tabRow.addEventListener('scroll', markHiddenTabs, { passive: true });
+    new ResizeObserver(markHiddenTabs).observe(tabRow);
+  }
+  const open = new Set(state.tabs.map(tab => tab.id));
+  for (const id of tabItems.keys()) if (!open.has(id)) tabItems.delete(id);
+  const chosen = chosenTab();
+  const items = state.tabs.map(tab => {
+    const item = tabItem(tab.id);
     item.title = tab.label;
-    item.setAttribute('role', 'tab');
-    item.setAttribute('aria-selected', String(tab.id === state.tab));
-    item.classList.toggle('active', tab.id === state.tab);
+    item.setAttribute('aria-selected', String(tab.id === chosen));
+    item.classList.toggle('active', tab.id === chosen);
     item.classList.toggle('dirty', tab.dirty);
-    const name = document.createElement('span');
-    name.className = 'tab-label';
-    name.textContent = tab.label;
-    const close = document.createElement('button');
-    close.className = 'tab-close';
+    const name = item.querySelector('.tab-label')!;
+    if (name.textContent !== tab.label) name.textContent = tab.label;
+    const close = item.querySelector<HTMLElement>('.tab-close')!;
     close.title = t('menu.close', 'Close');
     close.setAttribute('aria-label', close.title);
-    close.innerHTML = icon('close', 12);
-    close.addEventListener('click', event => {
-      event.stopPropagation();
-      post({ kind: 'tab-close', id: tab.id });
-    });
-    item.append(name, close);
-    item.addEventListener('mousedown', event => {
-      if (event.button === 0 && tab.id !== state.tab) post({ kind: 'tab-select', id: tab.id });
-    });
-    // A middle click closes, as in browsers.
-    item.addEventListener('auxclick', event => {
-      if (event.button === 1) post({ kind: 'tab-close', id: tab.id });
-    });
-    strip.append(item);
+    return item;
+  });
+  placeChildren(tabRow!, items);
+  markHiddenTabs();
+  // The chosen tab scrolls into view when it changes, such as a new tab at the end.
+  if (chosen !== shownTab) {
+    shownTab = chosen;
+    const active = chosen === null ? undefined : tabItems.get(chosen);
+    requestAnimationFrame(() => active?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
   }
-  const add = document.createElement('button');
-  add.className = 'icon-button tab-new';
-  add.title = `${t('menu.new', 'New')} (⌘N)`;
-  add.setAttribute('aria-label', t('menu.new', 'New'));
-  add.innerHTML = icon('plus', 15);
-  add.addEventListener('click', () => post({ kind: 'menu', id: 'new' }));
-  strip.append(add);
-  return strip;
+  return tabStrip;
 }
 
 let noticeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -563,6 +651,7 @@ window.addEventListener(hostEventName, event => {
       renderPreview();
       documentChanged(detail);
       projectEdited(detail);
+      welcomeStateChanged();
       if (sessionChanged) syncOutline();
       break;
     }
@@ -614,7 +703,7 @@ Object.assign(window, {
       // Switching tabs sends the strip, the shared sidebar view and the presentation; when
       // the sidebar's shape is unchanged only the title bar and the sidebar rows redraw.
       const light = Object.keys(partial).every(key =>
-        ['tabs', 'tab', 'activeTab', 'presentation', 'compile'].includes(key),
+        ['tabs', 'tab', 'activeTab', 'chosenTab', 'presentation', 'compile'].includes(key),
       );
       const shape = () => `${state.collapsed} ${state.page} ${state.sidebarWidth}`;
       const before = shape();
@@ -681,6 +770,14 @@ Object.assign(window, {
     paperFileReady,
     paperFileIdentified,
     identifyPaper,
+    /** The welcome page over this tab's new document, with what the host knows. */
+    welcome(welcome: Welcome): void {
+      showWelcome(welcome, {
+        quickOpen: () => palette.show(false),
+        palette: () => palette.show(true),
+        settings: () => settings.show(),
+      });
+    },
     /** A new window waits, transparent, until its first document has drawn. */
     revealWhenDrawn(): void {
       requestAnimationFrame(() => requestAnimationFrame(() => post({ kind: 'drawn' })));

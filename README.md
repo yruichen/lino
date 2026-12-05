@@ -96,8 +96,10 @@ git clone https://github.com/yruichen/lino.git
 cd lino
 npm ci
 npm run desktop:build
-open ".local/build/Lino Desktop.app"
+open ".local/build/Lino Dev.app"
 ```
+
+`Lino Dev` is a development copy: it keeps its own settings and drafts and never opens files you double-click, so it can sit beside an installed Lino. To build the app you install, run `npm run desktop:package` and use the DMG in `.local/distribution`.
 
 Lino's window, menus and file access are written in Rust, and its interface and editor are web pages shown in the system WebView; shared document services are also Rust. The built app requires neither Node.js nor a development server. Quit Lino before rebuilding. See [apps/desktop](apps/desktop/README.md) for options and smoke tests.
 

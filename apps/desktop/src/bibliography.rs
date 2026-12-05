@@ -53,7 +53,7 @@ impl Host {
             return self.notice(from, &notice);
         };
         if let Some(doc) = self.tabs.get(&target) {
-            doc.window.set_focus();
+            self.bring_forward(&doc.window);
         }
         self.select_tab(target);
         self.focus_editor(target);

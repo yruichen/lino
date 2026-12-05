@@ -21,17 +21,36 @@
   --sidebar-width: 264px;
   --menu-row: 26px;
   --menu-font: 13px;
+  /* Every fixed height in the window comes from these, so Compact reaches all of it. */
+  --row-step: 34px;
+  --control: 26px;
+  --field: 28px;
+  --status: 26px;
+  --header: 38px;
+  --dialog-header: 52px;
+  --dialog-row: 36px;
+  --setting-row: 52px;
+  --setting-pad: 12px;
   --ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
 }
 :root[data-density='compact'] {
-  --row: 27px;
+  --row: 26px;
   --radius: 6px;
   --font: 13px;
   --section: 11px;
-  --titlebar: 38px;
+  --titlebar: 36px;
   --sidebar-width: 240px;
   --menu-row: 22px;
   --menu-font: 12.5px;
+  --row-step: 26px;
+  --control: 22px;
+  --field: 24px;
+  --status: 22px;
+  --header: 32px;
+  --dialog-header: 42px;
+  --dialog-row: 28px;
+  --setting-row: 40px;
+  --setting-pad: 7px;
 }
 * {
   box-sizing: border-box;
@@ -98,8 +117,8 @@ body.collapsed #sidebar {
 .icon-button {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 26px;
+  width: calc(var(--control) + 2px);
+  height: var(--control);
   border-radius: 6px;
   color: var(--muted);
 }
@@ -268,7 +287,7 @@ body.collapsed #sidebar {
 .sidebar-filter {
   flex: none;
   box-sizing: border-box;
-  height: 28px;
+  height: var(--field);
   margin: 2px calc(var(--inset) + 2px) 6px;
   padding: 0 8px;
   border: 1px solid var(--border);
@@ -470,18 +489,85 @@ body.collapsed #sidebar {
 .document-title * {
   pointer-events: none;
 }
+/* The strip: a row of tabs that shrink to a readable width and then scroll sideways,
+   then New, always in view. Space after New still moves the window. */
 .tabs {
   flex: 1;
   min-width: 0;
   display: flex;
   align-items: center;
+  height: 100%;
+  padding-left: var(--inset);
+}
+.tab-row {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
   gap: 2px;
   height: 100%;
-  padding: 0 var(--inset);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.tab-row::-webkit-scrollbar {
+  display: none;
+}
+.tab-row.more-before {
+  mask-image: linear-gradient(to right, transparent, #000 32px);
+}
+.tab-row.more-after {
+  mask-image: linear-gradient(to left, transparent, #000 32px);
+}
+.tab-row.more-before.more-after {
+  mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+}
+/* New is fixed at the title bar's right end: after the strip or the centred title, and
+   before the controls a kind of document adds, which then need no space of their own. */
+.tab-new {
+  flex: none;
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 100%;
+  margin-left: auto;
+  margin-right: calc(var(--inset) - 4px);
+  color: var(--muted);
+}
+.tab-new + .toolbar-trailing {
+  margin-left: 0;
+}
+.tabs + .tab-new {
+  margin-left: 4px;
+}
+/* The visible button is a small rounded square; the target is the strip's height. */
+.tab-new::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 50%;
+  height: var(--control);
+  transform: translateY(-50%);
+  border-radius: 6px;
+}
+.tab-new:hover {
+  color: var(--text);
+}
+.tab-new:hover::before {
+  background: var(--hover);
+}
+.tab-new:active::before {
+  background: var(--selection);
+}
+.tab-new svg {
+  position: relative;
 }
 .tab {
   flex: 0 1 200px;
-  min-width: 64px;
+  min-width: 120px;
   height: calc(var(--titlebar) - 14px);
   display: flex;
   align-items: center;
@@ -502,7 +588,7 @@ body.collapsed #sidebar {
 .tab::before {
   content: '';
   flex: none;
-  width: 18px;
+  width: 22px;
 }
 .tab-label {
   flex: 1;
@@ -512,13 +598,14 @@ body.collapsed #sidebar {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Close is a 22-point target around a 12-point cross. */
 .tab-close {
   flex: none;
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
   color: var(--muted);
   opacity: 0;
 }
@@ -541,9 +628,6 @@ body.collapsed #sidebar {
   height: 7px;
   border-radius: 50%;
   background: currentColor;
-}
-.tab-new {
-  flex: none;
 }
 /* A tab in the background: out of view, so nothing needs to move. */
 body.background *,
@@ -703,7 +787,7 @@ body.reading.note-beside #editor {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 36px;
+  height: var(--header);
   padding: 0 10px 0 16px;
   border-bottom: 1px solid var(--hairline);
   background: var(--bg);
@@ -834,7 +918,7 @@ body.reading.note-beside #editor {
   display: flex;
   align-items: center;
   gap: 2px;
-  height: 38px;
+  height: var(--header);
   padding: 0 8px 0 14px;
   border-bottom: 1px solid var(--hairline);
   font-size: 12px;
@@ -897,8 +981,6 @@ body.reading.note-beside #editor {
 }
 .preview-header .icon-button {
   flex: none;
-  width: 28px;
-  height: 26px;
 }
 .preview-header .icon-button:disabled {
   opacity: 0.35;
@@ -1073,7 +1155,7 @@ body.reading.note-beside #editor {
   display: flex;
   justify-content: flex-end;
   gap: 14px;
-  height: 26px;
+  height: var(--status);
   padding: 0 16px;
   align-items: center;
   font-size: 12px;
@@ -1110,7 +1192,7 @@ body.reading.note-beside #editor {
 }
 .palette-input {
   flex: none;
-  height: 52px;
+  height: var(--dialog-header);
   padding: 0 18px;
   border: 0;
   border-bottom: 1px solid var(--hairline);
@@ -1136,9 +1218,9 @@ body.reading.note-beside #editor {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 36px;
+  height: var(--dialog-row);
   padding: 0 10px;
-  border-radius: 8px;
+  border-radius: var(--radius);
 }
 .palette-item svg {
   flex: none;
@@ -1193,7 +1275,7 @@ body.reading.note-beside #editor {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 52px;
+  height: var(--dialog-header);
   padding: 0 14px 0 20px;
   border-bottom: 1px solid var(--hairline);
 }
@@ -1222,7 +1304,7 @@ body.reading.note-beside #editor {
   border-right: 1px solid var(--hairline);
 }
 .settings-nav .action {
-  height: 34px;
+  height: calc(var(--row) + 2px);
   gap: 12px;
 }
 .settings-divider {
@@ -1237,7 +1319,7 @@ body.reading.note-beside #editor {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 34px;
+  height: calc(var(--row) + 2px);
   margin-bottom: 10px;
   padding: 0 10px;
   border-radius: 8px;
@@ -1297,8 +1379,8 @@ body.reading.note-beside #editor {
   display: flex;
   align-items: center;
   gap: 24px;
-  min-height: 52px;
-  padding: 12px 0;
+  min-height: var(--setting-row);
+  padding: var(--setting-pad) 0;
 }
 /* A hairline above every shown row that follows another shown row, so filtering by search
    never leaves a line at the top of a group. */
@@ -1322,6 +1404,8 @@ body.reading.note-beside #editor {
   font-size: 12.5px;
   line-height: 1.45;
   color: var(--muted);
+  /* A long path wraps rather than running under the controls. */
+  overflow-wrap: break-word;
 }
 .setting-control {
   flex: none;
@@ -1338,15 +1422,21 @@ body.reading.note-beside #editor {
   flex: 1;
   min-width: 0;
 }
+/* Buttons in a row are outlined, like the rest of the window's secondary buttons. */
 .setting-control .pill,
 .setting-row .pill {
   margin-top: 0;
-  padding: 6px 14px;
-  border-radius: 8px;
-  background: var(--hover);
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: transparent;
+  white-space: nowrap;
 }
 .setting-control .pill:hover,
 .setting-row .pill:hover {
+  background: var(--hover);
+}
+.setting-row .pill:active {
   background: var(--selection);
 }
 .group-footer {
@@ -1676,6 +1766,142 @@ body.resizing * {
   font-size: calc(var(--menu-font) - 1px);
   color: var(--muted);
 }
+/* The welcome page over a new window's document: start, recent, then what needs a choice. */
+#workspace {
+  position: relative;
+}
+.welcome {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow-y: auto;
+  background: var(--bg);
+  outline: none;
+}
+.welcome-titlebar {
+  position: sticky;
+  top: 0;
+  height: var(--titlebar);
+}
+.welcome-body {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: max(24px, 9vh) 32px 48px;
+}
+.welcome h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.welcome-lead {
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+.welcome-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 32px;
+  margin-top: 36px;
+}
+@media (max-width: 720px) {
+  .welcome-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+}
+.welcome-section h2 {
+  margin: 0 0 6px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.welcome-body > .welcome-section {
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px solid var(--hairline);
+}
+.welcome-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: var(--row);
+  padding: 0 8px;
+  border-radius: 6px;
+  text-align: left;
+}
+.welcome-row:hover,
+.welcome-row:focus-visible {
+  outline: none;
+  background: var(--hover);
+}
+.welcome-row svg {
+  flex: none;
+  color: var(--muted);
+}
+.welcome-row .label {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.welcome-row .detail {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 12px;
+}
+.welcome-columns .welcome-section:first-child .detail {
+  text-align: right;
+}
+.welcome-notice {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 8px;
+}
+.welcome-notice p {
+  flex: 1;
+  margin: 4px 0;
+  color: var(--muted);
+}
+.welcome-button {
+  flex: none;
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.welcome-button:hover {
+  background: var(--hover);
+}
+.welcome-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 36px;
+  padding: 0 8px;
+}
+.welcome-key {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.welcome-key:hover {
+  color: var(--text);
+}
+.welcome-key kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+}
+
 /* A name asked for beside a sidebar row: new file or folder, rename, duplicate. */
 .name-prompt {
   position: fixed;
