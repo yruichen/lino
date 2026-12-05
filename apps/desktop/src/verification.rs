@@ -6,11 +6,51 @@ use crate::{
     UserEvent,
 };
 use serde_json::{json, Value};
-use std::{path::PathBuf, sync::Mutex};
+use std::{
+    path::PathBuf,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Mutex,
+    },
+    time::Duration,
+};
+
+/// Whether an automated run has shown its first document.
+static FIRST_SHOWN: AtomicBool = AtomicBool::new(false);
+/// How long an automated run may take to show its first document; a cold launch takes
+/// about two seconds.
+const LAUNCH_LIMIT: Duration = Duration::from_secs(30);
+
+/// An automated run (`--verify`, `--snapshot`) that has not shown its first document in
+/// time never will: the launch file could not open, or Lino could not finish launching,
+/// as in a sandboxed shell that keeps it from the window server and Launch Services.
+/// It says so and quits instead of idling unseen. Called before the event loop starts,
+/// which such a launch never gets past.
+pub fn watch_launch(verifying: bool) {
+    std::thread::spawn(move || {
+        std::thread::sleep(LAUNCH_LIMIT);
+        if FIRST_SHOWN.load(Ordering::SeqCst) {
+            return;
+        }
+        let problem = format!(
+            "no document was shown within {} s: the launch file did not open, or Lino could not finish launching (a sandboxed shell blocks the window server and Launch Services)",
+            LAUNCH_LIMIT.as_secs()
+        );
+        eprintln!("launch: {problem}");
+        if verifying {
+            println!(
+                "{}",
+                json!({ "passed": [], "failed": [format!("launch: {problem}")] })
+            );
+        }
+        std::process::exit(3);
+    });
+}
 
 impl Host {
     /// After the first document appears: `--show`, `--snapshot` and `--verify`.
     pub fn first_document_shown(&mut self, id: TabId) {
+        FIRST_SHOWN.store(true, Ordering::SeqCst);
         // Several commands may be given, separated by commas, such as `toggle-sidebar,add-by-doi`.
         if let Some(commands) = self.options.show.take() {
             for command in commands.split(',').map(str::trim).filter(|c| !c.is_empty()) {
@@ -99,6 +139,9 @@ impl Host {
         let mut passed: Vec<Value> = message["passed"].as_array().cloned().unwrap_or_default();
         let mut failed: Vec<Value> = message["failed"].as_array().cloned().unwrap_or_default();
         if message["suite"] == json!("reading") {
+            // The second run ends on the preprint its Papers page opened in front; the
+            // menus are checked with this tab chosen again.
+            self.select_tab(id);
             let path = self.tabs.get(&id).and_then(|tab| tab.reading.clone());
             let served = self
                 .pdfs

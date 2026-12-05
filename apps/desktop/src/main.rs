@@ -148,6 +148,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let snapshot = option(&arguments, "--snapshot");
     let background = (verifying || snapshot.is_some())
         && !arguments.iter().any(|argument| argument == "--foreground");
+    if verifying || snapshot.is_some() {
+        verification::watch_launch(verifying);
+    }
     #[allow(unused_mut)]
     let mut event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     // A test run keeps out of the way: no Dock icon or menu bar, and it never takes the
