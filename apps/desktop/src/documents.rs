@@ -988,15 +988,15 @@ impl Host {
             self.eval(
                 id,
                 if self.options.verify_project {
-                    include_str!("verify-latex-project.js")
+                    include_str!("../verify/latex-project.js")
                 } else if self.options.verify_bibliography {
-                    include_str!("verify-bibliography.js")
+                    include_str!("../verify/bibliography.js")
                 } else if self.options.verify_reading {
-                    include_str!("verify-reading.js")
+                    include_str!("../verify/reading.js")
                 } else if self.options.verify_latex {
-                    include_str!("verify-latex.js")
+                    include_str!("../verify/latex.js")
                 } else {
-                    include_str!("verify.js")
+                    include_str!("../verify/markdown.js")
                 },
             );
         }

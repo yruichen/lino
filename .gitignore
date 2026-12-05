@@ -6,14 +6,13 @@
 /research/
 /data/
 
-# Publish the product overview; keep development documentation local.
+# Publish the product overview; development documentation, including the
+# READMEs inside folders, is versioned in the private .docs.git instead.
 README.md
 README.zh-CN.md
 !/README.md
 !/README.zh-CN.md
 /CONTRIBUTING.md
-/index.html
-/.nojekyll
 
 # Local agent instructions and state
 AGENTS.md
