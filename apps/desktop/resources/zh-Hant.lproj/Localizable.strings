@@ -349,6 +349,7 @@
 "navigation.copySuffix" = "副本";
 "navigation.newFolderName" = "新增檔案夾";
 "navigation.nameDetail" = "輸入名稱，不會取代既有檔案。";
+"navigation.nameTaken" = "此處已有名為「%@」的項目，請換一個名稱。";
 "navigation.searchFolder" = "在此檔案夾中搜尋…";
 "navigation.searchFiles" = "搜尋檔案…";
 "navigation.searchContents" = "搜尋檔案內容…";

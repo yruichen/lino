@@ -349,6 +349,7 @@
 "navigation.copySuffix" = "사본";
 "navigation.newFolderName" = "새로운 폴더";
 "navigation.nameDetail" = "이름을 입력하십시오. 기존 파일은 대체되지 않습니다.";
+"navigation.nameTaken" = "이곳에 이미 '%@' 항목이 있습니다. 다른 이름을 입력하십시오.";
 "navigation.searchFolder" = "이 폴더에서 검색…";
 "navigation.searchFiles" = "파일 검색…";
 "navigation.searchContents" = "파일 내용 검색…";

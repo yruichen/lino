@@ -46,6 +46,13 @@ pub enum UserEvent {
     Opened(TabId, Result<String, String>, Option<PathBuf>),
     /// The window's folder changed on disk.
     FolderChanged(WindowId),
+    /// A file operation from the sidebar ended: the item's name, then the file to open
+    /// (a new file) or why it failed.
+    EntryChanged(
+        TabId,
+        String,
+        Result<Option<PathBuf>, lino_protocol::WireError>,
+    ),
     /// Time to load the window's next spare page.
     Spare(WindowId),
     /// A chosen tab did not report drawing in time; show it anyway.
@@ -254,6 +261,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 UserEvent::Eval(id, script) => host.eval(id, &script),
                 UserEvent::Opened(id, opened, path) => host.attach(id, opened, path, true),
                 UserEvent::FolderChanged(frame) => host.folder_changed(frame),
+                UserEvent::EntryChanged(id, name, result) => host.entry_changed(id, &name, result),
                 UserEvent::Spare(frame) => host.prepare_spare(frame),
                 UserEvent::TabPainted(id) => host.tab_painted(id),
                 UserEvent::Reveal(frame) => host.reveal(frame),

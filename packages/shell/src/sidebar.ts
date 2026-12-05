@@ -2,6 +2,7 @@ import { icon, type IconName } from './icons.ts';
 import { RowList, type Row } from './rows.ts';
 import { baseName, changed, lino, post, state, type Entry, type SidebarPage } from './state.ts';
 import { showMenu } from './context.ts';
+import { entryMenu, newItems } from './entries.ts';
 import {
   projectNotes,
   projectRows,
@@ -57,6 +58,19 @@ function shareView(): void {
 list.element.addEventListener('scroll', () => {
   if (state.page === 'files' && !projectShown()) shareView();
 });
+// A right click below the files makes something new at the top of the folder.
+list.element.addEventListener('contextmenu', event => {
+  if (state.page !== 'files' || !state.root || (event.target as HTMLElement).closest('[data-index]')) return;
+  event.preventDefault();
+  showMenu(
+    [
+      ...newItems('', event.clientX, event.clientY, expand),
+      { label: t('workspace.reveal', 'Show in Finder'), run: () => post({ kind: 'reveal-folder' }), rule: true },
+    ],
+    event.clientX,
+    event.clientY,
+  );
+});
 
 export interface SidebarActions {
   quickOpen(): void;
@@ -82,23 +96,32 @@ function request(relative: string): void {
   post({ kind: 'list', path: relative });
 }
 
+/** Opens `folder` in the tree, so what is made in it shows. */
+function expand(folder: string): void {
+  if (!folder || expanded.has(folder)) return;
+  expanded.add(folder);
+  request(folder);
+  renderSidebar(actions);
+  shareView();
+}
+
 function fileRows(): Row[] {
   const rows: Row[] = [];
   // A LaTeX project can take any of the folder's TeX files as its main file.
-  const mainChoice = (entry: Entry) =>
-    projectShown() && !entry.directory && entry.name.endsWith('.tex')
-      ? (event: MouseEvent) =>
-          showMenu(
-            [
-              {
-                label: t('latex.setMain', 'Set as Main File'),
-                run: () => post({ kind: 'choose-main', entry: entry.path }),
-              },
-            ],
-            event.clientX,
-            event.clientY,
-          )
-      : undefined;
+  const menu = (entry: Entry) => (event: MouseEvent) =>
+    entryMenu(
+      entry,
+      event,
+      projectShown() && !entry.directory && entry.name.endsWith('.tex')
+        ? [
+            {
+              label: t('latex.setMain', 'Set as Main File'),
+              run: () => post({ kind: 'choose-main', entry: entry.path }),
+            },
+          ]
+        : [],
+      expand,
+    );
   const visit = (relative: string, depth: number) => {
     const folder = folders.get(relative);
     if (!folder) return;
@@ -129,7 +152,7 @@ function fileRows(): Row[] {
           renderSidebar(actions);
           shareView();
         },
-        menu: mainChoice(entry),
+        menu: menu(entry),
       });
       if (open) visit(entry.path, depth + 1);
     }

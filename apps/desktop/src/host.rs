@@ -1199,6 +1199,7 @@ impl Host {
             }
             "open-entry" => self.open_entry(id, message["path"].as_str().unwrap_or_default()),
             "list" => self.list(id, message["path"].as_str().unwrap_or_default()),
+            kind if kind.starts_with("entry-") => self.entry_message(id, kind, message),
             "search" => self.search(
                 id,
                 message["id"].as_u64().unwrap_or_default(),

@@ -349,6 +349,7 @@
 "navigation.copySuffix" = "のコピー";
 "navigation.newFolderName" = "新規フォルダ";
 "navigation.nameDetail" = "名前を入力してください。既存のファイルは置き換えられません。";
+"navigation.nameTaken" = "「%@」という名前の項目がすでにあります。別の名前を入力してください。";
 "navigation.searchFolder" = "このフォルダ内を検索…";
 "navigation.searchFiles" = "ファイルを検索…";
 "navigation.searchContents" = "ファイルの内容を検索…";

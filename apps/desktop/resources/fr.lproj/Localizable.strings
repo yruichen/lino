@@ -349,6 +349,7 @@
 "navigation.copySuffix" = "copie";
 "navigation.newFolderName" = "Nouveau dossier";
 "navigation.nameDetail" = "Choisissez un nom. Un fichier existant ne sera pas remplacé.";
+"navigation.nameTaken" = "Un élément nommé « %@ » existe déjà ici. Choisissez un autre nom.";
 "navigation.searchFolder" = "Rechercher dans ce dossier…";
 "navigation.searchFiles" = "Rechercher des fichiers…";
 "navigation.searchContents" = "Rechercher dans le contenu des fichiers…";

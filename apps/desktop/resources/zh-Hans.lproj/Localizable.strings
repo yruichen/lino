@@ -349,6 +349,7 @@
 "navigation.copySuffix" = "副本";
 "navigation.newFolderName" = "新建文件夹";
 "navigation.nameDetail" = "输入名称，不会覆盖已有文件。";
+"navigation.nameTaken" = "此处已有名为“%@”的项目，请换一个名称。";
 "navigation.searchFolder" = "在此文件夹中搜索…";
 "navigation.searchFiles" = "搜索文件…";
 "navigation.searchContents" = "搜索文件内容…";

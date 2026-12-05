@@ -5,7 +5,7 @@ use crate::{
 };
 use lino_runtime::{
     navigation::{browsable_file, editable_file, parse_navigation_values},
-    workspace::WorkspaceRuntime,
+    workspace::{Mutation, WorkspaceRuntime},
 };
 use serde_json::{json, Value};
 use std::{
@@ -36,6 +36,11 @@ pub fn open_externally(path: &Path, reveal: bool) {
         std::process::Command::new("xdg-open")
     };
     let _ = command.arg(path).spawn();
+}
+
+/// An item's own name, the last part of its path from the folder.
+fn base(path: &str) -> &str {
+    path.rsplit('/').next().unwrap_or_default()
 }
 
 /// Serialises navigation preferences the way the runtime reads them back.
@@ -339,6 +344,122 @@ impl Host {
                 ),
             ));
         });
+    }
+    /// The sidebar menu's actions on an item of the window's folder, named by its path
+    /// from the folder. Changes run off the window thread; `entry_changed` reports them.
+    pub fn entry_message(&mut self, id: TabId, kind: &str, message: &Value) {
+        let Some(folder) = self.folder(id) else {
+            return;
+        };
+        let text = |name: &str| message[name].as_str().unwrap_or_default().to_owned();
+        let path = text("path");
+        // The folder itself has its own menu at the sidebar's foot.
+        if path.is_empty() && kind != "entry-mutate" {
+            return;
+        }
+        // `None` moves the item to the Trash.
+        let operation = match kind {
+            "entry-reveal" | "entry-copy-path" => {
+                return self.entry_path(id, &folder, &path, kind == "entry-reveal")
+            }
+            "entry-trash" if self.confirm_trash(id, base(&path)) => None,
+            "entry-mutate" => match message["operation"].as_str() {
+                Some("new-file") => Some(Mutation::NewFile),
+                Some("new-folder") => Some(Mutation::NewDirectory),
+                Some("copy") => Some(Mutation::Copy),
+                Some("move") => Some(Mutation::Move),
+                _ => return,
+            },
+            _ => return,
+        };
+        let (source, target) = (text("source"), text("target"));
+        let item = base(if operation.is_some() { &target } else { &path }).to_owned();
+        let opens = matches!(operation, Some(Mutation::NewFile));
+        let runtime = self.runtime.clone();
+        let proxy = self.proxy.clone();
+        std::thread::spawn(move || {
+            let result = match operation {
+                None => folder.trash(&runtime, &path).map(|()| None),
+                Some(operation) => folder
+                    .mutate(&runtime, operation, &source, &target)
+                    .and_then(|()| match opens {
+                        true => folder.path(&target).map(|path| Some(PathBuf::from(path))),
+                        false => Ok(None),
+                    }),
+            };
+            let _ = proxy.send_event(UserEvent::EntryChanged(id, item, result));
+        });
+    }
+    /// Shows an item in the file manager, or puts its full path on the clipboard.
+    fn entry_path(&self, id: TabId, folder: &WorkspaceRuntime, relative: &str, reveal: bool) {
+        let path = match folder.path(relative) {
+            Ok(path) => path,
+            Err(error) => return self.report(id, &error.message),
+        };
+        if reveal {
+            open_externally(Path::new(&path), true);
+        } else if arboard::Clipboard::new()
+            .and_then(|mut clipboard| clipboard.set_text(path))
+            .is_err()
+        {
+            self.notice(
+                id,
+                &self.text("error.clipboard", "Could not write to the clipboard.", &[]),
+            );
+        }
+    }
+    /// Asks before moving an item to the Trash: a folder may hold many documents.
+    fn confirm_trash(&self, id: TabId, name: &str) -> bool {
+        let trash = self.text("workspace.trash", "Move to Trash", &[]);
+        let dialog = rfd::MessageDialog::new()
+            .set_level(rfd::MessageLevel::Warning)
+            .set_title(self.text("workspace.trashTitle", "Move %@ to Trash?", &[name]))
+            .set_description(self.text(
+                "workspace.trashDetail",
+                "You can restore it from the Trash.",
+                &[],
+            ))
+            .set_buttons(rfd::MessageButtons::OkCancelCustom(
+                trash.clone(),
+                self.text("button.cancel", "Cancel", &[]),
+            ));
+        let dialog = match self.tabs.get(&id) {
+            Some(doc) => dialog.set_parent(doc.window.as_ref()),
+            None => dialog,
+        };
+        matches!(dialog.show(), rfd::MessageDialogResult::Custom(label) if label == trash)
+    }
+    /// A sidebar file operation ended: the sidebar lists the change at once, a new file
+    /// opens, and a failure says what to do in words of the item.
+    pub fn entry_changed(
+        &mut self,
+        id: TabId,
+        name: &str,
+        result: Result<Option<PathBuf>, lino_protocol::WireError>,
+    ) {
+        if let Some(frame) = self.tabs.get(&id).map(|doc| doc.frame) {
+            self.folder_changed(frame);
+        }
+        match result {
+            Ok(Some(path)) => self.open_here(id, path),
+            Ok(None) => {}
+            Err(error) => {
+                let message = match error.code {
+                    lino_protocol::ErrorCode::Busy => self.text(
+                        "navigation.closeBeforeMove",
+                        "Close the affected documents before renaming, moving or deleting them. Your files have not been changed.",
+                        &[],
+                    ),
+                    lino_protocol::ErrorCode::ChangedExternally => self.text(
+                        "navigation.nameTaken",
+                        "There is already an item named “%@” here. Choose another name.",
+                        &[name],
+                    ),
+                    _ => error.message,
+                };
+                self.report(id, &message);
+            }
+        }
     }
     pub fn search(&mut self, id: TabId, request: u64, query: &str) {
         let root = self.root(id);
