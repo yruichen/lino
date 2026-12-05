@@ -45,10 +45,7 @@ export function themeConfiguration(dark: boolean): Extension {
         '.cm-line': { padding: '0' },
         '.cm-activeLine': { backgroundColor: 'var(--ot-active-line)' },
         '.cm-activeLineGutter': { backgroundColor: 'transparent' },
-        '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--ot-caret)' },
-        '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': {
-          backgroundColor: 'var(--ot-selection)',
-        },
+        '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--ot-caret)', borderLeftWidth: '1.5px' },
         '.cm-panels': { color: 'var(--ot-text)', backgroundColor: 'var(--ot-panel)' },
       },
       { dark },

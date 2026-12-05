@@ -31,8 +31,36 @@ import {
   type DocumentInfo,
   type Entry,
   type QuickFile,
+  type SidebarPage,
 } from './state.ts';
 import { t } from './i18n.ts';
+import { showWelcome, welcomeStateChanged, type Welcome } from './welcome.ts';
+import {
+  focusReader,
+  goToPage,
+  highlightSelection,
+  noteAttached,
+  noteFocused,
+  noteShown,
+  openReading,
+  identifyPaper,
+  paperIdentified,
+  paperLookedUp,
+  toggleNote,
+  pageBookmarked,
+  readingCommand,
+  readingFailed,
+  readingName,
+  readingNote,
+  readingNotKept,
+  readingPage,
+  readingPages,
+  readingProblem,
+  readingShown,
+  readingZoom,
+  toggleBookmark,
+} from './reading.ts';
+import { paperFileIdentified, paperFileReady, paperList, relistPapers } from './papers.ts';
 import './styles.css';
 
 // One page for the whole window: sidebar, title bar, the editor and a status
@@ -43,11 +71,24 @@ const editorElement = document.getElementById('editor')!;
 
 const editorCommand = (id: string) => () => void lino()?.command(id);
 const hostCommand = (id: string) => () => post({ kind: 'menu', id });
+// Zoom acts on the pane with the keyboard: the editor, or a PDF being read.
+const zoomPane = (id: string) => (readingShown() && !noteFocused() ? readingCommand(id) : editorCommand(id)());
+const zoomCommand = (id: string) => () => zoomPane(id);
 // A document's kind decides its tools: Markdown formats and previews in place; LaTeX stays
-// source and compiles to the PDF beside it; a bibliography is a library over its source.
+// source and compiles to the PDF beside it; a bibliography is a library over its source;
+// a PDF is read, never edited, and its Markdown note beside it takes Markdown's tools.
 // None offers another's commands.
-const documentKind = () => (isLatex() ? 'latex' : isBibliography() ? 'bibliography' : 'markdown');
-const commands = (): Command[] => everyCommand().filter(command => !command.mode || command.mode === documentKind());
+const documentKind = () =>
+  readingShown() ? 'reading' : isLatex() ? 'latex' : isBibliography() ? 'bibliography' : 'markdown';
+/** Commands that act on an editor document, which a reading tab has only with its note. */
+const editing = new Set(['save', 'save-as', 'find', 'replace', 'undo', 'redo']);
+const commands = (): Command[] =>
+  everyCommand().filter(command => {
+    const kind = documentKind();
+    const note = kind === 'reading' && noteShown();
+    if (command.mode && command.mode !== kind && !(note && command.mode === 'markdown')) return false;
+    return !(kind === 'reading' && !note && editing.has(command.id));
+  });
 const everyCommand = (): Command[] => [
   { id: 'new', title: t('menu.new', 'New Document'), shortcut: '⌘N', run: hostCommand('new') },
   { id: 'open', title: t('menu.open', 'Open…'), shortcut: '⌘O', run: hostCommand('open') },
@@ -70,13 +111,34 @@ const everyCommand = (): Command[] => [
   },
   { id: 'show-files', title: t('navigation.files', 'Show Files'), run: () => setPage('files') },
   { id: 'show-outline', title: t('writing.outline', 'Show Outline'), run: () => setPage('outline') },
+  { id: 'show-papers', title: t('reading.showPapers', 'Show Papers'), run: () => setPage('papers') },
   { id: 'find', title: t('menu.find', 'Find'), shortcut: '⌘F', run: editorCommand('find') },
   { id: 'replace', title: t('menu.replace', 'Find and Replace'), run: editorCommand('replace') },
   { id: 'undo', title: t('menu.undo', 'Undo'), shortcut: '⌘Z', run: editorCommand('undo') },
   { id: 'redo', title: t('menu.redo', 'Redo'), shortcut: '⇧⌘Z', run: editorCommand('redo') },
-  { id: 'zoom-in', title: t('writing.zoomIn', 'Zoom In'), shortcut: '⌘=', run: editorCommand('zoom-in') },
-  { id: 'zoom-out', title: t('writing.zoomOut', 'Zoom Out'), shortcut: '⌘-', run: editorCommand('zoom-out') },
-  { id: 'zoom-reset', title: t('writing.zoomReset', 'Actual Size'), shortcut: '⌘0', run: editorCommand('zoom-reset') },
+  { id: 'zoom-in', title: t('writing.zoomIn', 'Zoom In'), shortcut: '⌘=', run: zoomCommand('zoom-in') },
+  { id: 'zoom-out', title: t('writing.zoomOut', 'Zoom Out'), shortcut: '⌘-', run: zoomCommand('zoom-out') },
+  { id: 'zoom-reset', title: t('writing.zoomReset', 'Actual Size'), shortcut: '⌘0', run: zoomCommand('zoom-reset') },
+  {
+    id: 'bookmark-page',
+    title: t('reading.bookmarkPage', 'Bookmark This Page'),
+    shortcut: '⌘D',
+    mode: 'reading',
+    run: toggleBookmark,
+  },
+  {
+    id: 'highlight-selection',
+    title: t('reading.highlightTitle', 'Highlight and quote in the note'),
+    shortcut: '⌃⌘H',
+    mode: 'reading',
+    run: () => void highlightSelection(),
+  },
+  {
+    id: 'open-note',
+    title: t('reading.toggleNoteCommand', 'Show or Hide Note'),
+    mode: 'reading',
+    run: () => post({ kind: 'open-note' }),
+  },
   ...latexCommands(),
   {
     id: 'toggle-library',
@@ -159,7 +221,8 @@ function savePresentation(): void {
     value: { width: state.sidebarWidth, page: state.page, collapsed: state.collapsed },
   });
 }
-function setPage(page: 'files' | 'outline'): void {
+function setPage(page: SidebarPage): void {
+  if (page === 'papers') relistPapers();
   state.page = page;
   state.collapsed = false;
   changed();
@@ -221,7 +284,12 @@ function saveState(document: DocumentInfo): string {
 function renderToolbar(): void {
   const parts: HTMLElement[] = [];
   if (state.collapsed) parts.push(toolbarLeading());
-  const label = state.document?.label ?? t('document.untitled', 'Untitled');
+  // An untitled document goes by the numbered name the host gives its tab ("Untitled 2").
+  const label = readingShown()
+    ? readingName()
+    : (state.document?.label ??
+      state.tabs.find(tab => tab.id === state.tab)?.label ??
+      t('document.untitled', 'Untitled'));
   // One document keeps a quiet centred title; a second tab brings up the strip.
   if (state.tabs.length > 1) parts.push(renderTabs());
   else {
@@ -237,6 +305,8 @@ function renderToolbar(): void {
     }
     parts.push(title);
   }
+  // New sits at the right end, before any controls a kind of document adds.
+  parts.push(newTab());
   // A LaTeX document's PDF has its own panel button at the window's right edge,
   // mirroring the sidebar's at the left; it stays put whether the PDF shows or not.
   if (isLatex()) {
@@ -259,6 +329,25 @@ function renderToolbar(): void {
       button.setAttribute('aria-pressed', String(state.mode === mode));
     }
     parts.push(viewTrailing);
+  }
+  // A PDF being read shows where the reader is and marks the page in view.
+  if (readingShown() && readingPages()) {
+    pageIndicator.textContent = `${readingPage() + 1} / ${readingPages()}`;
+    const marked = pageBookmarked();
+    const name = marked
+      ? t('reading.removeBookmark', 'Remove Bookmark')
+      : t('reading.bookmarkPage', 'Bookmark This Page');
+    bookmarkButton.title = `${name} (⌘D)`;
+    bookmarkButton.setAttribute('aria-label', name);
+    bookmarkButton.setAttribute('aria-pressed', String(marked));
+    bookmarkButton.classList.toggle('marked', marked);
+    const notes = noteShown()
+      ? t('reading.hideNote', 'Hide Note (%@)', readingNote())
+      : t('reading.showNote', 'Show Note (%@)', readingNote());
+    noteButton.title = notes;
+    noteButton.setAttribute('aria-label', notes);
+    noteButton.setAttribute('aria-pressed', String(noteShown()));
+    parts.push(readingTrailing);
   }
   placeChildren(toolbar, parts);
   window.document.title = label;
@@ -328,56 +417,151 @@ function viewButton(mode: 'visual' | 'source'): HTMLButtonElement {
 const libraryButton = viewButton('visual');
 const sourceButton = viewButton('source');
 viewSwitch.append(libraryButton, sourceButton);
+// A PDF's page number and bookmark button.
+const pageIndicator = document.createElement('span');
+pageIndicator.className = 'page-indicator';
+const bookmarkButton = document.createElement('button');
+bookmarkButton.className = 'icon-button';
+bookmarkButton.innerHTML = icon('bookmark', 16);
+bookmarkButton.addEventListener('click', toggleBookmark);
+// The paper's note, where highlights are quoted.
+const noteButton = document.createElement('button');
+noteButton.className = 'icon-button';
+noteButton.innerHTML = icon('file', 16);
+noteButton.addEventListener('click', () => post({ kind: 'open-note' }));
+const readingTrailing = trailingWith(pageIndicator);
+readingTrailing.append(bookmarkButton, noteButton);
 const viewTrailing = trailingWith(viewSwitch);
 
-/** The window's tabs; the strip's empty space still moves the window. */
+// The strip and each tab are made once and updated in place, like the other title bar
+// controls, so a press on a close or New button survives the redraw it causes.
+let tabStrip: HTMLElement | undefined;
+/** New, at the title bar's right end whether one document or many are open. It covers
+ * the bar's full height, so a press just above or below the icon makes a tab rather
+ * than moving the window. */
+let newTabButton: HTMLElement | undefined;
+/** Runs `action` when the button is pressed rather than released. Each tab is its own page
+ * with its own title bar, and a tab change brings another page to the front: a press
+ * made just after one, as in quick repeated clicks, would otherwise end on a different
+ * page and never count as a click. The keyboard still activates it with a click. */
+function onPress(button: HTMLElement, action: () => void): void {
+  button.addEventListener('mousedown', event => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    action();
+  });
+  button.addEventListener('click', event => {
+    event.stopPropagation();
+    if (event.detail === 0) action();
+  });
+}
+function newTab(): HTMLElement {
+  if (!newTabButton) {
+    newTabButton = document.createElement('button');
+    newTabButton.className = 'tab-new';
+    newTabButton.innerHTML = icon('plus', 15);
+    onPress(newTabButton, () => post({ kind: 'menu', id: 'new' }));
+  }
+  newTabButton.title = `${t('menu.new', 'New')} (⌘N)`;
+  newTabButton.setAttribute('aria-label', t('menu.new', 'New'));
+  return newTabButton;
+}
+const tabItems = new Map<number, HTMLElement>();
+
+function tabItem(id: number): HTMLElement {
+  const existing = tabItems.get(id);
+  if (existing) return existing;
+  const item = document.createElement('div');
+  item.className = 'tab';
+  item.setAttribute('role', 'tab');
+  const name = document.createElement('span');
+  name.className = 'tab-label';
+  const close = document.createElement('button');
+  close.className = 'tab-close';
+  close.innerHTML = icon('close', 12);
+  // Closing a tab in the background does not choose it first; closing on the press keeps
+  // quick closes from ending on the page that comes forward.
+  onPress(close, () => post({ kind: 'tab-close', id }));
+  item.append(name, close);
+  item.addEventListener('mousedown', event => {
+    if (event.button === 0 && id !== chosenTab()) post({ kind: 'tab-select', id });
+  });
+  // A middle click closes, as in browsers.
+  item.addEventListener('auxclick', event => {
+    if (event.button === 1) post({ kind: 'tab-close', id });
+  });
+  tabItems.set(id, item);
+  return item;
+}
+
+/** The window's tabs, which scroll sideways once they reach their narrowest; New stays
+ * at the end in view. The strip's empty space still moves the window. */
+let tabRow: HTMLElement | undefined;
+let shownTab: number | null = null;
+/** The tab marked in the strip: the window's chosen tab, which may be a new tab still
+ * opening while this page stays in view. */
+const chosenTab = (): number | null => state.chosenTab ?? state.tab;
+/** Fades the row's edge on a side where tabs continue out of view. */
+function markHiddenTabs(): void {
+  if (!tabRow) return;
+  const { scrollLeft, scrollWidth, clientWidth } = tabRow;
+  tabRow.classList.toggle('more-before', scrollLeft > 1);
+  tabRow.classList.toggle('more-after', scrollLeft + clientWidth < scrollWidth - 1);
+}
 function renderTabs(): HTMLElement {
-  const strip = document.createElement('div');
-  strip.className = 'tabs';
-  strip.dataset.drag = '';
-  strip.setAttribute('role', 'tablist');
-  for (const tab of state.tabs) {
-    const item = document.createElement('div');
-    item.className = 'tab';
+  if (!tabStrip) {
+    tabStrip = document.createElement('div');
+    tabStrip.className = 'tabs';
+    tabStrip.dataset.drag = '';
+    tabRow = document.createElement('div');
+    tabRow.className = 'tab-row';
+    tabRow.dataset.drag = '';
+    tabRow.setAttribute('role', 'tablist');
+    // A mouse wheel scrolls the row sideways.
+    tabRow.addEventListener(
+      'wheel',
+      event => {
+        if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+        tabRow!.scrollLeft += event.deltaY;
+        event.preventDefault();
+      },
+      { passive: false },
+    );
+    tabStrip.append(tabRow);
+    tabRow.addEventListener('scroll', markHiddenTabs, { passive: true });
+    new ResizeObserver(markHiddenTabs).observe(tabRow);
+  }
+  const open = new Set(state.tabs.map(tab => tab.id));
+  for (const id of tabItems.keys()) if (!open.has(id)) tabItems.delete(id);
+  const chosen = chosenTab();
+  const items = state.tabs.map(tab => {
+    const item = tabItem(tab.id);
     item.title = tab.label;
-    item.setAttribute('role', 'tab');
-    item.setAttribute('aria-selected', String(tab.id === state.tab));
-    item.classList.toggle('active', tab.id === state.tab);
+    item.setAttribute('aria-selected', String(tab.id === chosen));
+    item.classList.toggle('active', tab.id === chosen);
     item.classList.toggle('dirty', tab.dirty);
-    const name = document.createElement('span');
-    name.className = 'tab-label';
-    name.textContent = tab.label;
-    const close = document.createElement('button');
-    close.className = 'tab-close';
+    const name = item.querySelector('.tab-label')!;
+    if (name.textContent !== tab.label) name.textContent = tab.label;
+    const close = item.querySelector<HTMLElement>('.tab-close')!;
     close.title = t('menu.close', 'Close');
     close.setAttribute('aria-label', close.title);
-    close.innerHTML = icon('close', 12);
-    close.addEventListener('click', event => {
-      event.stopPropagation();
-      post({ kind: 'tab-close', id: tab.id });
-    });
-    item.append(name, close);
-    item.addEventListener('mousedown', event => {
-      if (event.button === 0 && tab.id !== state.tab) post({ kind: 'tab-select', id: tab.id });
-    });
-    // A middle click closes, as in browsers.
-    item.addEventListener('auxclick', event => {
-      if (event.button === 1) post({ kind: 'tab-close', id: tab.id });
-    });
-    strip.append(item);
+    return item;
+  });
+  placeChildren(tabRow!, items);
+  markHiddenTabs();
+  // The chosen tab scrolls into view when it changes, such as a new tab at the end.
+  if (chosen !== shownTab) {
+    shownTab = chosen;
+    const active = chosen === null ? undefined : tabItems.get(chosen);
+    requestAnimationFrame(() => active?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
   }
-  const add = document.createElement('button');
-  add.className = 'icon-button tab-new';
-  add.title = `${t('menu.new', 'New')} (⌘N)`;
-  add.setAttribute('aria-label', t('menu.new', 'New'));
-  add.innerHTML = icon('plus', 15);
-  add.addEventListener('click', () => post({ kind: 'menu', id: 'new' }));
-  strip.append(add);
-  return strip;
+  return tabStrip;
 }
 
 let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 function renderStatus(): void {
+  if (readingShown()) return renderReadingStatus();
   const items: (string | HTMLElement)[] = [];
   if (state.notice) items.push(state.notice);
   if (state.external === 'changed' || state.external === 'deleted') {
@@ -418,6 +602,24 @@ function renderStatus(): void {
   );
 }
 
+/** A PDF being read: its kind, the page, the zoom, and whether its notes can be kept. */
+function renderReadingStatus(): void {
+  const mode = document.createElement('span');
+  mode.className = 'status-mode reading';
+  mode.textContent = 'PDF';
+  const items = [mode];
+  const text = (value: string) => {
+    const item = document.createElement('span');
+    item.textContent = value;
+    items.push(item);
+  };
+  if (state.notice) text(state.notice);
+  if (readingPages()) text(t('reading.pageOf', 'Page %@ of %@', String(readingPage() + 1), String(readingPages())));
+  if (Math.abs(readingZoom() - 1) > 0.001) text(`${Math.round(readingZoom() * 100)}%`);
+  if (readingProblem()) text(readingProblem());
+  status.replaceChildren(...items);
+}
+
 function render(): void {
   applyTheme();
   document.body.classList.toggle('collapsed', state.collapsed);
@@ -449,6 +651,7 @@ window.addEventListener(hostEventName, event => {
       renderPreview();
       documentChanged(detail);
       projectEdited(detail);
+      welcomeStateChanged();
       if (sessionChanged) syncOutline();
       break;
     }
@@ -500,7 +703,7 @@ Object.assign(window, {
       // Switching tabs sends the strip, the shared sidebar view and the presentation; when
       // the sidebar's shape is unchanged only the title bar and the sidebar rows redraw.
       const light = Object.keys(partial).every(key =>
-        ['tabs', 'tab', 'activeTab', 'presentation', 'compile'].includes(key),
+        ['tabs', 'tab', 'activeTab', 'chosenTab', 'presentation', 'compile'].includes(key),
       );
       const shape = () => `${state.collapsed} ${state.page} ${state.sidebarWidth}`;
       const before = shape();
@@ -549,6 +752,36 @@ Object.assign(window, {
       }
       changed();
     },
+    openReading,
+    goToPage,
+    readingFailed,
+    /** Zoom from the menu acts on the pane with the keyboard; the rest on the PDF. */
+    readingCommand(command: string): void {
+      if (command.startsWith('zoom-')) zoomPane(command);
+      else readingCommand(command);
+    },
+    readingNotKept,
+    focusReader,
+    noteAttached,
+    toggleNote,
+    paperIdentified,
+    paperLookedUp,
+    paperList,
+    paperFileReady,
+    paperFileIdentified,
+    identifyPaper,
+    /** The welcome page over this tab's new document, with what the host knows. */
+    welcome(welcome: Welcome): void {
+      showWelcome(welcome, {
+        quickOpen: () => palette.show(false),
+        palette: () => palette.show(true),
+        settings: () => settings.show(),
+      });
+    },
+    /** A new window waits, transparent, until its first document has drawn. */
+    revealWhenDrawn(): void {
+      requestAnimationFrame(() => requestAnimationFrame(() => post({ kind: 'drawn' })));
+    },
     command(id: string): void {
       if (id === 'quick-open') palette.show(false);
       else if (id === 'command-palette') palette.show(true);
@@ -556,6 +789,7 @@ Object.assign(window, {
       else if (id === 'toggle-sidebar') toggleSidebar();
       else if (id === 'show-files') setPage('files');
       else if (id === 'show-outline') setPage('outline');
+      else if (id === 'show-papers') setPage('papers');
       else if (id === 'compile') compileLatex();
       // Any other palette command by id, such as `--show add-by-doi`.
       else

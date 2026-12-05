@@ -62,6 +62,10 @@ impl WorkspaceRuntime {
         self.acknowledge_changes();
         self.workspace.list(path, hidden).map_err(storage_error)
     }
+    /// The PDFs under the root, and whether some were left out (see `Workspace::pdfs`).
+    pub fn pdfs(&self, cancelled: &AtomicBool) -> Result<(Vec<Entry>, bool), WireError> {
+        self.workspace.pdfs(cancelled).map_err(storage_error)
+    }
     pub fn path(&self, relative: &str) -> Result<String, WireError> {
         Ok(self
             .files

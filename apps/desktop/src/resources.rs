@@ -14,6 +14,12 @@ const IMAGE_TYPES: &[&str] = &[
     "png", "jpg", "jpeg", "gif", "webp", "tif", "tiff", "bmp", "svg", "heic", "heif", "avif",
 ];
 
+/// The page a link's `#page=N` names, as a note's quotes write it.
+fn request_link_page(link: &str) -> Option<u32> {
+    link.split_once('#')
+        .and_then(|(_, fragment)| lino_runtime::reading::linked_page(fragment))
+}
+
 fn is_image(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
@@ -216,7 +222,13 @@ impl Host {
             ),
         );
         if let Some(path) = open {
-            self.open_path(Some(id), PathBuf::from(path));
+            let path = PathBuf::from(path);
+            // A quote's link opens its PDF at the page it names.
+            if lino_runtime::reading::readable(&path) {
+                let page = request_link_page(&payload);
+                return self.open_reading_at(path, false, page);
+            }
+            self.open_path(Some(id), path);
         }
     }
 

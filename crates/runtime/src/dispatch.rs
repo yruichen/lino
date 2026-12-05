@@ -246,9 +246,14 @@ impl DocumentRuntime {
                         false,
                     ));
                 }
+                // Every page shakes hands before it can open a document, so this answers
+                // without probing tools: running latexmk here held each page back ~60–100 ms.
                 Ok(Response::Handshake {
                     resource_version: RESOURCE_VERSION.into(),
-                    capabilities: self.capabilities(),
+                    capabilities: lino_protocol::CAPABILITIES
+                        .iter()
+                        .map(|value| (*value).to_owned())
+                        .collect(),
                 })
             }
             Request::ApplyChanges {

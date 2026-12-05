@@ -17,7 +17,7 @@ import {
   insertNewlineContinueMarkupCommand,
 } from '@codemirror/lang-markdown';
 import { indentUnit } from '@codemirror/language';
-import { EditorView, highlightActiveLine, keymap } from '@codemirror/view';
+import { EditorView, drawSelection, highlightActiveLine, keymap } from '@codemirror/view';
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import {
   codeCommands,
@@ -89,6 +89,7 @@ import { htmlHasText, htmlToMarkdown } from '../features/markdown/paste.ts';
 import { guardTextBlocks } from '../features/markdown/selection.ts';
 import { componentMenus } from '../controls/components.ts';
 import { pointerPresentation } from '../controls/pointer.ts';
+import { textSelection } from '../view/selection/text-selection.ts';
 import '../controls/contextual.css';
 import '../styles/motion.css';
 import '../features/references/references.css';
@@ -218,6 +219,10 @@ export class MarkdownEditor {
             extensions: [mathSyntax, referenceSyntax],
           }),
           editorTheme(),
+          // The caret and selection are drawn: WebKit's own caret is as tall as whatever
+          // line box it sits in, and its selection paints a box per inline piece.
+          drawSelection(),
+          textSelection,
           modeState,
           compositionState,
           pointerPresentation,
@@ -439,6 +444,17 @@ export class MarkdownEditor {
   }
   composing(): boolean {
     return this.view.composing || this.view.state.field(compositionState);
+  }
+  /** Adds a block to the end as a paragraph of its own (a blank line before it), as one
+   * undoable edit that leaves the cursor and view where they are. */
+  appendBlock(text: string): boolean {
+    if (this.view.state.readOnly || this.composing() || this.disposed) return false;
+    const doc = this.view.state.doc;
+    const end = doc.length;
+    const tail = doc.sliceString(Math.max(0, end - 2), end);
+    const separator = end === 0 || tail === '\n\n' ? '' : tail.endsWith('\n') ? '\n' : '\n\n';
+    this.view.dispatch({ changes: { from: end, insert: separator + text }, userEvent: 'input' });
+    return true;
   }
   canReplaceEmpty(): boolean {
     return this.view.state.doc.length === 0 && undoDepth(this.view.state) === 0 && redoDepth(this.view.state) === 0;

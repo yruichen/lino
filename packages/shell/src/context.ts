@@ -92,14 +92,24 @@ export function showContextMenu(context: string, x: number, y: number, imageScal
   place(menu, x, y);
 }
 
+/** One action of a shell menu; `rule` draws a separator above it. */
+export interface MenuItem {
+  label: string;
+  run: () => void;
+  rule?: boolean;
+}
+
 /** A right-click menu of the shell's own actions, such as a sidebar row's. */
-export function showMenu(items: { label: string; run: () => void }[], x: number, y: number): void {
+export function showMenu(items: MenuItem[], x: number, y: number): void {
   closeContextMenu();
   if (!items.length) return;
   const menu = document.createElement('div');
   menu.className = 'context-menu';
   menu.setAttribute('role', 'menu');
-  menu.append(...items.map(item => menuItem(item.label, item.run)));
+  items.forEach((item, at) => {
+    if (item.rule && at > 0) menu.append(Object.assign(document.createElement('hr'), { className: 'menu-rule' }));
+    menu.append(menuItem(item.label, item.run));
+  });
   place(menu, x, y);
 }
 

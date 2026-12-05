@@ -12,6 +12,12 @@ use std::path::Path;
 
 impl Host {
     pub fn cite(&mut self, from: TabId, key: &str) {
+        let source = self.document_file(from);
+        self.cite_from(from, key, source);
+    }
+
+    /// Cites `key`, an entry of the `.bib` at `source`, as Cite does from that library.
+    pub fn cite_from(&mut self, from: TabId, key: &str, source: Option<std::path::PathBuf>) {
         let latex = |host: &Host, id: &TabId| {
             host.tabs
                 .get(id)
@@ -47,11 +53,10 @@ impl Host {
             return self.notice(from, &notice);
         };
         if let Some(doc) = self.tabs.get(&target) {
-            doc.window.set_focus();
+            self.bring_forward(&doc.window);
         }
         self.select_tab(target);
         self.focus_editor(target);
-        let source = self.document_file(from);
         let key = key.to_owned();
         self.call(
             target,

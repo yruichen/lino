@@ -349,6 +349,7 @@
 "navigation.copySuffix" = "Kopie";
 "navigation.newFolderName" = "Neuer Ordner";
 "navigation.nameDetail" = "Wähle einen Namen. Eine vorhandene Datei wird nicht ersetzt.";
+"navigation.nameTaken" = "Hier gibt es bereits ein Objekt namens „%@“. Wähle einen anderen Namen.";
 "navigation.searchFolder" = "In diesem Ordner suchen …";
 "navigation.searchFiles" = "Dateien suchen …";
 "navigation.searchContents" = "Dateiinhalte durchsuchen …";
@@ -488,22 +489,13 @@
 "setup.openFile" = "Datei öffnen …";
 "setup.openGuide" = "Willkommen bei Lino …";
 
-/* First-run actions */
-"setup.installTitle" = "Lino installieren";
-"setup.installSubtitle" = "Wird im Ordner „Programme“ installiert und automatisch geöffnet.";
-"setup.installAndOpen" = "Lino installieren und öffnen";
+/* Welcome page */
 "setup.newDocument" = "Neues Dokument";
 "setup.writeSubtitle" = "Beginne mit einer leeren Seite oder öffne etwas, woran du gerade arbeitest.";
-"setup.tryFirst" = "Ohne Installation ausprobieren";
-"setup.returnToLino" = "Laufendes Lino anzeigen";
-"setup.installing" = "Wird installiert …";
-"setup.retryInstall" = "Erneut versuchen";
-"setup.quitExisting" = "Lino ist bereits geöffnet. Sichere deine Arbeit, beende diese Kopie und versuche es dann erneut.";
-"setup.installFailed" = "Lino konnte die Installation nicht abschließen. Du kannst es erneut versuchen oder diese Kopie vorerst weiterverwenden.";
 "setup.defaultApplication" = "Standard-App für Markdown";
-"setup.defaultNeedsInstall" = "Dies ist eine Testkopie. Öffne Lino erneut und wähle „Lino installieren und öffnen“, bevor du eine Standard-App festlegst.";
-"setup.showBackup" = "Vorherige Kopie im Finder anzeigen";
-"setup.restoreFailed" = "Der Installationsordner hat sich geändert. Deine vorherige Kopie wurde sicher aufbewahrt; du findest sie im Finder.";
+"welcome.start" = "Loslegen";
+"welcome.noRecent" = "Dokumente und Ordner, die du öffnest, erscheinen hier.";
+"welcome.drafts" = "%ld ungesicherte Dokumente können wiederhergestellt werden.";
 "dialog.conflictTitle" = "„%@“ wurde außerhalb von Lino geändert.";
 "dialog.conflictDetail" = "Deine lokalen Änderungen bleiben erhalten. „Überschreiben“ ersetzt die aktuelle Datei durch deine Änderungen. „Sichern unter“ behält die externe Datei und sichert deine Änderungen an anderer Stelle.";
 "dialog.overwriteFile" = "Datei überschreiben";

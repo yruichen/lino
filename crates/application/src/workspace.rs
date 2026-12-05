@@ -59,6 +59,9 @@ pub trait SearchMatcher: Send + Sync {
     fn matches(&self, text: &str) -> bool;
 }
 
+/// The most PDFs a folder's paper list holds.
+pub const MAX_PAPERS: usize = 10_000;
+
 pub struct Workspace {
     port: Arc<dyn WorkspacePort>,
 }
@@ -76,6 +79,49 @@ impl Workspace {
         target: &str,
     ) -> Result<(), StorageError> {
         self.port.mutate(operation, source, target)
+    }
+    /// The PDFs under the root, hidden folders left out, in listing order: at most
+    /// `MAX_PAPERS`, from at most 50 000 entries and 64 levels down. True when more
+    /// were left out, or a folder could not be read.
+    pub fn pdfs(&self, cancelled: &AtomicBool) -> Result<(Vec<Entry>, bool), StorageError> {
+        let mut found = Vec::new();
+        let mut truncated = false;
+        let mut pending = vec![(String::new(), 0)];
+        let mut visited = 0usize;
+        while let Some((directory, depth)) = pending.pop() {
+            if cancelled.load(Ordering::Relaxed) {
+                return Ok((found, true));
+            }
+            let listing = match self.port.list(&directory, false) {
+                Ok(listing) => listing,
+                Err(_) if !directory.is_empty() => {
+                    truncated = true;
+                    continue;
+                }
+                Err(error) => return Err(error),
+            };
+            truncated |= listing.truncated;
+            for entry in listing.entries {
+                visited += 1;
+                if visited > 50_000 || found.len() >= MAX_PAPERS {
+                    return Ok((found, true));
+                }
+                if entry.directory {
+                    if depth < 64 {
+                        pending.push((entry.path, depth + 1));
+                    } else {
+                        truncated = true;
+                    }
+                } else if std::path::Path::new(&entry.name)
+                    .extension()
+                    .and_then(|extension| extension.to_str())
+                    .is_some_and(crate::reading::readable_extension)
+                {
+                    found.push(entry);
+                }
+            }
+        }
+        Ok((found, truncated))
     }
     pub fn search(
         &self,

@@ -66,72 +66,55 @@ body,
 .cm-editor.cm-focused {
   outline: none;
 }
-.ot-selection-toolbar {
+/* The formatting bar over a selection: a plain surface with a hairline and a soft
+   shadow, line icons in the muted text colour, a neutral tint under the pointer. It is
+   also a .cm-tooltip, whose base theme sets a grey border and fill: this outranks it. */
+.cm-editor .cm-tooltip.ot-selection-toolbar {
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 4px;
-  border: 1px solid color-mix(in srgb, var(--ot-border) 85%, transparent);
-  border-radius: var(--ot-radius-medium);
-  background: color-mix(in srgb, var(--ot-panel) 92%, transparent);
+  gap: 1px;
+  padding: 3px;
+  border: 1px solid color-mix(in srgb, var(--ot-text) 12%, transparent);
+  border-radius: 8px;
+  background: var(--ot-background);
   color: var(--ot-text);
-  backdrop-filter: blur(18px) saturate(1.4);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.06),
+    0 4px 14px rgb(0 0 0 / 0.08);
 }
 .ot-selection-toolbar button {
-  min-width: 30px;
-  height: 30px;
-  padding: 0 7px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 26px;
+  padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: 5px;
   background: transparent;
-  color: color-mix(in srgb, var(--ot-text) 82%, var(--ot-muted));
-  font:
-    600 14px/1 -apple-system,
-    BlinkMacSystemFont,
-    sans-serif;
-  cursor: pointer;
+  color: color-mix(in srgb, var(--ot-text) 72%, transparent);
+  cursor: default;
 }
 .ot-selection-toolbar button:hover,
 .ot-selection-toolbar button:focus-visible {
-  background: var(--ot-active);
+  background: color-mix(in srgb, var(--ot-text) 7%, transparent);
   color: var(--ot-text);
   outline: none;
 }
-.ot-selection-toolbar .ot-format-bold {
-  font-weight: 800;
-}
-.ot-selection-toolbar .ot-format-highlight {
-  background: linear-gradient(
-      transparent 62%,
-      color-mix(in srgb, var(--ot-match) 80%, transparent) 62% 88%,
-      transparent 88%
-    )
-    center / 14px 100% no-repeat;
+.ot-selection-toolbar button:active {
+  background: color-mix(in srgb, var(--ot-text) 12%, transparent);
 }
 /* Clearing formatting is a different kind of action from applying it. */
 .ot-selection-toolbar .ot-format-clear-formatting {
   position: relative;
-  margin-inline-start: 5px;
-  color: var(--ot-muted);
+  margin-inline-start: 7px;
 }
 .ot-selection-toolbar .ot-format-clear-formatting::before {
   content: '';
   position: absolute;
   inset-inline-start: -4px;
-  top: 7px;
-  bottom: 7px;
-  border-inline-start: 1px solid var(--ot-border);
-}
-.ot-selection-toolbar .ot-format-italic {
-  font-style: italic;
-}
-.ot-selection-toolbar .ot-format-strikethrough {
-  text-decoration: line-through;
-}
-.ot-selection-toolbar .ot-format-inline-code {
-  font-family: ui-monospace, monospace;
-  font-size: 12px;
+  top: 6px;
+  bottom: 6px;
+  border-inline-start: 1px solid color-mix(in srgb, var(--ot-text) 12%, transparent);
 }
 .cm-scroller {
   overflow: auto;
@@ -145,9 +128,25 @@ body,
 .cm-cursor {
   border-left-color: var(--ot-caret);
 }
-.cm-selectionBackground,
+/* Selected text is a neutral tint of the text colour, whatever the theme. The text
+   selection layer draws a band per line of text (view/selection/text-selection.ts);
+   CodeMirror's own layer, which fills the width between lines, stays hidden. Fields
+   inside widgets (table cells) keep the browser's selection in the same tint. */
+.cm-editor .cm-selectionLayer {
+  display: none;
+}
+.cm-editor .cm-textSelectionLayer .cm-selectionBackground {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ot-text) 9%, var(--ot-background));
+}
+.cm-editor.cm-focused .cm-textSelectionLayer .cm-selectionBackground {
+  background: color-mix(in srgb, var(--ot-text) 15%, var(--ot-background));
+}
 .cm-content ::selection {
-  background: var(--ot-selection) !important;
+  background: color-mix(in srgb, var(--ot-text) 15%, var(--ot-background));
+}
+.cm-content :focus::selection {
+  background: color-mix(in srgb, var(--ot-text) 15%, var(--ot-background)) !important;
 }
 .markdown-table {
   margin: 0;
@@ -542,10 +541,6 @@ body,
   background: color-mix(in srgb, var(--ot-muted) 58%, transparent);
   background-clip: padding-box;
 }
-.ot-selection-toolbar {
-  box-shadow: var(--ot-shadow-panel);
-}
-.ot-selection-toolbar button:active,
 .ot-contextual-controls button:active {
   transform: translateY(1px);
 }

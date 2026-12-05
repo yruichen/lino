@@ -61,12 +61,18 @@ fn respond(
 }
 
 /// Each tab's last compiled PDF and log, served to its preview at
-/// `editor/compiled/<tab>.pdf` and `editor/compiled/<tab>.log`.
+/// `editor/compiled/<tab>.pdf` and `editor/compiled/<tab>.log`, and the PDF a reading
+/// tab shows, at `editor/reading/<tab>.pdf` (kept as `reading/<tab>.pdf`), and the PDF a
+/// tab's Papers page is reading for its identifier, at `editor/identify/<tab>.pdf`.
 pub type CompiledPdfs = Arc<Mutex<HashMap<String, Arc<Vec<u8>>>>>;
 
 pub fn serve(request: Request<Vec<u8>>, pdfs: &CompiledPdfs) -> Response<Cow<'static, [u8]>> {
     let path = request.uri().path().trim_start_matches('/');
-    if let Some(name) = path.strip_prefix("editor/compiled/") {
+    let held = path.strip_prefix("editor/compiled/").or_else(|| {
+        path.strip_prefix("editor/")
+            .filter(|name| name.starts_with("reading/") || name.starts_with("identify/"))
+    });
+    if let Some(name) = held {
         let bytes = pdfs.lock().ok().and_then(|files| files.get(name).cloned());
         let kind = if name.ends_with(".pdf") {
             "application/pdf"

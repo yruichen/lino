@@ -349,6 +349,7 @@
 "navigation.copySuffix" = "사본";
 "navigation.newFolderName" = "새로운 폴더";
 "navigation.nameDetail" = "이름을 입력하십시오. 기존 파일은 대체되지 않습니다.";
+"navigation.nameTaken" = "이곳에 이미 '%@' 항목이 있습니다. 다른 이름을 입력하십시오.";
 "navigation.searchFolder" = "이 폴더에서 검색…";
 "navigation.searchFiles" = "파일 검색…";
 "navigation.searchContents" = "파일 내용 검색…";
@@ -488,22 +489,13 @@
 "setup.openFile" = "파일 열기…";
 "setup.openGuide" = "Lino에 오신 것을 환영합니다…";
 
-/* First-run actions */
-"setup.installTitle" = "Lino 설치";
-"setup.installSubtitle" = "응용 프로그램 폴더에 설치하고 자동으로 엽니다.";
-"setup.installAndOpen" = "Lino 설치 및 열기";
+/* Welcome page */
 "setup.newDocument" = "새로운 문서";
 "setup.writeSubtitle" = "빈 페이지로 시작하거나 작업 중인 문서를 여십시오.";
-"setup.tryFirst" = "설치하지 않고 사용해 보기";
-"setup.returnToLino" = "실행 중인 Lino 보기";
-"setup.installing" = "설치 중…";
-"setup.retryInstall" = "다시 시도";
-"setup.quitExisting" = "Lino가 이미 열려 있습니다. 작업을 저장하고 해당 사본을 종료한 후 다시 시도하십시오.";
-"setup.installFailed" = "Lino 설치를 완료할 수 없었습니다. 다시 시도하거나 당분간 이 사본을 사용할 수 있습니다.";
 "setup.defaultApplication" = "Markdown 기본 앱";
-"setup.defaultNeedsInstall" = "체험용 사본입니다. 기본 앱을 설정하기 전에 Lino를 다시 열고 “Lino 설치 및 열기”를 선택하십시오.";
-"setup.showBackup" = "Finder에서 이전 사본 보기";
-"setup.restoreFailed" = "설치 폴더가 변경되었습니다. 이전 사본은 안전하게 보관되어 있으며 Finder에서 찾을 수 있습니다.";
+"welcome.start" = "시작하기";
+"welcome.noRecent" = "연 문서와 폴더가 여기에 표시됩니다.";
+"welcome.drafts" = "저장되지 않은 문서 %ld개를 복구할 수 있습니다.";
 "dialog.conflictTitle" = "“%@”이(가) Lino 외부에서 변경되었습니다.";
 "dialog.conflictDetail" = "로컬 편집 내용은 유지됩니다. “덮어쓰기”는 현재 파일을 편집 내용으로 바꿉니다. “다른 이름으로 저장”은 외부 파일을 유지하고 편집 내용을 다른 위치에 저장합니다.";
 "dialog.overwriteFile" = "파일 덮어쓰기";

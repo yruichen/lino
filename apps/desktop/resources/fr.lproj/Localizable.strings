@@ -349,6 +349,7 @@
 "navigation.copySuffix" = "copie";
 "navigation.newFolderName" = "Nouveau dossier";
 "navigation.nameDetail" = "Choisissez un nom. Un fichier existant ne sera pas remplacé.";
+"navigation.nameTaken" = "Un élément nommé « %@ » existe déjà ici. Choisissez un autre nom.";
 "navigation.searchFolder" = "Rechercher dans ce dossier…";
 "navigation.searchFiles" = "Rechercher des fichiers…";
 "navigation.searchContents" = "Rechercher dans le contenu des fichiers…";
@@ -488,22 +489,13 @@
 "setup.openFile" = "Ouvrir un fichier…";
 "setup.openGuide" = "Bienvenue dans Lino…";
 
-/* First-run actions */
-"setup.installTitle" = "Installer Lino";
-"setup.installSubtitle" = "Installation dans Applications et ouverture automatique.";
-"setup.installAndOpen" = "Installer et ouvrir Lino";
+/* Welcome page */
 "setup.newDocument" = "Nouveau document";
 "setup.writeSubtitle" = "Commencez avec une page blanche, ou ouvrez un travail en cours.";
-"setup.tryFirst" = "Essayer sans installer";
-"setup.returnToLino" = "Afficher Lino en cours d’exécution";
-"setup.installing" = "Installation…";
-"setup.retryInstall" = "Réessayer";
-"setup.quitExisting" = "Lino est déjà ouvert. Enregistrez votre travail et quittez cette copie, puis réessayez.";
-"setup.installFailed" = "Lino n’a pas pu terminer son installation. Vous pouvez réessayer ou utiliser cette copie pour l’instant.";
 "setup.defaultApplication" = "Application Markdown par défaut";
-"setup.defaultNeedsInstall" = "Ceci est une copie d’essai. Rouvrez Lino et choisissez Installer et ouvrir Lino avant de définir une application par défaut.";
-"setup.showBackup" = "Afficher la copie précédente dans le Finder";
-"setup.restoreFailed" = "Le dossier d’installation a changé. Votre copie précédente est conservée en lieu sûr ; vous la trouverez dans le Finder.";
+"welcome.start" = "Commencer";
+"welcome.noRecent" = "Les documents et dossiers que vous ouvrez apparaîtront ici.";
+"welcome.drafts" = "%ld documents non enregistrés peuvent être récupérés.";
 "dialog.conflictTitle" = "« %@ » a été modifié en dehors de Lino.";
 "dialog.conflictDetail" = "Vos modifications locales sont conservées. Écraser remplace le fichier actuel par vos modifications. Enregistrer sous conserve le fichier externe et enregistre vos modifications ailleurs.";
 "dialog.overwriteFile" = "Écraser le fichier";

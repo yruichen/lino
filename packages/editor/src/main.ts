@@ -233,6 +233,10 @@ const api = {
   appendBibliography(owner: string, text: string): boolean {
     return editor instanceof BibliographyEditor && session?.status.session_id === owner && editor.appendText(text);
   },
+  /** Adds a highlight's quote to the end of the paper's note, session `owner`. */
+  appendNote(owner: string, text: string): boolean {
+    return editor instanceof MarkdownEditor && session?.status.session_id === owner && editor.appendBlock(text);
+  },
   /** The host's answer to a DOI or arXiv look-up the library asked for. */
   lookupResult(requestId: string, found: EntryLookup): void {
     if (editor instanceof BibliographyEditor) editor.receiveLookup(requestId, found);

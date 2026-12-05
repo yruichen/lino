@@ -16,14 +16,18 @@ impl FileSettings {
         }
     }
     pub fn load(&self) -> io::Result<Option<Vec<u8>>> {
+        self.load_up_to(1024 * 1024)
+    }
+    /// The file's bytes when it holds at most `limit` of them.
+    pub fn load_up_to(&self, limit: u64) -> io::Result<Option<Vec<u8>>> {
         let file = match fs::File::open(&self.path) {
             Ok(file) => file,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(error),
         };
         let mut bytes = Vec::new();
-        file.take(1024 * 1024 + 1).read_to_end(&mut bytes)?;
-        if bytes.len() > 1024 * 1024 {
+        file.take(limit + 1).read_to_end(&mut bytes)?;
+        if bytes.len() as u64 > limit {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
                 "Settings file is too large",

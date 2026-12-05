@@ -129,6 +129,116 @@
     check('sidebar-edge-resizes', await wait(() => sidebar.getBoundingClientRect().width > before + 40));
 
     button('#sidebar .action', 'Files')?.click();
+
+    // The Files page's right-click menus make, rename and copy items through the host,
+    // and the listing read back from disk shows the result.
+    const row = name =>
+      [...document.querySelectorAll('#sidebar .row')].find(
+        element => element.querySelector('.label')?.textContent === name,
+      );
+    const rightClick = target => {
+      const box = target.getBoundingClientRect();
+      target.dispatchEvent(
+        new MouseEvent('contextmenu', {
+          bubbles: true,
+          cancelable: true,
+          clientX: box.left + 20,
+          clientY: box.top + 8,
+        }),
+      );
+    };
+    const items = () => labels('.context-menu .menu-item');
+    const choose = text => button('.context-menu .menu-item', text)?.click();
+    const answer = async name => {
+      await wait(() => document.querySelector('.name-prompt input'));
+      const field = document.querySelector('.name-prompt input');
+      field.value = name;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      document.querySelector('.name-prompt button[type="submit"]').click();
+    };
+    await wait(() => row('Ideas.md'));
+    rightClick(document.querySelector('#sidebar .rows'));
+    check('files-blank-menu-offers-new-items', items().join(',') === 'New File…,New Folder…,Show in Finder');
+    choose('New Folder…');
+    check(
+      'new-folder-asks-for-a-name',
+      await wait(() => document.querySelector('.name-prompt input')?.value === 'New Folder'),
+    );
+    await answer('Drafts');
+    check('new-folder-is-listed', await wait(() => row('Drafts')));
+    rightClick(row('Drafts'));
+    check(
+      'entry-menu-offers-file-actions',
+      ['New File…', 'Rename…', 'Duplicate…', 'Show in Finder', 'Copy Path', 'Move to Trash'].every(text =>
+        items().includes(text),
+      ),
+    );
+    choose('Rename…');
+    await answer('Notes');
+    check('rename-replaces-the-row', await wait(() => row('Notes') && !row('Drafts')));
+    rightClick(row('Ideas.md'));
+    choose('Duplicate…');
+    check(
+      'duplicate-suggests-a-copy-name',
+      await wait(() => document.querySelector('.name-prompt input')?.value === 'Ideas copy.md'),
+    );
+    await answer('Ideas copy.md');
+    check('duplicate-is-listed', await wait(() => row('Ideas copy.md')));
+    // A new file without an extension becomes a Markdown document in its folder and opens.
+    rightClick(row('Notes'));
+    choose('New File…');
+    await answer('plan');
+    check('new-file-opens-in-a-new-tab', await wait(() => tabs() === 'Writing.md,plan.md' && !shown()));
+    check('new-file-is-listed-in-its-folder', await wait(() => row('plan.md')));
+    [...document.querySelectorAll('.tabs .tab')]
+      .find(tab => tab.textContent.includes('plan.md'))
+      ?.querySelector('.tab-close')
+      ?.click();
+    check('new-file-tab-closes', await wait(() => !document.querySelector('.tabs') && shown()));
+
+    // Window ▸ Welcome to Lino… leaves a document with a file alone and opens a new tab.
+    shell({ kind: 'menu', id: 'welcome' });
+    check('welcome-menu-opens-a-new-tab', await wait(() => tabs().split(',').length === 2 && !shown()));
+    [...document.querySelectorAll('.tabs .tab')]
+      .find(tab => !tab.textContent.includes('Writing.md'))
+      ?.querySelector('.tab-close')
+      ?.click();
+    check('welcome-tab-closes', await wait(() => !document.querySelector('.tabs') && shown()));
+    // New tabs asked for in quick succession keep their order and the last is chosen at
+    // once, in the strip of this page while it stays in view. Closing them, some while
+    // their documents are still opening, leaves this tab.
+    const strip = () => [...document.querySelectorAll('.tabs .tab')];
+    for (let i = 0; i < 3; i++) shell({ kind: 'menu', id: 'new' });
+    check(
+      'quick-new-tabs-choose-the-last-at-once',
+      await wait(() => strip().length === 4 && strip().at(-1).classList.contains('active')),
+    );
+    for (const tab of strip().slice(1)) tab.querySelector('.tab-close')?.click();
+    check('quick-new-tabs-close-while-opening', await wait(() => !document.querySelector('.tabs') && shown()));
+    // The page as the host sends it: Start, then the recent files; New Document and
+    // Escape both return to the document.
+    const root = document.querySelector('#sidebar footer .folder')?.title ?? '';
+    const welcome = {
+      files: [{ path: `${root}/Ideas.md`, name: 'Ideas.md', folder: root }],
+      folders: [],
+      drafts: 0,
+      defaultApp: null,
+    };
+    window.shell.welcome(welcome);
+    check(
+      'welcome-lists-start-and-recent',
+      labels('.welcome-row .label').join(',') === 'New Document,Open File…,Open Folder…,Ideas.md',
+    );
+    check('welcome-takes-the-keyboard', document.activeElement?.classList.contains('welcome'));
+    button('.welcome-row .label', 'New Document')?.click();
+    check(
+      'welcome-new-document-returns-to-the-editor',
+      await wait(() => !document.querySelector('.welcome') && document.activeElement?.closest('.cm-editor')),
+    );
+    window.shell.welcome(welcome);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    check('welcome-escape-closes', await wait(() => !document.querySelector('.welcome')));
+
     shell({ kind: 'verify-touch' });
     check('another-app-change-is-noticed', await wait(() => document.querySelector('.status-action'), 8000));
     document.querySelector('.status-action')?.click();

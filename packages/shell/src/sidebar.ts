@@ -1,7 +1,8 @@
 import { icon, type IconName } from './icons.ts';
 import { RowList, type Row } from './rows.ts';
-import { baseName, changed, lino, post, state, type Entry } from './state.ts';
+import { baseName, changed, lino, post, state, type Entry, type SidebarPage } from './state.ts';
 import { showMenu } from './context.ts';
+import { entryMenu, newItems } from './entries.ts';
 import {
   projectNotes,
   projectRows,
@@ -13,6 +14,18 @@ import {
   structureRows,
 } from './project.ts';
 import { t } from './i18n.ts';
+import { papersControls, papersDrawn, papersRows } from './papers.ts';
+import {
+  goToHighlight,
+  goToPage,
+  highlightMenu,
+  readingBookmarks,
+  readingContents,
+  readingHighlights,
+  readingPage,
+  readingShown,
+  removeBookmark,
+} from './reading.ts';
 
 // The sidebar: New, Search, Files and Outline, then the folder tree or the
 // document's headings, and the current folder at the foot. A LaTeX document's project
@@ -45,13 +58,27 @@ function shareView(): void {
 list.element.addEventListener('scroll', () => {
   if (state.page === 'files' && !projectShown()) shareView();
 });
+// A right click below the files makes something new at the top of the folder.
+list.element.addEventListener('contextmenu', event => {
+  if (state.page !== 'files' || !state.root || (event.target as HTMLElement).closest('[data-index]')) return;
+  event.preventDefault();
+  showMenu(
+    [
+      ...newItems('', event.clientX, event.clientY, expand),
+      { label: t('workspace.reveal', 'Show in Finder'), run: () => post({ kind: 'reveal-folder' }), rule: true },
+    ],
+    event.clientX,
+    event.clientY,
+  );
+});
 
 export interface SidebarActions {
   quickOpen(): void;
-  setPage(page: 'files' | 'outline'): void;
+  setPage(page: SidebarPage): void;
 }
 
-const rowHeight = () => (state.preferences?.values.interface_density === 'compact' ? 28 : 34);
+/** The distance between list rows, which the stylesheet sets for each density. */
+const rowHeight = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--row-step')) || 34;
 
 function action(symbol: IconName, label: string, hint: string, chosen: boolean, run: () => void): HTMLElement {
   const button = document.createElement('button');
@@ -70,23 +97,32 @@ function request(relative: string): void {
   post({ kind: 'list', path: relative });
 }
 
+/** Opens `folder` in the tree, so what is made in it shows. */
+function expand(folder: string): void {
+  if (!folder || expanded.has(folder)) return;
+  expanded.add(folder);
+  request(folder);
+  renderSidebar(actions);
+  shareView();
+}
+
 function fileRows(): Row[] {
   const rows: Row[] = [];
   // A LaTeX project can take any of the folder's TeX files as its main file.
-  const mainChoice = (entry: Entry) =>
-    projectShown() && !entry.directory && entry.name.endsWith('.tex')
-      ? (event: MouseEvent) =>
-          showMenu(
-            [
-              {
-                label: t('latex.setMain', 'Set as Main File'),
-                run: () => post({ kind: 'choose-main', entry: entry.path }),
-              },
-            ],
-            event.clientX,
-            event.clientY,
-          )
-      : undefined;
+  const menu = (entry: Entry) => (event: MouseEvent) =>
+    entryMenu(
+      entry,
+      event,
+      projectShown() && !entry.directory && entry.name.endsWith('.tex')
+        ? [
+            {
+              label: t('latex.setMain', 'Set as Main File'),
+              run: () => post({ kind: 'choose-main', entry: entry.path }),
+            },
+          ]
+        : [],
+      expand,
+    );
   const visit = (relative: string, depth: number) => {
     const folder = folders.get(relative);
     if (!folder) return;
@@ -117,12 +153,87 @@ function fileRows(): Row[] {
           renderSidebar(actions);
           shareView();
         },
-        menu: mainChoice(entry),
+        menu: menu(entry),
       });
       if (open) visit(entry.path, depth + 1);
     }
   };
   visit('', 0);
+  return rows;
+}
+
+/** A PDF's bookmarks, then its own table of contents. */
+function readingRows(): Row[] {
+  const group = (key: string, title: string): Row => ({
+    key,
+    render(element) {
+      element.classList.add('row-group');
+      element.textContent = title;
+    },
+  });
+  const pageRow = (key: string, title: string, index: number, level: number, marked: boolean): Row => ({
+    key,
+    render(element) {
+      element.classList.toggle('selected', index === readingPage());
+      element.style.paddingLeft = `calc(var(--edge) + ${level * 14}px)`;
+      element.innerHTML = `${marked ? icon('bookmark', 13) : ''}<span class="label"></span><span class="page-number"></span>`;
+      element.querySelector('.label')!.textContent = title;
+      element.querySelector('.page-number')!.textContent = String(index + 1);
+      element.title = title;
+    },
+    activate: () => goToPage(index),
+    menu: marked
+      ? event =>
+          showMenu(
+            [{ label: t('reading.removeBookmark', 'Remove Bookmark'), run: () => removeBookmark(index + 1) }],
+            event.clientX,
+            event.clientY,
+          )
+      : undefined,
+  });
+  const rows: Row[] = [];
+  const marks = readingBookmarks();
+  if (marks.length) {
+    rows.push(group('bookmarks', t('reading.bookmarks', 'Bookmarks')));
+    for (const mark of marks)
+      rows.push(
+        pageRow(
+          `bookmark-${mark.page}`,
+          mark.label || t('reading.page', 'Page %@', String(mark.page)),
+          mark.page - 1,
+          0,
+          true,
+        ),
+      );
+  }
+  const highlights = [...readingHighlights()].sort(
+    (a, b) => a.page - b.page || (a.rects[0]?.y ?? 0) - (b.rects[0]?.y ?? 0),
+  );
+  if (highlights.length) {
+    rows.push(group('highlights', t('reading.highlights', 'Highlights')));
+    for (const mark of highlights)
+      rows.push({
+        key: `highlight-${mark.id}`,
+        render(element) {
+          element.classList.add('highlight-row');
+          element.innerHTML =
+            '<span class="swatch"></span><span class="label"></span><span class="page-number"></span>';
+          const excerpt = mark.text.split(/\s+/).join(' ').trim();
+          element.querySelector('.label')!.textContent = excerpt;
+          element.querySelector('.page-number')!.textContent = String(mark.page);
+          element.title = excerpt;
+        },
+        activate: () => goToHighlight(mark),
+        menu: event => highlightMenu(mark, event.clientX, event.clientY),
+      });
+  }
+  const contents = readingContents();
+  if (contents.length) {
+    rows.push(group('contents', t('reading.contents', 'Contents')));
+    contents.forEach((entry, at) =>
+      rows.push(pageRow(`contents-${at}`, entry.title || '—', entry.index, entry.level, false)),
+    );
+  }
   return rows;
 }
 
@@ -231,15 +342,22 @@ export function renderSidebar(next: SidebarActions): void {
       () => actions.setPage('outline'),
     ),
   );
+  // A LaTeX project's sidebar keeps to the project.
+  if (!latex)
+    nav.append(
+      action('library', t('reading.papers', 'Papers'), '', state.page === 'papers', () => actions.setPage('papers')),
+    );
   const section = document.createElement('div');
   section.className = 'section';
   section.textContent = latex
     ? projectTitle()
     : state.page === 'outline'
       ? t('navigation.onThisPage', 'On this page')
-      : state.root
-        ? baseName(state.root)
-        : '';
+      : state.page === 'papers' && state.root
+        ? t('reading.papersIn', 'PDFs in %@', baseName(state.root))
+        : state.root
+          ? baseName(state.root)
+          : '';
   const body: HTMLElement[] = [header, nav, section];
   const again = () => renderSidebar(actions);
   if (latex && state.page === 'outline') {
@@ -252,6 +370,25 @@ export function renderSidebar(next: SidebarActions): void {
     if (state.root) request('');
     list.set(projectRows(fileRows, again), rowHeight());
     body.push(...projectNotes(), list.element);
+  } else if (state.page === 'outline' && readingShown()) {
+    const rows = readingRows();
+    list.set(rows, rowHeight());
+    body.push(
+      rows.length
+        ? list.element
+        : note(
+            t(
+              'reading.empty',
+              'No bookmarks or highlights yet. Press ⌘D to bookmark the page in view, or select text to highlight it.',
+            ),
+          ),
+    );
+  } else if (state.page === 'papers' && state.root) {
+    papersDrawn(again);
+    const { rows, empty, notes } = papersRows();
+    body.push(...papersControls(), ...notes.map(text => note(text)));
+    list.set(rows, rowHeight());
+    body.push(rows.length ? list.element : note(empty));
   } else if (state.page === 'outline') {
     list.set(outlineRows(), rowHeight());
     body.push(state.headings.length ? list.element : note(t('analysis.empty', 'No headings in this document.')));

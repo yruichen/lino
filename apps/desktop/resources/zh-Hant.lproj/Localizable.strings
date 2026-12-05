@@ -349,6 +349,7 @@
 "navigation.copySuffix" = "副本";
 "navigation.newFolderName" = "新增檔案夾";
 "navigation.nameDetail" = "輸入名稱，不會取代既有檔案。";
+"navigation.nameTaken" = "此處已有名為「%@」的項目，請換一個名稱。";
 "navigation.searchFolder" = "在此檔案夾中搜尋…";
 "navigation.searchFiles" = "搜尋檔案…";
 "navigation.searchContents" = "搜尋檔案內容…";
@@ -488,22 +489,13 @@
 "setup.openFile" = "打開檔案…";
 "setup.openGuide" = "歡迎使用 Lino…";
 
-/* First-run actions */
-"setup.installTitle" = "安裝 Lino";
-"setup.installSubtitle" = "安裝到「應用程式」檔案夾，完成後自動打開。";
-"setup.installAndOpen" = "安裝並打開 Lino";
+/* Welcome page */
 "setup.newDocument" = "新增文件";
 "setup.writeSubtitle" = "從空白頁面開始，或繼續你正在進行的作品。";
-"setup.tryFirst" = "先試用，不安裝";
-"setup.returnToLino" = "顯示執行中的 Lino";
-"setup.installing" = "正在安裝…";
-"setup.retryInstall" = "再試一次";
-"setup.quitExisting" = "另一個 Lino 正在執行。請先儲存並結束該拷貝，再試一次。";
-"setup.installFailed" = "Lino 暫時無法完成安裝。你可以再試一次，或先使用目前的拷貝開始寫作。";
 "setup.defaultApplication" = "Markdown 預設應用程式";
-"setup.defaultNeedsInstall" = "這是試用拷貝。下次打開 Lino 時選擇「安裝並打開 Lino」，即可設定預設應用程式。";
-"setup.showBackup" = "在 Finder 中顯示先前的拷貝";
-"setup.restoreFailed" = "安裝位置已變更。先前的拷貝已安全保留，可在 Finder 中找到。";
+"welcome.start" = "開始";
+"welcome.noRecent" = "打開過的文件與檔案夾會顯示在這裡。";
+"welcome.drafts" = "有 %ld 份未儲存的文件可以復原。";
 "dialog.conflictTitle" = "「%@」已在 Lino 外部被修改。";
 "dialog.conflictDetail" = "你的本機編輯已保留。「覆寫檔案」會以你的編輯取代目前磁碟上的檔案；「另存新檔」會保留外部檔案，並將你的編輯儲存到其他位置。";
 "dialog.overwriteFile" = "覆寫檔案";

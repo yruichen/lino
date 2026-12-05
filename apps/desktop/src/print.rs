@@ -152,6 +152,8 @@ impl Host {
         });
         let view = wry::WebViewBuilder::new()
             .with_html(request.html.clone())
+            // A layout page takes no input; a focused one would bring Lino forward.
+            .with_focused(false)
             .with_bounds(wry::Rect {
                 position: tao::dpi::LogicalPosition::new(0.0, 0.0).into(),
                 size: LogicalSize::new(width, height).into(),

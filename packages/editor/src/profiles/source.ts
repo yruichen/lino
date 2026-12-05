@@ -5,6 +5,7 @@ import { indentUnit } from '@codemirror/language';
 import { SearchQuery, getSearchQuery, setSearchQuery } from '@codemirror/search';
 import {
   EditorView,
+  drawSelection,
   highlightActiveLine,
   highlightActiveLineGutter,
   keymap,
@@ -22,6 +23,7 @@ import { goToLine, lineNavigation } from '../features/navigation/line.ts';
 import { editorLocalization } from '../localization/editor.ts';
 import { editorTheme, preferredAppearance, themePreferences } from '../themes/editor.ts';
 import { selectedTheme } from '../themes/catalog.ts';
+import { textSelection } from '../view/selection/text-selection.ts';
 import { t } from '../localization/index.ts';
 
 /** Source reads as code: monospace unless the user picked a font of their own. */
@@ -85,6 +87,8 @@ export class SourceEditor {
           EditorState.languageData.of(() => [{ closeBrackets: { brackets: profile.brackets } }]),
           keymap.of([...(profile.keys ?? []), ...historyKeymap, ...defaultKeymap]),
           editorTheme(),
+          drawSelection(),
+          textSelection,
           editorLocalization(),
           ...profile.extensions,
           lineNumbers(),
