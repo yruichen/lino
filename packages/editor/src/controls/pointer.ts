@@ -21,13 +21,30 @@ const heldSelection = StateField.define<EditorSelection | null>({
  * dragging, word/line selection and history continue to belong to CodeMirror.
  * Revealing markup mid-gesture can rewrap the clicked line, or collapse an old
  * media source above it, changing the coordinates under the same pointer. */
-export function presentationSelection(state: EditorState): EditorSelection {
+/** A document opens with a cursor nobody placed: until the first selection change or
+ * edit, it reveals no source, so a file starting with HTML or a heading opens rendered. */
+const openedAtRest = StateField.define<boolean>({
+  create: () => true,
+  update: (value, tr) => value && tr.selection === undefined && !tr.docChanged,
+});
+function presentationSelection(state: EditorState): EditorSelection {
   return state.field(heldSelection, false) ?? state.selection;
 }
+/** Whether the cursor or selection shown to the user touches `from`–`to`, so its source shows. */
+export function revealsSource(state: EditorState, from: number, to: number): boolean {
+  return (
+    !state.field(openedAtRest, false) &&
+    presentationSelection(state).ranges.some(range => range.from <= to && range.to >= from)
+  );
+}
 export function presentationSelectionChanged(before: EditorState, after: EditorState): boolean {
-  return !presentationSelection(before).eq(presentationSelection(after));
+  return (
+    before.field(openedAtRest, false) !== after.field(openedAtRest, false) ||
+    !presentationSelection(before).eq(presentationSelection(after))
+  );
 }
 export const pointerPresentation = [
+  openedAtRest,
   heldSelection,
   ViewPlugin.fromClass(
     class {

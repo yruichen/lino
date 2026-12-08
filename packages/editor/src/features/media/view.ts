@@ -9,7 +9,7 @@ import { compositionState, modeState } from '../source-mode/state.ts';
 import { imageScale, imageSizes, mediaContextChanged, mediaHost } from './state.ts';
 import { previewSources, type PreviewSource } from './model.ts';
 import { componentMenu } from '../../controls/components.ts';
-import { presentationSelection, presentationSelectionChanged } from '../../controls/pointer.ts';
+import { presentationSelectionChanged, revealsSource } from '../../controls/pointer.ts';
 import { presentInline } from '../markdown/inline-reading.ts';
 
 const bindings = new WeakMap<
@@ -375,9 +375,7 @@ function build(
   if (state.field(modeState) === 'source') return { decorations: Decoration.none, context, sources, widgets };
   const ranges: ReturnType<Decoration['range']>[] = [];
   for (const source of sources) {
-    const active = presentationSelection(state).ranges.some(
-      range => range.from <= source.to && range.to >= source.from,
-    );
+    const active = revealsSource(state, source.from, source.to);
     const widget = new PreviewWidget(
       source,
       state.sliceDoc(source.from, Math.min(source.to, source.from + MAX_PREVIEW_TEXT + 2)),

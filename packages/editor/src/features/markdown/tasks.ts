@@ -12,7 +12,7 @@ import { compositionState, modeState } from '../source-mode/state.ts';
 import { localeFacet } from '../../localization/editor.ts';
 import { tFor, t } from '../../localization/index.ts';
 import { selectedLines } from './selection.ts';
-import { presentationSelection } from '../../controls/pointer.ts';
+import { revealsSource } from '../../controls/pointer.ts';
 
 export function toggleTasks(view: EditorView): boolean {
   if (view.state.readOnly || view.composing || view.state.field(compositionState)) return false;
@@ -91,11 +91,7 @@ function build(view: EditorView): DecorationSet {
       from: visible.from,
       to: visible.to,
       enter(node) {
-        if (
-          node.name !== 'TaskMarker' ||
-          presentationSelection(view.state).ranges.some(range => range.from <= node.to && range.to >= node.from)
-        )
-          return;
+        if (node.name !== 'TaskMarker' || revealsSource(view.state, node.from, node.to)) return;
         ranges.push(
           Decoration.replace({
             widget: new TaskWidget(

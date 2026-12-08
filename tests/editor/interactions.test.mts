@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { undoDepth } from '@codemirror/commands';
 import { querySummary } from '../../packages/editor/src/features/search/state.ts';
-import { presentationSelection } from '../../packages/editor/src/controls/pointer.ts';
+import { revealsSource } from '../../packages/editor/src/controls/pointer.ts';
 import { setupDOM, settleDOM } from './dom.mts';
 const fixture = setupDOM();
 const { MarkdownEditor } = await import('../../packages/editor/src/engine/editor.ts');
@@ -101,11 +101,11 @@ test('mouse selection resolves before visual markup is revealed; release preserv
       new fixture.dom.window.MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, detail: 1 }),
     );
     assert.equal(editor.view.state.selection.main.head, position);
-    assert.equal(presentationSelection(editor.view.state).main.head, 0);
+    assert(!revealsSource(editor.view.state, position, position));
     assert(!editor.view.contentDOM.textContent!.includes('**body**'));
     document.dispatchEvent(new fixture.dom.window.MouseEvent('mouseup', { bubbles: true, button: 0 }));
     await settleDOM();
-    assert.equal(presentationSelection(editor.view.state).main.head, position);
+    assert(revealsSource(editor.view.state, position, position));
     assert(editor.view.contentDOM.textContent!.includes('**body**'));
     assert.equal(editor.view.state.selection.main.head, position);
     assert.equal(editor.read(), raw);

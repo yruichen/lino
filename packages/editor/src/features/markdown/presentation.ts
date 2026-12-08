@@ -2,8 +2,9 @@ import { syntaxTree } from '@codemirror/language';
 import { StateEffect, StateField, type EditorState } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { compositionState, modeState } from '../source-mode/state.ts';
-import { presentationSelection } from '../../controls/pointer.ts';
-import { HTMLWidget, inlineHTMLRange } from './html.ts';
+import { revealsSource } from '../../controls/pointer.ts';
+import { codeBlockFromNode } from '../code/model.ts';
+import { HTMLWidget, inlineHTMLRange, type Alignment } from './html.ts';
 
 const hiddenMarks = new Set([
   'HeaderMark',
@@ -60,51 +61,92 @@ interface HTMLBlockRange {
   from: number;
   to: number;
 }
-interface HTMLBlockProjection {
+/**
+ * The blocks from a `<div align="…">` left open to the `</div>` that closes it. Blank
+ * lines split such a wrapper into separate HTML blocks, so the Markdown between them is
+ * aligned here rather than by the browser.
+ */
+interface AlignedRegion {
+  from: number;
+  to: number;
+  align: Alignment;
+}
+interface HTMLBlockLayout {
   ranges: readonly HTMLBlockRange[];
+  aligned: readonly AlignedRegion[];
+}
+interface HTMLBlockProjection extends HTMLBlockLayout {
   decorations: DecorationSet;
 }
-function collectHTMLBlockRanges(state: EditorState): HTMLBlockRange[] {
-  const ranges: HTMLBlockRange[] = [];
+const divAlignment = (source: string): Alignment | undefined =>
+  /<div\b[^>]*?\salign\s*=\s*["']?(left|center|right)\b/i.exec(source)?.[1]?.toLowerCase() as Alignment | undefined;
+function collectHTMLBlocks(state: EditorState): HTMLBlockLayout {
+  const ranges: HTMLBlockRange[] = [],
+    aligned: AlignedRegion[] = [],
+    open: { from: number; align: Alignment | undefined }[] = [];
   syntaxTree(state).iterate({
     enter(node) {
-      if (node.name !== 'HTMLBlock') return;
+      if (node.name !== 'HTMLBlock' && node.name !== 'CommentBlock') return;
       ranges.push({ from: node.from, to: node.to });
+      if (node.name === 'HTMLBlock') {
+        const source = state.sliceDoc(node.from, node.to);
+        const opens = source.match(/<div\b/gi)?.length ?? 0,
+          closes = source.match(/<\/div\s*>/gi)?.length ?? 0;
+        for (let left = opens - closes; left > 0; left--)
+          open.push({ from: node.from, align: left === opens - closes ? divAlignment(source) : undefined });
+        for (let left = closes - opens; left > 0; left--) {
+          const start = open.pop();
+          if (start?.align) aligned.push({ from: start.from, to: node.to, align: start.align });
+        }
+      }
       return false;
     },
   });
-  return ranges;
+  // Outer regions first, so an inner region's alignment is applied after and wins.
+  aligned.sort((a, b) => a.from - b.from || b.to - a.to);
+  return { ranges, aligned };
 }
-function htmlBlockProjection(state: EditorState, ranges: readonly HTMLBlockRange[]): HTMLBlockProjection {
-  if (state.field(modeState) === 'source') return { ranges, decorations: Decoration.none };
+function alignmentAt(aligned: readonly AlignedRegion[], from: number, to: number): Alignment | undefined {
+  let align: Alignment | undefined;
+  for (const region of aligned) {
+    if (region.from > from) break;
+    if (region.to >= to) align = region.align;
+  }
+  return align;
+}
+function htmlBlockProjection(state: EditorState, layout: HTMLBlockLayout): HTMLBlockProjection {
+  if (state.field(modeState) === 'source') return { ...layout, decorations: Decoration.none };
   const decorations: ReturnType<Decoration['range']>[] = [];
-  for (const range of ranges) {
-    const active = presentationSelection(state).ranges.some(
-      selection => selection.from <= range.to && selection.to >= range.from,
-    );
-    if (!active)
+  for (const range of layout.ranges) {
+    if (!revealsSource(state, range.from, range.to))
       decorations.push(
         Decoration.replace({
           block: true,
-          widget: new HTMLWidget(state.sliceDoc(range.from, range.to), true, range.from, range.to),
+          widget: new HTMLWidget(
+            state.sliceDoc(range.from, range.to),
+            true,
+            range.from,
+            range.to,
+            alignmentAt(layout.aligned, range.from, range.to),
+          ),
         }).range(range.from, range.to),
       );
   }
-  return { ranges, decorations: Decoration.set(decorations, true) };
+  return { ...layout, decorations: Decoration.set(decorations, true) };
 }
 
 export const htmlBlockPresentation = StateField.define<HTMLBlockProjection>({
-  create: state => htmlBlockProjection(state, collectHTMLBlockRanges(state)),
+  create: state => htmlBlockProjection(state, collectHTMLBlocks(state)),
   update(value, transaction) {
     const syntaxChanged = syntaxTree(transaction.startState) !== syntaxTree(transaction.state);
     if (transaction.docChanged || transaction.effects.some(effect => effect.is(refreshHTMLBlocks)) || syntaxChanged)
-      return htmlBlockProjection(transaction.state, collectHTMLBlockRanges(transaction.state));
+      return htmlBlockProjection(transaction.state, collectHTMLBlocks(transaction.state));
     if (
       transaction.selection !== undefined ||
       transaction.startState.field(modeState) !== transaction.state.field(modeState) ||
       transaction.startState.field(compositionState) !== transaction.state.field(compositionState)
     )
-      return htmlBlockProjection(transaction.state, value.ranges);
+      return htmlBlockProjection(transaction.state, value);
     return value;
   },
   provide: field => EditorView.decorations.from(field, value => value.decorations),
@@ -115,11 +157,12 @@ function decorations(view: EditorView): DecorationSet {
   const ranges: ReturnType<Decoration['range']>[] = [];
   const htmlRanges: { from: number; to: number }[] = [];
   const source = view.state.doc.toString();
-  const coveredByHTML = (from: number, to: number) => htmlRanges.some(range => range.from < to && range.to > from);
+  // Only nodes inside a rendered tag pair are skipped: its ancestors (the paragraph, the
+  // document) overlap it too, and are entered again for each later visible range.
+  const coveredByHTML = (from: number, to: number) => htmlRanges.some(range => range.from <= from && range.to >= to);
   const tree = syntaxTree(view.state),
     lines = new Map<number, Set<string>>();
-  const active = (from: number, to: number) =>
-    presentationSelection(view.state).ranges.some(range => range.from <= to && range.to >= from);
+  const active = (from: number, to: number) => revealsSource(view.state, from, to);
   const styleLine = (from: number, name: string) => {
     const at = view.state.doc.lineAt(from).from,
       classes = lines.get(at) ?? new Set<string>();
@@ -145,11 +188,32 @@ function decorations(view: EditorView): DecorationSet {
           }
           return false;
         }
-        if (
-          coveredByHTML(node.from, node.to) ||
-          ['Table', 'FencedCode', 'CodeBlock', 'MathBlock', 'InlineMath', 'Image'].includes(node.name)
-        )
+        if (coveredByHTML(node.from, node.to)) return false;
+        // An HTML comment is a note to editors: hidden, as a browser hides it, until the
+        // cursor reaches it. One that spans lines stays visible: a view plugin cannot hide
+        // a line break.
+        if (node.name === 'Comment') {
+          if (!active(node.from, node.to) && !view.state.sliceDoc(node.from, node.to).includes('\n'))
+            ranges.push(Decoration.replace({}).range(node.from, node.to));
           return false;
+        }
+        if (node.name === 'FencedCode' || node.name === 'CodeBlock') {
+          // Code inside a quote keeps its `>` markers in the source; like the quote's own
+          // lines, they hide unless the quote holds the cursor. The fences hide with the
+          // code block's own decorations.
+          const quote = node.node.parent;
+          if (quote?.name === 'Blockquote' && !active(quote.from, quote.to)) {
+            const block = codeBlockFromNode(view.state, node.node);
+            for (const mark of node.node.getChildren('QuoteMark')) {
+              if (mark.from < Math.max(block.bodyFrom, visible.from) || mark.from >= Math.min(block.bodyTo, visible.to))
+                continue;
+              const to = view.state.sliceDoc(mark.to, mark.to + 1) === ' ' ? mark.to + 1 : mark.to;
+              ranges.push(Decoration.replace({}).range(mark.from, to));
+            }
+          }
+          return false;
+        }
+        if (['Table', 'MathBlock', 'InlineMath', 'Image'].includes(node.name)) return false;
         const heading = /^(?:ATX|Setext)Heading([1-6])$/.exec(node.name);
         if (heading) styleLine(node.from, `ot-heading ot-heading-${heading[1]}`);
         if (node.name === 'Blockquote') {
@@ -209,6 +273,18 @@ function decorations(view: EditorView): DecorationSet {
         ranges.push(Decoration.replace({}).range(node.from, to));
       },
     });
+  const aligned = view.state.field(htmlBlockPresentation, false)?.aligned ?? [];
+  for (const visible of view.visibleRanges) {
+    const alignments = new Map<number, Alignment>();
+    for (const region of aligned) {
+      if (region.from > visible.to) break;
+      if (region.to < visible.from) continue;
+      const first = view.state.doc.lineAt(Math.max(region.from, visible.from)).number,
+        last = view.state.doc.lineAt(Math.min(region.to, visible.to)).number;
+      for (let line = first; line <= last; line++) alignments.set(view.state.doc.line(line).from, region.align);
+    }
+    for (const [from, align] of alignments) styleLine(from, `ot-align-${align}`);
+  }
   for (const [from, classes] of lines) ranges.push(Decoration.line({ class: [...classes].join(' ') }).range(from));
   return Decoration.set(ranges, true);
 }

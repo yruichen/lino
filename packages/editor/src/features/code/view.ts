@@ -66,6 +66,9 @@ function decorate(state: EditorState): DecorationSet {
         const locale = state.facet(localeFacet);
         // Remove the fence's line break too. The language badge is a zero-height
         // block anchor over the first body line, not a separate editable header.
+        // A fence opened inside a quote takes the quote's `>` markers with it.
+        const opening = state.doc.lineAt(block.from);
+        const from = /^[ \t]*(?:>[ \t]?)+$/.test(state.sliceDoc(opening.from, block.from)) ? opening.from : block.from;
         ranges.push(
           Decoration.replace({
             block: true,
@@ -77,7 +80,7 @@ function decorate(state: EditorState): DecorationSet {
               tFor(locale, 'code.languageLabel'),
               tFor(locale, 'code.plain'),
             ),
-          }).range(block.from, block.bodyFrom),
+          }).range(from, block.bodyFrom),
         );
         const closing = node.node.getChildren('CodeMark').at(1);
         if (closing) {

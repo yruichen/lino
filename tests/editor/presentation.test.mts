@@ -195,6 +195,120 @@ test('safe HTML renders in visual mode, keeps source editing available and never
   }
 });
 
+test('a README with HTML wrappers and links keeps rendering the Markdown that follows them', async () => {
+  // The shape of many project READMEs: a centred header split by blank lines into
+  // separate HTML blocks, inline links in a paragraph, then ordinary Markdown.
+  const raw = [
+    '<div align="center">',
+    '',
+    '# Title',
+    '<font size="4">',
+    ' <a href="https://example.com/a">Author</a><sup>1</sup>',
+    '<br>',
+    '<sup>1</sup>Place',
+    '</font>',
+    '',
+    '<a href="https://example.com/page">Page</a> | <a href="https://example.com/paper">Paper</a>',
+    '',
+    '<p><strong>Accepted at a conference</strong></p>',
+    '',
+    '</div>',
+    '',
+    '## Installation',
+    '',
+    'Weights ```model.pth``` go in *place*.',
+    '',
+    '>```',
+    '>import x',
+    '>```',
+    '',
+    'end',
+  ].join('\n');
+  const mount = fixture.mount(),
+    editor = new MarkdownEditor(mount, raw, () => {});
+  try {
+    assert(forceParsing(editor.view, editor.view.state.doc.length, 50));
+    editor.select(raw.length);
+    await settleDOM();
+    const line = (text: string) => [...mount.querySelectorAll('.cm-line')].find(row => row.textContent === text);
+    assert(line('Installation')?.classList.contains('ot-heading-2'));
+    assert(line('Weights model.pth go in place.'));
+    assert.deepEqual(
+      [...mount.querySelectorAll('.ot-code-line')].map(row => row.textContent),
+      ['import x'],
+    );
+    assert.equal(mount.querySelector('.ot-html-suppressed'), null);
+    assert.equal(mount.querySelectorAll('.ot-html-empty').length, 1);
+    assert.equal(mount.querySelector('.ot-html-block a')?.textContent, 'Author');
+    // The wrapper's alignment reaches the Markdown and HTML between its two blocks only.
+    assert(line('Title')?.classList.contains('ot-align-center'));
+    assert(mount.querySelector('.ot-html-block a')?.closest('.ot-html-block')?.classList.contains('ot-align-center'));
+    assert(!line('Installation')?.classList.contains('ot-align-center'));
+    assert.equal(editor.read(), raw);
+  } finally {
+    editor.destroy();
+    mount.remove();
+  }
+});
+
+test('a document opens rendered at its first line until the cursor is placed there', async () => {
+  const raw = '<div class="intro"><strong>Top</strong></div>\n\n# Heading\n\ntext';
+  const mount = fixture.mount(),
+    editor = new MarkdownEditor(mount, raw, () => {});
+  try {
+    assert(forceParsing(editor.view, editor.view.state.doc.length, 50));
+    await settleDOM();
+    assert.equal(editor.view.state.selection.main.head, 0);
+    assert.equal(mount.querySelector('.ot-html-block strong')?.textContent, 'Top');
+    editor.select(0);
+    await settleDOM();
+    assert.equal(mount.querySelector('.ot-html-block'), null);
+    assert(mount.querySelector('.cm-content')?.textContent?.includes('<div class="intro">'));
+  } finally {
+    editor.destroy();
+    mount.remove();
+  }
+});
+
+test('HTML comments hide in visual mode until the cursor reaches them', async () => {
+  const raw = '<!-- block note -->\n\nbefore <!-- inline note --> after\n\nend';
+  const mount = fixture.mount(),
+    editor = new MarkdownEditor(mount, raw, () => {});
+  try {
+    assert(forceParsing(editor.view, editor.view.state.doc.length, 50));
+    editor.select(raw.length);
+    await settleDOM();
+    assert.equal(mount.querySelectorAll('.ot-html-empty').length, 1);
+    assert(!mount.querySelector('.cm-content')?.textContent?.includes('note'));
+    editor.select(raw.indexOf('inline'));
+    await settleDOM();
+    assert(mount.querySelector('.cm-content')?.textContent?.includes('<!-- inline note -->'));
+    assert.equal(editor.read(), raw);
+  } finally {
+    editor.destroy();
+    mount.remove();
+  }
+});
+
+test('HTML that renders to nothing is shown as source only when something unsafe was removed', async () => {
+  const raw = '</div>\n\n<div></div>\n\n<iframe src="https://example.com"></iframe>\n\nend';
+  const mount = fixture.mount(),
+    editor = new MarkdownEditor(mount, raw, () => {});
+  try {
+    assert(forceParsing(editor.view, editor.view.state.doc.length, 50));
+    editor.select(raw.length);
+    await settleDOM();
+    assert.equal(mount.querySelectorAll('.ot-html-empty').length, 1);
+    assert.deepEqual(
+      [...mount.querySelectorAll('.ot-html-suppressed')].map(block => block.textContent),
+      ['<iframe src="https://example.com"></iframe>'],
+    );
+  } finally {
+    editor.destroy();
+    mount.remove();
+  }
+});
+
 test('properties follow their mapped image range, occupy a local tooltip and preserve the draft and document', async () => {
   const raw = 'start\n\n![alt](local.png)\n\nend',
     mount = fixture.mount(),

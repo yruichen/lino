@@ -422,6 +422,26 @@ body,
   margin: 0.75em 0;
   max-width: 100%;
   overflow-wrap: anywhere;
+  /* Line breaks and indentation in HTML source are layout-free, as in a browser. */
+  white-space: normal;
+}
+/* Markdown inside a `<div align="…">` wrapper; code keeps its own left edge. */
+.cm-line.ot-align-left:not(.ot-code-line),
+.ot-html-block.ot-align-left {
+  text-align: left;
+}
+.cm-line.ot-align-center:not(.ot-code-line),
+.ot-html-block.ot-align-center {
+  text-align: center;
+}
+.cm-line.ot-align-right:not(.ot-code-line),
+.ot-html-block.ot-align-right {
+  text-align: right;
+}
+/* A lone wrapper tag such as `</div>`, or a comment: nothing to show. */
+.ot-html-block.ot-html-empty {
+  margin: 0;
+  min-height: 0.5em;
 }
 .ot-html-inline {
   display: inline;
