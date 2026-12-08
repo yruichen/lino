@@ -108,7 +108,8 @@ function parseLink(
     title = node.getChild('LinkTitle');
   const definition = url
     ? undefined
-    : definitions.get(referenceKey(key ? state.sliceDoc(key.from + 1, key.to - 1) : rawLabel));
+    : // A collapsed reference, `[text][]`, is looked up by its text, as a shortcut one is.
+      definitions.get(referenceKey(key && key.to - key.from > 2 ? state.sliceDoc(key.from + 1, key.to - 1) : rawLabel));
   const destination = url ? markdownDestination(state.sliceDoc(url.from, url.to)) : definition?.url;
   if (destination === undefined) return;
   return {

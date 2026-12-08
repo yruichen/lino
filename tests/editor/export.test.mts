@@ -36,6 +36,7 @@ const prefs = {
   typewriter_mode: false,
   show_word_count: true,
   highlight_current_line: true,
+  keep_blank_lines: false,
   indent_unit: '2',
   open_in: 'tab',
   window_layout: 'focus',

@@ -7,7 +7,7 @@ import { navigateSourcePosition } from '../navigation/line.ts';
 import { referenceIndex, linkAt, type ReferenceIndex } from './model.ts';
 import { openLink } from './commands.ts';
 import { referenceReport } from './controls.ts';
-import { presentationSelection, presentationSelectionChanged } from '../../controls/pointer.ts';
+import { presentationSelectionChanged, revealsSource } from '../../controls/pointer.ts';
 
 class TOCWidget extends WidgetType {
   readonly index: ReferenceIndex;
@@ -88,8 +88,7 @@ function build(state: EditorState): DecorationSet {
   const index = state.field(referenceIndex),
     locale = state.facet(localeFacet),
     ranges: ReturnType<Decoration['range']>[] = [];
-  const active = (from: number, to: number) =>
-    presentationSelection(state).ranges.some(range => range.from <= to && range.to >= from);
+  const active = (from: number, to: number) => revealsSource(state, from, to);
   for (const link of index.links) {
     if (link.labelFrom < link.labelTo)
       ranges.push(

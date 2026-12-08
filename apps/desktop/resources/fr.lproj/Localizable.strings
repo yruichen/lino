@@ -203,6 +203,8 @@
 "settings.dark" = "Sombre";
 "settings.fontSize" = "Taille du texte";
 "settings.lineHeight" = "Interligne";
+"settings.keepBlankLines" = "Conserver les lignes vides telles quelles";
+"settings.keepBlankLinesDetail" = "Désactivé, le mode Édition place un espacement régulier entre les blocs, quel que soit le nombre de lignes vides qui les séparent dans la source.";
 "settings.pageWidth" = "Largeur d’écriture";
 "settings.continueLists" = "Poursuivre les listes et citations avec Retour";
 "settings.autoPair" = "Fermer automatiquement parenthèses et guillemets";

@@ -203,6 +203,8 @@
 "settings.dark" = "Dark";
 "settings.fontSize" = "Text size";
 "settings.lineHeight" = "Line spacing";
+"settings.keepBlankLines" = "Keep blank lines as typed";
+"settings.keepBlankLinesDetail" = "When off, Edit mode puts one even gap between blocks, however many blank lines separate them in the source.";
 "settings.pageWidth" = "Writing width";
 "settings.continueLists" = "Continue lists and quotes on Return";
 "settings.autoPair" = "Auto-pair brackets and quotes";

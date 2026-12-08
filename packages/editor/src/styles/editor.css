@@ -122,8 +122,35 @@ body,
   overscroll-behavior-x: none;
   overscroll-behavior-y: contain;
 }
+/* The gap between blocks in Edit mode, in the body text's size whatever line it is on. */
+@property --ot-block-gap {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
 .cm-content {
+  --ot-block-gap: 0.85em;
   caret-color: var(--ot-caret);
+}
+/* Blank lines between blocks (features/markdown/spacing.ts): a run is one gap. */
+.cm-line.ot-block-gap,
+.cm-line.ot-block-gap-folded {
+  overflow: hidden;
+  padding-block: 0;
+  line-height: 0;
+}
+.cm-line.ot-block-gap {
+  height: var(--ot-block-gap);
+}
+.cm-line.ot-block-gap-folded {
+  height: 0;
+}
+/* Above a heading's own top padding, which these replace. */
+.cm-content > .cm-line.ot-block-gap-before {
+  padding-top: var(--ot-block-gap);
+}
+.cm-content > .cm-line.ot-block-gap-after {
+  padding-bottom: var(--ot-block-gap);
 }
 .cm-cursor {
   border-left-color: var(--ot-caret);
@@ -422,6 +449,34 @@ body,
   margin: 0.75em 0;
   max-width: 100%;
   overflow-wrap: anywhere;
+  /* Line breaks and indentation in HTML source are layout-free, as in a browser. */
+  white-space: normal;
+}
+/* Markdown inside a `<div align="…">` wrapper; code keeps its own left edge. */
+.cm-line.ot-align-left:not(.ot-code-line),
+.ot-html-block.ot-align-left {
+  text-align: left;
+}
+.cm-line.ot-align-center:not(.ot-code-line),
+.ot-html-block.ot-align-center {
+  text-align: center;
+}
+.cm-line.ot-align-right:not(.ot-code-line),
+.ot-html-block.ot-align-right {
+  text-align: right;
+}
+/* A lone wrapper tag such as `</div>`, a comment or an empty wrapper: nothing to show,
+   so no space either; the cursor still reaches its source from the keyboard. */
+.ot-html-block.ot-html-empty {
+  margin: 0;
+  height: 0;
+  overflow: hidden;
+}
+/* HTML inside a quote keeps the quote's bar, as its other lines do. */
+.ot-html-block.ot-html-quoted {
+  margin: 0;
+  border-inline-start: 3px solid color-mix(in srgb, var(--ot-focus) 38%, var(--ot-border));
+  padding-inline-start: 18px;
 }
 .ot-html-inline {
   display: inline;

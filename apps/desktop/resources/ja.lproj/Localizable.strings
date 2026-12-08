@@ -203,6 +203,8 @@
 "settings.dark" = "ダーク";
 "settings.fontSize" = "文字サイズ";
 "settings.lineHeight" = "行間";
+"settings.keepBlankLines" = "入力した空行をそのまま表示";
+"settings.keepBlankLinesDetail" = "オフのとき、編集モードではソース中の空行の数にかかわらず、ブロックの間に一定の間隔を空けます。";
 "settings.pageWidth" = "本文の幅";
 "settings.continueLists" = "Return キーでリストと引用を継続";
 "settings.autoPair" = "括弧と引用符を自動で閉じる";
