@@ -203,6 +203,8 @@
 "settings.dark" = "다크";
 "settings.fontSize" = "텍스트 크기";
 "settings.lineHeight" = "줄 간격";
+"settings.keepBlankLines" = "입력한 빈 줄 그대로 표시";
+"settings.keepBlankLinesDetail" = "끄면 편집 모드에서 소스의 빈 줄 수와 관계없이 블록 사이에 일정한 간격을 둡니다.";
 "settings.pageWidth" = "작성 너비";
 "settings.continueLists" = "Return 키에서 목록과 인용 이어가기";
 "settings.autoPair" = "괄호와 따옴표 자동으로 닫기";

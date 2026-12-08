@@ -122,8 +122,35 @@ body,
   overscroll-behavior-x: none;
   overscroll-behavior-y: contain;
 }
+/* The gap between blocks in Edit mode, in the body text's size whatever line it is on. */
+@property --ot-block-gap {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
 .cm-content {
+  --ot-block-gap: 0.85em;
   caret-color: var(--ot-caret);
+}
+/* Blank lines between blocks (features/markdown/spacing.ts): a run is one gap. */
+.cm-line.ot-block-gap,
+.cm-line.ot-block-gap-folded {
+  overflow: hidden;
+  padding-block: 0;
+  line-height: 0;
+}
+.cm-line.ot-block-gap {
+  height: var(--ot-block-gap);
+}
+.cm-line.ot-block-gap-folded {
+  height: 0;
+}
+/* Above a heading's own top padding, which these replace. */
+.cm-content > .cm-line.ot-block-gap-before {
+  padding-top: var(--ot-block-gap);
+}
+.cm-content > .cm-line.ot-block-gap-after {
+  padding-bottom: var(--ot-block-gap);
 }
 .cm-cursor {
   border-left-color: var(--ot-caret);

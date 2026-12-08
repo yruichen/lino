@@ -40,6 +40,7 @@ const values = {
   typewriter_mode: false,
   show_word_count: true,
   highlight_current_line: true,
+  keep_blank_lines: false,
   indent_unit: '2',
   open_in: 'tab',
   window_layout: 'focus',
@@ -131,6 +132,51 @@ test('effective preferences change appearance/layout/input projection without ed
     mount.remove();
   }
 });
+test('Edit mode spaces blocks evenly unless blank lines are kept as typed', async () => {
+  // Blank lines in the source, none between a paragraph, a heading and a code fence,
+  // and blank lines inside the code that belong to it.
+  const raw = 'one\n\n\n\ntwo\n#### Example:\n```sh\na\n\nb\n```\nend';
+  const mount = fixture.mount(),
+    editor = new MarkdownEditor(mount, raw, () => {});
+  const spacing = () =>
+    [...mount.querySelectorAll('.cm-line')].map(line =>
+      [...line.classList].filter(name => name.startsWith('ot-block-gap')).join(' '),
+    );
+  try {
+    await editor.applyPreferences(values);
+    editor.select(raw.length);
+    await settleDOM();
+    assert.deepEqual(spacing(), [
+      '',
+      'ot-block-gap',
+      'ot-block-gap-folded',
+      'ot-block-gap-folded',
+      '',
+      'ot-block-gap-before ot-block-gap-after',
+      '',
+      '',
+      '',
+      'ot-block-gap-before',
+    ]);
+    // The cursor among the blank lines shows them as typed, so it has a line to stand on.
+    editor.select(raw.indexOf('\n\n') + 2);
+    await settleDOM();
+    assert.deepEqual(spacing().slice(1, 4), ['', '', '']);
+    editor.select(raw.length);
+    await editor.applyPreferences({ ...values, keep_blank_lines: true });
+    await settleDOM();
+    assert(spacing().every(name => name === ''));
+    await editor.applyPreferences(values);
+    editor.command('source');
+    await settleDOM();
+    assert(spacing().every(name => name === ''));
+    assert.equal(editor.read(), raw);
+  } finally {
+    editor.destroy();
+    mount.remove();
+  }
+});
+
 test('list continuation follows the effective preference without changing ordinary Enter or literal code', async () => {
   const mount = fixture.mount(),
     editor = new MarkdownEditor(mount, '- item', () => {});

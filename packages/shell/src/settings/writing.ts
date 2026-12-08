@@ -76,6 +76,15 @@ export function writing(value: EditorPreferences): HTMLElement[] {
       ),
       ...(value.use_theme_font_size ? [] : [row(t('settings.fontSize', 'Font size'), size)]),
       row(t('settings.lineHeight', 'Line spacing'), spacing),
+      switchRow(
+        t('settings.keepBlankLines', 'Keep blank lines as typed'),
+        value.keep_blank_lines,
+        checked => set('keep_blank_lines', checked),
+        t(
+          'settings.keepBlankLinesDetail',
+          'When off, Edit mode puts one even gap between blocks, however many blank lines separate them in the source.',
+        ),
+      ),
       row(
         t('settings.pageWidth', 'Page width'),
         segmented(

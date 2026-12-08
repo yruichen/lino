@@ -82,6 +82,9 @@ pub struct EditorPreferences {
     pub show_word_count: bool,
     #[serde(default = "show_word_count")]
     pub highlight_current_line: bool,
+    /// Missing in older settings, which get even block spacing in Edit mode.
+    #[serde(default)]
+    pub keep_blank_lines: bool,
     #[serde(default = "two_spaces")]
     pub indent_unit: String,
     #[serde(default = "open_in_tab")]

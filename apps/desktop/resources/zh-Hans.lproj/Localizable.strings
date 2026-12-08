@@ -203,6 +203,8 @@
 "settings.dark" = "深色";
 "settings.fontSize" = "文字大小";
 "settings.lineHeight" = "行距";
+"settings.keepBlankLines" = "保留源码中的空行";
+"settings.keepBlankLinesDetail" = "关闭时，编辑模式下各块之间只留一个统一的间距，与源码中有几个空行无关。";
 "settings.pageWidth" = "写作宽度";
 "settings.continueLists" = "回车时延续列表和引用";
 "settings.autoPair" = "自动补全括号和引号";

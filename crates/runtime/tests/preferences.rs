@@ -123,6 +123,7 @@ fn older_settings_get_writing_saving_and_latex_defaults_and_delays_stay_in_range
         "latex_auto_compile_delay",
         "latex_compile_on_save",
         "highlight_current_line",
+        "keep_blank_lines",
         "indent_unit",
         "open_in",
         "library_path",
@@ -141,6 +142,7 @@ fn older_settings_get_writing_saving_and_latex_defaults_and_delays_stay_in_range
     assert_eq!(values.latex_auto_compile_delay, 1500);
     assert!(values.latex_compile_on_save);
     assert!(values.highlight_current_line);
+    assert!(!values.keep_blank_lines);
     assert_eq!(values.indent_unit, "2");
     assert_eq!(values.open_in, "tab");
     assert_eq!(values.library_path, "");

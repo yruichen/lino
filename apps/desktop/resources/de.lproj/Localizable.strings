@@ -203,6 +203,8 @@
 "settings.dark" = "Dunkel";
 "settings.fontSize" = "Textgröße";
 "settings.lineHeight" = "Zeilenabstand";
+"settings.keepBlankLines" = "Leerzeilen wie eingegeben zeigen";
+"settings.keepBlankLinesDetail" = "Wenn aus, setzt der Bearbeiten-Modus einen gleichmäßigen Abstand zwischen die Blöcke, egal wie viele Leerzeilen sie im Quelltext trennen.";
 "settings.pageWidth" = "Schreibbreite";
 "settings.continueLists" = "Listen und Zitate mit der Eingabetaste fortsetzen";
 "settings.autoPair" = "Klammern und Anführungszeichen automatisch schließen";

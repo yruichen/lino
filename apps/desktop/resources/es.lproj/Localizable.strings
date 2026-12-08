@@ -203,6 +203,8 @@
 "settings.dark" = "Oscuro";
 "settings.fontSize" = "Tamaño del texto";
 "settings.lineHeight" = "Interlineado";
+"settings.keepBlankLines" = "Mantener las líneas en blanco tal como se escriben";
+"settings.keepBlankLinesDetail" = "Si está desactivado, el modo Edición deja un espacio uniforme entre bloques, sin importar cuántas líneas en blanco los separen en el código.";
 "settings.pageWidth" = "Ancho de escritura";
 "settings.continueLists" = "Continuar listas y citas al pulsar Retorno";
 "settings.autoPair" = "Cerrar paréntesis y comillas automáticamente";

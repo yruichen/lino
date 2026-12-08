@@ -44,6 +44,7 @@ import {
   type EditorMode,
 } from '../features/source-mode/state.ts';
 import { htmlBlockPresentation, markdownPresentation } from '../features/markdown/presentation.ts';
+import { blockSpacing, keepBlankLines } from '../features/markdown/spacing.ts';
 import { applyFormat, formatCommands, type FormatCommand } from '../features/markdown/commands.ts';
 import { tableNavigation, tableView } from '../features/tables/view.ts';
 import { runTableCommand, tableCommands, tableControls, type TableCommand } from '../features/tables/commands.ts';
@@ -236,6 +237,7 @@ export class MarkdownEditor {
           tableNavigation,
           htmlBlockPresentation,
           markdownPresentation,
+          blockSpacing,
           codeOptions,
           codeControls,
           codePresentation,
@@ -424,6 +426,7 @@ export class MarkdownEditor {
           ),
           values.auto_pair ? [closeBrackets(), keymap.of(closeBracketsKeymap)] : [],
           values.highlight_current_line ? highlightActiveLine() : [],
+          keepBlankLines.of(values.keep_blank_lines),
           // Settings from a host that predates this key carry none; they indent by two spaces.
           indentUnit.of((values.indent_unit ?? '2') === 'tab' ? '\t' : ' '.repeat(Number(values.indent_unit ?? '2'))),
           EditorView.contentAttributes.of({ spellcheck: String(values.spell_check) }),

@@ -45,6 +45,8 @@ pub struct Preferences {
     pub show_word_count: bool,
     /// Tints the line holding the cursor.
     pub highlight_current_line: bool,
+    /// Edit mode shows blank lines as typed, instead of one even gap between blocks.
+    pub keep_blank_lines: bool,
     /// "2", "4" or "tab": what one level of indentation inserts.
     pub indent_unit: String,
     /// "tab" or "window": where a file opened from Finder, the Dock or File ▸ Open goes.
@@ -100,6 +102,7 @@ impl Default for Preferences {
             typewriter_mode: false,
             show_word_count: true,
             highlight_current_line: true,
+            keep_blank_lines: false,
             indent_unit: "2".into(),
             open_in: "tab".into(),
             window_layout: "focus".into(),
