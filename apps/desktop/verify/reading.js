@@ -66,6 +66,14 @@
         'paper-opens-beside-the-documents',
         await wait(() => document.querySelector('.tabs')?.textContent.includes('preprint.pdf') ?? false, 6000),
       );
+      // Its tab comes into view, so this one moves out of view; choosing this tab again
+      // brings the note beside the PDF back for the host's checks of the menus.
+      const inBackground = () => document.body.classList.contains('background');
+      check('papers-row-pdf-comes-into-view', await wait(inBackground, 10000));
+      [...document.querySelectorAll('.tabs .tab')]
+        .find(tab => tab.textContent.includes('paper.pdf'))
+        ?.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true }));
+      await wait(() => !inBackground());
     } else {
       check('status-shows-the-page', status().includes('PDF') && status().includes('Page 1 of'));
       // The PDF names its DOI; My References lacks it. Adding goes online only when pressed,

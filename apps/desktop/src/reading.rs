@@ -117,6 +117,7 @@ impl Host {
         if !self.tabs.contains_key(&id) {
             return self.end_reading(id);
         }
+        self.mark("reading-loaded");
         match opened {
             Ok(opened) => {
                 let _ = self.runtime.note_navigation_file(&path);
@@ -126,6 +127,14 @@ impl Host {
             }
             Err(message) => {
                 self.shell(id, &format!("readingFailed({})", script_string(&message)));
+            }
+        }
+        // PDF pages draw on animation frames, which WebKit holds back in a page out of view,
+        // so a new reading tab comes into view now (if it is still the chosen tab) rather
+        // than once its pages have drawn; it is swapped in once its page has painted.
+        if let Some(tab) = self.tabs.get_mut(&id) {
+            if std::mem::take(&mut tab.reveal) {
+                self.bring_into_view(id);
             }
         }
     }
