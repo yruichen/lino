@@ -6,6 +6,7 @@ import type { CompileDiagnostic } from '@lino/protocol/generated/CompileDiagnost
 import type { CompileJobState } from '@lino/protocol/generated/CompileJobState';
 import type { LatexProjectView } from '@lino/protocol/generated/LatexProjectView';
 import type { ReviewItem } from '@lino/protocol/editor-host';
+import type { UpdateStatus } from '@lino/protocol/generated/UpdateStatus';
 
 // Window chrome holds presentation only. Folders, listings, search, preferences
 // and documents stay with the Rust host and the editor; the chrome draws them.
@@ -148,6 +149,8 @@ export interface State {
   compile: CompileInfo | null;
   /** A LaTeX document's project: its main file, files, sections, labels and citations. */
   project: LatexProjectView | null;
+  /** Where updating Lino stands, as the host last reported it. */
+  updates: UpdateStatus | null;
 }
 
 export const state: State = {
@@ -189,6 +192,7 @@ export const state: State = {
   chosenTab: null,
   compile: null,
   project: null,
+  updates: null,
 };
 
 export const post = postToShell;

@@ -225,6 +225,13 @@ let layoutApplied: string | undefined;
 Object.assign(window, {
   shell: {
     update({ sidebarView, ...partial }: Partial<typeof state> & { sidebarView?: SidebarView | null }): void {
+      // Update progress arrives often and touches only the status line and Settings.
+      if (!sidebarView && Object.keys(partial).length === 1 && partial.updates !== undefined) {
+        state.updates = partial.updates;
+        renderStatus();
+        settings.refresh();
+        return;
+      }
       // Switching tabs sends the strip, the shared sidebar view and the presentation; when
       // the sidebar's shape is unchanged only the title bar and the sidebar rows redraw.
       const light = Object.keys(partial).every(key =>

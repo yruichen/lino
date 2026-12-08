@@ -247,6 +247,7 @@ pub struct Host {
     pub notes_attaching: HashSet<TabId>,
     pub quitting: bool,
     pub exit: bool,
+    pub updates: crate::updates::Updates,
 }
 
 pub fn script_string(value: &str) -> String {

@@ -22,10 +22,10 @@ const pageNames = () => [...document.querySelectorAll('.settings-nav .action .la
 const chosen = () => document.querySelector('.settings-nav .chosen .label')?.textContent;
 const groupTitles = () => [...document.querySelectorAll('.settings-content h4')].map(title => title.textContent);
 
-test('Settings has four pages, and Writing holds typing and your snippets too', () => {
+test('Settings has five pages, and Writing holds typing and your snippets too', () => {
   const settings = new Settings();
   settings.show();
-  assert.deepEqual(pageNames(), ['General', 'Appearance', 'Writing', 'LaTeX']);
+  assert.deepEqual(pageNames(), ['General', 'Appearance', 'Writing', 'LaTeX', 'Updates']);
   settings.show('writing');
   const writing = groupTitles();
   assert(writing.includes('Typing'), writing.join(', '));

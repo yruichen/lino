@@ -52,11 +52,27 @@ function pressing(): boolean {
       (readingShown() && readingProblem()),
   );
 }
+
+/** A downloaded update, offered quietly in every window until Lino restarts. */
+function updateReady(): HTMLElement[] {
+  if (state.updates?.phase !== 'ready') return [];
+  const restart = document.createElement('button');
+  restart.className = 'status-update';
+  restart.textContent = t('updates.restart', 'Restart to Update');
+  restart.title = t(
+    'updates.readyToInstall',
+    'Version %@ is ready. It installs the next time Lino quits, or restart now.',
+    state.updates.version ?? '',
+  );
+  restart.addEventListener('click', () => post({ kind: 'updates', action: 'restart' }));
+  return [restart];
+}
+
 export function renderStatus(): void {
   // Hidden by choice, it still comes for as long as something is wrong.
   status.hidden = values()?.show_status_bar === false && !pressing();
   if (readingShown()) return renderReadingStatus();
-  const items: (string | HTMLElement)[] = [];
+  const items: (string | HTMLElement)[] = [...updateReady()];
   if (state.notice) items.push(state.notice);
   if (state.external === 'changed' || state.external === 'deleted') {
     const external = document.createElement('button');
@@ -151,7 +167,7 @@ function renderReadingStatus(): void {
   const mode = document.createElement('span');
   mode.className = 'status-mode reading';
   mode.textContent = 'PDF';
-  const items = [mode];
+  const items = [mode, ...updateReady()];
   const text = (value: string) => {
     const item = document.createElement('span');
     item.textContent = value;

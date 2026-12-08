@@ -8,22 +8,24 @@ import { appearance } from './settings/appearance.ts';
 import { files } from './settings/files.ts';
 import { general } from './settings/general.ts';
 import { latex } from './settings/latex.ts';
+import { updates } from './settings/updates.ts';
 import { editing, writing } from './settings/writing.ts';
 import { onSnippetDraft, snippets } from './settings/snippets.ts';
 
 // Settings change the shared preferences through the runtime, which validates
 // and saves them; the page redraws from the snapshot the host sends back.
-type Page = 'general' | 'appearance' | 'writing' | 'latex';
+type Page = 'general' | 'appearance' | 'writing' | 'latex' | 'updates';
 const pages: [Page, string, string, IconName][] = [
   ['general', 'settings.general', 'General', 'sliders'],
   ['appearance', 'settings.appearance', 'Appearance', 'palette'],
   ['writing', 'settings.writing', 'Writing', 'pen'],
   ['latex', 'settings.latex', 'LaTeX', 'sigma'],
+  ['updates', 'settings.updates', 'Updates', 'download'],
 ];
 // Pages that were folded into another, for menu items and links that still name them.
 const movedPages: Record<string, Page> = { editing: 'writing', snippets: 'writing', files: 'general' };
-// The navigation draws a hairline after these pages: the app, then the text.
-const groupEnds = new Set<Page>(['appearance']);
+// The navigation draws a hairline after these pages: the app, the text, then Lino itself.
+const groupEnds = new Set<Page>(['appearance', 'latex']);
 
 const builders: Record<Page, (value: EditorPreferences) => HTMLElement[]> = {
   // The window, launch and saving, then the folders, the sidebar and images.
@@ -36,6 +38,7 @@ const builders: Record<Page, (value: EditorPreferences) => HTMLElement[]> = {
     return [...writing(value), ...editing(value), ...yours];
   },
   latex,
+  updates,
 };
 
 /** Shows only the rows that mention the query; a group whose title or note matches keeps all

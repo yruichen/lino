@@ -13,6 +13,7 @@ pub mod recovery;
 mod search;
 pub mod settings;
 pub mod storage;
+pub mod updates;
 pub mod watcher;
 
 pub mod workspace;

@@ -235,6 +235,8 @@ impl Host {
                     self.menu(Some(id), &menu);
                 }
             }
+            // Settings ▸ Updates and the status line: check, restart or open the release.
+            "updates" => self.update_message(message["action"].as_str().unwrap_or_default()),
             "presentation" => self.save_presentation(message["value"].clone()),
             "painted" => self.tab_painted(id),
             "reading-state" => self.save_reading(id, &message["state"]),

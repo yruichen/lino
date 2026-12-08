@@ -102,6 +102,7 @@ impl Host {
         if self.pending.is_empty() {
             self.pending.push((Placement::Tab, self.empty_start()));
         }
+        self.check_for_updates_if_due();
     }
     /// What a window with nothing to open starts with, as chosen in Settings: the welcome
     /// page or a blank note.

@@ -54,6 +54,7 @@ impl Host {
                 "themes": theme::choices(values),
                 "preferences": self.preferences,
                 "strings": crate::i18n::table(&locale(values)),
+                "updates": self.updates.status,
             }),
         );
     }
@@ -89,6 +90,7 @@ impl Host {
                         }
                     }
                 }
+                self.update_preferences_changed();
             }
             Err(error) => {
                 self.report(origin, &error.message);

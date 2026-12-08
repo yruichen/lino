@@ -24,6 +24,8 @@ impl Host {
                 }
                 self.menus = menus;
                 self.fit_menus();
+                self.menus
+                    .fit_updates(self.updates.status.phase == lino_protocol::UpdatePhase::Ready);
                 self.refresh_recent();
             }
             Err(error) => eprintln!("menus: {error}"),
@@ -90,6 +92,7 @@ impl Host {
         let target = origin.or(self.active);
         match menu {
             "quit" => self.quit_all(),
+            "check-updates" => self.update_menu(),
             "new" => self.pending.push((Placement::Tab, Initial::New)),
             "new-window" => self.pending.push((Placement::Window, Initial::New)),
             "welcome" => self.open_welcome(target),

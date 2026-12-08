@@ -18,6 +18,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     RecoveryEntry::export_all(&config)?;
     PreferenceSnapshot::export_all(&config)?;
     lino_protocol::UpdateCheck::export_all(&config)?;
+    lino_protocol::UpdateStatus::export_all(&config)?;
     std::fs::write(
         std::path::Path::new(&output).join("shortcuts.json"),
         serde_json::to_string_pretty(lino_protocol::MARKDOWN_SHORTCUTS)?,

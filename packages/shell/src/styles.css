@@ -1718,6 +1718,49 @@ body.resizing * {
   color: var(--good);
   font-weight: 500;
 }
+/* A downloaded update: a thin outlined button, never a filled one. */
+.status-update {
+  height: 20px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font: inherit;
+  color: var(--text);
+}
+.status-update:hover {
+  background: var(--hover);
+}
+
+/* Settings ▸ Updates */
+.update-actions {
+  display: flex;
+  gap: 8px;
+}
+.update-progress {
+  position: relative;
+  height: 2px;
+  margin-top: 12px;
+  max-width: 280px;
+  overflow: hidden;
+  background: var(--hover);
+}
+.update-progress span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--text);
+}
+.update-progress.indeterminate span {
+  width: 30%;
+  animation: update-progress 1.2s ease-in-out infinite;
+}
+@keyframes update-progress {
+  from {
+    left: -30%;
+  }
+  to {
+    left: 100%;
+  }
+}
 .status-mode {
   margin-right: auto;
 }

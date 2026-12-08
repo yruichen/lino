@@ -26,6 +26,7 @@ mod resources;
 #[cfg(target_os = "macos")]
 mod snapshot;
 mod theme;
+mod updates;
 mod verification;
 mod welcome;
 
@@ -85,6 +86,8 @@ pub enum UserEvent {
     PrintLoaded(WindowId),
     PrintMessage(WindowId, String),
     PrintPage(WindowId, Result<Vec<u8>, String>),
+    /// An update check or download, by task number, reported progress or ended.
+    Update(u64, updates::UpdateEvent),
 }
 
 /// Where the app keeps settings, drafts and folders, in the platform's data and cache
@@ -216,6 +219,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let verify_reading = files
         .first()
         .is_some_and(|file| lino_runtime::reading::readable(file));
+    // A downloaded update waits with the caches: clearing it only costs downloading again.
+    let update_folder = match option(&arguments, "--data-dir") {
+        Some(_) => data.join("Updates"),
+        None => dirs::cache_dir()
+            .map(|dir| dir.join(DATA_FOLDER).join("Updates"))
+            .unwrap_or_else(|| data.join("Updates")),
+    };
+    let updates = updates::Updates::new(
+        &data,
+        update_folder,
+        &preferences.values,
+        !verifying && snapshot.is_none(),
+    );
     let mut host = Host {
         runtime,
         proxy,
@@ -259,6 +275,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         notes_attaching: HashSet::new(),
         quitting: false,
         exit: false,
+        updates,
     };
     // What opens is decided once launching ends: macOS hands over files opened from Finder
     // before then.
@@ -292,6 +309,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     if let Some(frame) = host.frames.get(&window_id) {
                         host.active = Some(frame.active);
                         host.fit_menus();
+                        host.check_for_updates_if_due();
                     }
                     // With a fixed theme no window hears that the Mac's appearance changed.
                     #[cfg(target_os = "macos")]
@@ -343,6 +361,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 UserEvent::PrintLoaded(id) => host.print_loaded(id),
                 UserEvent::PrintMessage(id, body) => host.print_message(id, &body),
                 UserEvent::PrintPage(id, page) => host.print_page(id, page),
+                UserEvent::Update(generation, event) => host.update_event(generation, event),
             },
             _ => {}
         }
@@ -360,6 +379,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         if host.exit {
             host.runtime.keep_papers();
+            host.finish_updates();
             *control_flow = ControlFlow::Exit;
         }
     });

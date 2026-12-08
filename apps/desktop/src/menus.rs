@@ -16,6 +16,9 @@ pub struct Menus {
     pub bar: Menu,
     pub compact: CheckMenuItem,
     pub word_count: CheckMenuItem,
+    /// Checks for updates, or restarts into one that is downloaded.
+    updates: MenuItem,
+    updates_labels: [String; 2],
     /// Items that belong to one kind of document; the active tab's kind enables them.
     compile: MenuItem,
     /// Markdown's commands; those in `LATEX_MARKUP_COMMANDS` stay on for LaTeX, which
@@ -106,6 +109,11 @@ impl Menus {
             .collect();
         matches.sort_by_key(|item| item.id().0.starts_with(EDITOR_PREFIX));
         matches.first().map(|item| item.id().0.clone())
+    }
+    /// Check for Updates becomes Restart to Update once an update is downloaded.
+    pub fn fit_updates(&self, ready: bool) {
+        self.updates
+            .set_text(&self.updates_labels[usize::from(ready)]);
     }
     /// Fits the menus to the active document: LaTeX compiles, saves its PDF and formats
     /// with TeX markup; Markdown formats, switches source mode and exports; a bibliography
@@ -341,6 +349,11 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
         "Settings…",
         key(false, Code::Comma),
     );
+    let updates_labels = [
+        l("updates.checkMenu", "Check for Updates…"),
+        l("updates.restartMenu", "Restart to Update"),
+    ];
+    let updates = MenuItem::with_id("check-updates", &updates_labels[0], true, None);
     #[cfg(target_os = "macos")]
     bar.append(&Submenu::with_items(
         "Lino",
@@ -354,6 +367,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
                     ..Default::default()
                 }),
             ),
+            &updates,
             &separator(),
             &settings,
             &separator(),
@@ -441,7 +455,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
         ],
     )?;
     #[cfg(not(target_os = "macos"))]
-    file.append_items(&[&separator(), &settings, &separator(), &quit])?;
+    file.append_items(&[&separator(), &settings, &updates, &separator(), &quit])?;
     bar.append(&file)?;
     // Text tools every editable document has; a document without them ignores them.
     let text_item = |command: &str, key: &str, fallback: &str| {
@@ -877,6 +891,8 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
         recent: RefCell::new(vec![]),
         clear_recent: l("menu.clearRecent", "Clear Menu"),
         shortcuts: shortcuts.into_inner(),
+        updates,
+        updates_labels,
     };
     menus.fit(Tools::Markdown);
     Ok(menus)
