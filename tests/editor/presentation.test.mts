@@ -238,7 +238,8 @@ test('a README with HTML wrappers and links keeps rendering the Markdown that fo
       ['import x'],
     );
     assert.equal(mount.querySelector('.ot-html-suppressed'), null);
-    assert.equal(mount.querySelectorAll('.ot-html-empty').length, 1);
+    // The wrapper's opening and closing tags show nothing on their own.
+    assert.equal(mount.querySelectorAll('.ot-html-empty').length, 2);
     assert.equal(mount.querySelector('.ot-html-block a')?.textContent, 'Author');
     // The wrapper's alignment reaches the Markdown and HTML between its two blocks only.
     assert(line('Title')?.classList.contains('ot-align-center'));
@@ -291,18 +292,70 @@ test('HTML comments hide in visual mode until the cursor reaches them', async ()
 });
 
 test('HTML that renders to nothing is shown as source only when something unsafe was removed', async () => {
-  const raw = '</div>\n\n<div></div>\n\n<iframe src="https://example.com"></iframe>\n\nend';
+  const raw = '</div>\n\n<div></div>\n\n<custom-tag />\n\n<iframe src="https://example.com"></iframe>\n\nend';
   const mount = fixture.mount(),
     editor = new MarkdownEditor(mount, raw, () => {});
   try {
     assert(forceParsing(editor.view, editor.view.state.doc.length, 50));
     editor.select(raw.length);
     await settleDOM();
-    assert.equal(mount.querySelectorAll('.ot-html-empty').length, 1);
+    assert.equal(mount.querySelectorAll('.ot-html-empty').length, 3);
     assert.deepEqual(
       [...mount.querySelectorAll('.ot-html-suppressed')].map(block => block.textContent),
       ['<iframe src="https://example.com"></iframe>'],
     );
+  } finally {
+    editor.destroy();
+    mount.remove();
+  }
+});
+
+test('escapes, entities, quoted HTML, collapsed references and other untidy Markdown render as text', async () => {
+  const raw = [
+    '# Title   ##',
+    '\\*not italic\\* &copy; &bogus; &amp;',
+    'line\\',
+    'next',
+    '',
+    '> quoted',
+    '>',
+    '> <div align="center"><b>Inside</b></div>',
+    '',
+    '[ref][] and $$x^2$$ inline',
+    '',
+    '- item',
+    '',
+    '  ```js',
+    '  code',
+    '  ```',
+    '',
+    'multi <span',
+    'title="x">line</span> tag',
+    '',
+    '[ref]: https://example.com',
+  ].join('\n');
+  const mount = fixture.mount(),
+    editor = new MarkdownEditor(mount, raw, () => {});
+  const lines = () => [...mount.querySelectorAll('.cm-line')];
+  const text = (line: Element) => line.textContent?.replace(/​/g, '') ?? '';
+  try {
+    assert(forceParsing(editor.view, editor.view.state.doc.length, 50));
+    editor.select(raw.length);
+    await settleDOM();
+    assert.equal(text(lines()[0]!), 'Title');
+    assert.deepEqual(
+      [...mount.querySelectorAll('.ot-literal')].map(literal => literal.textContent),
+      ['*', '*', '©', '&bogus;', '&'],
+    );
+    assert.equal(text(lines()[1]!), '*not italic* © &bogus; &');
+    assert.equal(text(lines()[2]!), 'line');
+    const quoted = mount.querySelector('.ot-html-quoted');
+    assert.equal(quoted?.textContent, 'Inside');
+    assert(!lines().some(line => line.contains(quoted) && text(line).includes('>')));
+    assert.equal(mount.querySelector('.ot-document-link')?.textContent, 'ref');
+    assert(mount.querySelector('.ot-preview-inline'));
+    assert(!lines().some(line => /^[ >]+$/.test(text(line))));
+    assert.equal(editor.read(), raw);
   } finally {
     editor.destroy();
     mount.remove();

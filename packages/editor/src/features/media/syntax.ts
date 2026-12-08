@@ -13,7 +13,30 @@ export const mathSyntax: MarkdownConfig = {
       name: 'InlineMath',
       after: 'InlineCode',
       parse(cx, next, pos) {
-        if (next !== 36 || cx.char(pos + 1) === 36 || /\s/.test(cx.slice(pos + 1, pos + 2))) return -1;
+        if (next !== 36) return -1;
+        if (cx.char(pos + 1) === 36) {
+          // `$$…$$` within a line of text: display math written inline, drawn inline.
+          // Read as `$` + `$…$` + `$`, it would show a stray dollar on each side.
+          for (let end = pos + 2; end < cx.end - 1; end++) {
+            const char = cx.char(end);
+            if (char === 10) return -1;
+            if (char === 92) {
+              end++;
+              continue;
+            }
+            if (char === 36 && cx.char(end + 1) === 36) {
+              if (end === pos + 2) return -1;
+              return cx.addElement(
+                cx.elt('InlineMath', pos, end + 2, [
+                  cx.elt('MathMark', pos, pos + 2),
+                  cx.elt('MathMark', end, end + 2),
+                ]),
+              );
+            }
+          }
+          return -1;
+        }
+        if (/\s/.test(cx.slice(pos + 1, pos + 2))) return -1;
         for (let end = pos + 1; end < cx.end; end++) {
           const char = cx.char(end);
           if (char === 10) return -1;

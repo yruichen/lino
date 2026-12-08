@@ -4,6 +4,7 @@ import { Decoration, ViewPlugin, type DecorationSet, type EditorView, type ViewU
 import type { SyntaxNode } from '@lezer/common';
 import { compositionState, modeState } from '../source-mode/state.ts';
 import { revealsSource } from '../../controls/pointer.ts';
+import { rendersNothing } from './html.ts';
 
 /**
  * Edit mode spaces blocks the way rendered Markdown does: one gap between two blocks,
@@ -20,13 +21,27 @@ const framed = new Set(['FencedCode', 'CodeBlock']);
 /** Blocks drawn as widgets with their own margins, or left as they are. */
 const spacedAlready = new Set(['HTMLBlock', 'CommentBlock', 'MathBlock', 'FrontMatter', 'Table']);
 
+/** A blank line, or one holding only a quote's `>`, between blocks. */
 function separatorLine(state: EditorState, number: number): Line | undefined {
   if (number < 1 || number > state.doc.lines) return undefined;
   const line = state.doc.line(number);
-  if (line.text.trim()) return undefined;
-  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(line.from, 1); node; node = node.parent)
+  if (!/^[\s>]*$/.test(line.text)) return undefined;
+  // A `>` line only separates blocks inside a quote; on its own it is an empty quote.
+  let inside = !line.text.includes('>');
+  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(line.from, 1); node; node = node.parent) {
     if (verbatim.has(node.name)) return undefined;
-  return line;
+    if (node.name === 'Blockquote' && node.from < line.from && node.to > line.to) inside = true;
+  }
+  return inside ? line : undefined;
+}
+
+/** Whether the block starting on `line` is HTML that shows nothing (a comment, a lone `</div>`). */
+function showsNothing(state: EditorState, line: Line): boolean {
+  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(line.to, -1); node; node = node.parent) {
+    if (node.name === 'CommentBlock') return node.from >= line.from;
+    if (node.name === 'HTMLBlock') return node.from >= line.from && rendersNothing(state.sliceDoc(node.from, node.to));
+  }
+  return false;
 }
 
 function decorations(view: EditorView): DecorationSet {
@@ -44,9 +59,12 @@ function decorations(view: EditorView): DecorationSet {
         end = number;
       while (separatorLine(state, first - 1)) first--;
       while (separatorLine(state, end + 1)) end++;
-      if (!revealsSource(state, state.doc.line(first).from, state.doc.line(end).to))
+      if (!revealsSource(state, state.doc.line(first).from, state.doc.line(end).to)) {
+        // Before HTML that shows nothing, the gap would be the only trace of it.
+        const folded = end < state.doc.lines && showsNothing(state, state.doc.line(end + 1));
         for (let line = Math.max(number, first); line <= Math.min(end, last); line++)
-          style(state.doc.line(line).from, line === first ? 'ot-block-gap' : 'ot-block-gap-folded');
+          style(state.doc.line(line).from, line === first && !folded ? 'ot-block-gap' : 'ot-block-gap-folded');
+      }
       number = end;
     }
     // Neighbouring blocks with no blank line between them get the same gap.

@@ -177,6 +177,33 @@ test('Edit mode spaces blocks evenly unless blank lines are kept as typed', asyn
   }
 });
 
+test('a quote spaces its paragraphs like the page, and HTML that shows nothing leaves no gap', async () => {
+  const raw = '> one\n>\n>\n> two\n\n<!-- note -->\n\nend';
+  const mount = fixture.mount(),
+    editor = new MarkdownEditor(mount, raw, () => {});
+  try {
+    await editor.applyPreferences(values);
+    editor.select(raw.length);
+    await settleDOM();
+    const spacing = [...mount.querySelectorAll('.cm-line')].map(line =>
+      [...line.classList].filter(name => name.startsWith('ot-block-gap')).join(' '),
+    );
+    // The comment draws no line of its own: the blank line before it folds, the one after it is the gap.
+    assert.deepEqual(spacing, [
+      '',
+      'ot-block-gap',
+      'ot-block-gap-folded',
+      '',
+      'ot-block-gap-folded',
+      'ot-block-gap',
+      '',
+    ]);
+  } finally {
+    editor.destroy();
+    mount.remove();
+  }
+});
+
 test('list continuation follows the effective preference without changing ordinary Enter or literal code', async () => {
   const mount = fixture.mount(),
     editor = new MarkdownEditor(mount, '- item', () => {});

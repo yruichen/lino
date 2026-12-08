@@ -1,5 +1,7 @@
 import { syntaxTree } from '@codemirror/language';
 import { StateEffect, StateField, type EditorState } from '@codemirror/state';
+import type { SyntaxNode } from '@lezer/common';
+import { decodeHTMLStrict } from 'entities';
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { compositionState, modeState } from '../source-mode/state.ts';
 import { revealsSource } from '../../controls/pointer.ts';
@@ -35,6 +37,27 @@ class RuleWidget extends WidgetType {
     return false;
   }
 }
+/** What a backslash escape or a character reference such as `&copy;` stands for, as plain
+ * text: source mode colours these as syntax, rendered Markdown does not. */
+class LiteralWidget extends WidgetType {
+  readonly text: string;
+  constructor(text: string) {
+    super();
+    this.text = text;
+  }
+  override eq(other: LiteralWidget): boolean {
+    return this.text === other.text;
+  }
+  override toDOM(): HTMLElement {
+    const span = document.createElement('span');
+    span.className = 'ot-literal';
+    span.textContent = this.text;
+    return span;
+  }
+  override ignoreEvent(): boolean {
+    return false;
+  }
+}
 // Nested lists alternate glyphs so depth stays legible without the source indentation cues.
 const bulletGlyphs = ['•', '◦', '▪'];
 class BulletWidget extends WidgetType {
@@ -60,6 +83,21 @@ class BulletWidget extends WidgetType {
 interface HTMLBlockRange {
   from: number;
   to: number;
+  /** The HTML as written, without the `>` of an enclosing quote on its later lines. */
+  source: string;
+  /** Where its widget starts: the line's start when only indentation or a quote's `>`
+   * precede the block, which would otherwise stay behind as an empty line. */
+  start: number;
+  quoted: boolean;
+}
+function blockSource(state: EditorState, node: SyntaxNode): string {
+  let source = '',
+    at = node.from;
+  for (const mark of node.getChildren('QuoteMark')) {
+    source += state.sliceDoc(at, mark.from);
+    at = state.sliceDoc(mark.to, mark.to + 1) === ' ' ? mark.to + 1 : mark.to;
+  }
+  return source + state.sliceDoc(at, node.to);
 }
 /**
  * The blocks from a `<div align="…">` left open to the `</div>` that closes it. Blank
@@ -87,7 +125,17 @@ function collectHTMLBlocks(state: EditorState): HTMLBlockLayout {
   syntaxTree(state).iterate({
     enter(node) {
       if (node.name !== 'HTMLBlock' && node.name !== 'CommentBlock') return;
-      ranges.push({ from: node.from, to: node.to });
+      const line = state.doc.lineAt(node.from);
+      let quoted = false;
+      for (let parent = node.node.parent; parent; parent = parent.parent)
+        if (parent.name === 'Blockquote') quoted = true;
+      ranges.push({
+        from: node.from,
+        to: node.to,
+        source: blockSource(state, node.node),
+        start: /^[ \t>]*$/.test(state.sliceDoc(line.from, node.from)) ? line.from : node.from,
+        quoted,
+      });
       if (node.name === 'HTMLBlock') {
         const source = state.sliceDoc(node.from, node.to);
         const opens = source.match(/<div\b/gi)?.length ?? 0,
@@ -118,18 +166,15 @@ function htmlBlockProjection(state: EditorState, layout: HTMLBlockLayout): HTMLB
   if (state.field(modeState) === 'source') return { ...layout, decorations: Decoration.none };
   const decorations: ReturnType<Decoration['range']>[] = [];
   for (const range of layout.ranges) {
-    if (!revealsSource(state, range.from, range.to))
+    if (!revealsSource(state, range.start, range.to))
       decorations.push(
         Decoration.replace({
           block: true,
-          widget: new HTMLWidget(
-            state.sliceDoc(range.from, range.to),
-            true,
-            range.from,
-            range.to,
-            alignmentAt(layout.aligned, range.from, range.to),
-          ),
-        }).range(range.from, range.to),
+          widget: new HTMLWidget(range.source, true, range.from, range.to, {
+            align: alignmentAt(layout.aligned, range.from, range.to),
+            quoted: range.quoted,
+          }),
+        }).range(range.start, range.to),
       );
   }
   return { ...layout, decorations: Decoration.set(decorations, true) };
@@ -189,6 +234,26 @@ function decorations(view: EditorView): DecorationSet {
           return false;
         }
         if (coveredByHTML(node.from, node.to)) return false;
+        // A backslash escape shows the character it escapes, and a backslash hard break
+        // shows only the break, as rendered Markdown does.
+        if (node.name === 'HardBreak' && view.state.sliceDoc(node.from, node.from + 1) === '\\') {
+          if (!active(node.from, node.to)) ranges.push(Decoration.replace({}).range(node.from, node.from + 1));
+          return false;
+        }
+        if (node.name === 'Escape' || node.name === 'Entity') {
+          // A reference counts only as CommonMark has it: a known name, or at most seven
+          // decimal or six hex digits. Anything else shows as the text it is.
+          const source = view.state.sliceDoc(node.from, node.to);
+          const text =
+            node.name === 'Escape'
+              ? source.slice(1)
+              : /^&(?:#\d{1,7}|#[xX][\da-fA-F]{1,6}|[A-Za-z][A-Za-z\d]*);$/.test(source)
+                ? decodeHTMLStrict(source)
+                : source;
+          if (!active(node.from, node.to))
+            ranges.push(Decoration.replace({ widget: new LiteralWidget(text) }).range(node.from, node.to));
+          return false;
+        }
         // An HTML comment is a note to editors: hidden, as a browser hides it, until the
         // cursor reaches it. One that spans lines stays visible: a view plugin cannot hide
         // a line break.
@@ -263,14 +328,25 @@ function decorations(view: EditorView): DecorationSet {
         if (!hiddenMarks.has(node.name)) return;
         const parent = node.node.parent!;
         if (active(parent.from, parent.to)) return;
-        let to = node.to;
+        let from = node.from,
+          to = node.to;
         if (node.name === 'HeaderMark' || node.name === 'QuoteMark') {
           const line = view.state.doc.lineAt(node.from);
+          const space = (at: number) => /[ \t]/.test(view.state.sliceDoc(at, at + 1));
           if (node.name === 'HeaderMark' && parent.name.startsWith('Setext'))
             styleLine(node.from, 'ot-heading-underline');
-          else if (view.state.sliceDoc(to, to + 1) === ' ' && to < line.to) to++;
+          else if (node.name === 'HeaderMark' && node.from > parent.from) {
+            // A closing `###` takes the spaces around it, as the heading's text does not.
+            while (from > line.from && space(from - 1)) from--;
+            while (to < line.to && space(to)) to++;
+          } else if (node.name === 'HeaderMark') {
+            // So does an opening `#`, and indentation before it (not a quote's `>`, which
+            // hides by itself).
+            if (/^[ \t]*$/.test(view.state.sliceDoc(line.from, node.from))) from = line.from;
+            while (to < line.to && space(to)) to++;
+          } else if (view.state.sliceDoc(to, to + 1) === ' ' && to < line.to) to++;
         }
-        ranges.push(Decoration.replace({}).range(node.from, to));
+        ranges.push(Decoration.replace({}).range(from, to));
       },
     });
   const aligned = view.state.field(htmlBlockPresentation, false)?.aligned ?? [];

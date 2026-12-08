@@ -73,7 +73,10 @@ export function sourceNode(
     alt = unescape(altSource);
   const ref = url
     ? undefined
-    : (refs ?? references(state)).get(referenceKey(label ? state.sliceDoc(label.from + 1, label.to - 1) : alt));
+    : // `![alt][]` is looked up by its alt text, as `![alt]` is.
+      (refs ?? references(state)).get(
+        referenceKey(label && label.to - label.from > 2 ? state.sliceDoc(label.from + 1, label.to - 1) : alt),
+      );
   const text = url ? destination(state.sliceDoc(url.from, url.to)) : ref?.url;
   if (text === undefined) return undefined;
   const titleSource = title ? state.sliceDoc(title.from + 1, title.to - 1) : ref?.titleSource;
