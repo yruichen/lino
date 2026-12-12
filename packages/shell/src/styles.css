@@ -1744,6 +1744,16 @@ body.resizing * {
   color: var(--muted);
   background: var(--hover);
 }
+.status-words {
+  margin: -1px -5px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  color: inherit;
+  font: inherit;
+}
+.status-words:hover {
+  background: var(--hover);
+}
 .status-goal {
   display: inline-flex;
   align-items: center;

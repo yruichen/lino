@@ -226,6 +226,7 @@
 "error.clipboard" = "No se pudo escribir en el portapapeles.";
 "writing.outline" = "Esquema";
 "writing.statistics" = "Recuento de palabras";
+"writing.setWordGoal" = "Fijar objetivo de palabras…";
 "writing.focus" = "Modo concentración";
 "writing.typewriter" = "Modo máquina de escribir";
 "writing.zoomIn" = "Ampliar";

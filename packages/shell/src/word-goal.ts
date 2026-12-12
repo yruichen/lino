@@ -18,3 +18,20 @@ export function wordGoalItem(words: number, goal: number): HTMLElement {
   item.append(t('navigation.wordGoal', '%ld of %ld words', words.toLocaleString(), goal.toLocaleString()));
   return item;
 }
+
+/**
+ * The status line's word count. In a Markdown document it is also the way to set a goal:
+ * clicking it opens Set Word Goal…, so the feature is found where the count already is.
+ */
+export function wordCountItem(words: number, goal: number | null, setGoal: (() => void) | null): HTMLElement {
+  const content = goal ? wordGoalItem(words, goal) : document.createElement('span');
+  if (!goal) content.textContent = t('navigation.words', '%ld words', words.toLocaleString());
+  if (!setGoal) return content;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'status-words';
+  button.title = t('writing.setWordGoal', 'Set Word Goal…');
+  button.append(content);
+  button.addEventListener('click', setGoal);
+  return button;
+}

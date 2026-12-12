@@ -106,6 +106,7 @@ export const editorCommands = [
   ...structureCommands,
   'toggle-outline',
   'toggle-statistics',
+  'set-word-goal',
   'focus-mode',
   'typewriter-mode',
   'zoom-in',

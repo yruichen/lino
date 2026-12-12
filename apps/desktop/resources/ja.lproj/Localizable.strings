@@ -226,6 +226,7 @@
 "error.clipboard" = "クリップボードに書き込めませんでした。";
 "writing.outline" = "アウトライン";
 "writing.statistics" = "単語数";
+"writing.setWordGoal" = "目標語数を設定…";
 "writing.focus" = "フォーカスモード";
 "writing.typewriter" = "タイプライターモード";
 "writing.zoomIn" = "拡大";

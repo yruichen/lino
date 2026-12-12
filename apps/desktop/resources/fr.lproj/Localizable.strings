@@ -226,6 +226,7 @@
 "error.clipboard" = "Impossible d’écrire dans le presse-papiers.";
 "writing.outline" = "Plan";
 "writing.statistics" = "Nombre de mots";
+"writing.setWordGoal" = "Définir un objectif de mots…";
 "writing.focus" = "Mode concentration";
 "writing.typewriter" = "Mode machine à écrire";
 "writing.zoomIn" = "Zoom avant";

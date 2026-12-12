@@ -226,6 +226,7 @@
 "error.clipboard" = "無法寫入剪貼板。";
 "writing.outline" = "大綱";
 "writing.statistics" = "字數統計";
+"writing.setWordGoal" = "設定字數目標…";
 "writing.focus" = "專注模式";
 "writing.typewriter" = "打字機模式";
 "writing.zoomIn" = "放大";

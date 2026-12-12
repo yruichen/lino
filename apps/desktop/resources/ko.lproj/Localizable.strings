@@ -226,6 +226,7 @@
 "error.clipboard" = "클립보드에 쓸 수 없습니다.";
 "writing.outline" = "개요";
 "writing.statistics" = "단어 수";
+"writing.setWordGoal" = "목표 단어 수 설정…";
 "writing.focus" = "집중 모드";
 "writing.typewriter" = "타자기 모드";
 "writing.zoomIn" = "확대";

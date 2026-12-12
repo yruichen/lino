@@ -226,6 +226,7 @@
 "error.clipboard" = "Es konnte nicht in die Zwischenablage geschrieben werden.";
 "writing.outline" = "Gliederung";
 "writing.statistics" = "Wortanzahl";
+"writing.setWordGoal" = "Wortziel festlegen …";
 "writing.focus" = "Fokusmodus";
 "writing.typewriter" = "Schreibmaschinenmodus";
 "writing.zoomIn" = "Vergrößern";

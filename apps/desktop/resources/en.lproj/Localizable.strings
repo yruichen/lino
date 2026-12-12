@@ -226,6 +226,7 @@
 "error.clipboard" = "Could not write to the clipboard.";
 "writing.outline" = "Outline";
 "writing.statistics" = "Word Count";
+"writing.setWordGoal" = "Set Word Goal…";
 "writing.focus" = "Focus Mode";
 "writing.typewriter" = "Typewriter Mode";
 "writing.zoomIn" = "Zoom In";
