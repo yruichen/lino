@@ -1,7 +1,9 @@
 // The review card that opens on a mark under the caret, a short notice for commands that
 // found nothing to do, the right-click menu on a mark, and the review commands themselves.
-import { StateEffect, StateField, type EditorState } from '@codemirror/state';
-import { EditorView, ViewPlugin, showTooltip, type Tooltip, type TooltipView } from '@codemirror/view';
+import { StateField, type EditorState } from '@codemirror/state';
+import { EditorView, showTooltip, type Tooltip, type TooltipView } from '@codemirror/view';
+import { notify, reviewNoticeControls } from './notice.ts';
+import { suggestEdits, suggesting, toggleSuggesting } from './suggest.ts';
 import type { ReviewCommand } from '@lino/protocol/editor-host';
 import { localeFacet } from '../../localization/editor.ts';
 import { t, tFor, type Locale } from '../../localization/index.ts';
@@ -19,57 +21,6 @@ import {
   settle,
   type ReviewChange,
 } from './commands.ts';
-
-/** Shows a line by the caret that says why a review command did nothing, or what it did. */
-export const reviewNotice = StateEffect.define<string | null>();
-const noticeField = StateField.define<{ pos: number; text: string } | null>({
-  create: () => null,
-  update(value, tr) {
-    for (const effect of tr.effects)
-      if (effect.is(reviewNotice))
-        return effect.value ? { pos: tr.state.selection.main.head, text: effect.value } : null;
-    return value && (tr.docChanged || tr.selection) ? null : value;
-  },
-  provide: field =>
-    showTooltip.from(field, value =>
-      value
-        ? {
-            pos: value.pos,
-            above: true,
-            create: () => {
-              const dom = document.createElement('div');
-              dom.className = 'ot-review-notice';
-              dom.setAttribute('role', 'status');
-              dom.setAttribute('aria-live', 'polite');
-              dom.textContent = value.text;
-              return { dom, offset: { x: 0, y: 6 } };
-            },
-          }
-        : null,
-    ),
-});
-const noticeTimer = ViewPlugin.fromClass(
-  class {
-    private timer?: ReturnType<typeof setTimeout>;
-    private view: EditorView;
-    constructor(view: EditorView) {
-      this.view = view;
-    }
-    update(update: import('@codemirror/view').ViewUpdate) {
-      const notice = update.state.field(noticeField);
-      if (notice === update.startState.field(noticeField)) return;
-      clearTimeout(this.timer);
-      if (notice)
-        this.timer = setTimeout(() => {
-          if (this.view.state.field(noticeField) === notice) this.view.dispatch({ effects: reviewNotice.of(null) });
-        }, 2500);
-    }
-    destroy() {
-      clearTimeout(this.timer);
-    }
-  },
-);
-const notify = (view: EditorView, text: string) => view.dispatch({ effects: reviewNotice.of(text) });
 
 const kindLabel = {
   CriticAddition: 'review.insertion',
@@ -149,8 +100,12 @@ function cardFor(state: EditorState, previous: Tooltip | null): Tooltip | null {
 }
 const cardField = StateField.define<Tooltip | null>({
   create: state => cardFor(state, null),
-  update: (value, tr) =>
-    tr.docChanged || tr.selection || tr.reconfigured || tr.effects.length ? cardFor(tr.state, value) : value,
+  update: (value, tr) => {
+    // While Suggest Edits writes a suggestion, its card waits until the caret moves on its own.
+    if (tr.docChanged && tr.state.field(suggesting, false) && (tr.isUserEvent('input') || tr.isUserEvent('delete')))
+      return null;
+    return tr.docChanged || tr.selection || tr.reconfigured || tr.effects.length ? cardFor(tr.state, value) : value;
+  },
   provide: field => showTooltip.from(field),
 });
 
@@ -168,7 +123,7 @@ const menu = EditorView.domEventHandlers({
   },
 });
 
-export const reviewControls = [noticeField, noticeTimer, cardField, menu];
+export const reviewControls = [reviewNoticeControls, cardField, menu, suggestEdits];
 
 export function runReviewCommand(view: EditorView, command: ReviewCommand): boolean {
   if (view.composing || view.state.field(compositionState, false)) return false;
@@ -182,6 +137,7 @@ export function runReviewCommand(view: EditorView, command: ReviewCommand): bool
   if (view.state.readOnly) return false;
   view.focus();
   if (command === 'add-comment') return addComment(view);
+  if (command === 'suggest-edits') return toggleSuggesting(view);
   const accept = command === 'accept-change' || command === 'accept-all-changes';
   if (command === 'accept-all-changes' || command === 'reject-all-changes') {
     const edits = reviewChanges(view.state, 0, view.state.doc.length, true).filter(isEdit);

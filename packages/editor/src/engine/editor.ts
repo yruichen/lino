@@ -90,6 +90,7 @@ import { localImageSources } from '../features/media/resources.ts';
 import { contextualViewport } from '../controls/contextual.ts';
 import { selectionToolbar } from '../controls/selection-toolbar.ts';
 import { reviewControls, runReviewCommand } from '../features/review/controls.ts';
+import { suggesting } from '../features/review/suggest.ts';
 import { htmlHasText, htmlToMarkdown } from '../features/markdown/paste.ts';
 import { guardTextBlocks } from '../features/markdown/selection.ts';
 import { componentMenus } from '../controls/components.ts';
@@ -511,6 +512,7 @@ export class MarkdownEditor {
       cursorLine: line.number,
       cursorColumn: selection.head - line.from + 1,
       selectionLength: selection.to - selection.from,
+      suggesting: this.view.state.field(suggesting, false) ?? false,
       search: searchProjection(
         this.view.state,
         this.view.state.field(replacementVisible),

@@ -350,4 +350,8 @@ export const ko: Messages = {
   'review.noEdits': '이 문서에는 수정 제안이 없습니다.',
   'review.accepted': '수락한 제안: {count}',
   'review.rejected': '거부한 제안: {count}',
+  'review.suggestingOn': '수정 제안이 켜졌습니다. 입력하고 지우는 내용이 제안이 됩니다.',
+  'review.suggestingOff': '수정 제안이 꺼졌습니다.',
+  'review.acrossLines': '삭제는 한 번에 한 단락 안에서 제안하세요.',
+  'review.insideMark': '바꾸기 전에 여기 있는 표시를 수락하거나 거부하세요.',
 };

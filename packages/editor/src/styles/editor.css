@@ -387,6 +387,10 @@ body,
     center / contain no-repeat;
   cursor: default;
 }
+/* Under Suggest Edits the caret takes the colour of a suggested insertion. */
+.ot-suggesting .cm-cursor {
+  border-left-color: #2e9b5c;
+}
 /* The card on the review mark under the caret: what it is, its note, and what to do with it. */
 .cm-editor .cm-tooltip.ot-review-card,
 .cm-editor .cm-tooltip.ot-review-notice {

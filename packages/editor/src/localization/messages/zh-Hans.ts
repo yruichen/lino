@@ -340,4 +340,8 @@ export const zhHans: Messages = {
   'review.noEdits': '此文稿没有修改建议。',
   'review.accepted': '已接受的建议：{count}',
   'review.rejected': '已拒绝的建议：{count}',
+  'review.suggestingOn': '建议修改已打开：输入和删除的内容会成为修改建议。',
+  'review.suggestingOff': '建议修改已关闭。',
+  'review.acrossLines': '请一次只在一个段落内建议删除。',
+  'review.insideMark': '请先接受或拒绝此处的标记，再修改它。',
 };

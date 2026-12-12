@@ -193,6 +193,11 @@ pub const MARKDOWN_SHORTCUTS: &[EditorShortcut] = &[
         key: "c",
         modifiers: &["command", "shift"],
     },
+    EditorShortcut {
+        command: "suggest-edits",
+        key: "e",
+        modifiers: &["command", "shift"],
+    },
 ];
 
 /// The Format menu's commands a LaTeX document carries out, as TeX markup; the menus

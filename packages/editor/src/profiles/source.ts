@@ -307,6 +307,7 @@ export class SourceEditor {
       cursorLine: line.number,
       cursorColumn: selection.head - line.from + 1,
       selectionLength: selection.to - selection.from,
+      suggesting: false,
       search: searchProjection(this.view.state, this.view.state.field(replacementVisible), String(this.querySequence)),
     };
   }

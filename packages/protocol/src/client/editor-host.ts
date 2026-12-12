@@ -64,6 +64,7 @@ export const reviewCommands = [
   'reject-all-changes',
   'next-change',
   'previous-change',
+  'suggest-edits',
 ] as const;
 export type ReviewCommand = (typeof reviewCommands)[number];
 export const editorCommands = [
@@ -158,6 +159,8 @@ export interface EditorStatus {
   cursorLine: number;
   cursorColumn: number;
   selectionLength: number;
+  /** Typing and deleting write review marks instead of changing the text. */
+  suggesting: boolean;
   search: SearchProjection;
 }
 export type EditorHostEvent =
