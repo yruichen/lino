@@ -499,4 +499,8 @@ export const es: Messages = {
   'history.added': 'Añadido desde esta versión',
   'history.removed': 'Eliminado desde esta versión',
   'history.changed': 'Cambiado desde esta versión',
+  'citations.missing': 'Ninguna entrada bibliográfica tiene la clave {key}.',
+  'citations.unknown': '{key} no está en las bibliografías que Lino pudo leer.',
+  'citations.library': 'De Mi biblioteca',
+  'citations.inFile': '{file}, línea {line}',
 };

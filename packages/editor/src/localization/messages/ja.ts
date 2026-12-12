@@ -486,4 +486,8 @@ export const ja: Messages = {
   'history.added': 'このバージョン以降に追加',
   'history.removed': 'このバージョン以降に削除',
   'history.changed': 'このバージョン以降に変更',
+  'citations.missing': 'キー {key} の文献エントリはありません。',
+  'citations.unknown': '{key} は Lino が読み込めた文献リストにありません。',
+  'citations.library': 'マイライブラリから',
+  'citations.inFile': '{file}、{line} 行目',
 };

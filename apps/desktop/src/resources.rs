@@ -315,6 +315,15 @@ impl Host {
                         .map(Some)
                         .map_err(|error| error.message)
                 }
+                "list-citations" => {
+                    let named: Vec<String> = serde_json::from_str(&payload).unwrap_or_default();
+                    let list = runtime
+                        .markdown_citations(&session, &named)
+                        .map_err(|error| error.message)?;
+                    serde_json::to_string(&list)
+                        .map(Some)
+                        .map_err(|error| error.to_string())
+                }
                 "save-svg" => {
                     if payload.len() > 4 * 1024 * 1024 || !payload.contains("<svg") {
                         return Err("This is not a diagram image.".into());

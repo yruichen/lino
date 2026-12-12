@@ -470,4 +470,8 @@ export const zhHant: Messages = {
   'history.added': '自此版本以來新增',
   'history.removed': '自此版本以來刪除',
   'history.changed': '自此版本以來變更',
+  'citations.missing': '沒有鍵為 {key} 的參考文獻條目。',
+  'citations.unknown': 'Lino 能讀取的參考文獻中沒有 {key}。',
+  'citations.library': '來自我的文獻庫',
+  'citations.inFile': '{file}，第 {line} 行',
 };

@@ -482,6 +482,10 @@ export const en = {
   'history.added': 'Added since this version',
   'history.removed': 'Removed since this version',
   'history.changed': 'Changed since this version',
+  'citations.missing': 'No bibliography entry has the key {key}.',
+  'citations.unknown': '{key} is not in the bibliographies Lino could read.',
+  'citations.library': 'From My Library',
+  'citations.inFile': '{file}, line {line}',
 } as const;
 export type MessageKey = keyof typeof en;
 /** Every other language provides exactly the English keys. */

@@ -13,6 +13,8 @@ export type AssetOperation =
   | 'copy-save-images'
   | 'list-versions'
   | 'read-version';
+  | 'copy-save-images'
+  | 'list-citations';
 export interface AssetPort {
   request(operation: AssetOperation, payload?: string): Promise<string | null>;
   imageURL(source: string, fresh?: boolean): string;

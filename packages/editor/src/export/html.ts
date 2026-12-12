@@ -13,6 +13,7 @@ import { footnoteBodies } from '../features/references/bodies.ts';
 import { sourceNode, type PreviewSource } from '../features/media/model.ts';
 import { referenceSyntax } from '../features/references/syntax.ts';
 import { reviewSyntax } from '../features/review/syntax.ts';
+import { citationSyntax } from '../features/citations/syntax.ts';
 import { anchoredHeadings } from '../features/references/model.ts';
 import { anchoredHeadings, headingAnchor } from '../features/references/model.ts';
 import { languageForCode, loadCodeLanguage } from '../features/code/languages.ts';
@@ -71,7 +72,7 @@ export class ExportPlan {
     md.disable('footnote_inline');
     calloutBlocks(md, kind => t(`callout.${kind}`));
     const state = EditorState.create({ doc: sourceDocument(source.text).doc });
-    const tree = parser.configure([GFM, mathSyntax, referenceSyntax, reviewSyntax]).parse(state.doc.toString());
+    const tree = parser.configure([GFM, mathSyntax, referenceSyntax, reviewSyntax, citationSyntax]).parse(state.doc.toString());
     const definitions = linkDefinitions(state, tree, footnoteBodies(state, tree));
     const headings: { from: number; to: number; title: string; level: number }[] = [];
     tree.iterate({

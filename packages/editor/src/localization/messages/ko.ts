@@ -480,4 +480,8 @@ export const ko: Messages = {
   'history.added': '이 버전 이후 추가됨',
   'history.removed': '이 버전 이후 삭제됨',
   'history.changed': '이 버전 이후 변경됨',
+  'citations.missing': '키가 {key}인 참고문헌 항목이 없습니다.',
+  'citations.unknown': '{key}은(는) Lino가 읽은 참고문헌에 없습니다.',
+  'citations.library': '내 라이브러리에서',
+  'citations.inFile': '{file}, {line}번째 줄',
 };

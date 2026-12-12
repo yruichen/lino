@@ -512,4 +512,8 @@ export const de: Messages = {
   'history.added': 'Seit dieser Version hinzugefügt',
   'history.removed': 'Seit dieser Version entfernt',
   'history.changed': 'Seit dieser Version geändert',
+  'citations.missing': 'Kein Literatureintrag hat den Schlüssel {key}.',
+  'citations.unknown': '{key} steht in keiner Bibliografie, die Lino lesen konnte.',
+  'citations.library': 'Aus Meine Bibliothek',
+  'citations.inFile': '{file}, Zeile {line}',
 };

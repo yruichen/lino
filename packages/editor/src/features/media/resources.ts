@@ -3,13 +3,14 @@ import { parser, GFM } from '@lezer/markdown';
 import { sourceDocument } from '../../transactions/line-endings.ts';
 import { mathSyntax } from './syntax.ts';
 import { referenceSyntax } from '../references/syntax.ts';
+import { citationSyntax } from '../citations/syntax.ts';
 import { linkDefinitions } from '../markdown/urls.ts';
 import { sourceNode } from './model.ts';
 import { footnoteBodies } from '../references/bodies.ts';
 
 export function localImageSources(raw: string): string[] {
   const state = EditorState.create({ doc: sourceDocument(raw).doc });
-  const tree = parser.configure([GFM, mathSyntax, referenceSyntax]).parse(state.doc.toString());
+  const tree = parser.configure([GFM, mathSyntax, referenceSyntax, citationSyntax]).parse(state.doc.toString());
   const bodies = footnoteBodies(state, tree),
     definitions = linkDefinitions(state, tree, bodies),
     paths = new Set<string>();

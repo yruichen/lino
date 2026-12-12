@@ -470,4 +470,8 @@ export const zhHans: Messages = {
   'history.added': '自此版本以来新增',
   'history.removed': '自此版本以来删除',
   'history.changed': '自此版本以来改动',
+  'citations.missing': '没有键为 {key} 的参考文献条目。',
+  'citations.unknown': 'Lino 能读取的参考文献中没有 {key}。',
+  'citations.library': '来自我的文献库',
+  'citations.inFile': '{file}，第 {line} 行',
 };

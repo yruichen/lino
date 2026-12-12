@@ -508,4 +508,8 @@ export const fr: Messages = {
   'history.added': 'Ajouté depuis cette version',
   'history.removed': 'Supprimé depuis cette version',
   'history.changed': 'Modifié depuis cette version',
+  'citations.missing': 'Aucune entrée bibliographique n’a la clé {key}.',
+  'citations.unknown': '{key} ne figure dans aucune bibliographie que Lino a pu lire.',
+  'citations.library': 'Depuis Ma bibliothèque',
+  'citations.inFile': '{file}, ligne {line}',
 };
