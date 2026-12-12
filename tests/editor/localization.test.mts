@@ -83,3 +83,28 @@ test('the editor offers every interface language the app ships, so none falls ba
     .sort();
   assert.deepEqual([...locales].sort(), shipped);
 });
+
+test('every string the shell and the desktop app look up is in the English table', () => {
+  const root = new URL('../../', import.meta.url);
+  const english = new Set(
+    [
+      ...readFileSync(new URL('apps/desktop/resources/en.lproj/Localizable.strings', root), 'utf8').matchAll(
+        /^"([^"]+)" = /gm,
+      ),
+    ].map(match => match[1]),
+  );
+  const files = (folder: string, extension: string): URL[] =>
+    readdirSync(new URL(folder, root), { recursive: true, encoding: 'utf8' })
+      .filter(name => name.endsWith(extension))
+      .map(name => new URL(`${folder}${name}`, root));
+  const missing = new Set<string>();
+  // The shell: t('key', 'English', …).
+  for (const file of files('packages/shell/src/', '.ts'))
+    for (const [, key] of readFileSync(file, 'utf8').matchAll(/\bt\(\s*'([a-zA-Z][\w.]*)'/g))
+      if (!english.has(key)) missing.add(key);
+  // The desktop app: a key beside its English text, as menus and messages pass them.
+  for (const file of files('apps/desktop/src/', '.rs'))
+    for (const [, key] of readFileSync(file, 'utf8').matchAll(/"([a-z][a-zA-Z]*\.[\w.]+)",\s*"[^"]*"/g))
+      if (!english.has(key)) missing.add(key);
+  assert.deepEqual([...missing].sort(), []);
+});
