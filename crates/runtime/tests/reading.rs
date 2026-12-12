@@ -40,6 +40,7 @@ fn highlight(id: &str, page: u32, text: &str) -> ReadingHighlight {
             height: 0.02,
         }],
         text: text.into(),
+        comment: None,
     }
 }
 
@@ -55,6 +56,29 @@ fn highlights_round_trip_beside_the_pdf() {
     // Highlights alone are worth a file, and keep the order they were made in.
     assert_eq!(load_reading_state(&pdf), (marked, None));
     assert_eq!(fs::read(&pdf).unwrap(), PDF);
+}
+
+#[test]
+fn a_highlight_keeps_its_comment_and_a_blank_one_is_left_out() {
+    let folder = tempfile::tempdir().unwrap();
+    let pdf = folder.path().join("Paper.pdf");
+    fs::write(&pdf, PDF).unwrap();
+    let mut marked = state(2, &[]);
+    let mut commented = highlight("a", 2, "a claim");
+    commented.comment = Some("  Check the sample size.\nTable 2  ".into());
+    let mut blank = highlight("b", 3, "another");
+    blank.comment = Some("   ".into());
+    marked.highlights = vec![commented, blank];
+    save_reading_state(&pdf, marked).unwrap();
+    let (kept, problem) = load_reading_state(&pdf);
+    assert_eq!(problem, None);
+    assert_eq!(
+        kept.highlights[0].comment.as_deref(),
+        Some("Check the sample size.\nTable 2")
+    );
+    assert_eq!(kept.highlights[1].comment, None);
+    let side = fs::read_to_string(folder.path().join(".Paper.pdf.lino.json")).unwrap();
+    assert_eq!(side.matches("\"comment\"").count(), 1);
 }
 
 #[test]

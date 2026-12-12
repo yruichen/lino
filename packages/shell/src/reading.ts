@@ -69,11 +69,14 @@ function keep(now: boolean): void {
 }
 
 function drawMarks(): void {
-  view?.setMarks(highlights.map(mark => ({ id: mark.id, index: mark.page - 1, rects: mark.rects })));
+  view?.setMarks(
+    highlights.map(mark => ({ id: mark.id, index: mark.page - 1, rects: mark.rects, commented: !!mark.comment })),
+  );
 }
 
 export async function openReading(opened: OpenedReading): Promise<void> {
   document.body.classList.add('reading');
+  closeComment();
   name = opened.name;
   note = opened.note;
   problem = opened.problem;
@@ -310,6 +313,7 @@ export function highlightSelection(): boolean {
 /** Takes the highlight off the page. Its quote in the note is the reader's to keep. */
 export function removeHighlight(id: string): void {
   highlights = highlights.filter(mark => mark.id !== id);
+  if (commentBox?.dataset.mark === id) closeComment();
   drawMarks();
   keep(true);
   changed();
@@ -322,12 +326,99 @@ export function goToHighlight(mark: ReadingHighlight): void {
 export function highlightMenu(mark: ReadingHighlight, x: number, y: number): void {
   showMenu(
     [
+      {
+        label: mark.comment ? t('reading.editComment', 'Edit Comment…') : t('reading.addComment', 'Add Comment…'),
+        run: () => editComment(mark.id, x, y),
+      },
       { label: t('reading.copyHighlight', 'Copy Text'), run: () => void navigator.clipboard?.writeText(mark.text) },
       { label: t('reading.removeHighlight', 'Remove Highlight'), run: () => removeHighlight(mark.id) },
     ],
     x,
     y,
   );
+}
+
+/** Keeps what the reader wrote about a highlight; blank text takes the comment away. */
+export function setComment(id: string, comment: string): void {
+  const text = comment.trim();
+  highlights = highlights.map(mark => {
+    if (mark.id !== id) return mark;
+    const { comment: _, ...rest } = mark;
+    return text ? { ...rest, comment: text } : rest;
+  });
+  keep(true);
+  drawMarks();
+  changed();
+}
+
+// The reader's comment on a highlight, written in a small box where it was asked for.
+let commentBox: HTMLElement | undefined;
+export function closeComment(): void {
+  commentBox?.remove();
+  commentBox = undefined;
+}
+export function editComment(id: string, x: number, y: number): void {
+  const mark = highlights.find(item => item.id === id);
+  if (!mark) return;
+  closeComment();
+  const box = document.createElement('div');
+  box.className = 'reader-comment';
+  box.dataset.mark = id;
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-label', t('reading.comment', 'Comment'));
+  const quote = document.createElement('p');
+  quote.className = 'reader-comment-quote';
+  quote.textContent = mark.text.split(/\s+/).join(' ').trim();
+  const field = document.createElement('textarea');
+  field.value = mark.comment ?? '';
+  field.placeholder = t('reading.commentPlaceholder', 'What do you make of this passage?');
+  field.maxLength = 4000;
+  field.rows = 4;
+  const save = () => {
+    setComment(id, field.value);
+    closeComment();
+    focusReader();
+  };
+  const cancel = () => {
+    closeComment();
+    focusReader();
+  };
+  const buttons = document.createElement('div');
+  buttons.className = 'reader-comment-buttons';
+  const button = (label: string, run: () => void, primary = false) => {
+    const element = document.createElement('button');
+    element.textContent = label;
+    element.classList.toggle('primary', primary);
+    element.addEventListener('click', run);
+    return element;
+  };
+  if (mark.comment)
+    buttons.append(
+      button(t('reading.removeComment', 'Remove'), () => {
+        field.value = '';
+        save();
+      }),
+    );
+  buttons.append(button(t('button.cancel', 'Cancel'), cancel), button(t('button.save', 'Save'), save, true));
+  // Return makes a new line; ⌘Return saves, as in a message; Escape leaves it as it was.
+  field.addEventListener('keydown', event => {
+    if (event.isComposing) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      cancel();
+    } else if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault();
+      save();
+    }
+  });
+  box.append(quote, field, buttons);
+  (document.getElementById('overlay') ?? document.body).append(box);
+  commentBox = box;
+  const width = box.offsetWidth || 320,
+    height = box.offsetHeight || 180;
+  box.style.left = `${Math.max(8, Math.min(x, innerWidth - width - 8))}px`;
+  box.style.top = `${Math.max(8, y + height + 8 > innerHeight ? y - height - 8 : y + 8)}px`;
+  field.focus();
 }
 
 // A small button beside selected text: Highlight.

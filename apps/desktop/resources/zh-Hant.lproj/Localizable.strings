@@ -383,6 +383,13 @@
 "reading.toRead" = "待讀";
 "reading.finished" = "已讀完";
 
+// The reader: comments on highlights.
+"reading.addComment" = "加入註解…";
+"reading.editComment" = "編輯註解…";
+"reading.comment" = "註解";
+"reading.commentPlaceholder" = "你對這段話怎麼看？";
+"reading.removeComment" = "移除";
+
 // Personal navigation and transient file search.
 "navigation.files" = "檔案";
 "navigation.favorites" = "喜好項目";

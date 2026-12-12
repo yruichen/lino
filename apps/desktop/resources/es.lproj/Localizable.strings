@@ -383,6 +383,13 @@
 "reading.toRead" = "Por leer";
 "reading.finished" = "Leído";
 
+// The reader: comments on highlights.
+"reading.addComment" = "Añadir comentario…";
+"reading.editComment" = "Editar comentario…";
+"reading.comment" = "Comentario";
+"reading.commentPlaceholder" = "¿Qué te parece este pasaje?";
+"reading.removeComment" = "Eliminar";
+
 // Personal navigation and transient file search.
 "navigation.files" = "Archivos";
 "navigation.favorites" = "Favoritos";

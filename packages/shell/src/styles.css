@@ -951,6 +951,80 @@ body.reading.note-beside #editor {
 .reader-selection-menu button:hover {
   background: var(--hover);
 }
+.row.highlight-row .highlight-passage {
+  color: var(--muted);
+}
+.pdf-mark.commented::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(200 140 0);
+  box-shadow: 0 0 0 1.5px var(--bg);
+}
+/* A comment on a highlight, written where the reader asked for it. */
+.reader-comment {
+  position: fixed;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(320px, calc(100vw - 16px));
+  padding: 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
+}
+.reader-comment-quote {
+  margin: 0;
+  padding-left: 8px;
+  border-left: 3px solid rgb(230 190 0);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.reader-comment textarea {
+  resize: vertical;
+  min-height: 72px;
+  padding: 6px 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.reader-comment-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.reader-comment-buttons button {
+  padding: 3px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+.reader-comment-buttons button:first-child:not(:nth-last-child(-n + 2)) {
+  margin-right: auto;
+}
+.reader-comment-buttons button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: white;
+}
 .row.highlight-row .swatch {
   flex: none;
   width: 3px;
@@ -2274,4 +2348,8 @@ body.resizing * {
 /* A running writing sprint: the clock and the words added, in the accent colour. */
 .status-sprint.running {
   font-variant-numeric: tabular-nums;
+}
+.reader-comment textarea {
+  -webkit-user-select: text;
+  user-select: text;
 }

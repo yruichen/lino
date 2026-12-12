@@ -383,6 +383,13 @@
 "reading.toRead" = "待读";
 "reading.finished" = "已读完";
 
+// The reader: comments on highlights.
+"reading.addComment" = "添加批注…";
+"reading.editComment" = "编辑批注…";
+"reading.comment" = "批注";
+"reading.commentPlaceholder" = "你对这段话怎么看？";
+"reading.removeComment" = "移除";
+
 // Personal navigation and transient file search.
 "navigation.files" = "文件";
 "navigation.favorites" = "收藏";
