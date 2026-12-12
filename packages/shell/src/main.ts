@@ -3,6 +3,7 @@ import type { EditorHostEvent } from '@lino/protocol/editor-host';
 import { Palette } from './palette.ts';
 import { Settings } from './settings.ts';
 import { closeContextMenu, showContextMenu } from './context.ts';
+import { receiveBacklinks, type Backlink } from './links.ts';
 import { cursorMoved, renderSidebar, scrollToCurrentHeading, sidebarHost, type SidebarView } from './sidebar.ts';
 import { projectEdited, projectShown } from './project.ts';
 import { compileLatex, documentChanged, highlightPdf, isBibliography, renderPreview, shareSymbols } from './preview.ts';
@@ -274,6 +275,10 @@ Object.assign(window, {
     listing: (relative: string, entries: Entry[], truncated: boolean) =>
       sidebarHost.listing(relative, entries, truncated),
     refresh: () => sidebarHost.refresh(),
+    backlinks: (session: string, links: Backlink[]) => {
+      if (receiveBacklinks(session, links) && state.page === 'outline')
+        renderSidebar({ quickOpen: () => palette.show(false), setPage });
+    },
     highlightPdf,
     results: (id: number, files: QuickFile[]) => palette.results(id, files),
   },
