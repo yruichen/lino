@@ -105,6 +105,7 @@ import { zoomLayout } from '../features/writing/zoom.ts';
 import { mathSyntax } from '../features/media/syntax.ts';
 import { mathCompletion } from '../features/media/math-completion.ts';
 import { slashCommands } from '../features/markdown/slash-commands.ts';
+import { pasteLink } from '../features/markdown/paste-link.ts';
 import { imageSizes, importAnchor, mediaContextChanged, setMediaHost } from '../features/media/state.ts';
 import { mediaPresentation } from '../features/media/view.ts';
 import { mediaControls, runMediaCommand } from '../features/media/controls.ts';
@@ -375,6 +376,10 @@ export class MarkdownEditor {
             },
             paste: (event, view) => {
               if (view.state.readOnly || this.composing()) return false;
+              if (pasteLink(view, event.clipboardData?.getData('text/plain') ?? '')) {
+                event.preventDefault();
+                return true;
+              }
               const html = event.clipboardData?.getData('text/html') ?? '';
               // Office apps also put a rendered picture of copied text on the clipboard; the text wins.
               const image =
