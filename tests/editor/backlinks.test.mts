@@ -54,6 +54,8 @@ test('the Outline lists the notes that link here and opens one at its line', () 
 
   state.document = { ...state.document, documentKind: 'latex' };
   assert.deepEqual(backlinkRows(), [], 'a LaTeX file has no note links');
+  state.document = { ...state.document, documentKind: 'text' };
+  assert.deepEqual(backlinkRows(), [], 'nor has a plain text file');
   state.document = { ...state.document, documentKind: 'markdown', sessionId: 'b' };
   assert.deepEqual(backlinkRows(), [], 'another tab shows its own links only');
 });

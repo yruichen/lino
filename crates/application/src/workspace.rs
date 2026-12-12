@@ -94,7 +94,7 @@ pub fn note_link_lines(text: &str) -> impl Iterator<Item = (usize, &str)> {
         }
         let mut names = Vec::new();
         let mut rest = line;
-        while let Some(at) = rest.find(|c| c == '[' || c == '`') {
+        while let Some(at) = rest.find(['[', '`']) {
             let after = &rest[at..];
             if after.starts_with('`') {
                 let ticks = after.chars().take_while(|c| *c == '`').count();

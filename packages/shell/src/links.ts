@@ -20,8 +20,10 @@ let asked: { session: string; at: number } | null = null;
 
 /** Whether this document can have notes linking to it: a saved Markdown note. */
 export function backlinksApply(): boolean {
-  const kind = state.document?.documentKind;
-  return Boolean(state.document?.sessionId && state.document.hasFile) && kind !== 'latex' && kind !== 'bibliography';
+  return (
+    Boolean(state.document?.sessionId && state.document.hasFile) &&
+    (state.document.documentKind ?? 'markdown') === 'markdown'
+  );
 }
 
 /** Asks the host for the links to this note, unless a recent answer still stands. */
