@@ -135,6 +135,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     runtime
         .configure_recovery(&data.join("Recovery"))
         .map_err(|error| error.message)?;
+    // Earlier saves of each document; without them Lino still works, so a failure is not fatal.
+    let _ = runtime.configure_history(&data.join("History"));
     runtime
         .configure_navigation(&data.join("navigation.json"), vec![])
         .map_err(|error| error.message)?;

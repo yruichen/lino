@@ -347,6 +347,11 @@ impl DocumentRuntime {
                             .lock()?
                             .complete_save(&ticket, written)
                             .map_err(document_error);
+                        if result.is_ok() {
+                            if let Ok(path) = self.resources.path(ticket.request.target) {
+                                self.record_version(&path, ticket.request.snapshot.text());
+                            }
+                        }
                         self.release_unused(Some(ticket.request.target));
                         result?
                     }
