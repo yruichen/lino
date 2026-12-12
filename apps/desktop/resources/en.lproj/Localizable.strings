@@ -326,6 +326,13 @@
 "reading.toRead" = "To Read";
 "reading.finished" = "Finished";
 
+// The reader: comments on highlights.
+"reading.addComment" = "Add Comment…";
+"reading.editComment" = "Edit Comment…";
+"reading.comment" = "Comment";
+"reading.commentPlaceholder" = "What do you make of this passage?";
+"reading.removeComment" = "Remove";
+
 // Personal navigation and transient file search.
 "navigation.files" = "Files";
 "navigation.favorites" = "Favorites";

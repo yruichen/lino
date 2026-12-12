@@ -326,6 +326,13 @@
 "reading.toRead" = "Zu lesen";
 "reading.finished" = "Gelesen";
 
+// The reader: comments on highlights.
+"reading.addComment" = "Kommentar hinzufügen…";
+"reading.editComment" = "Kommentar bearbeiten…";
+"reading.comment" = "Kommentar";
+"reading.commentPlaceholder" = "Was halten Sie von dieser Stelle?";
+"reading.removeComment" = "Entfernen";
+
 // Personal navigation and transient file search.
 "navigation.files" = "Dateien";
 "navigation.favorites" = "Favoriten";

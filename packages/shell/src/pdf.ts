@@ -136,6 +136,8 @@ export interface PageMark {
   id: string;
   index: number;
   rects: PageRect[];
+  /** Shows a small mark at its end: the reader wrote about it. */
+  commented?: boolean;
 }
 /** The selected text on one page (from 0). */
 export interface PageSelection {
@@ -276,10 +278,11 @@ export class PdfView {
     }
     slot.marks.replaceChildren(
       ...marks.flatMap(mark =>
-        mark.rects.map(rect => {
+        mark.rects.map((rect, at) => {
           const piece = document.createElement('div');
           piece.className = 'pdf-mark';
           piece.dataset.mark = mark.id;
+          if (mark.commented && at === mark.rects.length - 1) piece.classList.add('commented');
           Object.assign(piece.style, {
             left: `${rect.x * 100}%`,
             top: `${rect.y * 100}%`,

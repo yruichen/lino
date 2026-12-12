@@ -13,6 +13,7 @@ pub const MAX_HIGHLIGHTS: usize = 5000;
 pub const MAX_HIGHLIGHT_RECTS: usize = 256;
 pub const MAX_HIGHLIGHT_CHARS: usize = 5000;
 pub const MAX_HIGHLIGHT_ID_CHARS: usize = 32;
+pub const MAX_COMMENT_CHARS: usize = 4000;
 /// The side file's format; a newer one is left untouched.
 pub const SCHEMA_VERSION: u32 = 1;
 
@@ -77,6 +78,8 @@ pub struct Highlight {
     pub rects: Vec<Rect>,
     /// The words marked, as the PDF gives them.
     pub text: String,
+    /// What the reader wrote about it; none when blank.
+    pub comment: Option<String>,
 }
 
 /// Where a paper stands on the reader's list: one to read, or one read to the end.
@@ -101,6 +104,14 @@ impl ReadingState {
     /// The state as it is kept: bookmarks in page order with one per page (the later
     /// wins), labels trimmed to one line of bounded length.
     pub fn normalized(mut self) -> Self {
+        // A comment of only spaces is no comment; its own lines are kept.
+        for highlight in &mut self.highlights {
+            highlight.comment = highlight
+                .comment
+                .take()
+                .map(|comment| comment.trim().to_owned())
+                .filter(|comment| !comment.is_empty());
+        }
         for bookmark in &mut self.bookmarks {
             let line = bookmark
                 .label
@@ -165,6 +176,15 @@ impl ReadingState {
             }
             if highlight.text.chars().count() > MAX_HIGHLIGHT_CHARS {
                 return Err("A highlight's text is too long".into());
+            }
+            if highlight
+                .comment
+                .as_ref()
+                .is_some_and(|comment| comment.chars().count() > MAX_COMMENT_CHARS)
+            {
+                return Err(format!(
+                    "A comment is kept up to {MAX_COMMENT_CHARS} characters"
+                ));
             }
         }
         Ok(())
@@ -252,6 +272,7 @@ mod tests {
             page: 2,
             rects: vec![rect],
             text: "words".into(),
+            comment: None,
         };
         let inside = Rect {
             x: 0.1,
@@ -273,6 +294,16 @@ mod tests {
         let past_edge = Rect { x: 0.8, ..inside };
         assert!(with(vec![mark("a1", past_edge)]).validate().is_err());
         assert!(!with(vec![mark("a1", inside)]).is_blank());
+        let commented = |comment: &str| Highlight {
+            comment: Some(comment.into()),
+            ..mark("a1", inside)
+        };
+        assert!(with(vec![commented("Why here?")]).validate().is_ok());
+        let long = "x".repeat(MAX_COMMENT_CHARS + 1);
+        assert!(with(vec![commented(&long)]).validate().is_err());
+        let kept = with(vec![commented("  two\nlines  "), commented("   ")]).normalized();
+        assert_eq!(kept.highlights[0].comment.as_deref(), Some("two\nlines"));
+        assert_eq!(kept.highlights[1].comment, None);
     }
 
     #[test]

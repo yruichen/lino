@@ -99,6 +99,7 @@ fn model(state: ReadingState) -> rules::ReadingState {
                     })
                     .collect(),
                 text: highlight.text,
+                comment: highlight.comment,
             })
             .collect(),
         status: state.status.map(status_model),
@@ -136,6 +137,7 @@ fn wire(state: rules::ReadingState) -> ReadingState {
                     })
                     .collect(),
                 text: highlight.text,
+                comment: highlight.comment,
             })
             .collect(),
         status: state.status.map(status_wire),

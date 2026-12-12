@@ -53,6 +53,10 @@ pub struct ReadingHighlight {
     pub page: u32,
     pub rects: Vec<ReadingRect>,
     pub text: String,
+    /// The reader's own words on the highlight.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub comment: Option<String>,
 }
 
 /// A piece of a highlight, as fractions of its page's width and height from the page's

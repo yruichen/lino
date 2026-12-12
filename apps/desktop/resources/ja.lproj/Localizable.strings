@@ -326,6 +326,13 @@
 "reading.toRead" = "未読";
 "reading.finished" = "読了";
 
+// The reader: comments on highlights.
+"reading.addComment" = "コメントを追加…";
+"reading.editComment" = "コメントを編集…";
+"reading.comment" = "コメント";
+"reading.commentPlaceholder" = "この箇所についてのメモ";
+"reading.removeComment" = "削除";
+
 // Personal navigation and transient file search.
 "navigation.files" = "ファイル";
 "navigation.favorites" = "よく使う項目";
