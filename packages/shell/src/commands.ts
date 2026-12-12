@@ -4,7 +4,16 @@ import type { Command } from './palette.ts';
 import { compileLatex, isBibliography, isLatex, showInPdf, toggleLog, togglePreview } from './preview.ts';
 import { lino, post } from './state.ts';
 import { t } from './i18n.ts';
-import { highlightSelection, noteFocused, noteShown, readingCommand, readingShown, toggleBookmark } from './reading.ts';
+import {
+  highlightSelection,
+  noteFocused,
+  noteShown,
+  readingCommand,
+  readingShown,
+  readingStatus,
+  setReadingStatus,
+  toggleBookmark,
+} from './reading.ts';
 import { setPage, toggleSidebar } from './presentation.ts';
 
 /** What commands open over the page, which belong to the page that runs them. */
@@ -83,6 +92,7 @@ const everyCommand = (actions: CommandActions): Command[] => [
     mode: 'reading',
     run: () => post({ kind: 'open-note' }),
   },
+  ...readingListCommands(),
   ...latexCommands(actions),
   {
     id: 'toggle-library',
@@ -99,6 +109,34 @@ const everyCommand = (actions: CommandActions): Command[] => [
   },
   ...markdownCommands().map(command => ({ ...command, mode: 'markdown' as const })),
 ];
+/** The paper being read on the reading list: each offered only when it changes something. */
+const readingListCommands = (): Command[] => {
+  if (!readingShown()) return [];
+  const status = readingStatus();
+  const offered: Command[] = [];
+  if (status !== 'to-read')
+    offered.push({
+      id: 'reading-list-add',
+      title: t('reading.addToList', 'Add to Reading List'),
+      mode: 'reading',
+      run: () => setReadingStatus('to-read'),
+    });
+  if (status !== 'finished')
+    offered.push({
+      id: 'reading-finished',
+      title: t('reading.markFinished', 'Mark as Finished'),
+      mode: 'reading',
+      run: () => setReadingStatus('finished'),
+    });
+  if (status)
+    offered.push({
+      id: 'reading-list-remove',
+      title: t('reading.removeFromList', 'Remove from Reading List'),
+      mode: 'reading',
+      run: () => setReadingStatus(null),
+    });
+  return offered;
+};
 const latexCommands = (actions: CommandActions): Command[] => [
   { id: 'compile', title: t('latex.compile', 'Compile LaTeX'), shortcut: '⌘B', mode: 'latex', run: compileLatex },
   { id: 'toggle-preview', title: 'Show or Hide PDF', mode: 'latex', run: togglePreview },

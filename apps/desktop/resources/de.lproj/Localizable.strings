@@ -319,6 +319,13 @@
 "failure.unsupported_operation" = "Dieser Vorgang ist in der aktuellen App nicht verfügbar.";
 "failure.internal" = "Lino konnte diesen Vorgang nicht abschließen. Lass dieses Fenster geöffnet und versuche es erneut.";
 
+// The Papers page and the reader: the reading list.
+"reading.addToList" = "Zur Leseliste hinzufügen";
+"reading.markFinished" = "Als gelesen markieren";
+"reading.removeFromList" = "Von der Leseliste entfernen";
+"reading.toRead" = "Zu lesen";
+"reading.finished" = "Gelesen";
+
 // Personal navigation and transient file search.
 "navigation.files" = "Dateien";
 "navigation.favorites" = "Favoriten";

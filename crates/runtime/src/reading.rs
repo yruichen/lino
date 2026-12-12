@@ -12,7 +12,7 @@ use lino_application::{
 };
 use lino_protocol::{
     ErrorCode, ReadingBookmark, ReadingHighlight, ReadingPosition, ReadingRect, ReadingState,
-    WireError,
+    ReadingStatus, WireError,
 };
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -51,6 +51,21 @@ struct SideFile {
     bookmarks: Vec<ReadingBookmark>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     highlights: Vec<ReadingHighlight>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    status: Option<ReadingStatus>,
+}
+
+fn status_model(status: ReadingStatus) -> rules::ReadingStatus {
+    match status {
+        ReadingStatus::ToRead => rules::ReadingStatus::ToRead,
+        ReadingStatus::Finished => rules::ReadingStatus::Finished,
+    }
+}
+fn status_wire(status: rules::ReadingStatus) -> ReadingStatus {
+    match status {
+        rules::ReadingStatus::ToRead => ReadingStatus::ToRead,
+        rules::ReadingStatus::Finished => ReadingStatus::Finished,
+    }
 }
 
 fn model(state: ReadingState) -> rules::ReadingState {
@@ -86,6 +101,7 @@ fn model(state: ReadingState) -> rules::ReadingState {
                 text: highlight.text,
             })
             .collect(),
+        status: state.status.map(status_model),
     }
 }
 
@@ -122,6 +138,7 @@ fn wire(state: rules::ReadingState) -> ReadingState {
                 text: highlight.text,
             })
             .collect(),
+        status: state.status.map(status_wire),
     }
 }
 
@@ -137,6 +154,7 @@ fn parse(bytes: &[u8]) -> Result<rules::ReadingState, String> {
         position: saved.position,
         bookmarks: saved.bookmarks,
         highlights: saved.highlights,
+        status: saved.status,
     })
     .normalized();
     state.validate()?;
@@ -197,10 +215,23 @@ pub fn save_reading_state(pdf: &Path, state: ReadingState) -> Result<(), WireErr
         position: state.position,
         bookmarks: state.bookmarks,
         highlights: state.highlights,
+        status: state.status,
     })
     .map_err(|failure| error(ErrorCode::Internal, &failure.to_string(), false))?;
     store.save(&bytes).map_err(io)?;
     Ok(())
+}
+
+/// Puts `pdf` on the reading list, marks it finished, or takes it off the list (None),
+/// keeping its place, bookmarks and highlights. A side file this build cannot read is
+/// left untouched.
+pub fn set_reading_status(pdf: &Path, status: Option<ReadingStatus>) -> Result<(), WireError> {
+    let (mut state, problem) = load_reading_state(pdf);
+    if let Some(problem) = problem {
+        return Err(error(ErrorCode::UnsupportedFile, &problem, false));
+    }
+    state.status = status;
+    save_reading_state(pdf, state)
 }
 
 /// The paper's note beside `pdf`.
@@ -240,10 +271,19 @@ impl DocumentRuntime {
     }
 }
 
-/// What is kept beside `pdf`, for a list of papers: the page reading stopped at, the
-/// numbers of bookmarks and highlights, and when that last changed (seconds since 1970).
-/// None when nothing is kept or it cannot be read.
-pub(crate) fn reading_summary(pdf: &Path) -> Option<(Option<u32>, u32, u32, Option<u64>)> {
+/// What is kept beside `pdf`, for a list of papers.
+pub(crate) struct ReadingSummary {
+    /// The page reading stopped at.
+    pub page: Option<u32>,
+    pub bookmarks: u32,
+    pub highlights: u32,
+    /// When that last changed, in seconds since 1970.
+    pub read: Option<u64>,
+    pub status: Option<ReadingStatus>,
+}
+
+/// What is kept beside `pdf`; None when nothing is kept or it cannot be read.
+pub(crate) fn reading_summary(pdf: &Path) -> Option<ReadingSummary> {
     let side = rules::side_file(pdf)?;
     let modified = std::fs::metadata(&side)
         .ok()?
@@ -252,10 +292,11 @@ pub(crate) fn reading_summary(pdf: &Path) -> Option<(Option<u32>, u32, u32, Opti
         .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|time| time.as_secs());
     let state = parse(&FileSettings::new(&side).load().ok()??).ok()?;
-    Some((
-        state.position.map(|position| position.page),
-        state.bookmarks.len() as u32,
-        state.highlights.len() as u32,
-        modified,
-    ))
+    Some(ReadingSummary {
+        page: state.position.map(|position| position.page),
+        bookmarks: state.bookmarks.len() as u32,
+        highlights: state.highlights.len() as u32,
+        read: modified,
+        status: state.status.map(status_wire),
+    })
 }

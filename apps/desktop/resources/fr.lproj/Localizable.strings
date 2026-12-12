@@ -319,6 +319,13 @@
 "failure.unsupported_operation" = "Cette opération n’est pas disponible dans l’application actuelle.";
 "failure.internal" = "Lino n’a pas pu terminer cette opération. Gardez cette fenêtre ouverte et réessayez.";
 
+// The Papers page and the reader: the reading list.
+"reading.addToList" = "Ajouter à la liste de lecture";
+"reading.markFinished" = "Marquer comme lu";
+"reading.removeFromList" = "Retirer de la liste de lecture";
+"reading.toRead" = "À lire";
+"reading.finished" = "Lu";
+
 // Personal navigation and transient file search.
 "navigation.files" = "Fichiers";
 "navigation.favorites" = "Favoris";

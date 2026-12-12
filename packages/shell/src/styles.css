@@ -815,6 +815,11 @@ body.reading.note-beside #editor {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;
 }
+.reader-paper .paper-finished {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+}
 .reader-paper button {
   flex: none;
   padding: 2px 9px;
@@ -2026,6 +2031,12 @@ body.resizing * {
   color: var(--muted);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
+}
+.row.paper-row .paper-status {
+  padding: 0 5px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  font-size: 10.5px;
 }
 .row.paper-row .paper-marks .swatch {
   width: 3px;

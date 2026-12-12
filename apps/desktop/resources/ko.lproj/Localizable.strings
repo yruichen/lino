@@ -319,6 +319,13 @@
 "failure.unsupported_operation" = "현재 앱에서는 이 작업을 사용할 수 없습니다.";
 "failure.internal" = "Lino가 이 작업을 완료할 수 없습니다. 이 윈도우를 열어 둔 채로 다시 시도하십시오.";
 
+// The Papers page and the reader: the reading list.
+"reading.addToList" = "읽기 목록에 추가";
+"reading.markFinished" = "다 읽음으로 표시";
+"reading.removeFromList" = "읽기 목록에서 제거";
+"reading.toRead" = "읽을 예정";
+"reading.finished" = "다 읽음";
+
 // Personal navigation and transient file search.
 "navigation.files" = "파일";
 "navigation.favorites" = "즐겨찾기";

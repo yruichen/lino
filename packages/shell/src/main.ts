@@ -31,8 +31,9 @@ import {
   readingCommand,
   readingFailed,
   readingNotKept,
+  setReadingStatus,
 } from './reading.ts';
-import { paperFileIdentified, paperFileReady, paperList } from './papers.ts';
+import { paperFileIdentified, paperFileReady, paperList, paperStatusFailed } from './papers.ts';
 import { commands, zoomPane, type CommandActions } from './commands.ts';
 import { savePresentation, setPage, toggleSidebar } from './presentation.ts';
 import { renderToolbar } from './titlebar.ts';
@@ -228,6 +229,8 @@ Object.assign(window, {
     paperIdentified,
     paperLookedUp,
     paperList,
+    paperStatusFailed,
+    setReadingStatus,
     paperFileReady,
     paperFileIdentified,
     identifyPaper,
