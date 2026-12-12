@@ -20,6 +20,7 @@ import { exportStyle } from './style.ts';
 import { underlineReading } from '../features/markdown/reading.ts';
 import { inlineHTML } from '../features/markdown/inline-reading.ts';
 import { replaceParsedHTML } from '../features/markdown/html.ts';
+import { calloutBlocks } from './callouts.ts';
 
 export interface ExportPresentation {
   fontSize?: number;
@@ -66,6 +67,7 @@ export class ExportPlan {
     underlineReading(md);
     md.use(footnotes);
     md.disable('footnote_inline');
+    calloutBlocks(md, kind => t(`callout.${kind}`));
     const state = EditorState.create({ doc: sourceDocument(source.text).doc });
     const tree = parser.configure([GFM, mathSyntax, referenceSyntax]).parse(state.doc.toString());
     const definitions = linkDefinitions(state, tree, footnoteBodies(state, tree));

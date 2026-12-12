@@ -7,6 +7,9 @@ import { compositionState, modeState } from '../source-mode/state.ts';
 import { revealsSource } from '../../controls/pointer.ts';
 import { codeBlockFromNode } from '../code/model.ts';
 import { HTMLWidget, inlineHTMLRange, type Alignment } from './html.ts';
+import { CalloutLabelWidget, calloutFromNode } from './callouts.ts';
+import { localeFacet } from '../../localization/editor.ts';
+import { tFor } from '../../localization/index.ts';
 
 const hiddenMarks = new Set([
   'HeaderMark',
@@ -284,7 +287,34 @@ function decorations(view: EditorView): DecorationSet {
         if (node.name === 'Blockquote') {
           const first = view.state.doc.lineAt(Math.max(node.from, visible.from)).number;
           const last = view.state.doc.lineAt(Math.min(node.to, visible.to)).number;
-          for (let line = first; line <= last; line++) styleLine(view.state.doc.line(line).from, 'ot-quote-line');
+          // A callout keeps its quote's lines and adds its kind, so the box and its colour
+          // stay while the cursor reveals the marker inside it.
+          const callout = calloutFromNode(view.state, node.node),
+            opening = view.state.doc.lineAt(node.from).number,
+            closing = view.state.doc.lineAt(node.to).number;
+          for (let line = first; line <= last; line++) {
+            const from = view.state.doc.line(line).from;
+            styleLine(from, 'ot-quote-line');
+            if (!callout) continue;
+            styleLine(from, `ot-callout ot-callout-${callout.kind}`);
+            if (line === opening) styleLine(from, 'ot-callout-title');
+            if (line === closing) styleLine(from, 'ot-callout-last');
+          }
+          // The marker sits in one visible range only, so it is replaced once.
+          if (
+            callout &&
+            !active(node.from, node.to) &&
+            callout.markerFrom >= visible.from &&
+            callout.markerFrom < visible.to
+          ) {
+            const label = callout.title ? '' : tFor(view.state.facet(localeFacet), `callout.${callout.kind}`);
+            ranges.push(
+              Decoration.replace({ widget: new CalloutLabelWidget(callout.kind, label) }).range(
+                callout.markerFrom,
+                callout.markerFrom + callout.length,
+              ),
+            );
+          }
         }
         if (node.name === 'TaskMarker' && /^\[[xX]\]$/.test(view.state.sliceDoc(node.from, node.to)))
           styleLine(node.from, 'ot-task-done');

@@ -23,6 +23,7 @@ Between one paragraph and the next, leave enough space to think.
 - [ ] Add the details that help someone understand.
 - [ ] Read it once more, then share it.
 
+> [!TIP]
 > A good note does not need to be finished in one sitting.
 >
 > Leave the question on the page. Give the answer a little time.

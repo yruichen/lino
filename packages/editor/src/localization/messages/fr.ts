@@ -45,6 +45,11 @@ export const fr: Messages = {
   'references.missingFootnote': 'La définition ou la référence de la note de bas de page est introuvable.',
   'references.footnote': 'Note de bas de page',
   'references.toc': 'Table des matières',
+  'callout.note': 'Remarque',
+  'callout.tip': 'Astuce',
+  'callout.important': 'Important',
+  'callout.warning': 'Avertissement',
+  'callout.caution': 'Attention',
   'references.partialTOC':
     'Certains titres sont encore en cours de chargement. Ouvrez le plan pour en charger davantage.',
   'references.existingMetadata': 'Les informations du document se trouvent déjà au début. Modifiez-les à cet endroit.',
