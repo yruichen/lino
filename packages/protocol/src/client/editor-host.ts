@@ -154,6 +154,7 @@ export const editorCommands = [
   'review-flashcards',
   'focus-mode',
   'typewriter-mode',
+  'check-writing',
   'zoom-in',
   'zoom-out',
   'zoom-reset',

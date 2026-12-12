@@ -738,3 +738,4 @@
 "sections.moveDown" = "Descendre la section";
 "sections.promote" = "Remonter le niveau de la section";
 "sections.demote" = "Abaisser le niveau de la section";
+"writing.check" = "Vérifier l’écriture";

@@ -738,3 +738,4 @@
 "sections.moveDown" = "下移此節";
 "sections.promote" = "提升此節層級";
 "sections.demote" = "降低此節層級";
+"writing.check" = "檢查寫作";

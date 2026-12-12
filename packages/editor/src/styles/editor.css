@@ -830,3 +830,54 @@ body,
     transition-duration: 1ms !important;
   }
 }
+
+/* Writing check: suggestions are underlined in blue, a long sentence lightly dotted. */
+.ot-check {
+  text-decoration: underline wavy color-mix(in srgb, #2f7de1 75%, transparent);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 0.2em;
+}
+.ot-check-spaces,
+.ot-check-punctuation {
+  background: color-mix(in srgb, #2f7de1 14%, transparent);
+  text-decoration: none;
+}
+.ot-check-long {
+  text-decoration: underline dotted color-mix(in srgb, var(--ot-text) 35%, transparent);
+  text-underline-offset: 0.25em;
+}
+.ot-check-card,
+.ot-check-notice {
+  max-width: 22rem;
+  padding: 0.5em 0.7em;
+  border: 1px solid color-mix(in srgb, var(--ot-text) 14%, transparent);
+  border-radius: 8px;
+  background: var(--ot-background);
+  color: var(--ot-text);
+  font-family: system-ui, sans-serif;
+  font-size: 12.5px;
+  line-height: 1.4;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 14%);
+}
+.ot-check-card p {
+  margin: 0;
+}
+.ot-check-actions {
+  display: flex;
+  gap: 0.4em;
+  margin-top: 0.45em;
+}
+.ot-check-actions button {
+  padding: 0.15em 0.6em;
+  border: 1px solid color-mix(in srgb, var(--ot-text) 18%, transparent);
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.ot-check-actions .ot-check-fix {
+  border-color: transparent;
+  background: #2f7de1;
+  color: #fff;
+}

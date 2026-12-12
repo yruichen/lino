@@ -738,3 +738,4 @@
 "sections.moveDown" = "Move Section Down";
 "sections.promote" = "Promote Section";
 "sections.demote" = "Demote Section";
+"writing.check" = "Check Writing";

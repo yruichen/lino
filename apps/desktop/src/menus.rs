@@ -592,6 +592,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
                 "Typewriter Mode",
                 None,
             ),
+            &format_item("check-writing", "writing.check", "Check Writing"),
             &word_count,
             &format_item("set-word-goal", "writing.setWordGoal", "Set Word Goal…"),
             &format_item(

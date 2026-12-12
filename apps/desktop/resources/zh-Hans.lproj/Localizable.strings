@@ -738,3 +738,4 @@
 "sections.moveDown" = "下移此节";
 "sections.promote" = "提升此节级别";
 "sections.demote" = "降低此节级别";
+"writing.check" = "检查写作";

@@ -738,3 +738,4 @@
 "sections.moveDown" = "セクションを下へ移動";
 "sections.promote" = "セクションのレベルを上げる";
 "sections.demote" = "セクションのレベルを下げる";
+"writing.check" = "文章をチェック";
