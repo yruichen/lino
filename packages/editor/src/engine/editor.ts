@@ -70,7 +70,7 @@ import '../features/flashcards/flashcards.css';
 import { historyPanel, openVersionHistory } from '../features/compare/history.ts';
 import { multipleSelections, runSelectionCommand } from '../features/selection/cursors.ts';
 import { readAloud, stopReading, toggleReading } from '../features/speech/view.ts';
-import { chooseSnippet, markdownSnippetExtension } from '../features/snippets/snippets.ts';
+import { chooseSnippet, markdownSnippetExtension, userSnippets } from '../features/snippets/snippets.ts';
 import { editorLocalization } from '../localization/editor.ts';
 import { currentLocale, t } from '../localization/index.ts';
 import { runTextCommand } from '../features/text/transform.ts';
@@ -522,6 +522,7 @@ export class MarkdownEditor {
           values.smart_punctuation ? smartPunctuationExtension : [],
           values.highlight_current_line ? highlightActiveLine() : [],
           keepBlankLines.of(values.keep_blank_lines),
+          userSnippets.of(values.snippets ?? []),
           // Settings from a host that predates this key carry none; they indent by two spaces.
           indentUnit.of((values.indent_unit ?? '2') === 'tab' ? '\t' : ' '.repeat(Number(values.indent_unit ?? '2'))),
           EditorView.contentAttributes.of({ spellcheck: String(values.spell_check) }),

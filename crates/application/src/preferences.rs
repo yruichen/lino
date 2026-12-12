@@ -71,6 +71,50 @@ pub struct Preferences {
     /// The `.bib` file that is My Library; empty until one is created or chosen. Only the
     /// path is kept here; the file itself stays where the user keeps it.
     pub library_path: String,
+    pub snippets: Vec<Snippet>,
+}
+
+/// The editors a snippet can belong to.
+pub const SNIPPET_LANGUAGES: [&str; 2] = ["markdown", "latex"];
+/// More than anyone keeps by hand; it keeps the completion list quick.
+pub const SNIPPET_LIMIT: usize = 200;
+
+/// A snippet the user wrote: typed as `;name` in the editor of its language.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Snippet {
+    pub name: String,
+    pub language: String,
+    pub body: String,
+    pub description: String,
+}
+impl Snippet {
+    pub fn validate(&self) -> Result<(), &'static str> {
+        if self.name.is_empty()
+            || self.name.chars().count() > 32
+            || !self
+                .name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-')
+        {
+            return Err("A snippet name uses letters, digits and hyphens, up to 32");
+        }
+        if !SNIPPET_LANGUAGES.contains(&self.language.as_str()) {
+            return Err("Unsupported snippet language");
+        }
+        if self.body.trim().is_empty()
+            || self.body.chars().count() > 4000
+            || self
+                .body
+                .chars()
+                .any(|c| c.is_control() && c != '\n' && c != '\t')
+        {
+            return Err("A snippet needs text, up to 4000 characters");
+        }
+        if self.description.chars().count() > 80 || self.description.chars().any(char::is_control) {
+            return Err("A snippet description is one line, up to 80 characters");
+        }
+        Ok(())
+    }
 }
 impl Default for Preferences {
     fn default() -> Self {
@@ -118,6 +162,7 @@ impl Default for Preferences {
             latex_auto_compile_delay: 1500,
             latex_compile_on_save: true,
             library_path: String::new(),
+            snippets: Vec::new(),
         }
     }
 }
@@ -153,6 +198,17 @@ impl Preferences {
         }
         if self.library_path.chars().any(char::is_control) {
             return Err("Invalid library path");
+        }
+        if self.snippets.len() > SNIPPET_LIMIT {
+            return Err("Too many snippets");
+        }
+        for (index, snippet) in self.snippets.iter().enumerate() {
+            snippet.validate()?;
+            if self.snippets[..index].iter().any(|other| {
+                other.language == snippet.language && other.name.eq_ignore_ascii_case(&snippet.name)
+            }) {
+                return Err("Two snippets have the same name");
+            }
         }
         if !["focus", "project"].contains(&self.window_layout.as_str()) {
             return Err("Unsupported window layout");

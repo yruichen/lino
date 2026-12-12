@@ -73,6 +73,16 @@ fn model(value: EditorPreferences) -> Preferences {
         latex_auto_compile_delay: value.latex_auto_compile_delay,
         latex_compile_on_save: value.latex_compile_on_save,
         library_path: value.library_path,
+        snippets: value
+            .snippets
+            .into_iter()
+            .map(|s| lino_application::preferences::Snippet {
+                name: s.name,
+                language: s.language,
+                body: s.body,
+                description: s.description,
+            })
+            .collect(),
     }
 }
 fn theme_model(value: lino_protocol::ThemeDefinition) -> lino_application::themes::ThemeDefinition {
@@ -162,6 +172,16 @@ fn snapshot(state: &PreferenceState) -> PreferenceSnapshot {
             latex_auto_compile_delay: value.latex_auto_compile_delay,
             latex_compile_on_save: value.latex_compile_on_save,
             library_path: value.library_path.clone(),
+            snippets: value
+                .snippets
+                .iter()
+                .map(|s| lino_protocol::UserSnippet {
+                    name: s.name.clone(),
+                    language: s.language.clone(),
+                    body: s.body.clone(),
+                    description: s.description.clone(),
+                })
+                .collect(),
         },
     }
 }

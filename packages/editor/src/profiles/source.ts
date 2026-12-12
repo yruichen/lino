@@ -33,6 +33,7 @@ import { goToLine, lineNavigation } from '../features/navigation/line.ts';
 import { multipleSelections, runSelectionCommand } from '../features/selection/cursors.ts';
 import { editorLocalization } from '../localization/editor.ts';
 import { editorTheme, preferredAppearance, themePreferences } from '../themes/editor.ts';
+import { userSnippets } from '../features/snippets/snippets.ts';
 import { selectedTheme } from '../themes/catalog.ts';
 import { textSelection } from '../view/selection/text-selection.ts';
 import { t } from '../localization/index.ts';
@@ -135,6 +136,7 @@ export class SourceEditor {
       values?.auto_pair === false ? [] : [closeBrackets(), keymap.of(closeBracketsKeymap)],
       values?.highlight_current_line === false ? [] : highlightActiveLine(),
       indentUnit.of(unit === 'tab' ? '\t' : ' '.repeat(Number(unit))),
+      userSnippets.of(values?.snippets ?? []),
       EditorView.contentAttributes.of({ spellcheck: String(values?.spell_check ?? false) }),
       EditorView.theme({
         // Source fills its pane like a code editor: line numbers at the left edge, text

@@ -7,15 +7,17 @@ import { files } from './settings/files.ts';
 import { general } from './settings/general.ts';
 import { latex } from './settings/latex.ts';
 import { editing, writing } from './settings/writing.ts';
+import { onSnippetDraft, snippets } from './settings/snippets.ts';
 
 // Settings change the shared preferences through the runtime, which validates
 // and saves them; the page redraws from the snapshot the host sends back.
-type Page = 'general' | 'appearance' | 'writing' | 'editing' | 'latex' | 'files';
+type Page = 'general' | 'appearance' | 'writing' | 'editing' | 'snippets' | 'latex' | 'files';
 const pages: [Page, string, string, IconName][] = [
   ['general', 'settings.general', 'General', 'sliders'],
   ['appearance', 'settings.appearance', 'Appearance', 'palette'],
   ['writing', 'settings.writing', 'Writing', 'pen'],
   ['editing', 'settings.editing', 'Editing', 'text'],
+  ['snippets', 'settings.snippets', 'Snippets', 'braces'],
   ['latex', 'settings.latex', 'LaTeX', 'sigma'],
   ['files', 'settings.files', 'Files', 'folder'],
 ];
@@ -27,6 +29,7 @@ const builders: Record<Page, (value: EditorPreferences) => HTMLElement[]> = {
   appearance,
   writing,
   editing,
+  snippets,
   latex,
   files,
 };
@@ -64,6 +67,7 @@ export class Settings {
     this.backdrop.addEventListener('keydown', event => {
       if (event.key === 'Escape') this.close();
     });
+    onSnippetDraft(() => this.refresh());
     this.search.type = 'search';
     this.searchField.className = 'settings-search';
     this.searchField.innerHTML = icon('search', 15);

@@ -54,6 +54,7 @@ const values = {
   latex_auto_compile_delay: 1500,
   latex_compile_on_save: true,
   library_path: '',
+  snippets: [],
 };
 test('host viewport changes preserve text, selection and history', () => {
   const mount = fixture.mount(),
