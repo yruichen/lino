@@ -80,6 +80,95 @@ impl Host {
         }
     }
 
+    /// Where note links look: the window's folder, or else the saved document's own folder.
+    fn notes_folder(
+        &self,
+        id: TabId,
+        session: &str,
+    ) -> Result<Option<std::sync::Arc<lino_runtime::workspace::WorkspaceRuntime>>, String> {
+        if let Some(folder) = self.folder(id) {
+            return Ok(Some(folder));
+        }
+        let path = self
+            .runtime
+            .document_path(session)
+            .map_err(|error| error.message)?;
+        let Some(directory) = path.as_deref().map(Path::new).and_then(Path::parent) else {
+            return Ok(None);
+        };
+        lino_runtime::workspace::WorkspaceRuntime::open(directory)
+            .map(|folder| Some(std::sync::Arc::new(folder)))
+            .map_err(|error| error.message)
+    }
+    /// The work for a note link's request, checked on the window thread and run off it:
+    /// `open-note` finds `[[Name]]` beside this document first, then anywhere in the
+    /// folder; `list-notes` lists the notes a `[[` link can name, as paths from the folder.
+    #[allow(clippy::type_complexity)]
+    fn note_job(
+        &self,
+        id: TabId,
+        message: &Value,
+        operation: &str,
+        payload: &str,
+    ) -> Result<Box<dyn FnOnce() -> Result<Option<String>, String> + Send>, String> {
+        let doc = self.tabs.get(&id).ok_or("The window has closed.")?;
+        let session = doc
+            .document
+            .session
+            .clone()
+            .filter(|session| message["sessionId"].as_str() == Some(session.as_str()))
+            .ok_or("This belongs to a document that is no longer open.")?;
+        let folder = self.notes_folder(id, &session)?;
+        if operation == "list-notes" {
+            return Ok(Box::new(move || {
+                let notes = match folder {
+                    Some(folder) => folder.notes().map_err(|error| error.message)?.0,
+                    None => Vec::new(),
+                };
+                serde_json::to_string(&notes)
+                    .map(Some)
+                    .map_err(|error| error.to_string())
+            }));
+        }
+        let name = payload
+            .split('#')
+            .next()
+            .unwrap_or_default()
+            .trim()
+            .to_owned();
+        if lino_runtime::workspace::note_key(&name).is_none() {
+            return Err("This note link has no name.".into());
+        }
+        let file = message["fileRef"].as_str();
+        if doc.document.has_file {
+            let stem = lino_runtime::workspace::note_stem(&name);
+            for extension in lino_runtime::workspace::NOTE_EXTENSIONS {
+                // Link sources are percent-decoded once; a name is literal.
+                let source = format!("{}.{extension}", stem.replace('%', "%25"));
+                if let Ok(path) = self.runtime.document_link_path(&session, file, &source) {
+                    if Path::new(&path).is_file() {
+                        return Ok(Box::new(move || Ok(Some(format!("open:{path}")))));
+                    }
+                }
+            }
+        }
+        let missing = if !doc.document.has_file && self.folder(id).is_none() {
+            "Save the document or open its folder first, so its note links can be found.".to_owned()
+        } else {
+            format!("No note named “{name}” was found beside this document or in the open folder.")
+        };
+        Ok(Box::new(move || {
+            match folder
+                .map(|folder| folder.find_note(&name))
+                .transpose()
+                .map_err(|error| error.message)?
+                .flatten()
+            {
+                Some(path) => Ok(Some(format!("open:{path}"))),
+                None => Err(missing),
+            }
+        }))
+    }
     /// One resource request from the editor, answered with `receiveAsset(id, value, error)`.
     pub fn asset_operation(&mut self, id: TabId, message: &Value) {
         let request = message["requestId"].as_str().unwrap_or_default().to_owned();
@@ -87,6 +176,20 @@ impl Host {
         let payload = message["payload"].as_str().unwrap_or_default().to_owned();
         let file_ref = message["fileRef"].as_str().map(str::to_owned);
         let file = file_ref.as_deref();
+        // Note links walk the folder, which can take a while: off the window thread.
+        if matches!(operation, "open-note" | "list-notes") {
+            match self.note_job(id, message, operation, &payload) {
+                Ok(job) => {
+                    let proxy = self.proxy.clone();
+                    std::thread::spawn(move || {
+                        let _ =
+                            proxy.send_event(crate::UserEvent::Asset(id, request, payload, job()));
+                    });
+                }
+                Err(error) => self.answer_asset(id, &request, &payload, Err(error)),
+            }
+            return;
+        }
         let result = (|| -> Result<Option<String>, String> {
             let doc = self.tabs.get(&id).ok_or("The window has closed.")?;
             let session = doc
@@ -130,40 +233,6 @@ impl Host {
                         .document_link_path(&session, file, target)
                         .map_err(|error| error.message)?;
                     Ok(Some(format!("open:{path}")))
-                }
-                // `[[Name]]`: a note beside this document first, then anywhere in the folder.
-                "open-note" => {
-                    let name = payload.split('#').next().unwrap_or_default().trim();
-                    if lino_runtime::workspace::note_key(name).is_none() {
-                        return Err("This note link has no name.".into());
-                    }
-                    if doc.document.has_file {
-                        let stem = lino_runtime::workspace::note_stem(name);
-                        for extension in lino_runtime::workspace::NOTE_EXTENSIONS {
-                            // Link sources are percent-decoded once; a name is literal.
-                            let source = format!("{}.{extension}", stem.replace('%', "%25"));
-                            if let Ok(path) = runtime.document_link_path(&session, file, &source) {
-                                if Path::new(&path).is_file() {
-                                    return Ok(Some(format!("open:{path}")));
-                                }
-                            }
-                        }
-                    }
-                    let folder = self.folder(id);
-                    if let Some(path) = folder
-                        .map(|folder| folder.find_note(name))
-                        .transpose()
-                        .map_err(|error| error.message)?
-                        .flatten()
-                    {
-                        return Ok(Some(format!("open:{path}")));
-                    }
-                    Err(if !doc.document.has_file && self.folder(id).is_none() {
-                        "Save the document or open its folder first, so its note links can be found."
-                            .to_owned()
-                    } else {
-                        format!("No note named “{name}” was found beside this document or in the open folder.")
-                    })
                 }
                 "import-image-path" => {
                     needs_file()?;
@@ -231,7 +300,17 @@ impl Host {
                 _ => Err("Unknown resource request.".into()),
             }
         })();
-        // A link to another document opens it after answering, the way a click would.
+        self.answer_asset(id, &request, &payload, result);
+    }
+    /// Answers a resource request with `receiveAsset(id, value, error)`; a link to another
+    /// document opens it after answering, the way a click would.
+    pub fn answer_asset(
+        &mut self,
+        id: TabId,
+        request: &str,
+        payload: &str,
+        result: Result<Option<String>, String>,
+    ) {
         let (value, open) = match &result {
             Ok(Some(value)) if value.starts_with("open:") => {
                 (Some("requested".to_owned()), Some(value[5..].to_owned()))
@@ -243,7 +322,7 @@ impl Host {
             id,
             &format!(
                 "window.lino.receiveAsset({}, {}, {})",
-                script_string(&request),
+                script_string(request),
                 value
                     .as_deref()
                     .map(script_string)
@@ -259,7 +338,7 @@ impl Host {
             let path = PathBuf::from(path);
             // A quote's link opens its PDF at the page it names.
             if lino_runtime::reading::readable(&path) {
-                let page = request_link_page(&payload);
+                let page = request_link_page(payload);
                 return self.open_reading_at(path, false, page);
             }
             self.open_path(Some(id), path);

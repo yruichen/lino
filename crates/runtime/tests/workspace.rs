@@ -404,4 +404,18 @@ fn note_links_find_the_nearest_markdown_note_by_name_or_path() {
     assert_eq!(found("Secret"), None, "hidden folders are left out");
     assert_eq!(found("Missing"), None);
     assert_eq!(found("../Plan"), None);
+    // Suggestions list every note without its extension, sorted, hidden folders left out.
+    assert_eq!(
+        workspace.notes().unwrap(),
+        (
+            vec![
+                "a/b/Plan".to_owned(),
+                "a/Plan".to_owned(),
+                "Notes".to_owned(),
+                "Projects/Plan".to_owned(),
+                "Reading list".to_owned(),
+            ],
+            false
+        )
+    );
 }

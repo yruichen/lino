@@ -113,6 +113,7 @@ import { referenceControls } from '../features/references/state.ts';
 import { referencePanels, runReferenceCommand } from '../features/references/controls.ts';
 import { openLink } from '../features/references/commands.ts';
 import { referencePresentation, referenceInteraction } from '../features/references/view.ts';
+import { noteCompletion } from '../features/references/notes.ts';
 import { taskPresentation, toggleTasks } from '../features/markdown/tasks.ts';
 import {
   runTemplateCommand,
@@ -306,6 +307,7 @@ export class MarkdownEditor {
           sectionStructure,
           referencePresentation,
           referenceInteraction,
+          noteCompletion,
           taskPresentation,
           writingCheckExtension,
           compareExtension,

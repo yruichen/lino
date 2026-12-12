@@ -76,6 +76,13 @@ impl WorkspaceRuntime {
             .map_err(storage_error)?;
         found.map(|relative| self.path(&relative)).transpose()
     }
+    /// Every Markdown note in the folder, for a note link's suggestions (see
+    /// `Workspace::notes`), and whether some were left out.
+    pub fn notes(&self) -> Result<(Vec<String>, bool), WireError> {
+        self.workspace
+            .notes(&AtomicBool::new(false))
+            .map_err(storage_error)
+    }
     pub fn path(&self, relative: &str) -> Result<String, WireError> {
         Ok(self
             .files
