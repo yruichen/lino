@@ -23,7 +23,7 @@ import { verifyNavigation } from './features/navigation/verification.ts';
 import { verifyTheme } from './themes/verification.ts';
 import { verifyMediaLayout } from './features/media/verification.ts';
 import { verifyTableInsertion } from './features/tables/verification.ts';
-import { currentLocale, setLocale, t } from './localization/index.ts';
+import { currentLocale, normalizeLocale, setLocale, t } from './localization/index.ts';
 import { formatError } from './localization/errors.ts';
 import { linePosition, navigateSourcePosition } from './features/navigation/line.ts';
 import { previewSources } from './features/media/model.ts';
@@ -31,6 +31,7 @@ import { openLink } from './features/references/commands.ts';
 import { imageSizes } from './features/media/state.ts';
 import { selectedTheme } from './themes/catalog.ts';
 import { ExportPlan, type ExportPresentation } from './export/html.ts';
+import { base64, htmlToDocx } from './export/docx.ts';
 import './styles/editor.css';
 import './styles/bibliography.css';
 
@@ -195,6 +196,20 @@ const api = {
     if (plan !== exportPlan) throw new Error(t('export.cancelled'));
     exportPlan = undefined;
     return html;
+  },
+  /** The same export as a Word document, as base64 for the host to write. */
+  async renderDocx(job: string, resources: string, mathCSS: string, widths = '{}'): Promise<string> {
+    const plan = exportPlan;
+    if (!plan || plan.source.job_id !== job) throw new Error(t('export.cancelled'));
+    const html = await plan.render(JSON.parse(resources), mathCSS, '', JSON.parse(widths));
+    if (plan !== exportPlan) throw new Error(t('export.cancelled'));
+    exportPlan = undefined;
+    const bytes = htmlToDocx(html, {
+      title: plan.source.label ?? t('document.untitled'),
+      language: normalizeLocale(plan.source.preferences.language),
+      diagramNote: t('export.diagramOmitted'),
+    });
+    return base64(bytes);
   },
   cancelExport(): void {
     exportPlan?.cancel();

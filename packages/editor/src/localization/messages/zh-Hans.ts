@@ -15,6 +15,7 @@ export const zhHans: Messages = {
   'export.cancelled': '导出已取消。',
   'export.missingImage': '无法嵌入图片：{source}',
   'export.invalid': '无法准备导出内容，请重试。',
+  'export.diagramOmitted': '［图表：请查看 PDF 或 HTML 导出］',
   'format.selectTask': '请先选择任务列表项。',
   'format.toggleTask': '切换任务完成状态',
   'format.selectionToolbar': '文字格式',

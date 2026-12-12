@@ -19,6 +19,7 @@ export const de: Messages = {
   'export.cancelled': 'Export abgebrochen.',
   'export.missingImage': 'Bild konnte nicht eingebettet werden: {source}',
   'export.invalid': 'Der Export konnte nicht vorbereitet werden. Versuche es erneut.',
+  'export.diagramOmitted': '[Diagramm: siehe PDF- oder HTML-Export]',
   'format.selectTask': 'Wähle zuerst ein Element der Aufgabenliste aus.',
   'format.toggleTask': 'Aufgabe als erledigt markieren/zurücksetzen',
   'format.selectionToolbar': 'Textformatierung',
