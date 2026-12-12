@@ -12,6 +12,7 @@ import { linkDefinitions } from '../features/markdown/urls.ts';
 import { footnoteBodies } from '../features/references/bodies.ts';
 import { sourceNode, type PreviewSource } from '../features/media/model.ts';
 import { referenceSyntax } from '../features/references/syntax.ts';
+import { reviewSyntax } from '../features/review/syntax.ts';
 import { anchoredHeadings } from '../features/references/model.ts';
 import { languageForCode, loadCodeLanguage } from '../features/code/languages.ts';
 import { previewRenderer, type PreviewRenderer, type RenderInput } from '../renderers/previews.ts';
@@ -69,7 +70,7 @@ export class ExportPlan {
     md.disable('footnote_inline');
     calloutBlocks(md, kind => t(`callout.${kind}`));
     const state = EditorState.create({ doc: sourceDocument(source.text).doc });
-    const tree = parser.configure([GFM, mathSyntax, referenceSyntax]).parse(state.doc.toString());
+    const tree = parser.configure([GFM, mathSyntax, referenceSyntax, reviewSyntax]).parse(state.doc.toString());
     const definitions = linkDefinitions(state, tree, footnoteBodies(state, tree));
     const headings: { from: number; to: number; title: string; level: number }[] = [];
     tree.iterate({
@@ -156,6 +157,21 @@ export class ExportPlan {
       if (node.name === 'Image') {
         const image = sourceNode(state, node, definitions);
         if (image) return slot(node, { block: false, image });
+      }
+      // Review marks export as the changes they suggest: insertions, deletions, highlights
+      // and comments, styled like tracked changes. Their text stays Markdown.
+      if (node.name.startsWith('Critic')) {
+        const inner = (child: string) => {
+          const part = node.getChild(child);
+          return part ? state.sliceDoc(part.from, part.to) : '';
+        };
+        const body = state.sliceDoc(node.from + 3, node.to - 3);
+        if (node.name === 'CriticAddition') return `<ins class="critic">${body}</ins>`;
+        if (node.name === 'CriticDeletion') return `<del class="critic">${body}</del>`;
+        if (node.name === 'CriticHighlight') return `<mark class="critic">${body}</mark>`;
+        if (node.name === 'CriticSubstitution')
+          return `<del class="critic">${inner('CriticOld')}</del><ins class="critic">${inner('CriticNew')}</ins>`;
+        if (node.name === 'CriticComment') return `<span class="critic-comment">${escape(inner('CriticNote'))}</span>`;
       }
       if (['InlineCode', 'CodeBlock', 'HTMLBlock', 'HTMLTag', 'Image', 'LinkReference'].includes(node.name))
         return state.sliceDoc(node.from, node.to);
