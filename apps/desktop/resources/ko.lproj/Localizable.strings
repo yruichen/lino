@@ -40,6 +40,7 @@
 "menu.readOnly" = "읽기 전용";
 "export.html" = "HTML로 내보내기…";
 "export.docx" = "Word 문서로 내보내기…";
+"export.epub" = "EPUB으로 내보내기…";
 "export.pdf" = "PDF로 내보내기…";
 "export.print" = "프린트…";
 "export.pageSetup" = "페이지 설정…";
