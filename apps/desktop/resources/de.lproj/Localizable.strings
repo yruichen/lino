@@ -56,6 +56,8 @@
 "export.pageSetup" = "Papierformat …";
 "export.cancel" = "Export abbrechen";
 "latex.compile" = "LaTeX kompilieren";
+"latex.toggleStar" = "Umgebung mit Stern umschalten";
+"latex.selectEnvironment" = "Umgebung auswählen";
 "latex.cancel" = "LaTeX-Kompilierung abbrechen";
 "latex.compiling" = "LaTeX wird kompiliert …";
 "latex.compiled" = "LaTeX-Kompilierung abgeschlossen";

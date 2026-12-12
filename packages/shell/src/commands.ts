@@ -172,6 +172,18 @@ const latexCommands = (actions: CommandActions): Command[] => [
   { id: 'toggle-preview', title: 'Show or Hide PDF', mode: 'latex', run: togglePreview },
   { id: 'show-in-pdf', title: 'Show Line in PDF', shortcut: '⌘J', mode: 'latex', run: showInPdf },
   { id: 'compile-log', title: 'Show or Hide Compile Log', mode: 'latex', run: toggleLog },
+  {
+    id: 'latex-toggle-star',
+    title: t('latex.toggleStar', 'Toggle Starred Environment'),
+    mode: 'latex',
+    run: editorCommand('latex-toggle-star'),
+  },
+  {
+    id: 'latex-select-environment',
+    title: t('latex.selectEnvironment', 'Select Environment'),
+    mode: 'latex',
+    run: editorCommand('latex-select-environment'),
+  },
   { id: 'latex-settings', title: 'LaTeX Settings…', mode: 'latex', run: () => actions.settings('latex') },
   { id: 'export-pdf', title: 'Save PDF…', mode: 'latex', run: hostCommand('export-pdf') },
 ];

@@ -56,6 +56,8 @@
 "export.pageSetup" = "页面设置…";
 "export.cancel" = "取消导出";
 "latex.compile" = "编译 LaTeX";
+"latex.toggleStar" = "切换带星号的环境";
+"latex.selectEnvironment" = "选择环境";
 "latex.cancel" = "取消 LaTeX 编译";
 "latex.compiling" = "正在编译 LaTeX…";
 "latex.compiled" = "LaTeX 编译完成";

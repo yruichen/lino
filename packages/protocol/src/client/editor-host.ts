@@ -166,6 +166,8 @@ export const editorCommands = [
   'template-lecture',
   'template-meeting',
   'template-journal',
+  'latex-toggle-star',
+  'latex-select-environment',
   'zoom-in',
   'zoom-out',
   'zoom-reset',

@@ -56,6 +56,8 @@
 "export.pageSetup" = "ページ設定…";
 "export.cancel" = "書き出しをキャンセル";
 "latex.compile" = "LaTeX をコンパイル";
+"latex.toggleStar" = "環境のスター付きを切り替え";
+"latex.selectEnvironment" = "環境を選択";
 "latex.cancel" = "LaTeX のコンパイルをキャンセル";
 "latex.compiling" = "LaTeX をコンパイル中…";
 "latex.compiled" = "LaTeX のコンパイルが完了しました";

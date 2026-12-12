@@ -56,6 +56,8 @@
 "export.pageSetup" = "Mise en page…";
 "export.cancel" = "Annuler l’exportation";
 "latex.compile" = "Compiler le LaTeX";
+"latex.toggleStar" = "Basculer l’environnement étoilé";
+"latex.selectEnvironment" = "Sélectionner l’environnement";
 "latex.cancel" = "Annuler la compilation LaTeX";
 "latex.compiling" = "Compilation du LaTeX…";
 "latex.compiled" = "Compilation LaTeX terminée";

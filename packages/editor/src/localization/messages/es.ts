@@ -352,6 +352,7 @@ export const es: Messages = {
   'bibliography.myLibrary': 'Mi biblioteca',
   'latex.openHint': '⌘-clic para abrir',
   'latex.mathPreviewError': 'No se puede previsualizar esta fórmula: {message}',
+  'latex.noEnvironment': 'No hay ningún entorno alrededor del cursor.',
   'latex.labelAt': 'Definida en {file}, línea {line}.',
   'latex.undefinedCitation': 'Ningún archivo .bib del proyecto tiene la entrada «{key}».',
   'latex.inMyLibrary': 'Está en Mi biblioteca: haz ⌘-clic para añadirla al proyecto.',

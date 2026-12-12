@@ -978,3 +978,17 @@ body,
   line-height: 1.4;
   box-shadow: 0 6px 18px rgb(0 0 0 / 14%);
 }
+
+/* A short note by the caret that says what a command did. */
+.ot-notice {
+  max-width: 22rem;
+  padding: 0.5em 0.7em;
+  border: 1px solid color-mix(in srgb, var(--ot-text) 14%, transparent);
+  border-radius: 8px;
+  background: var(--ot-background);
+  color: var(--ot-text);
+  font-family: system-ui, sans-serif;
+  font-size: 12.5px;
+  line-height: 1.4;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 14%);
+}
