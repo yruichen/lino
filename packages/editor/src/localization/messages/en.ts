@@ -334,6 +334,10 @@ export const en = {
   'bibliography.keyInvalid': 'A key needs at least one character, without spaces, commas, braces or quotes.',
   'bibliography.keyTaken': 'Another entry already has this key.',
   'bibliography.unbalanced': 'The braces in this value do not pair up.',
+  'citations.missing': 'No bibliography entry has the key {key}.',
+  'citations.unknown': '{key} is not in the bibliographies Lino could read.',
+  'citations.library': 'From My Library',
+  'citations.inFile': '{file}, line {line}',
 } as const;
 export type MessageKey = keyof typeof en;
 /** Every other language provides exactly the English keys. */

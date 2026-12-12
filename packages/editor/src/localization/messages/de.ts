@@ -363,4 +363,8 @@ export const de: Messages = {
     'Ein Schlüssel braucht mindestens ein Zeichen, ohne Leerzeichen, Kommas, geschweifte Klammern oder Anführungszeichen.',
   'bibliography.keyTaken': 'Ein anderer Eintrag hat bereits diesen Schlüssel.',
   'bibliography.unbalanced': 'Die geschweiften Klammern in diesem Wert sind nicht paarig.',
+  'citations.missing': 'Kein Literatureintrag hat den Schlüssel {key}.',
+  'citations.unknown': '{key} steht in keiner Bibliografie, die Lino lesen konnte.',
+  'citations.library': 'Aus Meine Bibliothek',
+  'citations.inFile': '{file}, Zeile {line}',
 };

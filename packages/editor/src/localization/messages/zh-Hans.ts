@@ -323,4 +323,8 @@ export const zhHans: Messages = {
   'bibliography.keyInvalid': '键至少需要一个字符，且不能包含空格、逗号、花括号或引号。',
   'bibliography.keyTaken': '另一个条目已使用此键。',
   'bibliography.unbalanced': '此值中的花括号没有配对。',
+  'citations.missing': '没有键为 {key} 的参考文献条目。',
+  'citations.unknown': 'Lino 能读取的参考文献中没有 {key}。',
+  'citations.library': '来自我的文献库',
+  'citations.inFile': '{file}，第 {line} 行',
 };

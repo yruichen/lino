@@ -1,6 +1,7 @@
 //! Shared document service composition and protocol dispatch.
 
 mod assets;
+pub mod citations;
 mod compile;
 mod composition;
 mod dispatch;

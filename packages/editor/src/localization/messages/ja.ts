@@ -339,4 +339,8 @@ export const ja: Messages = {
   'bibliography.keyInvalid': 'キーには 1 文字以上が必要で、空白、カンマ、波括弧、引用符は使えません。',
   'bibliography.keyTaken': 'このキーはほかのエントリで使われています。',
   'bibliography.unbalanced': 'この値の波括弧が対になっていません。',
+  'citations.missing': 'キー {key} の文献エントリはありません。',
+  'citations.unknown': '{key} は Lino が読み込めた文献リストにありません。',
+  'citations.library': 'マイライブラリから',
+  'citations.inFile': '{file}、{line} 行目',
 };

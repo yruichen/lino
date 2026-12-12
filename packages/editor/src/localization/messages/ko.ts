@@ -333,4 +333,8 @@ export const ko: Messages = {
   'bibliography.keyInvalid': '키에는 한 글자 이상이 필요하며 공백, 쉼표, 중괄호, 따옴표는 쓸 수 없습니다.',
   'bibliography.keyTaken': '다른 항목이 이미 이 키를 쓰고 있습니다.',
   'bibliography.unbalanced': '이 값의 중괄호 짝이 맞지 않습니다.',
+  'citations.missing': '키가 {key}인 참고문헌 항목이 없습니다.',
+  'citations.unknown': '{key}은(는) Lino가 읽은 참고문헌에 없습니다.',
+  'citations.library': '내 라이브러리에서',
+  'citations.inFile': '{file}, {line}번째 줄',
 };

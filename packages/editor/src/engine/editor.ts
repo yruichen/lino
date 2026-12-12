@@ -77,6 +77,8 @@ import { mediaPresentation } from '../features/media/view.ts';
 import { mediaControls, runMediaCommand } from '../features/media/controls.ts';
 import { settleImports, prepareImageDrop, commitImageDrop, cancelImageDrop } from '../features/media/commands.ts';
 import { referenceSyntax } from '../features/references/syntax.ts';
+import { citationSyntax } from '../features/citations/syntax.ts';
+import { citationExtension } from '../features/citations/citations.ts';
 import { referenceIndex } from '../features/references/model.ts';
 import { referenceControls } from '../features/references/state.ts';
 import { referencePanels, runReferenceCommand } from '../features/references/controls.ts';
@@ -94,6 +96,7 @@ import { textSelection } from '../view/selection/text-selection.ts';
 import '../controls/contextual.css';
 import '../styles/motion.css';
 import '../features/references/references.css';
+import '../features/citations/citations.css';
 import '../features/media/media.css';
 import '../features/analysis/analysis.css';
 import '../features/code/code.css';
@@ -217,7 +220,7 @@ export class MarkdownEditor {
             base: markdownLanguage,
             addKeymap: false,
             codeLanguages: codeLanguageForMarkdown,
-            extensions: [mathSyntax, referenceSyntax],
+            extensions: [mathSyntax, referenceSyntax, citationSyntax],
           }),
           editorTheme(),
           // The caret and selection are drawn: WebKit's own caret is as tall as whatever
@@ -257,6 +260,7 @@ export class MarkdownEditor {
           referencePanels,
           referencePresentation,
           referenceInteraction,
+          citationExtension,
           taskPresentation,
           componentMenus.of((context, x, y, imageScale) =>
             this.emit({ kind: 'context-menu', context, x, y, imageScale }),

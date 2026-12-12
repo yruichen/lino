@@ -359,4 +359,8 @@ export const fr: Messages = {
   'bibliography.keyInvalid': 'Une clé doit compter au moins un caractère, sans espace, virgule, accolade ni guillemet.',
   'bibliography.keyTaken': 'Une autre entrée a déjà cette clé.',
   'bibliography.unbalanced': 'Les accolades de cette valeur ne vont pas par paires.',
+  'citations.missing': 'Aucune entrée bibliographique n’a la clé {key}.',
+  'citations.unknown': '{key} ne figure dans aucune bibliographie que Lino a pu lire.',
+  'citations.library': 'Depuis Ma bibliothèque',
+  'citations.inFile': '{file}, ligne {line}',
 };

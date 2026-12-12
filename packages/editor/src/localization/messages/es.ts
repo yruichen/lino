@@ -351,4 +351,8 @@ export const es: Messages = {
   'bibliography.keyInvalid': 'Una clave necesita al menos un carácter, sin espacios, comas, llaves ni comillas.',
   'bibliography.keyTaken': 'Otra entrada ya tiene esta clave.',
   'bibliography.unbalanced': 'Las llaves de este valor no están emparejadas.',
+  'citations.missing': 'Ninguna entrada bibliográfica tiene la clave {key}.',
+  'citations.unknown': '{key} no está en las bibliografías que Lino pudo leer.',
+  'citations.library': 'De Mi biblioteca',
+  'citations.inFile': '{file}, línea {line}',
 };

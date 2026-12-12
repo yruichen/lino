@@ -12,6 +12,7 @@ import { linkDefinitions } from '../features/markdown/urls.ts';
 import { footnoteBodies } from '../features/references/bodies.ts';
 import { sourceNode, type PreviewSource } from '../features/media/model.ts';
 import { referenceSyntax } from '../features/references/syntax.ts';
+import { citationSyntax } from '../features/citations/syntax.ts';
 import { anchoredHeadings } from '../features/references/model.ts';
 import { languageForCode, loadCodeLanguage } from '../features/code/languages.ts';
 import { previewRenderer, type PreviewRenderer, type RenderInput } from '../renderers/previews.ts';
@@ -67,7 +68,7 @@ export class ExportPlan {
     md.use(footnotes);
     md.disable('footnote_inline');
     const state = EditorState.create({ doc: sourceDocument(source.text).doc });
-    const tree = parser.configure([GFM, mathSyntax, referenceSyntax]).parse(state.doc.toString());
+    const tree = parser.configure([GFM, mathSyntax, referenceSyntax, citationSyntax]).parse(state.doc.toString());
     const definitions = linkDefinitions(state, tree, footnoteBodies(state, tree));
     const headings: { from: number; to: number; title: string; level: number }[] = [];
     tree.iterate({
