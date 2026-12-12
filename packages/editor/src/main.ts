@@ -32,6 +32,7 @@ import { imageSizes } from './features/media/state.ts';
 import { selectedTheme } from './themes/catalog.ts';
 import { ExportPlan, type ExportPresentation } from './export/html.ts';
 import { base64, htmlToDocx } from './export/docx.ts';
+import { bookIdentifier, htmlToEpub, modifiedNow } from './export/epub.ts';
 import './styles/editor.css';
 import './styles/bibliography.css';
 
@@ -208,6 +209,22 @@ const api = {
       title: plan.source.label ?? t('document.untitled'),
       language: normalizeLocale(plan.source.preferences.language),
       diagramNote: t('export.diagramOmitted'),
+    });
+    return base64(bytes);
+  },
+  /** The same export as an EPUB e-book, as base64 for the host to write. */
+  async renderEpub(job: string, resources: string, widths = '{}'): Promise<string> {
+    const plan = exportPlan;
+    if (!plan || plan.source.job_id !== job) throw new Error(t('export.cancelled'));
+    const html = await plan.render(JSON.parse(resources), '', '', JSON.parse(widths));
+    if (plan !== exportPlan) throw new Error(t('export.cancelled'));
+    exportPlan = undefined;
+    const bytes = htmlToEpub(html, {
+      title: (plan.source.label ?? t('document.untitled')).replace(/\.(md|markdown|txt)$/i, ''),
+      language: normalizeLocale(plan.source.preferences.language),
+      identifier: bookIdentifier(),
+      modified: modifiedNow(),
+      contents: t('references.toc'),
     });
     return base64(bytes);
   },
