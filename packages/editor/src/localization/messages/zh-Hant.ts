@@ -15,6 +15,7 @@ export const zhHant: Messages = {
   'export.cancelled': '輸出已取消。',
   'export.missingImage': '無法嵌入影像：{source}',
   'export.invalid': '無法準備輸出內容，請再試一次。',
+  'export.diagramOmitted': '［圖表：請查看 PDF 或 HTML 匯出］',
   'format.selectTask': '請先選取工作列表項目。',
   'format.toggleTask': '切換工作完成狀態',
   'format.selectionToolbar': '文字格式',
