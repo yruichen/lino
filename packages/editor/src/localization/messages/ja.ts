@@ -401,4 +401,8 @@ export const ja: Messages = {
   'review.noEdits': 'この書類には変更の提案がありません。',
   'review.accepted': '承認した提案：{count}',
   'review.rejected': '却下した提案：{count}',
+  'review.suggestingOn': '変更を提案モードがオンです。入力や削除は提案になります。',
+  'review.suggestingOff': '変更を提案モードがオフです。',
+  'review.acrossLines': '削除の提案は一度にひとつの段落内で行ってください。',
+  'review.insideMark': '変更する前に、ここのマークを承認または却下してください。',
 };

@@ -728,3 +728,6 @@
 "review.rejectAll" = "Refuser toutes les suggestions";
 "review.count" = "%ld marques de révision";
 "review.countHint" = "Aller à la suggestion ou au commentaire suivant";
+"review.suggest" = "Suggérer des modifications";
+"review.suggesting" = "Mode suggestion";
+"review.suggestingHint" = "Suggérer des modifications est activé. Cliquez pour le désactiver.";

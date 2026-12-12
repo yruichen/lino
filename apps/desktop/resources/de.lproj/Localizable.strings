@@ -728,3 +728,6 @@
 "review.rejectAll" = "Alle Vorschläge ablehnen";
 "review.count" = "%ld Überarbeitungsmarkierungen";
 "review.countHint" = "Zum nächsten Vorschlag oder Kommentar";
+"review.suggest" = "Änderungen vorschlagen";
+"review.suggesting" = "Vorschlagsmodus";
+"review.suggestingHint" = "Änderungen vorschlagen ist an. Zum Ausschalten klicken.";

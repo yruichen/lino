@@ -96,6 +96,8 @@ export interface State {
   cardsDue: number;
   /** Suggestions and comments still open in the Markdown document. */
   reviews: number;
+  /** Suggest Edits is on in the Markdown document. */
+  suggesting: boolean;
   selection: boolean;
   mode: 'visual' | 'source';
   cursor: { line: number; column: number } | null;
@@ -138,6 +140,7 @@ export const state: State = {
   wordGoal: null,
   cardsDue: 0,
   reviews: 0,
+  suggesting: false,
   selection: false,
   mode: 'visual',
   cursor: null,

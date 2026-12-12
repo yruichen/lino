@@ -128,6 +128,7 @@ window.addEventListener(hostEventName, event => {
       const switched = state.mode !== detail.status.mode;
       state.mode = detail.status.mode;
       state.cursor = { line: detail.status.cursorLine, column: detail.status.cursorColumn };
+      state.suggesting = detail.status.suggesting;
       state.zoom = detail.status.zoom;
       if (switched && isBibliography()) renderToolbar(overlays);
       renderStatus();

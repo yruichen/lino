@@ -728,3 +728,6 @@
 "review.rejectAll" = "Reject All Suggestions";
 "review.count" = "%ld review marks";
 "review.countHint" = "Go to the next suggestion or comment";
+"review.suggest" = "Suggest Edits";
+"review.suggesting" = "Suggesting";
+"review.suggestingHint" = "Suggest Edits is on. Click to turn it off.";

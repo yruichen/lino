@@ -427,4 +427,8 @@ export const de: Messages = {
   'review.noEdits': 'Dieses Dokument enthält keine Änderungsvorschläge.',
   'review.accepted': 'Angenommene Vorschläge: {count}',
   'review.rejected': 'Abgelehnte Vorschläge: {count}',
+  'review.suggestingOn': 'Änderungen vorschlagen ist an: Was Sie tippen und löschen, wird zu Vorschlägen.',
+  'review.suggestingOff': 'Änderungen vorschlagen ist aus.',
+  'review.acrossLines': 'Schlagen Sie Löschungen jeweils innerhalb eines Absatzes vor.',
+  'review.insideMark': 'Nehmen Sie die Markierung hier an oder lehnen Sie sie ab, bevor Sie sie ändern.',
 };

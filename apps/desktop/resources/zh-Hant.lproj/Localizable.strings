@@ -728,3 +728,6 @@
 "review.rejectAll" = "拒絕所有建議";
 "review.count" = "%ld 處審閱標記";
 "review.countHint" = "前往下一則建議或註解";
+"review.suggest" = "建議修改";
+"review.suggesting" = "建議模式";
+"review.suggestingHint" = "建議修改已開啟，按一下即可關閉。";

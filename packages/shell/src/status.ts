@@ -60,6 +60,15 @@ export function renderStatus(): void {
     review.addEventListener('click', editorCommand('review-flashcards'));
     items.push(review);
   }
+  // Suggest Edits changes what typing does, so it shows for as long as it is on.
+  if (state.suggesting && documentKind() === 'markdown') {
+    const suggesting = document.createElement('button');
+    suggesting.className = 'status-action status-suggesting';
+    suggesting.textContent = t('review.suggesting', 'Suggesting');
+    suggesting.title = t('review.suggestingHint', 'Suggest Edits is on. Click to turn it off.');
+    suggesting.addEventListener('click', () => void lino()?.command('suggest-edits'));
+    items.push(suggesting);
+  }
   // Open suggestions and comments, which a reviewer works through one by one.
   if (state.reviews > 0 && documentKind() === 'markdown') {
     const reviews = document.createElement('button');

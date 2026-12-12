@@ -728,3 +728,6 @@
 "review.rejectAll" = "拒绝所有建议";
 "review.count" = "%ld 处审阅标记";
 "review.countHint" = "前往下一条建议或批注";
+"review.suggest" = "建议修改";
+"review.suggesting" = "建议模式";
+"review.suggestingHint" = "建议修改已打开，点按可关闭。";

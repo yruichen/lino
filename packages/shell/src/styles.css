@@ -1734,6 +1734,14 @@ body.resizing * {
 .status-action:hover {
   text-decoration: underline;
 }
+/* Suggest Edits changes what typing does: a pill that stays in view while it is on. */
+.status-suggesting {
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: color-mix(in srgb, #2e9b5c 16%, transparent);
+  color: color-mix(in srgb, #2e9b5c 75%, var(--text, currentColor));
+  font-weight: 550;
+}
 .status-mode {
   margin-right: auto;
   padding: 1px 7px;

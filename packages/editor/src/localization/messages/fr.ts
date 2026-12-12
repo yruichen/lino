@@ -422,4 +422,9 @@ export const fr: Messages = {
   'review.noEdits': 'Ce document ne contient aucune modification suggérée.',
   'review.accepted': 'Suggestions acceptées : {count}',
   'review.rejected': 'Suggestions refusées : {count}',
+  'review.suggestingOn':
+    'Suggérer des modifications est activé : ce que vous saisissez et supprimez devient des suggestions.',
+  'review.suggestingOff': 'Suggérer des modifications est désactivé.',
+  'review.acrossLines': 'Suggérez les suppressions un paragraphe à la fois.',
+  'review.insideMark': 'Acceptez ou refusez la marque ici avant de la modifier.',
 };

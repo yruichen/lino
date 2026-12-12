@@ -728,3 +728,6 @@
 "review.rejectAll" = "すべての提案を却下";
 "review.count" = "校閲マーク %ld 件";
 "review.countHint" = "次の提案またはコメントへ移動";
+"review.suggest" = "変更を提案";
+"review.suggesting" = "提案モード";
+"review.suggestingHint" = "変更を提案モードがオンです。クリックしてオフにします。";

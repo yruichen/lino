@@ -385,4 +385,8 @@ export const zhHant: Messages = {
   'review.noEdits': '此文件沒有修改建議。',
   'review.accepted': '已接受的建議：{count}',
   'review.rejected': '已拒絕的建議：{count}',
+  'review.suggestingOn': '建議修改已開啟：輸入與刪除的內容會成為修改建議。',
+  'review.suggestingOff': '建議修改已關閉。',
+  'review.acrossLines': '請一次只在一個段落內建議刪除。',
+  'review.insideMark': '請先接受或拒絕此處的標記，再修改它。',
 };

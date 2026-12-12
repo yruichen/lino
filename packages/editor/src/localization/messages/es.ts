@@ -414,4 +414,8 @@ export const es: Messages = {
   'review.noEdits': 'Este documento no tiene cambios sugeridos.',
   'review.accepted': 'Sugerencias aceptadas: {count}',
   'review.rejected': 'Sugerencias rechazadas: {count}',
+  'review.suggestingOn': 'Sugerir cambios está activado: lo que escribes y borras se convierte en sugerencias.',
+  'review.suggestingOff': 'Sugerir cambios está desactivado.',
+  'review.acrossLines': 'Sugiere eliminaciones dentro de un solo párrafo cada vez.',
+  'review.insideMark': 'Acepta o rechaza la marca de aquí antes de cambiarla.',
 };

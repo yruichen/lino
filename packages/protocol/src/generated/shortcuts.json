@@ -282,5 +282,13 @@
       "command",
       "shift"
     ]
+  },
+  {
+    "command": "suggest-edits",
+    "key": "e",
+    "modifiers": [
+      "command",
+      "shift"
+    ]
   }
 ]

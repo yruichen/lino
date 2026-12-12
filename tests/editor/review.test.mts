@@ -254,3 +254,101 @@ test('the card on a mark accepts, rejects or resolves it, and Add Comment wraps 
     editor.destroy();
   }
 });
+
+const { changeComposition } = await import('../../packages/editor/src/features/source-mode/state.ts');
+
+test('Suggest Edits turns typing, deleting and typing over a selection into review marks', async () => {
+  const { editor, text, mount } = open('The cat sat.', 0);
+  const view = editor.view;
+  const type = (insert: string) => {
+    const { from, to } = view.state.selection.main;
+    view.dispatch({
+      changes: { from, to, insert },
+      selection: { anchor: from + insert.length },
+      userEvent: 'input.type',
+    });
+  };
+  const backspace = () => {
+    const { from, to } = view.state.selection.main;
+    const start = from === to ? from - 1 : from;
+    view.dispatch({ changes: { from: start, to }, selection: { anchor: start }, userEvent: 'delete.backward' });
+  };
+  const forwardDelete = () => {
+    const head = view.state.selection.main.head;
+    view.dispatch({ changes: { from: head, to: head + 1 }, userEvent: 'delete.forward' });
+  };
+  try {
+    assert(editor.command('suggest-edits'));
+    await settleDOM();
+    assert(mount.querySelector('.cm-editor.ot-suggesting'));
+    assert.equal(mount.querySelector('.ot-review-notice')?.textContent?.startsWith('Suggest Edits is on'), true);
+    // Typing becomes one insertion, however many keys it takes.
+    editor.select('The cat'.length);
+    for (const key of [' ', 'h', 'a', 's']) type(key);
+    assert.equal(text(), 'The cat{++ has++} sat.');
+    await settleDOM();
+    assert.equal(mount.querySelector('.ot-review-card'), null);
+    // Backspace inside one's own insertion takes text away; emptying it removes the mark.
+    for (let i = 0; i < 4; i++) backspace();
+    assert.equal(text(), 'The cat sat.');
+    // Deleting becomes one deletion, backwards and forwards.
+    editor.select('The cat'.length);
+    for (let i = 0; i < 3; i++) backspace();
+    assert.equal(text(), 'The {--cat--} sat.');
+    assert.equal(view.state.selection.main.head, 'The '.length);
+    backspace();
+    assert.equal(text(), 'The{-- cat--} sat.');
+    editor.select(text().indexOf(' sat'));
+    forwardDelete();
+    forwardDelete();
+    // Deleting on from the end of a deletion joins it.
+    assert.equal(text(), 'The{-- cat s--}at.');
+    // Typing over a selection suggests a replacement, and typing on extends its new text.
+    editor.select(text().indexOf('at.'), text().indexOf('at.') + 2);
+    type('i');
+    type('t');
+    assert.equal(text(), 'The{-- cat s--}{~~at~>it~~}.');
+    // Inside someone's mark, a change is refused with a notice; a comment's note is edited as it is.
+    editor.select(text().indexOf('cat') + 1);
+    type('x');
+    assert.equal(text(), 'The{-- cat s--}{~~at~>it~~}.');
+    await settleDOM();
+    assert.match(mount.querySelector('.ot-review-notice')?.textContent ?? '', /Accept or reject/);
+    view.dispatch({ changes: { from: text().length, insert: ' {>>note<<}' } });
+    editor.select(text().indexOf('note') + 4);
+    type('s');
+    assert(text().endsWith('{>>notes<<}'));
+    // Undo takes back a suggestion like any edit, and the marks resolve as usual.
+    assert(editor.command('accept-all-changes'));
+    assert.equal(text(), 'Theit. {>>notes<<}');
+    assert(editor.command('suggest-edits'));
+    editor.select(0);
+    type('A');
+    assert.equal(text(), 'ATheit. {>>notes<<}');
+  } finally {
+    editor.destroy();
+  }
+});
+
+test('Suggest Edits marks what an input method wrote once it finishes, and leaves new lines alone', () => {
+  const { editor, text } = open('你好', 2);
+  const view = editor.view;
+  try {
+    editor.command('suggest-edits');
+    view.dispatch({ effects: changeComposition.of(true) });
+    view.dispatch({ changes: { from: 2, insert: 'shi' }, selection: { anchor: 5 }, userEvent: 'input.type.compose' });
+    view.dispatch({
+      changes: { from: 2, to: 5, insert: '世界' },
+      selection: { anchor: 4 },
+      userEvent: 'input.type.compose',
+    });
+    assert.equal(text(), '你好世界');
+    view.dispatch({ effects: changeComposition.of(false) });
+    assert.equal(text(), '你好{++世界++}');
+    assert.equal(view.state.selection.main.head, text().indexOf('++}') + 3);
+    view.dispatch({ changes: { from: 0, insert: '\n' }, userEvent: 'input.type' });
+    assert.equal(text(), '\n你好{++世界++}');
+  } finally {
+    editor.destroy();
+  }
+});

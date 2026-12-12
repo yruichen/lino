@@ -397,6 +397,10 @@ export const en = {
   'review.noEdits': 'This document has no suggested edits.',
   'review.accepted': 'Suggestions accepted: {count}',
   'review.rejected': 'Suggestions rejected: {count}',
+  'review.suggestingOn': 'Suggest Edits is on: what you type and delete becomes suggestions.',
+  'review.suggestingOff': 'Suggest Edits is off.',
+  'review.acrossLines': 'Suggest deletions within one paragraph at a time.',
+  'review.insideMark': 'Accept or reject the mark here before changing it.',
 } as const;
 export type MessageKey = keyof typeof en;
 /** Every other language provides exactly the English keys. */

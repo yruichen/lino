@@ -728,3 +728,6 @@
 "review.rejectAll" = "모든 제안 거부";
 "review.count" = "검토 표시 %ld개";
 "review.countHint" = "다음 제안이나 메모로 이동";
+"review.suggest" = "수정 제안";
+"review.suggesting" = "제안 중";
+"review.suggestingHint" = "수정 제안이 켜져 있습니다. 클릭하면 꺼집니다.";

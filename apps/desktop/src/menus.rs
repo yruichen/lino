@@ -496,6 +496,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
         l("review.menu", "Review"),
         true,
         &[
+            &format_item("suggest-edits", "review.suggest", "Suggest Edits"),
             &format_item("add-comment", "review.addComment", "Add Comment"),
             &separator(),
             &format_item("accept-change", "review.acceptChange", "Accept Change"),
