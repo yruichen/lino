@@ -693,3 +693,13 @@
 "bibliography.entryRefused" = "无法将 %@ 添加到 %@；该文件现在无法编辑。";
 "bibliography.noBib" = "此文档没有读取任何 .bib 文件，编译时 %@ 将显示为未定义。请用 \\bibliography{…} 或 \\addbibresource{…} 指定一个。";
 "library.detail" = "一个存放参考文献的 .bib 文件，可在任何 LaTeX 文档中引用。Lino 只记住它的位置；文件归你所有，可以备份、同步，也可以用其它应用打开。";
+"status.edited" = "已编辑";
+"status.notSaved" = "未保存";
+"status.autosavePaused" = "自动保存已暂停";
+"status.draftUnprotected" = "草稿未受保护";
+"status.cursor" = "第 %ld 行，第 %ld 列";
+"export.done" = "已导出";
+"export.doneUnsynced" = "已导出；磁盘可能尚未写入";
+"latex.pdfSaved" = "PDF 已保存";
+"latex.pdfSavedUnsynced" = "PDF 已保存；磁盘可能尚未写入";
+"papers.copyKeyFailed" = "无法拷贝键。";

@@ -74,3 +74,22 @@ test('every editor translation keeps the English {placeholders} and CodeMirror $
     }
   }
 });
+
+test('the desktop app and the status bar look their words up instead of writing English', () => {
+  const sources = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap(entry =>
+      entry.isDirectory()
+        ? sources(`${dir}/${entry.name}`)
+        : entry.name.endsWith('.rs')
+          ? [`${dir}/${entry.name}`]
+          : [],
+    );
+  for (const file of sources('apps/desktop/src')) {
+    // A notice is shown as it is given, so a literal one stays English in every language.
+    const literal = readFileSync(file, 'utf8').match(/\bnotice\(\s*id,\s*"[^"]*"/);
+    assert.equal(literal, null, `${file}: ${literal?.[0]}`);
+  }
+  const status = readFileSync('packages/shell/src/status.ts', 'utf8');
+  assert.doesNotMatch(status, /return '[A-Z][a-z]/, 'a save state is looked up with t()');
+  assert.doesNotMatch(status, /`Ln \$\{/, 'the cursor position is looked up with t()');
+});

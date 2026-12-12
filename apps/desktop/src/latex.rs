@@ -356,8 +356,15 @@ impl Host {
         let saved = job.commit_pdf(target.clone());
         let _ = self.runtime.release_save_target(target);
         match saved {
-            Ok(true) => self.notice(id, "PDF saved"),
-            Ok(false) => self.notice(id, "PDF saved; the disk may not have kept it yet"),
+            Ok(true) => self.notice(id, &self.text("latex.pdfSaved", "PDF saved", &[])),
+            Ok(false) => self.notice(
+                id,
+                &self.text(
+                    "latex.pdfSavedUnsynced",
+                    "PDF saved; the disk may not have kept it yet",
+                    &[],
+                ),
+            ),
             Err(error) => self.report(id, &error.message),
         }
     }

@@ -136,7 +136,10 @@ impl Host {
                     .and_then(|mut clipboard| clipboard.set_text(text("key")))
                     .is_ok();
                 if !copied {
-                    self.notice(id, "The key could not be copied.");
+                    self.notice(
+                        id,
+                        &self.text("papers.copyKeyFailed", "The key could not be copied.", &[]),
+                    );
                 }
             }
             _ => return false,

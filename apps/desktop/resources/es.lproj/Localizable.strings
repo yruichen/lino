@@ -693,3 +693,13 @@
 "bibliography.entryRefused" = "No se pudo añadir %@ a %@; ese archivo no se puede editar ahora.";
 "bibliography.noBib" = "Este documento no lee ningún archivo .bib, así que %@ quedará sin definir al compilar. Indica uno con \\bibliography{…} o \\addbibresource{…}.";
 "library.detail" = "Un archivo .bib con tus referencias para citarlas en cualquier documento LaTeX. Lino solo recuerda dónde está; el archivo sigue siendo tuyo para hacer copias, sincronizarlo y abrirlo en otras apps.";
+"status.edited" = "Editado";
+"status.notSaved" = "Sin guardar";
+"status.autosavePaused" = "Guardado automático en pausa";
+"status.draftUnprotected" = "Borrador sin proteger";
+"status.cursor" = "Lín. %ld, col. %ld";
+"export.done" = "Exportado";
+"export.doneUnsynced" = "Exportado; puede que el disco aún no lo haya guardado";
+"latex.pdfSaved" = "PDF guardado";
+"latex.pdfSavedUnsynced" = "PDF guardado; puede que el disco aún no lo haya guardado";
+"papers.copyKeyFailed" = "No se pudo copiar la clave.";

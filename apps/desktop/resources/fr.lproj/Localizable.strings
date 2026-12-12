@@ -693,3 +693,13 @@
 "bibliography.entryRefused" = "Impossible d’ajouter %@ à %@ ; ce fichier ne peut pas être modifié pour l’instant.";
 "bibliography.noBib" = "Ce document ne lit aucun fichier .bib : %@ sera indéfini à la compilation. Indiquez-en un avec \\bibliography{…} ou \\addbibresource{…}.";
 "library.detail" = "Un fichier .bib de vos références, à citer dans n’importe quel document LaTeX. Lino ne retient que son emplacement ; le fichier reste le vôtre, à sauvegarder, synchroniser et ouvrir dans d’autres apps.";
+"status.edited" = "Modifié";
+"status.notSaved" = "Non enregistré";
+"status.autosavePaused" = "Enregistrement automatique en pause";
+"status.draftUnprotected" = "Brouillon non protégé";
+"status.cursor" = "L. %ld, col. %ld";
+"export.done" = "Exporté";
+"export.doneUnsynced" = "Exporté ; le disque ne l’a peut-être pas encore conservé";
+"latex.pdfSaved" = "PDF enregistré";
+"latex.pdfSavedUnsynced" = "PDF enregistré ; le disque ne l’a peut-être pas encore conservé";
+"papers.copyKeyFailed" = "La clé n’a pas pu être copiée.";

@@ -182,7 +182,8 @@ impl Host {
                 let Some(path) = chosen else {
                     job.cancel();
                     self.end(id);
-                    return self.notice(id, "Export cancelled");
+                    return self
+                        .notice(id, &self.text("export.cancelled", "Export cancelled", &[]));
                 };
                 match self.runtime.save_target(&path) {
                     Ok(target) => Some(target),
@@ -194,7 +195,10 @@ impl Host {
                 }
             }
         };
-        self.notice(id, "Preparing export…");
+        self.notice(
+            id,
+            &self.text("export.rendering", "Preparing your export…", &[]),
+        );
         let background = self.preferences.values.background_image.clone();
         self.call(
             id,
@@ -249,12 +253,16 @@ impl Host {
                 .map_err(|error| error.message)
                 .map(|durable| {
                     if durable {
-                        "Exported"
+                        self.text("export.done", "Exported", &[])
                     } else {
-                        "Exported; the disk may not have kept it yet"
+                        self.text(
+                            "export.doneUnsynced",
+                            "Exported; the disk may not have kept it yet",
+                            &[],
+                        )
                     }
                 }),
-            (Ok(_), None) => Ok("Sent to the printer"),
+            (Ok(_), None) => Ok(self.text("export.printSubmitted", "Sent to printer", &[])),
             (Err(error), _) => {
                 job.cancel();
                 Err(error)
@@ -266,7 +274,7 @@ impl Host {
         self.call(id, "cancelExport", vec![], |_, _, _| {});
         self.end(id);
         match outcome {
-            Ok(notice) => self.notice(id, notice),
+            Ok(notice) => self.notice(id, &notice),
             Err(error) => self.report(id, &error),
         }
     }

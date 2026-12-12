@@ -10,9 +10,9 @@ const status = document.getElementById('status')!;
 
 function saveState(document: DocumentInfo): string {
   if (document.saving) return t('navigation.saving', 'Saving…');
-  if (document.autosaveError) return 'Autosave paused';
-  if (document.recoveryState === 'error') return 'Draft not protected';
-  if (document.dirty) return document.hasFile ? 'Edited' : 'Not saved';
+  if (document.autosaveError) return t('status.autosavePaused', 'Autosave paused');
+  if (document.recoveryState === 'error') return t('status.draftUnprotected', 'Draft not protected');
+  if (document.dirty) return document.hasFile ? t('status.edited', 'Edited') : t('status.notSaved', 'Not saved');
   return document.hasFile ? t('status.saved', 'Saved') : '';
 }
 
@@ -30,7 +30,8 @@ export function renderStatus(): void {
     if (state.external === 'changed') external.addEventListener('click', () => post({ kind: 'reload' }));
     items.push(external);
   }
-  if (state.mode === 'source' && state.cursor) items.push(`Ln ${state.cursor.line}, Col ${state.cursor.column}`);
+  if (state.mode === 'source' && state.cursor)
+    items.push(t('status.cursor', 'Ln %ld, Col %ld', state.cursor.line, state.cursor.column));
   if (Math.abs(state.zoom - 1) > 0.001) items.push(`${Math.round(state.zoom * 100)}%`);
   // A bibliography counts entries in its library, not words.
   if (state.words !== null && !isBibliography() && values()?.show_word_count !== false)
