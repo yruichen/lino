@@ -1,5 +1,5 @@
 ---
-title: "Notes: math & diagrams"
+title: 'Notes: math & diagrams'
 tags: [math, mermaid]
 ---
 

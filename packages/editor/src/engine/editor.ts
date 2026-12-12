@@ -69,7 +69,6 @@ import { historyPanel, openVersionHistory } from '../features/compare/history.ts
 import { editorLocalization } from '../localization/editor.ts';
 import { currentLocale, t } from '../localization/index.ts';
 import { runTextCommand } from '../features/text/transform.ts';
-import { compareExtension, setBaseline, toggleShowChanges } from '../features/compare/compare.ts';
 import {
   changeCount,
   compareExtension,
@@ -78,8 +77,6 @@ import {
   stepChange,
   toggleShowChanges,
 } from '../features/compare/compare.ts';
-import { notices } from '../features/notice/notice.ts';
-import { t } from '../localization/index.ts';
 import { editorTheme, preferredAppearance, themePreferences } from '../themes/editor.ts';
 import { bodyFont, selectedTheme } from '../themes/catalog.ts';
 import { codeLanguageForMarkdown } from '../features/code/languages.ts';
@@ -198,7 +195,6 @@ export class MarkdownEditor {
   private preferenceGeneration = 0;
   private openingView: Pick<EditorPreferences, 'focus_mode' | 'typewriter_mode' | 'writing_check'> | undefined;
   private baselineText: string | null | undefined;
-  private openingView: Pick<EditorPreferences, 'focus_mode' | 'typewriter_mode'> | undefined;
   private nativeOutlineSequence = 0n;
   private nativeQuerySequence = 0n;
   private readonly emit: (event: EditorHostEvent) => void;
@@ -681,8 +677,6 @@ export class MarkdownEditor {
       return runReferenceCommand(this.view, command as ReferenceCommand | 'link');
     if ((reviewCommands as readonly string[]).includes(command))
       return runReviewCommand(this.view, command as ReviewCommand);
-    if ((sectionCommands as readonly string[]).includes(command))
-      return runSectionCommand(this.view, command as SectionCommand);
     if ((sectionCommands as readonly string[]).includes(command)) {
       const section = command as SectionCommand;
       return section === 'toggle-fold' || section === 'fold-all' || section === 'unfold-all'

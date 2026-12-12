@@ -191,20 +191,12 @@ impl Host {
             .unwrap_or(label);
         let target = match format {
             Format::Print => None,
-            Format::Html | Format::Pdf | Format::Docx => {
+            Format::Html | Format::Pdf | Format::Docx | Format::Latex | Format::Slides => {
                 let (extension, kind) = match format {
-                    Format::Html => ("html", "Web page"),
+                    Format::Html | Format::Slides => ("html", "Web page"),
                     Format::Docx => ("docx", "Word document"),
-            Format::Html | Format::Pdf | Format::Latex => {
-                let (extension, kind) = match format {
-                    Format::Html => ("html", "Web page"),
                     Format::Latex => ("tex", "LaTeX document"),
                     _ => ("pdf", "PDF"),
-            Format::Html | Format::Slides | Format::Pdf => {
-                let (extension, kind) = if format == Format::Pdf {
-                    ("pdf", "PDF")
-                } else {
-                    ("html", "Web page")
                 };
                 let name = if format == Format::Slides {
                     format!("{stem}-slides.{extension}")

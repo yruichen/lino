@@ -81,7 +81,6 @@ export const reviewCommands = [
   'suggest-edits',
 ] as const;
 export type ReviewCommand = (typeof reviewCommands)[number];
-export const sectionCommands = ['toggle-fold', 'fold-all', 'unfold-all'] as const;
 export const sectionCommands = [
   'toggle-fold',
   'fold-all',

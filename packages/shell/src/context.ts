@@ -17,8 +17,7 @@ export const csvCommands: [string, string, string][] = [
   ['sort-descending', 'csv.sortDescending', 'Sort Column Descending'],
   ['copy-as-markdown', 'csv.copyMarkdown', 'Copy as Markdown Table'],
 ];
-type Context = 'image' | 'math' | 'diagram' | 'code' | 'table' | 'csv';
-type Context = 'image' | 'math' | 'diagram' | 'code' | 'table' | 'review';
+type Context = 'image' | 'math' | 'diagram' | 'code' | 'table' | 'csv' | 'review';
 const commands: Record<Context, [string, string, string][]> = {
   image: [
     ['image-properties', 'format.imageProperties', 'Image Properties…'],

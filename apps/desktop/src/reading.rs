@@ -348,11 +348,7 @@ impl Host {
             "compile" => true,
             _ if self.note_shown(id) => false,
             "save" | "save-as" | "reload" | "export-html" | "export-docx" | "export-pdf"
-            "save" | "save-as" | "reload" | "export-html" | "export-pdf" | "export-latex"
-            "save" | "save-as" | "reload" | "export-html" | "export-slides" | "export-pdf"
-            | "print" | "find" | "toggle-source" => true,
-            "save" | "save-as" | "reload" | "export-html" | "export-pdf" | "print"
-            | "toggle-source" => true,
+            | "export-latex" | "export-slides" | "print" | "toggle-source" => true,
             _ => menu.starts_with(crate::menus::EDITOR_PREFIX),
         }
     }

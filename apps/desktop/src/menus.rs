@@ -743,7 +743,13 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
         dock::install(dock.ns_menu());
     }
     let mut markdown = markdown.into_inner();
-    markdown.extend([export_html, export_docx, export_latex, export_slides, toggle_source]);
+    markdown.extend([
+        export_html,
+        export_docx,
+        export_latex,
+        export_slides,
+        toggle_source,
+    ]);
     let menus = Menus {
         bar,
         compact,

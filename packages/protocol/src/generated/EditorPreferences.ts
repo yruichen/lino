@@ -17,16 +17,15 @@ content_width: string, spell_check: boolean, continue_lists: boolean,
 /**
  * Missing in older settings, which keep typing brackets and quotes unpaired.
  */
-auto_pair: boolean, code_wrap: boolean, code_numbers: boolean, open_mode: string, focus_mode: boolean, typewriter_mode: boolean,
-/**
- * Missing in older settings, which open documents with the writing check off.
- */
-writing_check: boolean, show_word_count: boolean, highlight_current_line: boolean,
 auto_pair: boolean,
 /**
  * Missing in older settings, which keep typed quotes, hyphens and dots as typed.
  */
-smart_punctuation: boolean, code_wrap: boolean, code_numbers: boolean, open_mode: string, focus_mode: boolean, typewriter_mode: boolean, show_word_count: boolean, highlight_current_line: boolean,
+smart_punctuation: boolean, code_wrap: boolean, code_numbers: boolean, open_mode: string, focus_mode: boolean, typewriter_mode: boolean,
+/**
+ * Missing in older settings, which open documents with the writing check off.
+ */
+writing_check: boolean, show_word_count: boolean, highlight_current_line: boolean,
 /**
  * Missing in older settings, which get even block spacing in Edit mode.
  */

@@ -74,21 +74,7 @@ export const nativeAnalysisView = ViewPlugin.fromClass(
         state = this.view.state;
       const selected = selectionCounts(state),
         counts = selected ?? state.field(statistics).total;
-      emit?.({
-        kind: 'statistics',
-        counts,
-        selection: !!selected,
-        visible: state.field(writingOptions).statistics,
-        goal: wordGoal(state.doc),
       const { total, due } = flashcardSummary(state);
-      emit?.({
-        kind: 'statistics',
-        counts,
-        selection: !!selected,
-        visible: state.field(writingOptions).statistics,
-        flashcards: { total, due },
-      });
-      if (!state.field(writingOptions).outline) return;
       const tree = syntaxTree(state);
       if (this.reviews?.doc !== state.doc || this.reviews.tree !== tree)
         this.reviews = { doc: state.doc, tree, count: mayHaveReviewMarks(state) ? reviewChanges(state).length : 0 };
@@ -97,6 +83,8 @@ export const nativeAnalysisView = ViewPlugin.fromClass(
         counts,
         selection: !!selected,
         visible: state.field(writingOptions).statistics,
+        goal: wordGoal(state.doc),
+        flashcards: { total, due },
         reviews: this.reviews.count,
       });
       if (!state.field(writingOptions).outline) return;

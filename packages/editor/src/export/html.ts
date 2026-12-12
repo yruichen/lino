@@ -24,7 +24,6 @@ import {
   type References,
 } from '../features/citations/render.ts';
 import { crossName, crossReferences } from '../features/crossrefs/crossrefs.ts';
-import { anchoredHeadings } from '../features/references/model.ts';
 import { anchoredHeadings, headingAnchor } from '../features/references/model.ts';
 import { languageForCode, loadCodeLanguage } from '../features/code/languages.ts';
 import { previewRenderer, type PreviewRenderer, type RenderInput } from '../renderers/previews.ts';
@@ -93,9 +92,8 @@ export class ExportPlan {
     md.disable('footnote_inline');
     calloutBlocks(md, kind => t(`callout.${kind}`));
     const state = EditorState.create({ doc: sourceDocument(source.text).doc });
-    const tree = parser.configure([GFM, mathSyntax, referenceSyntax, reviewSyntax, citationSyntax]).parse(state.doc.toString());
     const tree = parser
-      .configure([GFM, mathSyntax, referenceSyntax, citationSyntax, crossrefSyntax])
+      .configure([GFM, mathSyntax, referenceSyntax, reviewSyntax, citationSyntax, crossrefSyntax])
       .parse(state.doc.toString());
     const definitions = linkDefinitions(state, tree, footnoteBodies(state, tree));
     let cited: References | undefined;

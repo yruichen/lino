@@ -1,8 +1,6 @@
 // The status line: notices, a file changed elsewhere, the cursor, zoom, word count, save
 // state and the document's kind; for a PDF being read, its page and zoom instead.
 import { isBibliography, isLatex, isText } from './preview.ts';
-import { post, state, values, type DocumentInfo } from './state.ts';
-import { isBibliography, isLatex } from './preview.ts';
 import { lino, post, state, values, type DocumentInfo } from './state.ts';
 import { t } from './i18n.ts';
 import { readingPage, readingPages, readingProblem, readingShown, readingZoom } from './reading.ts';

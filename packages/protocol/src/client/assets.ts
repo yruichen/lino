@@ -9,11 +9,9 @@ export type AssetOperation =
   | 'open-link'
   | 'open-note'
   | 'list-notes'
-  | 'copy-save-images';
   | 'copy-save-images'
   | 'list-versions'
-  | 'read-version';
-  | 'copy-save-images'
+  | 'read-version'
   | 'list-citations';
 export interface AssetPort {
   request(operation: AssetOperation, payload?: string): Promise<string | null>;

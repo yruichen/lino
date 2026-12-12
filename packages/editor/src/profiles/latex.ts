@@ -61,7 +61,15 @@ export class LatexEditor extends SourceEditor {
       keys: [{ key: 'Mod-/', run: toggleComment }, ...foldKeymap],
       // TeX quotes are `` and ''; only brackets and braces close themselves.
       brackets: ['(', '[', '{'],
-      extensions: [StreamLanguage.define(stex), latexFolding, codeFolding(), latexMathPreview, environmentSync, notices, latexTablePaste],
+      extensions: [
+        StreamLanguage.define(stex),
+        latexFolding,
+        codeFolding(),
+        latexMathPreview,
+        environmentSync,
+        notices,
+        latexTablePaste,
+      ],
       afterNumbers: [foldGutter(), bracketMatching(), latexDiagnostics],
     });
     this.symbols = symbols;
