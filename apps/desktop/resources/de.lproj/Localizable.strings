@@ -694,3 +694,8 @@
 "bibliography.noBib" = "Dieses Dokument liest keine .bib-Datei, daher bleibt %@ beim Kompilieren undefiniert. Gib eine mit \\bibliography{…} oder \\addbibresource{…} an.";
 "library.detail" = "Eine .bib-Datei mit deinen Quellen, aus der du in jedem LaTeX-Dokument zitierst. Lino merkt sich nur ihren Ort; die Datei gehört dir und lässt sich sichern, synchronisieren und in anderen Apps öffnen.";
 "writing.check" = "Schreiben prüfen";
+"check.suggestions" = "%ld Vorschläge";
+"check.noSuggestions" = "Keine Vorschläge";
+"check.nextHint" = "Zum nächsten Schreibvorschlag";
+"check.next" = "Nächster Schreibvorschlag";
+"check.previous" = "Vorheriger Schreibvorschlag";

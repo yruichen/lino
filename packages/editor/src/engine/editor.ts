@@ -69,7 +69,14 @@ import { nativeAnalysisView } from '../features/analysis/native.ts';
 import { nativeAnalysisUI, analysisEmitter } from '../features/analysis/capabilities.ts';
 import { documentAnalysis } from '../features/analysis/view.ts';
 import { writingCommand, writingOptions, changeWriting, type WritingOptions } from '../features/writing/state.ts';
-import { toggleWritingCheck, writingCheckExtension } from '../features/check/check.ts';
+import {
+  setWritingCheck,
+  stepSuggestion,
+  suggestionCount,
+  toggleWritingCheck,
+  writingCheck,
+  writingCheckExtension,
+} from '../features/check/check.ts';
 import { writingPresentation } from '../features/writing/view.ts';
 import { zoomLayout } from '../features/writing/zoom.ts';
 import { mathSyntax } from '../features/media/syntax.ts';
@@ -141,7 +148,7 @@ export class MarkdownEditor {
   private documentReadOnly = false;
   private readonly preferences = new Compartment();
   private preferenceGeneration = 0;
-  private openingView: Pick<EditorPreferences, 'focus_mode' | 'typewriter_mode'> | undefined;
+  private openingView: Pick<EditorPreferences, 'focus_mode' | 'typewriter_mode' | 'writing_check'> | undefined;
   private nativeOutlineSequence = 0n;
   private nativeQuerySequence = 0n;
   private readonly emit: (event: EditorHostEvent) => void;
@@ -406,16 +413,22 @@ export class MarkdownEditor {
     const theme = selectedTheme(values);
     const size = values.use_theme_font_size ? theme.font_size : values.font_size;
     const height = values.use_theme_line_height ? theme.line_height : values.line_height;
-    // The document opens in the preferred mode. Focus and typewriter follow later changes
+    // The document opens in the preferred mode. Focus, typewriter and the writing check follow later changes
     // to their settings too, but other preference changes keep this document's menu toggles.
     const previous = this.openingView;
-    this.openingView = { focus_mode: values.focus_mode, typewriter_mode: values.typewriter_mode };
+    this.openingView = {
+      focus_mode: values.focus_mode,
+      typewriter_mode: values.typewriter_mode,
+      writing_check: values.writing_check,
+    };
+    const check = previous?.writing_check !== values.writing_check ? [setWritingCheck.of(!!values.writing_check)] : [];
     const writing: Partial<WritingOptions> = {};
     if (previous?.focus_mode !== values.focus_mode) writing.focus = values.focus_mode;
     if (previous?.typewriter_mode !== values.typewriter_mode) writing.typewriter = values.typewriter_mode;
     const mode = !previous && values.open_mode === 'source' ? [changeMode.of('source')] : [];
     this.view.dispatch({
       effects: [
+        ...check,
         this.preferences.reconfigure([
           preferredAppearance.of(values.theme),
           themePreferences.of(values),
@@ -505,6 +518,8 @@ export class MarkdownEditor {
     const line = this.view.state.doc.lineAt(selection.head);
     return {
       ...writing,
+      writingCheck: this.view.state.field(writingCheck).on,
+      suggestions: this.view.state.field(suggestionCount),
       cursorLine: line.number,
       cursorColumn: selection.head - line.from + 1,
       selectionLength: selection.to - selection.from,
@@ -559,6 +574,8 @@ export class MarkdownEditor {
       return runSearchCommand(this.view, command);
     if (writingCommand(this.view, command)) return true;
     if (command === 'check-writing') return toggleWritingCheck(this.view);
+    if (command === 'next-suggestion' || command === 'previous-suggestion')
+      return stepSuggestion(this.view, command === 'next-suggestion');
     if (command === 'goto-line') return goToLine(this.view);
     if (command === 'link' || (referenceCommands as readonly string[]).includes(command))
       return runReferenceCommand(this.view, command as ReferenceCommand | 'link');

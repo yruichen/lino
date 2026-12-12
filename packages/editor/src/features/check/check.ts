@@ -232,4 +232,97 @@ export function toggleWritingCheck(view: EditorView, on = !view.state.field(writ
   return true;
 }
 
-export const writingCheckExtension: Extension = [writingCheck, underline, hover, noticeField];
+// How many suggestions the whole document has, counted a moment after typing stops so a
+// long document stays responsive; null while the check is off or before the first count.
+const setCount = StateEffect.define<number | null>();
+export const suggestionCount = StateField.define<number | null>({
+  create: () => null,
+  update(value, tr) {
+    for (const effect of tr.effects) if (effect.is(setCount)) value = effect.value;
+    if (!tr.state.field(writingCheck).on) return null;
+    return value;
+  },
+});
+
+const counter = ViewPlugin.fromClass(
+  class {
+    private timer: ReturnType<typeof setTimeout> | undefined;
+    private readonly view: EditorView;
+    constructor(view: EditorView) {
+      this.view = view;
+      this.schedule(0);
+    }
+    update(update: ViewUpdate) {
+      const before = update.startState.field(writingCheck);
+      const after = update.state.field(writingCheck);
+      if (before.on !== after.on || before.ignored !== after.ignored) this.schedule(0);
+      else if (update.docChanged || syntaxTree(update.startState) !== syntaxTree(update.state)) this.schedule(400);
+    }
+    schedule(delay: number) {
+      clearTimeout(this.timer);
+      if (!this.view.state.field(writingCheck).on) return;
+      this.timer = setTimeout(() => {
+        if (!this.view.dom.isConnected || !this.view.state.field(writingCheck).on) return;
+        const count = issuesIn(this.view.state).length;
+        if (count !== this.view.state.field(suggestionCount)) this.view.dispatch({ effects: setCount.of(count) });
+      }, delay);
+    }
+    destroy() {
+      clearTimeout(this.timer);
+    }
+  },
+);
+
+// Stepping to a suggestion opens its card under it, until the caret leaves it or the text changes.
+const showIssue = StateEffect.define<Issue | null>();
+const shownIssue = StateField.define<Issue | null>({
+  create: () => null,
+  update(value, tr) {
+    for (const effect of tr.effects) if (effect.is(showIssue)) return effect.value;
+    if (!value || tr.docChanged || !tr.state.field(writingCheck).on) return null;
+    const head = tr.state.selection.main.head;
+    return head >= value.from && head <= value.to ? value : null;
+  },
+  provide: field =>
+    showTooltip.compute([field], state => {
+      const issue = state.field(field);
+      return issue
+        ? { pos: issue.from, end: issue.to, above: false, create: view => ({ dom: issueCard(view, issue) }) }
+        : null;
+    }),
+});
+
+/** Moves to the next suggestion after the caret, or the previous one, wrapping round. */
+export function stepSuggestion(view: EditorView, forward: boolean): boolean {
+  const state = view.state;
+  if (!state.field(writingCheck).on) toggleWritingCheck(view, true);
+  const issues = issuesIn(view.state);
+  if (!issues.length) return false;
+  // From the suggestion on show, the one beside it in order; otherwise the nearest past the caret.
+  const shown = view.state.field(shownIssue);
+  const index = shown
+    ? issues.findIndex(issue => issue.from === shown.from && issue.to === shown.to && issue.kind === shown.kind)
+    : -1;
+  const head = view.state.selection.main.head;
+  const target =
+    index >= 0
+      ? issues[(index + (forward ? 1 : issues.length - 1)) % issues.length]
+      : forward
+        ? (issues.find(issue => issue.from >= head) ?? issues[0])
+        : ([...issues].reverse().find(issue => issue.from < head) ?? issues.at(-1)!);
+  view.dispatch({
+    selection: EditorSelection.range(target.from, target.to),
+    effects: [showIssue.of(target), EditorView.scrollIntoView(target.from, { y: 'center' })],
+  });
+  return true;
+}
+
+export const writingCheckExtension: Extension = [
+  writingCheck,
+  underline,
+  hover,
+  noticeField,
+  suggestionCount,
+  counter,
+  shownIssue,
+];
