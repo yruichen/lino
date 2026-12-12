@@ -29,11 +29,13 @@ const prefs = {
   spell_check: false,
   continue_lists: true,
   auto_pair: false,
+  smart_punctuation: false,
   code_wrap: true,
   code_numbers: false,
   open_mode: 'visual',
   focus_mode: false,
   typewriter_mode: false,
+  writing_check: false,
   show_word_count: true,
   highlight_current_line: true,
   keep_blank_lines: false,
@@ -48,6 +50,7 @@ const prefs = {
   latex_auto_compile_delay: 1500,
   latex_compile_on_save: true,
   library_path: '',
+  snippets: [],
 };
 const source = (text: string) => ({
   job_id: '1',

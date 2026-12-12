@@ -1,5 +1,6 @@
 import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import { pageText, type FoundMatch, type PageText, type TextPiece } from './pdf-find.ts';
 
 // The compiled PDF, drawn with PDF.js at the pane's width. Only pages near the view are
 // drawn, so a long document costs what one screen does. A new PDF replaces the old one
@@ -122,6 +123,10 @@ interface Slot {
   text?: HTMLElement;
   /** Highlights over the drawing, under the text. */
   marks?: HTMLElement;
+  /** Matches of a search, over the highlights. */
+  found?: HTMLElement;
+  /** The sentence being read aloud. */
+  spoken?: HTMLElement;
 }
 
 /** A piece of a page as fractions of its width and height from its top-left corner. */
@@ -136,6 +141,8 @@ export interface PageMark {
   id: string;
   index: number;
   rects: PageRect[];
+  /** Shows a small mark at its end: the reader wrote about it. */
+  commented?: boolean;
 }
 /** The selected text on one page (from 0). */
 export interface PageSelection {
@@ -169,6 +176,11 @@ export class PdfView {
   /** Whether pages carry selectable text. */
   private readonly selectable: boolean;
   private marks: PageMark[] = [];
+  private found: FoundMatch[] = [];
+  private spoken: FoundMatch | null = null;
+  private current = -1;
+  /** Every page's text with where it is drawn, read once per document for searching. */
+  private texts: Promise<PageText[]> | undefined;
 
   /**
    * @param locate receives a page (from 1) and a point on it in PDF points from its
@@ -218,6 +230,129 @@ export class PdfView {
   setMarks(marks: PageMark[]): void {
     this.marks = marks;
     this.slots.forEach((slot, index) => this.placeMarks(slot, index));
+  }
+
+  /** Every page's text with the box each run is drawn in, read once per document. */
+  pageTexts(): Promise<PageText[]> {
+    const pdf = this.document;
+    if (!pdf) return Promise.resolve([]);
+    this.texts ??= (async () => {
+      const pdfjs = await load();
+      const pages: PageText[] = [];
+      for (let number = 1; number <= pdf.numPages; number++) {
+        try {
+          const page = await pdf.getPage(number);
+          const viewport = page.getViewport({ scale: 1 });
+          const content = await page.getTextContent();
+          const pieces: TextPiece[] = [];
+          for (const item of content.items) {
+            if (!('str' in item)) continue;
+            const [, , c, d, left, baseline] = pdfjs.Util.transform(viewport.transform, item.transform);
+            const size = Math.hypot(c, d);
+            // Text set sideways has no simple box; it is still found, only not framed.
+            const upright = Math.abs(item.transform[1]) < 1e-3 && Math.abs(item.transform[2]) < 1e-3;
+            pieces.push({
+              text: item.str,
+              eol: item.hasEOL,
+              box:
+                upright && size > 0
+                  ? {
+                      x: left / viewport.width,
+                      y: (baseline - size * 0.85) / viewport.height,
+                      width: (item.width * viewport.scale) / viewport.width,
+                      height: (size * 1.1) / viewport.height,
+                    }
+                  : null,
+            });
+          }
+          pages.push(pageText(pieces));
+        } catch {
+          // A page whose text cannot be read has nothing to find.
+          pages.push(pageText([]));
+        }
+      }
+      return pages;
+    })();
+    return this.texts;
+  }
+
+  /** Draws a search's matches, `current` (an index into them) set apart, or none. */
+  setFound(found: FoundMatch[], current = -1): void {
+    this.found = found;
+    this.current = current;
+    this.slots.forEach((slot, index) => this.placeFound(slot, index));
+  }
+
+  /** Frames the sentence being read aloud, or none, and keeps it in view. */
+  setSpoken(sentence: FoundMatch | null): void {
+    const before = this.spoken?.index;
+    this.spoken = sentence;
+    if (before !== undefined && this.slots[before]) this.placeSpoken(this.slots[before], before);
+    if (sentence && this.slots[sentence.index]) {
+      this.placeSpoken(this.slots[sentence.index], sentence.index);
+      this.revealFound(sentence);
+    }
+  }
+
+  private placeSpoken(slot: Slot, index: number): void {
+    const sentence = this.spoken?.index === index ? this.spoken : null;
+    if (!sentence && !slot.spoken) return;
+    if (!slot.spoken) {
+      slot.spoken = document.createElement('div');
+      slot.spoken.className = 'pdf-spoken';
+      slot.element.append(slot.spoken);
+    }
+    slot.spoken.replaceChildren(
+      ...(sentence?.rects ?? []).map(rect => {
+        const piece = document.createElement('div');
+        piece.className = 'pdf-spoken-piece';
+        Object.assign(piece.style, {
+          left: `${rect.x * 100}%`,
+          top: `${rect.y * 100}%`,
+          width: `${rect.width * 100}%`,
+          height: `${rect.height * 100}%`,
+        });
+        return piece;
+      }),
+    );
+  }
+
+  /** Scrolls a match into view, when it is not already. */
+  revealFound(match: FoundMatch): void {
+    const slot = this.slots[match.index];
+    if (!slot) return;
+    const rect = match.rects[0];
+    const height = parseFloat(slot.element.style.height);
+    const top = slot.element.offsetTop + (rect ? rect.y * height : 0);
+    const bottom = top + (rect ? rect.height * height : 0);
+    const view = this.element;
+    if (top < view.scrollTop + 24 || bottom > view.scrollTop + view.clientHeight - 24)
+      view.scrollTop = Math.max(0, top - view.clientHeight / 3);
+  }
+
+  private placeFound(slot: Slot, index: number): void {
+    const found = this.found.map((match, at) => ({ match, at })).filter(({ match }) => match.index === index);
+    if (!found.length && !slot.found) return;
+    if (!slot.found) {
+      slot.found = document.createElement('div');
+      slot.found.className = 'pdf-found';
+      slot.element.append(slot.found);
+    }
+    slot.found.replaceChildren(
+      ...found.flatMap(({ match, at }) =>
+        match.rects.map(rect => {
+          const piece = document.createElement('div');
+          piece.className = at === this.current ? 'pdf-match current' : 'pdf-match';
+          Object.assign(piece.style, {
+            left: `${rect.x * 100}%`,
+            top: `${rect.y * 100}%`,
+            width: `${rect.width * 100}%`,
+            height: `${rect.height * 100}%`,
+          });
+          return piece;
+        }),
+      ),
+    );
   }
 
   /** The highlight under a point in the window, if any. */
@@ -276,10 +411,11 @@ export class PdfView {
     }
     slot.marks.replaceChildren(
       ...marks.flatMap(mark =>
-        mark.rects.map(rect => {
+        mark.rects.map((rect, at) => {
           const piece = document.createElement('div');
           piece.className = 'pdf-mark';
           piece.dataset.mark = mark.id;
+          if (mark.commented && at === mark.rects.length - 1) piece.classList.add('commented');
           Object.assign(piece.style, {
             left: `${rect.x * 100}%`,
             top: `${rect.y * 100}%`,
@@ -363,7 +499,12 @@ export class PdfView {
     this.element.replaceChildren(...slots.map(slot => slot.element));
     this.element.scrollTop = top;
     this.place = anchor;
-    slots.forEach((slot, index) => this.placeMarks(slot, index));
+    this.texts = undefined;
+    slots.forEach((slot, index) => {
+      this.placeMarks(slot, index);
+      this.placeFound(slot, index);
+      this.placeSpoken(slot, index);
+    });
     for (const slot of slots) this.observer.observe(slot.element);
     if (previous) release(previous);
     // The width changed while these pages drew: they take it now.
@@ -381,6 +522,10 @@ export class PdfView {
     this.element.replaceChildren();
     if (this.document) release(this.document);
     this.document = undefined;
+    this.texts = undefined;
+    this.found = [];
+    this.current = -1;
+    this.spoken = null;
   }
 
   get pageCount(): number {

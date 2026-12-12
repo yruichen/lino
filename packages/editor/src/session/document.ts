@@ -21,6 +21,10 @@ interface Batch {
 export class DocumentSession {
   status: DocumentStatus;
   private accepted: string;
+  /** The text as last saved to its file; null for a document not saved yet or opened from a draft. */
+  private saved: string | null;
+  /** The text a save in progress writes, kept until the save is known to have finished. */
+  private preparedText: string | undefined;
   private sequence = 0n;
   private batch: Batch | undefined;
   private applying: Promise<void> | undefined;
@@ -54,6 +58,7 @@ export class DocumentSession {
     this.report = report;
     this.accepted = document.text;
     this.status = document.status;
+    this.saved = document.status.dirty || document.status.file_ref === null ? null : document.text;
     this.persistence = new SessionPersistence({
       state: () => ({
         revision: this.status.revision,
@@ -87,6 +92,10 @@ export class DocumentSession {
     } catch (error) {
       throw localizeFailure(error);
     }
+  }
+  /** The text as last saved to its file, for Show Changes; null when there is none. */
+  get savedText(): string | null {
+    return this.saved;
   }
   get isSaving(): boolean {
     return this.saving || this.status.saving;
@@ -235,6 +244,7 @@ export class DocumentSession {
         if (!this.preparation) {
           await this.flush();
           if (this.disposed) throw localizeError(new TransportError(), 'document.closed');
+          this.preparedText = this.accepted;
           this.preparation = {
             kind: 'prepare_save',
             session_id: this.status.session_id,
@@ -266,6 +276,7 @@ export class DocumentSession {
           if (aborted.kind === 'aborted') {
             this.ticket = undefined;
             this.preparation = undefined;
+            this.preparedText = undefined;
           }
           throw error;
         }
@@ -283,6 +294,8 @@ export class DocumentSession {
       if (reply.kind !== 'saved' || reply.receipt.ticket_id !== this.ticket.ticket_id)
         throw localizeError(new TransportError(), 'document.saveMismatch');
       this.merge(reply.status, true);
+      if (this.preparedText !== undefined) this.saved = this.preparedText;
+      this.preparedText = undefined;
       this.ticket = undefined;
       this.preparation = undefined;
       this.resourcesPrepared = false;
@@ -292,6 +305,7 @@ export class DocumentSession {
       if (error instanceof ProtocolError && error.detail.code !== 'busy') {
         this.ticket = undefined;
         this.preparation = undefined;
+        this.preparedText = undefined;
         this.resourcesPrepared = false;
       }
       this.persistence.saveFailed(error);

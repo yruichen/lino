@@ -10,8 +10,16 @@ use std::{io::Cursor, sync::Arc};
 #[derive(Clone, Copy, PartialEq)]
 pub enum Format {
     Html,
+    /// A web page of full-window slides, one per part of the document.
+    Slides,
     Pdf,
     Print,
+    /// A Word document, built by the editor from the same rendered page as HTML.
+    Docx,
+    /// A LaTeX document, written by the editor from the Markdown source itself.
+    Latex,
+    /// An EPUB e-book, built by the editor from the same rendered page as HTML.
+    Epub,
 }
 
 fn base64(bytes: &[u8]) -> String {
@@ -30,6 +38,32 @@ fn base64(bytes: &[u8]) -> String {
         }
     }
     out
+}
+
+/// The bytes of standard base64, as the editor hands over a Word document.
+fn decode_base64(text: &str) -> Result<Vec<u8>, String> {
+    let value = |byte: u8| match byte {
+        b'A'..=b'Z' => Some(byte - b'A'),
+        b'a'..=b'z' => Some(byte - b'a' + 26),
+        b'0'..=b'9' => Some(byte - b'0' + 52),
+        b'+' => Some(62),
+        b'/' => Some(63),
+        _ => None,
+    };
+    let text = text.trim_end_matches('=').as_bytes();
+    let mut out = Vec::with_capacity(text.len() * 3 / 4);
+    for chunk in text.chunks(4) {
+        if chunk.len() == 1 {
+            return Err("The export could not be prepared. Try again.".into());
+        }
+        let mut bits = 0u32;
+        for (index, byte) in chunk.iter().enumerate() {
+            let digit = value(*byte).ok_or("The export could not be prepared. Try again.")?;
+            bits |= (digit as u32) << (18 - index * 6);
+        }
+        out.extend_from_slice(&bits.to_be_bytes()[1..chunk.len()]);
+    }
+    Ok(out)
 }
 
 fn mime_for(path: &str) -> &'static str {
@@ -159,20 +193,38 @@ impl Host {
             .unwrap_or(label);
         let target = match format {
             Format::Print => None,
-            Format::Html | Format::Pdf => {
-                let (extension, kind) = if format == Format::Html {
-                    ("html", "Web page")
-                } else {
-                    ("pdf", "PDF")
+            Format::Html
+            | Format::Pdf
+            | Format::Docx
+            | Format::Latex
+            | Format::Slides
+            | Format::Epub => {
+                let (extension, kind) = match format {
+                    Format::Html | Format::Slides => ("html", "Web page"),
+                    Format::Docx => ("docx", "Word document"),
+                    Format::Latex => ("tex", "LaTeX document"),
+                    Format::Epub => ("epub", "EPUB book"),
+                    _ => ("pdf", "PDF"),
                 };
-                let name = format!("{stem}.{extension}");
+                let name = if format == Format::Slides {
+                    format!("{stem}-slides.{extension}")
+                } else {
+                    format!("{stem}.{extension}")
+                };
                 let chosen = if self.options.verifying {
                     self.root(id)
                         .map(|root| std::path::Path::new(&root).join(&name))
                 } else {
-                    let dialog = rfd::FileDialog::new()
+                    let mut dialog = rfd::FileDialog::new()
                         .add_filter(kind, &[extension])
                         .set_file_name(&name);
+                    // A .tex file names its images by their paths from the document, so it
+                    // is offered the document's own folder.
+                    if format == Format::Latex {
+                        if let Some(folder) = self.document_folder(id) {
+                            dialog = dialog.set_directory(folder);
+                        }
+                    }
                     match self.tabs.get(&id) {
                         Some(doc) => dialog.set_parent(doc.window.as_ref()),
                         None => dialog,
@@ -182,7 +234,8 @@ impl Host {
                 let Some(path) = chosen else {
                     job.cancel();
                     self.end(id);
-                    return self.notice(id, "Export cancelled");
+                    return self
+                        .notice(id, &self.text("export.cancelled", "Export cancelled", &[]));
                 };
                 match self.runtime.save_target(&path) {
                     Ok(target) => Some(target),
@@ -194,12 +247,27 @@ impl Host {
                 }
             }
         };
-        self.notice(id, "Preparing export…");
+        self.notice(
+            id,
+            &self.text("export.rendering", "Preparing your export…", &[]),
+        );
+        if format == Format::Latex {
+            return self.call(
+                id,
+                "renderLatex",
+                vec![json!(source)],
+                move |host, id, text| {
+                    let bytes =
+                        text.map(|text| text.as_str().unwrap_or_default().as_bytes().to_vec());
+                    host.finish_export(id, &job, target, bytes);
+                },
+            );
+        }
         let background = self.preferences.values.background_image.clone();
         self.call(
             id,
             "prepareExport",
-            vec![json!(source)],
+            vec![json!(source), json!(format == Format::Slides)],
             move |host, id, plan| {
                 let prepared = plan.and_then(|plan| {
                     let images = plan["images"].as_array().cloned().unwrap_or_default();
@@ -210,6 +278,43 @@ impl Host {
                     Ok(prepared) => prepared,
                     Err(error) => return host.finish_export(id, &job, target, Err(error)),
                 };
+                if format == Format::Epub {
+                    // E-book readers draw formulas from MathML, so no math styles go in.
+                    return host.call(
+                        id,
+                        "renderEpub",
+                        vec![
+                            job_id,
+                            json!(inlined.to_string()),
+                            json!(widths.to_string()),
+                        ],
+                        move |host, id, document| {
+                            let bytes = document.and_then(|document| {
+                                decode_base64(document.as_str().unwrap_or_default())
+                            });
+                            host.finish_export(id, &job, target, bytes);
+                        },
+                    );
+                }
+                if format == Format::Docx {
+                    // Word draws formulas itself, so the page's math styles stay out.
+                    return host.call(
+                        id,
+                        "renderDocx",
+                        vec![
+                            job_id,
+                            json!(inlined.to_string()),
+                            json!(""),
+                            json!(widths.to_string()),
+                        ],
+                        move |host, id, document| {
+                            let bytes = document.and_then(|document| {
+                                decode_base64(document.as_str().unwrap_or_default())
+                            });
+                            host.finish_export(id, &job, target, bytes);
+                        },
+                    );
+                }
                 host.call(
                     id,
                     "renderExport",
@@ -221,7 +326,7 @@ impl Host {
                         json!(widths.to_string()),
                     ],
                     move |host, id, html| match (html, format) {
-                        (Ok(html), Format::Html) => {
+                        (Ok(html), Format::Html | Format::Slides) => {
                             let html = html.as_str().unwrap_or_default().as_bytes().to_vec();
                             host.finish_export(id, &job, target, Ok(html));
                         }
@@ -234,6 +339,14 @@ impl Host {
                 );
             },
         );
+    }
+    /// The folder of the tab's document, when it has been saved.
+    fn document_folder(&self, id: TabId) -> Option<std::path::PathBuf> {
+        let session = self.tabs.get(&id)?.document.session.clone()?;
+        let path = self.runtime.document_path(&session).ok()??;
+        std::path::Path::new(&path)
+            .parent()
+            .map(|folder| folder.to_path_buf())
     }
     /// Commits the exported bytes to the chosen file, or reports why not.
     pub fn finish_export(
@@ -249,12 +362,16 @@ impl Host {
                 .map_err(|error| error.message)
                 .map(|durable| {
                     if durable {
-                        "Exported"
+                        self.text("export.done", "Exported", &[])
                     } else {
-                        "Exported; the disk may not have kept it yet"
+                        self.text(
+                            "export.doneUnsynced",
+                            "Exported; the disk may not have kept it yet",
+                            &[],
+                        )
                     }
                 }),
-            (Ok(_), None) => Ok("Sent to the printer"),
+            (Ok(_), None) => Ok(self.text("export.printSubmitted", "Sent to printer", &[])),
             (Err(error), _) => {
                 job.cancel();
                 Err(error)
@@ -266,8 +383,22 @@ impl Host {
         self.call(id, "cancelExport", vec![], |_, _, _| {});
         self.end(id);
         match outcome {
-            Ok(notice) => self.notice(id, notice),
+            Ok(notice) => self.notice(id, &notice),
             Err(error) => self.report(id, &error),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{base64, decode_base64};
+
+    #[test]
+    fn base64_round_trips() {
+        for bytes in [&b""[..], b"h", b"hi", b"hi!", b"\x00\xff\x10 Word"] {
+            assert_eq!(decode_base64(&base64(bytes)).unwrap(), bytes);
+        }
+        assert!(decode_base64("a").is_err());
+        assert!(decode_base64("ab$=").is_err());
     }
 }

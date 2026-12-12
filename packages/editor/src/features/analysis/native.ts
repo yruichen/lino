@@ -1,10 +1,12 @@
 import { ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { forceParsing, syntaxTree } from '@codemirror/language';
-import { headings, selectionCounts, statistics } from './model.ts';
+import { headings, sectionWords, selectionCounts, statistics, wordGoal } from './model.ts';
 import { compositionState } from '../source-mode/state.ts';
 // Capability lives separately from writing state to avoid a circular ownership path.
 import { nativeAnalysisUI, analysisEmitter } from './capabilities.ts';
 import { writingOptions } from '../writing/state.ts';
+import { flashcardSummary } from '../flashcards/review.ts';
+import { mayHaveReviewMarks, reviewChanges } from '../review/commands.ts';
 let nextInstance = 0;
 export const nativeAnalysisView = ViewPlugin.fromClass(
   class {
@@ -21,6 +23,8 @@ export const nativeAnalysisView = ViewPlugin.fromClass(
     private lastDoc?: import('@codemirror/state').Text;
     private lastTree?: ReturnType<typeof syntaxTree>;
     private result?: ReturnType<typeof headings>;
+    private reviews?: { doc: import('@codemirror/state').Text; tree: ReturnType<typeof syntaxTree>; count: number };
+    private words: number[] = [];
     private identities: (import('./model.ts').Heading & { id: string })[] = [];
     private nextHeading = 0;
     private disposed = false;
@@ -71,11 +75,24 @@ export const nativeAnalysisView = ViewPlugin.fromClass(
         state = this.view.state;
       const selected = selectionCounts(state),
         counts = selected ?? state.field(statistics).total;
-      emit?.({ kind: 'statistics', counts, selection: !!selected, visible: state.field(writingOptions).statistics });
-      if (!state.field(writingOptions).outline) return;
+      const { total, due } = flashcardSummary(state);
       const tree = syntaxTree(state);
+      if (this.reviews?.doc !== state.doc || this.reviews.tree !== tree)
+        this.reviews = { doc: state.doc, tree, count: mayHaveReviewMarks(state) ? reviewChanges(state).length : 0 };
+      emit?.({
+        kind: 'statistics',
+        counts,
+        selection: !!selected,
+        visible: state.field(writingOptions).statistics,
+        goal: wordGoal(state.doc),
+        flashcards: { total, due },
+        reviews: this.reviews.count,
+      });
+      if (!state.field(writingOptions).outline) return;
       if (!this.result || this.lastDoc !== state.doc || this.lastTree !== tree) {
         this.result = headings(state);
+        // Each section's words, read again only when the text or its headings change.
+        this.words = sectionWords(state.doc, this.result.entries.slice(0, 1000));
         this.lastDoc = state.doc;
         this.lastTree = tree;
       }
@@ -84,9 +101,11 @@ export const nativeAnalysisView = ViewPlugin.fromClass(
       const byLine = new Map(
         this.identities.map(entry => [state.doc.lineAt(Math.min(entry.from, state.doc.length)).from, entry.id]),
       );
-      const entries = result.entries.slice(0, 1000).map(entry => ({
+      const words = this.words;
+      const entries = result.entries.slice(0, 1000).map((entry, index) => ({
         ...entry,
         id: byLine.get(state.doc.lineAt(entry.from).from) ?? `${this.instance}:h${++this.nextHeading}`,
+        words: words[index],
       }));
       this.identities = result.complete
         ? entries

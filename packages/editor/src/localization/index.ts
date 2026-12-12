@@ -15,6 +15,8 @@ export const translations = {
   ja: ja,
   ko: ko,
   es: es,
+  fr: fr,
+  de: de,
 } as const satisfies Record<string, Messages>;
 export type Locale = keyof typeof translations;
 export const locales = Object.keys(translations) as Locale[];

@@ -3,6 +3,7 @@ import { compositionState } from '../features/source-mode/state.ts';
 import { applyFormat, type FormatCommand } from '../features/markdown/commands.ts';
 import { localeFacet } from '../localization/editor.ts';
 import { tFor, type Locale } from '../localization/index.ts';
+import { addComment } from '../features/review/commands.ts';
 
 type ToolbarLabel =
   | 'format.bold'
@@ -68,6 +69,21 @@ function createToolbar(view: EditorView, locale: Locale): TooltipView {
     });
     dom.append(button);
   }
+  // A comment is a note to whoever reads the draft next, kept apart from the formatting.
+  const comment = document.createElement('button');
+  comment.type = 'button';
+  comment.className = 'ot-review-add-comment';
+  comment.innerHTML = icon(
+    '<path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6a2.5 2.5 0 0 1-2.5 2.5H11l-4 4v-4h0.5A2.5 2.5 0 0 1 5 12.5z"/>',
+  );
+  comment.title = tFor(locale, 'review.addComment');
+  comment.setAttribute('aria-label', tFor(locale, 'review.addComment'));
+  comment.addEventListener('mousedown', event => event.preventDefault());
+  comment.addEventListener('click', () => {
+    addComment(view);
+    view.focus();
+  });
+  dom.append(comment);
   return {
     dom,
     offset: { x: 0, y: 8 },

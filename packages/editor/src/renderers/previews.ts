@@ -5,6 +5,8 @@ export interface RenderInput {
   text: string;
   block: boolean;
   dark: boolean;
+  /** TeX macros the document defines, for math. */
+  macros?: Record<string, string>;
 }
 export interface RenderResult {
   html: string;

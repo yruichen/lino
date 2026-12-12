@@ -246,6 +246,15 @@ body.collapsed #sidebar {
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
+/* An outline row ends with its section's words. */
+.row .section-words {
+  flex: none;
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
 .row.missing .label {
   color: var(--muted);
   font-style: italic;
@@ -781,6 +790,24 @@ body.reading.note-beside #editor {
   border-radius: 2px;
 }
 
+/* A search's matches, over the highlights: every match tinted, the current one ringed. */
+.pdf-found {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.pdf-match {
+  position: absolute;
+  background: rgb(255 170 0 / 0.32);
+  mix-blend-mode: multiply;
+  border-radius: 2px;
+}
+.pdf-match.current {
+  background: rgb(255 140 0 / 0.55);
+  box-shadow: 0 0 0 2px rgb(230 110 0);
+}
+
 /* Which paper this is, above its pages: quiet text, outlined buttons. */
 .reader-paper {
   flex: none;
@@ -815,6 +842,11 @@ body.reading.note-beside #editor {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;
 }
+.reader-paper .paper-finished {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+}
 .reader-paper button {
   flex: none;
   padding: 2px 9px;
@@ -827,6 +859,69 @@ body.reading.note-beside #editor {
 }
 .reader-paper button:hover {
   background: var(--hover);
+}
+
+/* Find in the PDF: one row above the pages, like the paper's bar. */
+.reader-find {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--header);
+  padding: 0 10px 0 16px;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--bg);
+  font-size: 12px;
+  color: var(--muted);
+}
+.reader-find[hidden] {
+  display: none;
+}
+.reader-find input {
+  flex: 0 1 280px;
+  min-width: 120px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+.reader-find input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.reader-find input[aria-invalid] {
+  border-color: rgb(200 60 60);
+}
+.reader-find output {
+  min-width: 90px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.reader-find button {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: default;
+}
+.reader-find button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.reader-find button:disabled {
+  opacity: 0.4;
+}
+.reader-find .reader-find-close {
+  margin-left: auto;
 }
 
 /* The button beside selected text. */
@@ -855,6 +950,80 @@ body.reading.note-beside #editor {
 }
 .reader-selection-menu button:hover {
   background: var(--hover);
+}
+.row.highlight-row .highlight-passage {
+  color: var(--muted);
+}
+.pdf-mark.commented::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(200 140 0);
+  box-shadow: 0 0 0 1.5px var(--bg);
+}
+/* A comment on a highlight, written where the reader asked for it. */
+.reader-comment {
+  position: fixed;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(320px, calc(100vw - 16px));
+  padding: 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
+}
+.reader-comment-quote {
+  margin: 0;
+  padding-left: 8px;
+  border-left: 3px solid rgb(230 190 0);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.reader-comment textarea {
+  resize: vertical;
+  min-height: 72px;
+  padding: 6px 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.reader-comment-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.reader-comment-buttons button {
+  padding: 3px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+.reader-comment-buttons button:first-child:not(:nth-last-child(-n + 2)) {
+  margin-right: auto;
+}
+.reader-comment-buttons button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: white;
 }
 .row.highlight-row .swatch {
   flex: none;
@@ -1734,6 +1903,14 @@ body.resizing * {
 .status-action:hover {
   text-decoration: underline;
 }
+/* Suggest Edits changes what typing does: a pill that stays in view while it is on. */
+.status-suggesting {
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: color-mix(in srgb, #2e9b5c 16%, transparent);
+  color: color-mix(in srgb, #2e9b5c 75%, var(--text, currentColor));
+  font-weight: 550;
+}
 .status-mode {
   margin-right: auto;
   padding: 1px 7px;
@@ -1743,6 +1920,32 @@ body.resizing * {
   letter-spacing: 0.02em;
   color: var(--muted);
   background: var(--hover);
+}
+.status-words {
+  margin: -1px -5px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  color: inherit;
+  font: inherit;
+}
+.status-words:hover {
+  background: var(--hover);
+}
+.status-goal {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.status-goal-bar {
+  width: 48px;
+  height: 4px;
+  border-radius: 2px;
+  background:
+    linear-gradient(var(--accent), var(--accent)) left / var(--share, 0%) 100% no-repeat,
+    var(--hover);
+}
+.status-goal.met {
+  color: var(--accent);
 }
 .status-mode.latex,
 .status-mode.bibliography {
@@ -1970,6 +2173,49 @@ body.resizing * {
   align-items: center;
   gap: 8px;
 }
+.setting-row .pill.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+.setting-row .pill.primary:hover {
+  background: color-mix(in srgb, var(--accent) 88%, #000);
+}
+/* A snippet's name reads as what is typed: the ; stays in front of the field. */
+.snippet-prefix {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--muted);
+}
+.snippet-prefix .text-input {
+  width: 160px;
+  font-family: inherit;
+  color: var(--text);
+}
+.snippet-body {
+  min-height: 120px;
+  padding: 8px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--hover);
+  color: var(--text);
+  font:
+    13px/1.5 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  resize: vertical;
+  outline: none;
+}
+.snippet-body:focus {
+  border-color: var(--border);
+  background: var(--bg);
+}
+.snippet-error {
+  color: #c0392b;
+}
 .range-input {
   width: 160px;
   accent-color: var(--accent);
@@ -2027,6 +2273,12 @@ body.resizing * {
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
+.row.paper-row .paper-status {
+  padding: 0 5px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  font-size: 10.5px;
+}
 .row.paper-row .paper-marks .swatch {
   width: 3px;
   height: 11px;
@@ -2038,4 +2290,121 @@ body.resizing * {
 .row.paper-row .paper-marks .page-number {
   margin: 0;
   padding: 0;
+}
+
+/* Find in Folder: each file, then its matching lines with the matches marked. */
+.row.search-file {
+  padding-left: var(--edge);
+}
+.row.search-file svg {
+  flex: none;
+  color: var(--muted);
+}
+.row.search-file .label {
+  flex: 0 1 auto;
+  min-width: 3em;
+  font-weight: 500;
+}
+.row.search-file .search-folder {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.row.search-file .search-count {
+  flex: none;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--hover);
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.row.search-hit {
+  padding-left: calc(var(--edge) + 18px);
+}
+.row.search-hit .search-line {
+  flex: none;
+  min-width: 2.5em;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.row.search-hit .label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.row.search-hit mark {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  color: inherit;
+}
+
+/* A running writing sprint: the clock and the words added, in the accent colour. */
+.status-sprint.running {
+  font-variant-numeric: tabular-nums;
+}
+.reader-comment textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Read Aloud: the sentence being read, and the bar that pauses and stops it. */
+.reader-selection-menu {
+  gap: 3px;
+}
+.pdf-spoken {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.pdf-spoken-piece {
+  position: absolute;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-bottom: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  border-radius: 2px;
+}
+.reader-speech {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px 5px 12px;
+  transform: translateX(-50%);
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
+  font-size: 12px;
+}
+.reader-speech[hidden] {
+  display: none;
+}
+.reader-speech-label {
+  margin-right: 4px;
+  color: var(--muted);
+}
+.reader-speech button {
+  padding: 3px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+.reader-speech button:hover {
+  background: var(--hover);
+}
+.reader-speech .reader-speech-stop {
+  color: var(--accent);
+  font-weight: 600;
 }

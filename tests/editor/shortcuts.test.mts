@@ -137,3 +137,34 @@ test('paragraph shortcut removes ATX closing marks and Setext underlines without
     }
   }
 });
+
+test('no feature binds a key that the menus already give to another command', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const names: Record<string, string> = { command: 'Mod', shift: 'Shift', option: 'Alt', control: 'Ctrl' };
+  const chord = (modifiers: string[], key: string) => [...modifiers].sort().join('-') + '|' + key.toLowerCase();
+  const menu = new Map(
+    markdownShortcuts.map(shortcut => [
+      chord(
+        shortcut.modifiers.map(modifier => names[modifier]),
+        shortcut.key,
+      ),
+      shortcut.command,
+    ]),
+  );
+  const sources = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap(entry =>
+      entry.isDirectory()
+        ? sources(`${dir}/${entry.name}`)
+        : entry.name.endsWith('.ts')
+          ? [`${dir}/${entry.name}`]
+          : [],
+    );
+  // A menu's shortcut reaches the menu before the page, so a feature's own binding for the
+  // same keys would never run.
+  for (const file of sources('packages/editor/src'))
+    for (const [, binding] of readFileSync(file, 'utf8').matchAll(/key: '([^']+)'/g)) {
+      const parts = binding.split('-');
+      const taken = menu.get(chord(parts.slice(0, -1), parts.at(-1)!));
+      assert.equal(taken, undefined, `${file}: ${binding} is the menu shortcut for ${taken}`);
+    }
+});

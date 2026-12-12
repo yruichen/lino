@@ -2,12 +2,15 @@ import type { OpenedReading } from '@lino/protocol/generated/OpenedReading';
 import type { ReadingBookmark } from '@lino/protocol/generated/ReadingBookmark';
 import type { ReadingHighlight } from '@lino/protocol/generated/ReadingHighlight';
 import type { ReadingState } from '@lino/protocol/generated/ReadingState';
+import type { ReadingStatus } from '@lino/protocol/generated/ReadingStatus';
 import type { PaperIdentity } from '@lino/protocol/generated/PaperIdentity';
 import type { EntryLookup } from '@lino/protocol/generated/EntryLookup';
 import { PdfView } from './pdf.ts';
+import { readingFind } from './reading-find.ts';
 import { changed, post } from './state.ts';
 import { showMenu } from './context.ts';
 import { t } from './i18n.ts';
+import { readAloud, speechAvailable, stopReading, type SpeechTarget } from './reading-speech.ts';
 
 // A PDF read in its own tab. The host serves the file to this page and keeps the reader's
 // place, bookmarks and highlights beside the PDF; the PDF itself is never written. Text
@@ -21,6 +24,11 @@ export interface ContentsEntry {
 
 const element = document.getElementById('reader')!;
 let view: PdfView | undefined;
+const find = readingFind(
+  () => view,
+  () => page,
+  () => focusReader(),
+);
 let name = '';
 let note = '';
 let failure = '';
@@ -31,6 +39,8 @@ let fraction = 0;
 let bookmarks: ReadingBookmark[] = [];
 let highlights: ReadingHighlight[] = [];
 let contents: ContentsEntry[] = [];
+/** On the reading list, or finished: kept beside the PDF with the place. */
+let status: ReadingStatus | null = null;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
 export const readingShown = (): boolean => document.body.classList.contains('reading');
@@ -43,10 +53,12 @@ export const readingContents = (): ContentsEntry[] => contents;
 export const readingBookmarks = (): ReadingBookmark[] => bookmarks;
 export const readingHighlights = (): ReadingHighlight[] => highlights;
 export const readingProblem = (): string => failure || problem || '';
+export const readingStatus = (): ReadingStatus | null => status;
+export const onLastPage = (): boolean => !!view && view.pageCount > 0 && page >= view.pageCount - 1;
 export const pageBookmarked = (): boolean => bookmarks.some(bookmark => bookmark.page === page + 1);
 
 function state(): ReadingState {
-  return { position: { page: page + 1, fraction }, bookmarks, highlights };
+  return { position: { page: page + 1, fraction }, bookmarks, highlights, ...(status ? { status } : {}) };
 }
 /** Marks are kept at once; the place once scrolling pauses. */
 function keep(now: boolean): void {
@@ -58,16 +70,21 @@ function keep(now: boolean): void {
 }
 
 function drawMarks(): void {
-  view?.setMarks(highlights.map(mark => ({ id: mark.id, index: mark.page - 1, rects: mark.rects })));
+  view?.setMarks(
+    highlights.map(mark => ({ id: mark.id, index: mark.page - 1, rects: mark.rects, commented: !!mark.comment })),
+  );
 }
 
 export async function openReading(opened: OpenedReading): Promise<void> {
   document.body.classList.add('reading');
+  closeComment();
+  stopReading();
   name = opened.name;
   note = opened.note;
   problem = opened.problem;
   bookmarks = opened.state.bookmarks;
   highlights = opened.state.highlights;
+  status = opened.state.status ?? null;
   const at = opened.page ? { page: opened.page, fraction: 0 } : (opened.state.position ?? { page: 1, fraction: 0 });
   page = at.page - 1;
   fraction = at.fraction;
@@ -78,15 +95,20 @@ export async function openReading(opened: OpenedReading): Promise<void> {
       page = place.index;
       fraction = Math.min(0.999, place.fraction);
       hideSelectionMenu();
+      // A paper on the reading list is being read once its first page is turned.
+      if (turned && page > 0 && status === 'to-read') status = null;
       keep(false);
-      if (turned) changed();
+      if (turned) {
+        renderPaper();
+        changed();
+      }
     },
     // A letter page at about 920 pixels: comfortable to read in a wide window.
     1.5,
     true,
   );
   view.element.tabIndex = 0;
-  element.replaceChildren(paperBar, view.element, selectionMenu);
+  element.replaceChildren(paperBar, find.element, view.element, selectionMenu);
   watchSelection(view);
   changed();
   try {
@@ -95,6 +117,8 @@ export async function openReading(opened: OpenedReading): Promise<void> {
     await view.show(new Uint8Array(await response.arrayBuffer()), { index: page, fraction });
     page = Math.min(page, view.pageCount - 1);
     drawMarks();
+    find.refresh();
+    renderPaper();
     contents = await view.contents();
     identityText = await view.identityText();
     identifyPaper();
@@ -119,6 +143,15 @@ export function readingFailed(message: string): void {
   showFailure(message);
   changed();
   post({ kind: 'reading-shown' });
+}
+
+/** Puts this paper on the reading list, marks it finished, or takes it off: from the
+ * paper bar, the palette, or the Papers page while this tab reads it. */
+export function setReadingStatus(next: ReadingStatus | null): void {
+  status = next;
+  keep(true);
+  renderPaper();
+  changed();
 }
 
 /** The state beside the PDF could not be written; say so once, keep reading. */
@@ -222,6 +255,15 @@ export function readingCommand(command: string): void {
   else if (command === 'zoom-reset') view.setZoom(1);
   else if (command === 'bookmark') toggleBookmark();
   else if (command === 'highlight') highlightSelection();
+  // Find starts from the words selected in the PDF, as Find does in any text.
+  else if (command === 'find')
+    find.open(
+      view
+        .selection()
+        .map(piece => piece.text)
+        .join(' '),
+    );
+  else if (command === 'find-next' || command === 'find-previous') find.step(command === 'find-previous');
   hideSelectionMenu();
   changed();
 }
@@ -273,6 +315,7 @@ export function highlightSelection(): boolean {
 /** Takes the highlight off the page. Its quote in the note is the reader's to keep. */
 export function removeHighlight(id: string): void {
   highlights = highlights.filter(mark => mark.id !== id);
+  if (commentBox?.dataset.mark === id) closeComment();
   drawMarks();
   keep(true);
   changed();
@@ -285,12 +328,99 @@ export function goToHighlight(mark: ReadingHighlight): void {
 export function highlightMenu(mark: ReadingHighlight, x: number, y: number): void {
   showMenu(
     [
+      {
+        label: mark.comment ? t('reading.editComment', 'Edit Comment…') : t('reading.addComment', 'Add Comment…'),
+        run: () => editComment(mark.id, x, y),
+      },
       { label: t('reading.copyHighlight', 'Copy Text'), run: () => void navigator.clipboard?.writeText(mark.text) },
       { label: t('reading.removeHighlight', 'Remove Highlight'), run: () => removeHighlight(mark.id) },
     ],
     x,
     y,
   );
+}
+
+/** Keeps what the reader wrote about a highlight; blank text takes the comment away. */
+export function setComment(id: string, comment: string): void {
+  const text = comment.trim();
+  highlights = highlights.map(mark => {
+    if (mark.id !== id) return mark;
+    const { comment: _, ...rest } = mark;
+    return text ? { ...rest, comment: text } : rest;
+  });
+  keep(true);
+  drawMarks();
+  changed();
+}
+
+// The reader's comment on a highlight, written in a small box where it was asked for.
+let commentBox: HTMLElement | undefined;
+export function closeComment(): void {
+  commentBox?.remove();
+  commentBox = undefined;
+}
+export function editComment(id: string, x: number, y: number): void {
+  const mark = highlights.find(item => item.id === id);
+  if (!mark) return;
+  closeComment();
+  const box = document.createElement('div');
+  box.className = 'reader-comment';
+  box.dataset.mark = id;
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-label', t('reading.comment', 'Comment'));
+  const quote = document.createElement('p');
+  quote.className = 'reader-comment-quote';
+  quote.textContent = mark.text.split(/\s+/).join(' ').trim();
+  const field = document.createElement('textarea');
+  field.value = mark.comment ?? '';
+  field.placeholder = t('reading.commentPlaceholder', 'What do you make of this passage?');
+  field.maxLength = 4000;
+  field.rows = 4;
+  const save = () => {
+    setComment(id, field.value);
+    closeComment();
+    focusReader();
+  };
+  const cancel = () => {
+    closeComment();
+    focusReader();
+  };
+  const buttons = document.createElement('div');
+  buttons.className = 'reader-comment-buttons';
+  const button = (label: string, run: () => void, primary = false) => {
+    const element = document.createElement('button');
+    element.textContent = label;
+    element.classList.toggle('primary', primary);
+    element.addEventListener('click', run);
+    return element;
+  };
+  if (mark.comment)
+    buttons.append(
+      button(t('reading.removeComment', 'Remove'), () => {
+        field.value = '';
+        save();
+      }),
+    );
+  buttons.append(button(t('button.cancel', 'Cancel'), cancel), button(t('button.save', 'Save'), save, true));
+  // Return makes a new line; ⌘Return saves, as in a message; Escape leaves it as it was.
+  field.addEventListener('keydown', event => {
+    if (event.isComposing) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      cancel();
+    } else if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault();
+      save();
+    }
+  });
+  box.append(quote, field, buttons);
+  (document.getElementById('overlay') ?? document.body).append(box);
+  commentBox = box;
+  const width = box.offsetWidth || 320,
+    height = box.offsetHeight || 180;
+  box.style.left = `${Math.max(8, Math.min(x, innerWidth - width - 8))}px`;
+  box.style.top = `${Math.max(8, y + height + 8 > innerHeight ? y - height - 8 : y + 8)}px`;
+  field.focus();
 }
 
 // A small button beside selected text: Highlight.
@@ -304,6 +434,25 @@ highlightButton.title = `${t('reading.highlightTitle', 'Highlight and quote in t
 highlightButton.addEventListener('mousedown', event => event.preventDefault());
 highlightButton.addEventListener('click', () => highlightSelection());
 selectionMenu.append(highlightButton);
+// Reads the selected text aloud, where the system has a voice.
+const readButton = document.createElement('button');
+readButton.textContent = t('reading.readAloud', 'Read Aloud');
+readButton.addEventListener('mousedown', event => event.preventDefault());
+readButton.addEventListener('click', () => {
+  hideSelectionMenu();
+  void readAloud(speechTarget);
+});
+if (speechAvailable()) selectionMenu.append(readButton);
+
+/** What Read Aloud reads from: this tab's paper, from the first line in view. */
+const speechTarget: SpeechTarget = {
+  view: () => view,
+  place: () => ({ index: page, fraction }),
+  container: () => element,
+  focus: () => focusReader(),
+};
+/** Reads the selection aloud, or the paper from where the reader is. */
+export const readPaperAloud = (): Promise<boolean> => readAloud(speechTarget);
 
 function hideSelectionMenu(): void {
   selectionMenu.hidden = true;
@@ -349,8 +498,23 @@ window.addEventListener('pagehide', () => {
   if (saveTimer !== undefined) keep(true);
 });
 document.addEventListener('keydown', event => {
-  if (!readingShown() || !(event.metaKey || event.ctrlKey)) return;
+  if (!readingShown()) return;
   const target = event.target;
+  const inPages = !!view && target instanceof Node && view.element.contains(target);
+  if (event.key === 'Escape' && inPages && find.shown) {
+    event.preventDefault();
+    find.close();
+    return;
+  }
+  // ⌘G steps through the matches from the pages and from the words alike.
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'g' && !event.altKey && find.shown) {
+    if (inPages || element.contains(target as Node)) {
+      event.preventDefault();
+      find.step(event.shiftKey);
+    }
+    return;
+  }
+  if (!(event.metaKey || event.ctrlKey)) return;
   if (target instanceof Element && target.closest('input, textarea, [contenteditable="true"]')) return;
   const key = event.key.toLowerCase();
   if (key === 'd' && !event.shiftKey && !event.altKey) {
@@ -465,6 +629,10 @@ function renderPaper(): void {
       }),
     );
   }
+  // Done reading: on the last page, one press marks the paper finished.
+  if (status === 'finished') parts.push(paperText('paper-finished', t('reading.finished', 'Finished')));
+  else if (onLastPage())
+    parts.push(paperButton(t('reading.markFinished', 'Mark as Finished'), () => setReadingStatus('finished')));
   paperBar.replaceChildren(...parts);
   paperBar.hidden = parts.length === 0;
 }

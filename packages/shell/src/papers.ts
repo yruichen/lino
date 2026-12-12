@@ -5,6 +5,7 @@
 import type { PaperFileIdentity } from '@lino/protocol/generated/PaperFileIdentity';
 import type { PaperList } from '@lino/protocol/generated/PaperList';
 import type { PaperRow } from '@lino/protocol/generated/PaperRow';
+import type { ReadingStatus } from '@lino/protocol/generated/ReadingStatus';
 import { showMenu } from './context.ts';
 import { t } from './i18n.ts';
 import { icon } from './icons.ts';
@@ -12,7 +13,7 @@ import { identityAt } from './pdf.ts';
 import type { Row } from './rows.ts';
 import { post, state } from './state.ts';
 
-export type PaperFilter = 'all' | 'reading' | 'notes' | 'missing';
+export type PaperFilter = 'all' | 'to-read' | 'reading' | 'finished' | 'notes' | 'missing';
 
 /** Undefined until the host has listed the folder; null when it has no folder. */
 let list: PaperList | null | undefined;
@@ -98,6 +99,21 @@ export function paperFileIdentified(found: PaperFileIdentity): void {
   readNext();
 }
 
+/** Puts a paper on the reading list, marks it finished, or takes it off. The row shows
+ * it at once; the host keeps it beside the PDF, through the tab reading it if one is. */
+export function setPaperStatus(paper: PaperRow, status: ReadingStatus | null): void {
+  paper.status = status;
+  post({ kind: 'paper-status', path: paper.path, status });
+  refresh();
+}
+
+/** The host could not keep a paper's status, and said why: show what is kept. */
+export function paperStatusFailed(): void {
+  requested = true;
+  post({ kind: 'paper-list' });
+  rerender();
+}
+
 /** How many PDFs are still to be read for their identifiers. */
 const unread = (): number => (list?.papers ?? []).filter(paper => !paper.identified).length;
 
@@ -107,8 +123,15 @@ function title(paper: PaperRow): string {
 
 function matches(paper: PaperRow): boolean {
   switch (filter) {
+    case 'to-read':
+      if (paper.status !== 'to-read') return false;
+      break;
     case 'reading':
+      if (paper.status === 'finished') return false;
       if (paper.page === null && paper.bookmarks === 0 && paper.highlights === 0) return false;
+      break;
+    case 'finished':
+      if (paper.status !== 'finished') return false;
       break;
     case 'notes':
       if (!paper.note) return false;
@@ -157,10 +180,32 @@ function paperMenu(paper: PaperRow, event: MouseEvent): void {
             },
           ]
         : []),
+      ...statusItems(paper),
     ],
     event.clientX,
     event.clientY,
   );
+}
+
+/** The reading list, from a paper's menu: each item offered only when it changes something. */
+function statusItems(paper: PaperRow): { label: string; run: () => void }[] {
+  const items: { label: string; run: () => void }[] = [];
+  if (paper.status !== 'to-read')
+    items.push({
+      label: t('reading.addToList', 'Add to Reading List'),
+      run: () => setPaperStatus(paper, 'to-read'),
+    });
+  if (paper.status !== 'finished')
+    items.push({
+      label: t('reading.markFinished', 'Mark as Finished'),
+      run: () => setPaperStatus(paper, 'finished'),
+    });
+  if (paper.status)
+    items.push({
+      label: t('reading.removeFromList', 'Remove from Reading List'),
+      run: () => setPaperStatus(paper, null),
+    });
+  return items;
 }
 
 function paperRow(paper: PaperRow): Row {
@@ -178,7 +223,9 @@ function paperRow(paper: PaperRow): Row {
       if (paper.highlights)
         marks.push(`<span class="paper-highlights"><span class="swatch"></span>${paper.highlights}</span>`);
       if (paper.note) marks.push(icon('pen', 12));
-      if (paper.page !== null) marks.push(`<span class="page-number">p. ${paper.page}</span>`);
+      if (paper.status === 'to-read') marks.push(`<span class="paper-status">${t('reading.toRead', 'To Read')}</span>`);
+      else if (paper.status === 'finished') marks.push(icon('check', 12));
+      else if (paper.page !== null) marks.push(`<span class="page-number">p. ${paper.page}</span>`);
       element.querySelector('.paper-marks')!.innerHTML = marks.join('');
       const status = !paper.identified
         ? t('reading.notYetRead', 'Not yet identified')
@@ -212,7 +259,9 @@ export function papersControls(): HTMLElement[] {
   choices.className = 'paper-filters';
   const options: [PaperFilter, string][] = [
     ['all', t('reading.filterAll', 'All')],
+    ['to-read', t('reading.toRead', 'To Read')],
     ['reading', t('reading.filterReading', 'Reading')],
+    ['finished', t('reading.finished', 'Finished')],
     ['notes', t('reading.filterNotes', 'Notes')],
     ['missing', t('reading.filterMissing', 'Not in Library')],
   ];

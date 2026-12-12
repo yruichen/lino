@@ -8,7 +8,7 @@ use lino_runtime::{
     workspace::{Mutation, SearchOptions, WorkspaceRuntime},
     DocumentRuntime,
 };
-use std::{fs, sync::Arc, time::Duration};
+use std::{fs, sync::atomic::AtomicBool, sync::Arc, time::Duration};
 
 fn options(text: &str, content: bool) -> SearchOptions {
     SearchOptions {
@@ -366,4 +366,166 @@ fn recursive_watcher_invalidates_once_until_the_next_read_and_releases_on_unwatc
     fs::write(dir.path().join("nested/a.md"), "second").unwrap();
     receive.recv_timeout(Duration::from_secs(5)).unwrap();
     workspace.unwatch();
+}
+
+#[test]
+fn note_links_find_the_nearest_markdown_note_by_name_or_path() {
+    let dir = tempfile::tempdir().unwrap();
+    for folder in ["a/b", "Projects", ".hidden"] {
+        fs::create_dir_all(dir.path().join(folder)).unwrap();
+    }
+    for file in [
+        "a/b/Plan.md",
+        "a/Plan.markdown",
+        "Projects/Plan.md",
+        ".hidden/Secret.md",
+        "Reading list.md",
+        "Plan.txt",
+        "Notes.MD",
+    ] {
+        fs::write(dir.path().join(file), "x").unwrap();
+    }
+    let workspace = WorkspaceRuntime::open(dir.path()).unwrap();
+    let found = |name: &str| {
+        workspace.find_note(name).unwrap().map(|path| {
+            std::path::Path::new(&path)
+                .strip_prefix(dir.path().canonicalize().unwrap())
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/")
+        })
+    };
+    // The shallowest match wins, then the first by path.
+    assert_eq!(found("plan").as_deref(), Some("Projects/Plan.md"));
+    assert_eq!(found("A/Plan").as_deref(), Some("a/Plan.markdown"));
+    assert_eq!(found("b/plan.md").as_deref(), Some("a/b/Plan.md"));
+    assert_eq!(found("Reading List").as_deref(), Some("Reading list.md"));
+    assert_eq!(found("notes").as_deref(), Some("Notes.MD"));
+    assert_eq!(found("Secret"), None, "hidden folders are left out");
+    assert_eq!(found("Missing"), None);
+    assert_eq!(found("../Plan"), None);
+    // Suggestions list every note without its extension, sorted, hidden folders left out.
+    assert_eq!(
+        workspace.notes().unwrap(),
+        (
+            vec![
+                "a/b/Plan".to_owned(),
+                "a/Plan".to_owned(),
+                "Notes".to_owned(),
+                "Projects/Plan".to_owned(),
+                "Reading list".to_owned(),
+            ],
+            false
+        )
+    );
+}
+
+#[test]
+fn backlinks_list_the_notes_that_link_here() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir_all(dir.path().join("Projects")).unwrap();
+    fs::create_dir_all(dir.path().join("Archive")).unwrap();
+    for (file, text) in [
+        ("Projects/Plan.md", "# Plan\n"),
+        ("Archive/Plan.md", "# Old plan\n"),
+        (
+            "Inbox.md",
+            "Intro\nNext, see [[Plan|the plan]] for dates.\n[[Plan]] again\n",
+        ),
+        ("Projects/Status.md", "Done: [[Plan#Goals]]"),
+        ("Archive/Notes.md", "Older: [[Plan]]"),
+        ("Code.md", "```\n[[Plan]]\n```\n`[[Plan]]`"),
+        ("Exact.markdown", "By path: [[projects/plan]]"),
+        ("Plan.txt", "[[Plan]]"),
+    ] {
+        fs::write(dir.path().join(file), text).unwrap();
+    }
+    let workspace = WorkspaceRuntime::open(dir.path()).unwrap();
+    let links = |note: &str| {
+        let (links, truncated) = workspace
+            .backlinks(&dir.path().join(note), &AtomicBool::new(false))
+            .unwrap();
+        assert!(!truncated);
+        links
+            .into_iter()
+            .map(|link| {
+                let path = std::path::Path::new(&link.path)
+                    .strip_prefix(dir.path().canonicalize().unwrap())
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                (path, link.line, link.preview)
+            })
+            .collect::<Vec<_>>()
+    };
+    // `[[Plan]]` beside Archive/Plan.md names that one; elsewhere the nearest, which
+    // ties on depth and goes to the first by path: Archive/Plan.md.
+    assert_eq!(
+        links("Archive/Plan.md"),
+        vec![
+            (
+                "Archive/Notes.md".to_owned(),
+                1,
+                "Older: [[Plan]]".to_owned()
+            ),
+            (
+                "Inbox.md".to_owned(),
+                2,
+                "Next, see [[Plan|the plan]] for dates.".to_owned()
+            ),
+        ]
+    );
+    assert_eq!(
+        links("Projects/Plan.md"),
+        vec![
+            (
+                "Exact.markdown".to_owned(),
+                1,
+                "By path: [[projects/plan]]".to_owned()
+            ),
+            (
+                "Projects/Status.md".to_owned(),
+                1,
+                "Done: [[Plan#Goals]]".to_owned()
+            ),
+        ]
+    );
+    assert!(links("Inbox.md").is_empty());
+    assert!(workspace
+        .backlinks(
+            std::path::Path::new("/elsewhere/Plan.md"),
+            &AtomicBool::new(false)
+        )
+        .unwrap()
+        .0
+        .is_empty());
+}
+
+#[test]
+fn a_missing_note_is_made_where_its_link_points() {
+    let dir = tempfile::tempdir().unwrap();
+    let made = lino_runtime::workspace::create_note(dir.path(), "Reading list").unwrap();
+    assert_eq!(made, dir.path().join("Reading list.md"));
+    assert_eq!(fs::read_to_string(&made).unwrap(), "");
+    // Folders in the link are made too; an existing note is kept as it is.
+    let nested = lino_runtime::workspace::create_note(dir.path(), "Projects/Plan.md").unwrap();
+    assert_eq!(nested, dir.path().join("Projects").join("Plan.md"));
+    fs::write(&nested, "keep").unwrap();
+    assert_eq!(
+        lino_runtime::workspace::create_note(dir.path(), "./Projects//Plan").unwrap(),
+        nested
+    );
+    assert_eq!(fs::read_to_string(&nested).unwrap(), "keep");
+    fs::write(dir.path().join("Old.markdown"), "old").unwrap();
+    assert_eq!(
+        lino_runtime::workspace::create_note(dir.path(), "Old").unwrap(),
+        dir.path().join("Old.markdown")
+    );
+    for name in ["", "../Escape", "C:/Windows/x", "a/../b"] {
+        assert!(
+            lino_runtime::workspace::create_note(dir.path(), name).is_err(),
+            "{name}"
+        );
+    }
+    assert!(!dir.path().parent().unwrap().join("Escape.md").exists());
 }

@@ -1,7 +1,7 @@
 import { isolateHistory } from '@codemirror/commands';
 import { bracketMatching } from '@codemirror/language';
 import { EditorView, type ViewUpdate } from '@codemirror/view';
-import type { EditorCommand, EditorHostEvent } from '@lino/protocol/editor-host';
+import { selectionCommands, textCommands, type EditorCommand, type EditorHostEvent } from '@lino/protocol/editor-host';
 import { bibtex, bibtexHighlighting } from '../features/bibliography/language.ts';
 import { Library } from '../features/bibliography/library.ts';
 import { fieldOf, parseBibliography, plainValue, type BibEntry } from '../features/bibliography/parse.ts';
@@ -187,6 +187,11 @@ export class BibliographyEditor extends SourceEditor {
     this.publishedToken = token;
   }
 
+  /** The library has no text to paste into; its fields take the text themselves. */
+  pastePlain(text: string): boolean {
+    return this.showingSource && super.pastePlain(text);
+  }
+
   command(command: EditorCommand): boolean {
     if (command === 'add-by-doi') {
       if (this.showingSource) this.setSource(false);
@@ -207,6 +212,10 @@ export class BibliographyEditor extends SourceEditor {
         return true;
       }
       if (command === 'replace' || command === 'goto-line') this.setSource(true, false);
+      // The library view's entries are not lines to sort; the source is.
+      if ((textCommands as readonly string[]).includes(command)) return false;
+      // The library lists entries; there is no text to put cursors in.
+      if ((selectionCommands as readonly string[]).includes(command)) return false;
     }
     const shared = this.sharedCommand(command);
     if (shared !== undefined) return shared;

@@ -1,8 +1,10 @@
 use lino_protocol::{
-    ReadingBookmark, ReadingHighlight, ReadingPosition, ReadingRect, ReadingState,
+    ReadingBookmark, ReadingHighlight, ReadingPosition, ReadingRect, ReadingState, ReadingStatus,
 };
 use lino_runtime::{
-    reading::{ensure_note, load_reading_state, read_pdf, readable, save_reading_state},
+    reading::{
+        ensure_note, load_reading_state, read_pdf, readable, save_reading_state, set_reading_status,
+    },
     DocumentRuntime,
 };
 use std::fs;
@@ -23,6 +25,7 @@ fn state(page: u32, bookmarks: &[(u32, &str)]) -> ReadingState {
             })
             .collect(),
         highlights: vec![],
+        status: None,
     }
 }
 
@@ -37,6 +40,7 @@ fn highlight(id: &str, page: u32, text: &str) -> ReadingHighlight {
             height: 0.02,
         }],
         text: text.into(),
+        comment: None,
     }
 }
 
@@ -51,6 +55,59 @@ fn highlights_round_trip_beside_the_pdf() {
     save_reading_state(&pdf, marked.clone()).unwrap();
     // Highlights alone are worth a file, and keep the order they were made in.
     assert_eq!(load_reading_state(&pdf), (marked, None));
+    assert_eq!(fs::read(&pdf).unwrap(), PDF);
+}
+
+#[test]
+fn a_highlight_keeps_its_comment_and_a_blank_one_is_left_out() {
+    let folder = tempfile::tempdir().unwrap();
+    let pdf = folder.path().join("Paper.pdf");
+    fs::write(&pdf, PDF).unwrap();
+    let mut marked = state(2, &[]);
+    let mut commented = highlight("a", 2, "a claim");
+    commented.comment = Some("  Check the sample size.\nTable 2  ".into());
+    let mut blank = highlight("b", 3, "another");
+    blank.comment = Some("   ".into());
+    marked.highlights = vec![commented, blank];
+    save_reading_state(&pdf, marked).unwrap();
+    let (kept, problem) = load_reading_state(&pdf);
+    assert_eq!(problem, None);
+    assert_eq!(
+        kept.highlights[0].comment.as_deref(),
+        Some("Check the sample size.\nTable 2")
+    );
+    assert_eq!(kept.highlights[1].comment, None);
+    let side = fs::read_to_string(folder.path().join(".Paper.pdf.lino.json")).unwrap();
+    assert_eq!(side.matches("\"comment\"").count(), 1);
+}
+
+#[test]
+fn a_paper_goes_on_the_reading_list_and_keeps_its_place_when_finished() {
+    let folder = tempfile::tempdir().unwrap();
+    let pdf = folder.path().join("Paper.pdf");
+    fs::write(&pdf, PDF).unwrap();
+    // A paper not yet opened can go on the list: that alone makes the side file.
+    set_reading_status(&pdf, Some(ReadingStatus::ToRead)).unwrap();
+    assert_eq!(
+        load_reading_state(&pdf).0.status,
+        Some(ReadingStatus::ToRead)
+    );
+    let side = folder.path().join(".Paper.pdf.lino.json");
+    assert!(fs::read_to_string(&side).unwrap().contains("\"to-read\""));
+    // Reading keeps the status the page sends with the place.
+    let mut read = state(7, &[(3, "Method")]);
+    read.status = Some(ReadingStatus::ToRead);
+    save_reading_state(&pdf, read.clone()).unwrap();
+    set_reading_status(&pdf, Some(ReadingStatus::Finished)).unwrap();
+    let (finished, problem) = load_reading_state(&pdf);
+    assert_eq!(problem, None);
+    assert_eq!(finished.status, Some(ReadingStatus::Finished));
+    assert_eq!(finished.position, read.position);
+    assert_eq!(finished.bookmarks, read.bookmarks);
+    // Taking it off the list leaves no status in the file.
+    set_reading_status(&pdf, None).unwrap();
+    assert_eq!(load_reading_state(&pdf).0.status, None);
+    assert!(!fs::read_to_string(&side).unwrap().contains("status"));
     assert_eq!(fs::read(&pdf).unwrap(), PDF);
 }
 

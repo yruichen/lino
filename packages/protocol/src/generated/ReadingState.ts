@@ -2,9 +2,14 @@
 import type { ReadingBookmark } from "./ReadingBookmark";
 import type { ReadingHighlight } from "./ReadingHighlight";
 import type { ReadingPosition } from "./ReadingPosition";
+import type { ReadingStatus } from "./ReadingStatus";
 
 /**
  * Where a PDF's reader was, the pages they marked and the text they highlighted, as
  * kept beside the PDF.
  */
-export type ReadingState = { position: ReadingPosition | null, bookmarks: Array<ReadingBookmark>, highlights: Array<ReadingHighlight>, };
+export type ReadingState = { position: ReadingPosition | null, bookmarks: Array<ReadingBookmark>, highlights: Array<ReadingHighlight>,
+/**
+ * On the reading list, or finished; absent for neither.
+ */
+status?: ReadingStatus, };

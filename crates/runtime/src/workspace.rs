@@ -3,7 +3,10 @@ use crate::{
     DocumentRuntime,
 };
 use lino_adapters::workspace::{FileWorkspace, Matcher};
-pub use lino_application::workspace::{Entry, Listing, Mutation, SearchOptions, SearchResult};
+pub use lino_application::workspace::{
+    note_key, note_stem, Backlink, Entry, Listing, Mutation, SearchOptions, SearchResult,
+    NOTE_EXTENSIONS,
+};
 use lino_application::{ports::StorageError, workspace::Workspace};
 use lino_protocol::{ErrorCode, WireError};
 use std::{
@@ -13,6 +16,54 @@ use std::{
         Arc, Mutex,
     },
 };
+
+/// Makes the note a `[[Name]]` link names, as an empty Markdown file under `directory`
+/// (a link's folders included), and returns its path. An existing note is returned as
+/// it is, never overwritten. None of the name may leave `directory`.
+pub fn create_note(directory: &Path, name: &str) -> Result<std::path::PathBuf, String> {
+    if note_key(name).is_none() {
+        return Err("This note link has no name.".into());
+    }
+    let stem = note_stem(name).replace('\\', "/");
+    let parts: Vec<&str> = stem
+        .split('/')
+        .map(str::trim)
+        .filter(|part| !part.is_empty() && *part != ".")
+        .collect();
+    let plain = |part: &&str| {
+        let mut components = Path::new(part).components();
+        matches!(components.next(), Some(std::path::Component::Normal(_)))
+            && components.next().is_none()
+            && !part.contains(':')
+    };
+    if !parts.iter().all(plain) {
+        return Err(format!("“{name}” can't be used as a file name."));
+    }
+    let mut path = directory.to_path_buf();
+    for part in &parts {
+        path.push(part);
+    }
+    path.set_file_name(format!("{}.md", parts.last().copied().unwrap_or_default()));
+    if let Some(existing) = NOTE_EXTENSIONS
+        .iter()
+        .map(|extension| path.with_extension(extension))
+        .find(|candidate| candidate.is_file())
+    {
+        return Ok(existing);
+    }
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    }
+    match std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&path)
+    {
+        Ok(_) => Ok(path),
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Ok(path),
+        Err(error) => Err(error.to_string()),
+    }
+}
 
 pub struct WorkspaceRuntime {
     files: Arc<FileWorkspace>,
@@ -65,6 +116,57 @@ impl WorkspaceRuntime {
     /// The PDFs under the root, and whether some were left out (see `Workspace::pdfs`).
     pub fn pdfs(&self, cancelled: &AtomicBool) -> Result<(Vec<Entry>, bool), WireError> {
         self.workspace.pdfs(cancelled).map_err(storage_error)
+    }
+    /// The absolute path of the note a note link names (see `Workspace::find_note`).
+    pub fn find_note(&self, name: &str) -> Result<Option<String>, WireError> {
+        let found = self
+            .workspace
+            .find_note(name, &AtomicBool::new(false))
+            .map_err(storage_error)?;
+        found.map(|relative| self.path(&relative)).transpose()
+    }
+    /// Every Markdown note in the folder, for a note link's suggestions (see
+    /// `Workspace::notes`), and whether some were left out.
+    pub fn notes(&self) -> Result<(Vec<String>, bool), WireError> {
+        self.workspace
+            .notes(&AtomicBool::new(false))
+            .map_err(storage_error)
+    }
+    /// The notes in the folder that link to the note at `document` (an absolute path),
+    /// with absolute paths (see `Workspace::backlinks`), and whether some were left out.
+    /// Nothing when the document is outside the folder.
+    pub fn backlinks(
+        &self,
+        document: &Path,
+        cancelled: &AtomicBool,
+    ) -> Result<(Vec<Backlink>, bool), WireError> {
+        let root = self.files.root();
+        let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+        let document = document
+            .canonicalize()
+            .unwrap_or_else(|_| document.to_path_buf());
+        let Ok(relative) = document.strip_prefix(&root) else {
+            return Ok((Vec::new(), false));
+        };
+        let relative = relative
+            .components()
+            .map(|part| part.as_os_str().to_string_lossy())
+            .collect::<Vec<_>>()
+            .join("/");
+        let (links, truncated) = self
+            .workspace
+            .backlinks(&relative, cancelled)
+            .map_err(storage_error)?;
+        let links = links
+            .into_iter()
+            .filter_map(|link| {
+                Some(Backlink {
+                    path: self.path(&link.path).ok()?,
+                    ..link
+                })
+            })
+            .collect();
+        Ok((links, truncated))
     }
     pub fn path(&self, relative: &str) -> Result<String, WireError> {
         Ok(self

@@ -3,6 +3,7 @@ import type { EditorHostEvent } from '@lino/protocol/editor-host';
 import { Palette } from './palette.ts';
 import { Settings } from './settings.ts';
 import { closeContextMenu, showContextMenu } from './context.ts';
+import { receiveBacklinks, type Backlink } from './links.ts';
 import { cursorMoved, renderSidebar, scrollToCurrentHeading, sidebarHost, type SidebarView } from './sidebar.ts';
 import { projectEdited, projectShown } from './project.ts';
 import { compileLatex, documentChanged, highlightPdf, isBibliography, renderPreview, shareSymbols } from './preview.ts';
@@ -31,12 +32,18 @@ import {
   readingCommand,
   readingFailed,
   readingNotKept,
+  readingShown,
+  noteFocused,
+  toggleBookmark,
+  setReadingStatus,
 } from './reading.ts';
-import { paperFileIdentified, paperFileReady, paperList } from './papers.ts';
+import { paperFileIdentified, paperFileReady, paperList, paperStatusFailed } from './papers.ts';
+import { folderResults } from './folder-search.ts';
 import { commands, zoomPane, type CommandActions } from './commands.ts';
-import { savePresentation, setPage, toggleSidebar } from './presentation.ts';
+import { findInFolder, savePresentation, setPage, toggleSidebar } from './presentation.ts';
 import { renderToolbar } from './titlebar.ts';
 import { renderStatus } from './status.ts';
+import { sprintCounted, sprintRenders, sprintSwitched } from './sprint-view.ts';
 import './styles.css';
 
 // One page for the whole window: sidebar, title bar, the editor and a status
@@ -79,6 +86,7 @@ function applyTheme(): void {
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => changed());
 
+sprintRenders(renderStatus);
 let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
 function render(): void {
@@ -101,6 +109,7 @@ window.addEventListener(hostEventName, event => {
   switch (detail.kind) {
     case 'document': {
       const sessionChanged = detail.sessionId !== state.document?.sessionId;
+      if (sessionChanged) sprintSwitched(state.document?.sessionId);
       state.document = detail;
       if (sessionChanged) {
         state.headings = [];
@@ -119,13 +128,20 @@ window.addEventListener(hostEventName, event => {
     case 'statistics':
       state.words = detail.counts.words;
       state.selection = detail.selection;
+      state.wordGoal = detail.goal ?? null;
+      state.cardsDue = detail.flashcards?.due ?? 0;
+      state.reviews = detail.reviews ?? 0;
+      sprintCounted(detail.counts.words, detail.selection);
       renderStatus();
       break;
     case 'status': {
       const switched = state.mode !== detail.status.mode;
       state.mode = detail.status.mode;
       state.cursor = { line: detail.status.cursorLine, column: detail.status.cursorColumn };
+      state.suggesting = detail.status.suggesting;
       state.zoom = detail.status.zoom;
+      state.suggestions = detail.status.writingCheck ? (detail.status.suggestions ?? 0) : null;
+      state.changes = detail.status.showChanges ? (detail.status.changes ?? 0) : null;
       if (switched && isBibliography()) renderToolbar(overlays);
       renderStatus();
       cursorMoved();
@@ -216,9 +232,9 @@ Object.assign(window, {
     openReading,
     goToPage,
     readingFailed,
-    /** Zoom from the menu acts on the pane with the keyboard; the rest on the PDF. */
+    /** Zoom and Find from the menu act on the pane with the keyboard; the rest on the PDF. */
     readingCommand(command: string): void {
-      if (command.startsWith('zoom-')) zoomPane(command);
+      if (command.startsWith('zoom-') || command === 'find') zoomPane(command);
       else readingCommand(command);
     },
     readingNotKept,
@@ -228,6 +244,8 @@ Object.assign(window, {
     paperIdentified,
     paperLookedUp,
     paperList,
+    paperStatusFailed,
+    setReadingStatus,
     paperFileReady,
     paperFileIdentified,
     identifyPaper,
@@ -251,6 +269,7 @@ Object.assign(window, {
       else if (id === 'show-files') setPage('files');
       else if (id === 'show-outline') setPage('outline');
       else if (id === 'show-papers') setPage('papers');
+      else if (id === 'find-in-folder') findInFolder();
       else if (id === 'compile') compileLatex();
       // Any other palette command by id, such as `--show add-by-doi`.
       else
@@ -258,11 +277,26 @@ Object.assign(window, {
           .find(command => command.id === id)
           ?.run();
     },
+    /** Paste as Plain Text: the clipboard's text, which the host read, goes into the field
+     * with the keyboard as typed text, or into the document with no conversion from HTML. */
+    pastePlain(text: string): void {
+      const focused = document.activeElement;
+      if (
+        focused instanceof HTMLElement &&
+        !focused.closest('.cm-editor') &&
+        (focused.matches('input, textarea') || focused.isContentEditable)
+      )
+        return void document.execCommand('insertText', false, text);
+      if (readingShown() && !noteFocused()) return;
+      lino()?.pastePlain?.(text);
+    },
     /** A menu's editor command. Its shortcut reaches the menu before the page, so a text
      * field outside the document keeps the keyboard: undo and redo act on the field and
      * formatting does nothing there. Fields the editor draws as part of the document,
      * such as a bibliography's form, leave the command to the editor. */
     menuCommand(command: string): void {
+      // ⌘D selects the next match in text and bookmarks the page in a PDF being read.
+      if (command === 'select-next-occurrence' && readingShown() && !noteFocused()) return toggleBookmark();
       const focused = document.activeElement;
       const field =
         focused instanceof HTMLElement &&
@@ -274,8 +308,13 @@ Object.assign(window, {
     listing: (relative: string, entries: Entry[], truncated: boolean) =>
       sidebarHost.listing(relative, entries, truncated),
     refresh: () => sidebarHost.refresh(),
+    backlinks: (session: string, links: Backlink[]) => {
+      if (receiveBacklinks(session, links) && state.page === 'outline')
+        renderSidebar({ quickOpen: () => palette.show(false), setPage });
+    },
     highlightPdf,
     results: (id: number, files: QuickFile[]) => palette.results(id, files),
+    folderResults,
   },
 });
 

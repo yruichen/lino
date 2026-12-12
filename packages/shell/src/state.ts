@@ -8,8 +8,9 @@ import type { LatexProjectView } from '@lino/protocol/generated/LatexProjectView
 
 // Window chrome holds presentation only. Folders, listings, search, preferences
 // and documents stay with the Rust host and the editor; the chrome draws them.
-/** The sidebar's pages: the folder's files, what is in the document, or the folder's PDFs. */
-export type SidebarPage = 'files' | 'outline' | 'papers';
+/** The sidebar's pages: the folder's files, what is in the document, the folder's PDFs,
+ * or Find in Folder. */
+export type SidebarPage = 'files' | 'outline' | 'papers' | 'search';
 
 export interface Entry {
   path: string;
@@ -21,6 +22,8 @@ export interface Heading {
   from: number;
   level: number;
   title: string;
+  /** Words in the section, its subsections included. */
+  words?: number;
 }
 export interface QuickFile {
   path: string;
@@ -90,10 +93,22 @@ export interface State {
   currentHeading: number | null;
   document: DocumentInfo | null;
   words: number | null;
+  /** The word goal the document's front matter sets, or null. */
+  wordGoal: number | null;
+  /** Flashcards due today in the open Markdown document. */
+  cardsDue: number;
+  /** Suggestions and comments still open in the Markdown document. */
+  reviews: number;
+  /** Suggest Edits is on in the Markdown document. */
+  suggesting: boolean;
   selection: boolean;
   mode: 'visual' | 'source';
   cursor: { line: number; column: number } | null;
   zoom: number;
+  /** Writing suggestions in the document while the check is on; null when it's off. */
+  suggestions: number | null;
+  /** Changes since the last save while Show Changes is on; null when it's off. */
+  changes: number | null;
   /** The document's file as other apps left it: `unchanged`, `changed` or `deleted`. */
   external: string;
   /** A short message about an export or print, shown for a moment in the status line. */
@@ -129,10 +144,16 @@ export const state: State = {
   currentHeading: null,
   document: null,
   words: null,
+  wordGoal: null,
+  cardsDue: 0,
+  reviews: 0,
+  suggesting: false,
   selection: false,
   mode: 'visual',
   cursor: null,
   zoom: 1,
+  suggestions: null,
+  changes: null,
   external: 'unchanged',
   notice: '',
   presentation: null,
@@ -188,6 +209,9 @@ export interface Lino {
   setOutlineVisible(visible: boolean, sequence: string, owner: string, generation: number): void;
   setViewportWidth(width: number, sequence: string, generation: number): void;
   focusEditor(): void;
+  pastePlain?(text: string): boolean;
+  /** The selected text and its editor, for Save Selection as Snippet; null outside Markdown and LaTeX. */
+  snippetSelection?(): { language: 'markdown' | 'latex'; text: string } | null;
 }
 export const lino = (): Lino | undefined => (window as Window & { lino?: Lino }).lino;
 export const generation = (): number =>

@@ -1,4 +1,4 @@
-import { Compartment, EditorSelection, EditorState, Prec } from '@codemirror/state';
+import { Compartment, EditorSelection, EditorState, Prec, Text } from '@codemirror/state';
 import {
   defaultKeymap,
   history,
@@ -23,10 +23,18 @@ import {
   codeCommands,
   mediaCommands,
   referenceCommands,
+  textCommands,
+  reviewCommands,
+  type ReviewCommand,
+  sectionCommands,
+  type SectionCommand,
+  selectionCommands,
   markdownShortcuts,
+  type TextCommand,
   type ReferenceCommand,
   type MediaCommand,
   type CodeCommand,
+  type SelectionCommand,
   type EditorCommand,
   type EditorHostEvent,
   type EditorStatus,
@@ -55,8 +63,25 @@ import { replacementVisible } from '../features/search/commands.ts';
 import { nativeSearchUI, searchProjection } from '../features/search/state.ts';
 import { SearchQuery, getSearchQuery, setSearchQuery } from '@codemirror/search';
 import { goToLine, lineNavigation } from '../features/navigation/line.ts';
+import { setWordGoal, wordGoalPanel } from '../features/analysis/goal.ts';
+import { flashcardReview, reviewFlashcards } from '../features/flashcards/review.ts';
+import { clozeKeymap, insertCloze } from '../features/flashcards/cloze.ts';
+import '../features/flashcards/flashcards.css';
+import { historyPanel, openVersionHistory } from '../features/compare/history.ts';
+import { multipleSelections, runSelectionCommand } from '../features/selection/cursors.ts';
+import { readAloud, stopReading, toggleReading } from '../features/speech/view.ts';
+import { chooseSnippet, markdownSnippetExtension, userSnippets } from '../features/snippets/snippets.ts';
 import { editorLocalization } from '../localization/editor.ts';
-import { t } from '../localization/index.ts';
+import { currentLocale, t } from '../localization/index.ts';
+import { runTextCommand } from '../features/text/transform.ts';
+import {
+  changeCount,
+  compareExtension,
+  setBaseline,
+  showChanges,
+  stepChange,
+  toggleShowChanges,
+} from '../features/compare/compare.ts';
 import { editorTheme, preferredAppearance, themePreferences } from '../themes/editor.ts';
 import { bodyFont, selectedTheme } from '../themes/catalog.ts';
 import { codeLanguageForMarkdown } from '../features/code/languages.ts';
@@ -69,24 +94,54 @@ import { nativeAnalysisView } from '../features/analysis/native.ts';
 import { nativeAnalysisUI, analysisEmitter } from '../features/analysis/capabilities.ts';
 import { documentAnalysis } from '../features/analysis/view.ts';
 import { writingCommand, writingOptions, changeWriting, type WritingOptions } from '../features/writing/state.ts';
+import {
+  setWritingCheck,
+  stepSuggestion,
+  suggestionCount,
+  toggleWritingCheck,
+  writingCheck,
+  writingCheckExtension,
+} from '../features/check/check.ts';
 import { writingPresentation } from '../features/writing/view.ts';
+import { smartPunctuationExtension } from '../features/writing/punctuation.ts';
 import { zoomLayout } from '../features/writing/zoom.ts';
 import { mathSyntax } from '../features/media/syntax.ts';
+import { mathCompletion } from '../features/media/math-completion.ts';
+import { slashCommands } from '../features/markdown/slash-commands.ts';
+import { pasteLink } from '../features/markdown/paste-link.ts';
 import { imageSizes, importAnchor, mediaContextChanged, setMediaHost } from '../features/media/state.ts';
 import { mediaPresentation } from '../features/media/view.ts';
 import { mediaControls, runMediaCommand } from '../features/media/controls.ts';
 import { settleImports, prepareImageDrop, commitImageDrop, cancelImageDrop } from '../features/media/commands.ts';
 import { referenceSyntax } from '../features/references/syntax.ts';
+import { reviewSyntax } from '../features/review/syntax.ts';
+import { citationSyntax } from '../features/citations/syntax.ts';
+import { citationExtension } from '../features/citations/citations.ts';
+import { crossrefSyntax } from '../features/crossrefs/syntax.ts';
+import { crossrefExtension } from '../features/crossrefs/crossrefs.ts';
 import { referenceIndex } from '../features/references/model.ts';
 import { referenceControls } from '../features/references/state.ts';
 import { referencePanels, runReferenceCommand } from '../features/references/controls.ts';
 import { openLink } from '../features/references/commands.ts';
 import { referencePresentation, referenceInteraction } from '../features/references/view.ts';
+import { noteCompletion } from '../features/references/notes.ts';
 import { taskPresentation, toggleTasks } from '../features/markdown/tasks.ts';
+import {
+  runTemplateCommand,
+  templateCommands,
+  templateExtension,
+  type TemplateCommand,
+} from '../features/templates/templates.ts';
+import { notices } from '../features/notice/notice.ts';
 import { localImageSources } from '../features/media/resources.ts';
 import { contextualViewport } from '../controls/contextual.ts';
 import { selectionToolbar } from '../controls/selection-toolbar.ts';
+import { reviewControls, runReviewCommand } from '../features/review/controls.ts';
+import { suggesting } from '../features/review/suggest.ts';
+import { runSectionCommand, sectionFolding } from '../features/sections/fold.ts';
+import { runStructureCommand, sectionStructure, type StructureCommand } from '../features/sections/structure.ts';
 import { htmlHasText, htmlToMarkdown } from '../features/markdown/paste.ts';
+import { copyRichText, richCopyHint, setRichClipboard } from '../features/markdown/rich-copy.ts';
 import { guardTextBlocks } from '../features/markdown/selection.ts';
 import { componentMenus } from '../controls/components.ts';
 import { pointerPresentation } from '../controls/pointer.ts';
@@ -94,12 +149,16 @@ import { textSelection } from '../view/selection/text-selection.ts';
 import '../controls/contextual.css';
 import '../styles/motion.css';
 import '../features/references/references.css';
+import '../features/citations/citations.css';
+import '../features/crossrefs/crossrefs.css';
 import '../features/media/media.css';
 import '../features/analysis/analysis.css';
 import '../features/code/code.css';
 import '../features/search/search.css';
+import '../features/speech/speech.css';
 import '../features/tables/tables.css';
 import '../features/navigation/navigation.css';
+import '../features/compare/history.css';
 
 // Enter on an empty continued item exits its list level. The library default
 // instead expands a two-item tight list by inserting an extra blank line.
@@ -140,7 +199,8 @@ export class MarkdownEditor {
   private documentReadOnly = false;
   private readonly preferences = new Compartment();
   private preferenceGeneration = 0;
-  private openingView: Pick<EditorPreferences, 'focus_mode' | 'typewriter_mode'> | undefined;
+  private openingView: Pick<EditorPreferences, 'focus_mode' | 'typewriter_mode' | 'writing_check'> | undefined;
+  private baselineText: string | null | undefined;
   private nativeOutlineSequence = 0n;
   private nativeQuerySequence = 0n;
   private readonly emit: (event: EditorHostEvent) => void;
@@ -217,13 +277,18 @@ export class MarkdownEditor {
             base: markdownLanguage,
             addKeymap: false,
             codeLanguages: codeLanguageForMarkdown,
-            extensions: [mathSyntax, referenceSyntax],
+            extensions: [mathSyntax, referenceSyntax, reviewSyntax, citationSyntax, crossrefSyntax],
           }),
+          mathCompletion,
+          slashCommands(command => this.command(command)),
           editorTheme(),
           // The caret and selection are drawn: WebKit's own caret is as tall as whatever
           // line box it sits in, and its selection paints a box per inline piece.
           drawSelection(),
           textSelection,
+          multipleSelections,
+          readAloud,
+          markdownSnippetExtension(),
           modeState,
           compositionState,
           pointerPresentation,
@@ -232,6 +297,10 @@ export class MarkdownEditor {
           selectionToolbar,
           documentSearch,
           lineNavigation,
+          wordGoalPanel,
+          flashcardReview,
+          clozeKeymap,
+          richCopyHint,
           tableControls,
           tableView,
           tableNavigation,
@@ -255,9 +324,21 @@ export class MarkdownEditor {
           referenceIndex,
           referenceControls,
           referencePanels,
+          reviewControls,
+          sectionFolding,
+          sectionStructure,
           referencePresentation,
           referenceInteraction,
+          noteCompletion,
+          citationExtension,
+          crossrefExtension,
           taskPresentation,
+          writingCheckExtension,
+          compareExtension,
+          historyPanel,
+          notices,
+          templateExtension,
+          notices,
           componentMenus.of((context, x, y, imageScale) =>
             this.emit({ kind: 'context-menu', context, x, y, imageScale }),
           ),
@@ -304,6 +385,10 @@ export class MarkdownEditor {
             },
             paste: (event, view) => {
               if (view.state.readOnly || this.composing()) return false;
+              if (pasteLink(view, event.clipboardData?.getData('text/plain') ?? '')) {
+                event.preventDefault();
+                return true;
+              }
               const html = event.clipboardData?.getData('text/html') ?? '';
               // Office apps also put a rendered picture of copied text on the clipboard; the text wins.
               const image =
@@ -347,7 +432,10 @@ export class MarkdownEditor {
         ],
       }),
     });
-    if (writeClipboard) setCodeClipboard(this.view, writeClipboard);
+    if (writeClipboard) {
+      setCodeClipboard(this.view, writeClipboard);
+      setRichClipboard(this.view, (text, html) => writeClipboard(text, html));
+    }
     if (assets && writeClipboard) setMediaHost(this.view, { assets, copy: writeClipboard });
     this.publish();
   }
@@ -404,16 +492,22 @@ export class MarkdownEditor {
     const theme = selectedTheme(values);
     const size = values.use_theme_font_size ? theme.font_size : values.font_size;
     const height = values.use_theme_line_height ? theme.line_height : values.line_height;
-    // The document opens in the preferred mode. Focus and typewriter follow later changes
+    // The document opens in the preferred mode. Focus, typewriter and the writing check follow later changes
     // to their settings too, but other preference changes keep this document's menu toggles.
     const previous = this.openingView;
-    this.openingView = { focus_mode: values.focus_mode, typewriter_mode: values.typewriter_mode };
+    this.openingView = {
+      focus_mode: values.focus_mode,
+      typewriter_mode: values.typewriter_mode,
+      writing_check: values.writing_check,
+    };
+    const check = previous?.writing_check !== values.writing_check ? [setWritingCheck.of(!!values.writing_check)] : [];
     const writing: Partial<WritingOptions> = {};
     if (previous?.focus_mode !== values.focus_mode) writing.focus = values.focus_mode;
     if (previous?.typewriter_mode !== values.typewriter_mode) writing.typewriter = values.typewriter_mode;
     const mode = !previous && values.open_mode === 'source' ? [changeMode.of('source')] : [];
     this.view.dispatch({
       effects: [
+        ...check,
         this.preferences.reconfigure([
           preferredAppearance.of(values.theme),
           themePreferences.of(values),
@@ -425,8 +519,10 @@ export class MarkdownEditor {
             ),
           ),
           values.auto_pair ? [closeBrackets(), keymap.of(closeBracketsKeymap)] : [],
+          values.smart_punctuation ? smartPunctuationExtension : [],
           values.highlight_current_line ? highlightActiveLine() : [],
           keepBlankLines.of(values.keep_blank_lines),
+          userSnippets.of(values.snippets ?? []),
           // Settings from a host that predates this key carry none; they indent by two spaces.
           indentUnit.of((values.indent_unit ?? '2') === 'tab' ? '\t' : ' '.repeat(Number(values.indent_unit ?? '2'))),
           EditorView.contentAttributes.of({ spellcheck: String(values.spell_check) }),
@@ -450,6 +546,13 @@ export class MarkdownEditor {
   }
   /** Adds a block to the end as a paragraph of its own (a blank line before it), as one
    * undoable edit that leaves the cursor and view where they are. */
+  /** Paste as Plain Text: the clipboard's text as it is, with no conversion from HTML. */
+  pastePlain(text: string): boolean {
+    if (this.view.state.readOnly || this.composing() || this.disposed || !text) return false;
+    this.view.dispatch(this.view.state.replaceSelection(text), { scrollIntoView: true, userEvent: 'input.paste' });
+    this.view.focus();
+    return true;
+  }
   appendBlock(text: string): boolean {
     if (this.view.state.readOnly || this.composing() || this.disposed) return false;
     const doc = this.view.state.doc;
@@ -471,6 +574,16 @@ export class MarkdownEditor {
     this.view.dom.style.width = `${width}px`;
     this.view.dom.style.marginInline = 'auto';
     this.view.requestMeasure();
+  }
+  /** The document as last saved, which Show Changes compares with; null when there is none. */
+  setBaseline(text: string | null): void {
+    if (text === this.baselineText) return;
+    this.baselineText = text;
+    // Never dispatch from inside another update: the session may publish during one.
+    queueMicrotask(() => {
+      if (!this.disposed && this.baselineText === text)
+        this.view.dispatch({ effects: setBaseline.of(text === null ? null : Text.of(text.split(/\r\n|\r|\n/))) });
+    });
   }
   setReadOnly(value: boolean): void {
     this.frozen = value;
@@ -503,9 +616,14 @@ export class MarkdownEditor {
     const line = this.view.state.doc.lineAt(selection.head);
     return {
       ...writing,
+      writingCheck: this.view.state.field(writingCheck).on,
+      suggestions: this.view.state.field(suggestionCount),
+      showChanges: this.view.state.field(showChanges),
+      changes: this.view.state.field(changeCount),
       cursorLine: line.number,
       cursorColumn: selection.head - line.from + 1,
       selectionLength: selection.to - selection.from,
+      suggesting: this.view.state.field(suggesting, false) ?? false,
       search: searchProjection(
         this.view.state,
         this.view.state.field(replacementVisible),
@@ -556,9 +674,41 @@ export class MarkdownEditor {
     )
       return runSearchCommand(this.view, command);
     if (writingCommand(this.view, command)) return true;
+    if (command === 'check-writing') return toggleWritingCheck(this.view);
+    if (command === 'next-suggestion' || command === 'previous-suggestion')
+      return stepSuggestion(this.view, command === 'next-suggestion');
+    if (command === 'show-changes') return toggleShowChanges(this.view);
+    if (command === 'next-unsaved-change' || command === 'previous-unsaved-change')
+      return stepChange(this.view, command === 'next-unsaved-change');
+    if (command === 'version-history') return openVersionHistory(this.view);
     if (command === 'goto-line') return goToLine(this.view);
+    if (command === 'set-word-goal') return setWordGoal(this.view);
+    if ((textCommands as readonly string[]).includes(command))
+      return runTextCommand(this.view, command as TextCommand, { locale: currentLocale(), markdown: true });
+    if (command === 'review-flashcards') return reviewFlashcards(this.view);
+    if ((templateCommands as readonly string[]).includes(command))
+      return runTemplateCommand(this.view, command as TemplateCommand);
+    if (command === 'cloze-deletion') return insertCloze(this.view);
+    if (command === 'copy-rich-text') return copyRichText(this.view);
+    if ((selectionCommands as readonly string[]).includes(command))
+      return runSelectionCommand(this.view, command as SelectionCommand);
+    if (command === 'stop-reading') return stopReading(this.view);
+    if (command === 'read-aloud') {
+      const result = toggleReading(this.view);
+      if (result === 'unavailable') this.emit({ kind: 'error', message: t('speech.unavailable') });
+      return result === 'started' || result === 'stopped';
+    }
+    if (command === 'insert-snippet') return chooseSnippet(this.view);
     if (command === 'link' || (referenceCommands as readonly string[]).includes(command))
       return runReferenceCommand(this.view, command as ReferenceCommand | 'link');
+    if ((reviewCommands as readonly string[]).includes(command))
+      return runReviewCommand(this.view, command as ReviewCommand);
+    if ((sectionCommands as readonly string[]).includes(command)) {
+      const section = command as SectionCommand;
+      return section === 'toggle-fold' || section === 'fold-all' || section === 'unfold-all'
+        ? runSectionCommand(this.view, section)
+        : runStructureCommand(this.view, section as StructureCommand);
+    }
     if ((mediaCommands as readonly string[]).includes(command))
       return runMediaCommand(this.view, command as MediaCommand);
     if ((codeCommands as readonly string[]).includes(command)) return runCodeCommand(this.view, command as CodeCommand);

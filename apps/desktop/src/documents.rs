@@ -152,6 +152,7 @@ impl Host {
             saving: message["saving"] == json!(true),
             latex: message["documentKind"] == json!("latex"),
             bibliography: message["documentKind"] == json!("bibliography"),
+            text: message["documentKind"] == json!("text"),
             label,
             session: message["sessionId"].as_str().map(str::to_owned),
             file_ref: message["fileRef"].as_str().map(str::to_owned),
@@ -164,8 +165,9 @@ impl Host {
         // save needs a fresh look, not every burst of typing.
         let saved = doc.document.saving && !next.saving;
         let recheck = (moved || saved) && !next.saving;
-        let kind_changed =
-            next.latex != doc.document.latex || next.bibliography != doc.document.bibliography;
+        let kind_changed = next.latex != doc.document.latex
+            || next.bibliography != doc.document.bibliography
+            || next.text != doc.document.text;
         doc.document = next;
         let frame = doc.frame;
         if strip_changed {

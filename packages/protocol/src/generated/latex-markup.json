@@ -21,5 +21,6 @@
   "math-block",
   "horizontal-rule",
   "insert-footnote",
-  "insert-toc"
+  "insert-toc",
+  "insert-snippet"
 ]

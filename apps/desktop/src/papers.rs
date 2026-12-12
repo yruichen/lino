@@ -12,7 +12,7 @@ use crate::{
     host::{Host, TabId},
     UserEvent,
 };
-use lino_protocol::{PaperFileIdentity, PaperIdentity};
+use lino_protocol::{PaperFileIdentity, PaperIdentity, ReadingStatus};
 use serde_json::{json, Value};
 use std::{
     path::{Path, PathBuf},
@@ -131,12 +131,26 @@ impl Host {
                     }
                 }
             }
+            "paper-status" => {
+                let pdf = PathBuf::from(text("path"));
+                match serde_json::from_value::<Option<ReadingStatus>>(message["status"].clone()) {
+                    Ok(status) if self.in_folder(id, &pdf) => {
+                        let pdf = pdf.canonicalize().unwrap_or(pdf);
+                        self.set_paper_status(id, pdf, status);
+                    }
+                    Ok(_) => {}
+                    Err(error) => eprintln!("papers: {error}"),
+                }
+            }
             "paper-copy-key" => {
                 let copied = arboard::Clipboard::new()
                     .and_then(|mut clipboard| clipboard.set_text(text("key")))
                     .is_ok();
                 if !copied {
-                    self.notice(id, "The key could not be copied.");
+                    self.notice(
+                        id,
+                        &self.text("papers.copyKeyFailed", "The key could not be copied.", &[]),
+                    );
                 }
             }
             _ => return false,

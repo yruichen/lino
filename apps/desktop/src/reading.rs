@@ -6,7 +6,7 @@ use crate::{
     host::{script_string, Host, Initial, Placement, TabId},
     UserEvent,
 };
-use lino_protocol::{OpenedReading, ReadingState};
+use lino_protocol::{OpenedReading, ReadingState, ReadingStatus};
 use lino_runtime::reading;
 use serde_json::{json, Value};
 use std::{
@@ -178,6 +178,30 @@ impl Host {
             }
         });
     }
+    /// Puts a paper from the Papers page on the reading list, marks it finished, or takes
+    /// it off. The page shows the change at once. The tab reading that PDF takes it, so its
+    /// next write keeps it; otherwise the file beside the PDF is changed here, in turn with
+    /// the readers' writes, and the page lists the folder again if that fails.
+    pub fn set_paper_status(&mut self, id: TabId, path: PathBuf, status: Option<ReadingStatus>) {
+        if let Some(reader) = self.reading_tab_of(&path) {
+            let value = serde_json::to_string(&status).unwrap_or_else(|_| "null".into());
+            return self.shell(reader, &format!("setReadingStatus({value})"));
+        }
+        let writes = self.reading_writes.clone();
+        let proxy = self.proxy.clone();
+        std::thread::spawn(move || {
+            let result = match writes.gate.lock() {
+                Ok(_gate) => reading::set_reading_status(&path, status),
+                Err(_) => return,
+            };
+            if let Err(error) = result {
+                let notice = json!({ "notice": error.message });
+                let script =
+                    format!("window.shell?.update({notice}); window.shell?.paperStatusFailed()");
+                let _ = proxy.send_event(UserEvent::Eval(id, script));
+            }
+        });
+    }
     /// Text highlighted on `page` (from 1) goes into the paper's note as a quote linking
     /// back to the page. An open note takes it as an edit in its own tab, to save or undo
     /// there; otherwise it is added to the file, which is made when there is none.
@@ -331,23 +355,26 @@ impl Host {
         self.notes_hidden.remove(&id);
         self.notes_attaching.remove(&id);
     }
-    /// Menu commands in a reading tab: zoom acts on the pane with the keyboard. With the
-    /// note in view, document commands act on the note; otherwise those that edit, save
-    /// or export do nothing. True when the command was handled here.
+    /// Menu commands in a reading tab: zoom and Find act on the pane with the keyboard,
+    /// so Find searches the PDF unless the keyboard is in the note. With the note in view,
+    /// other document commands act on the note; otherwise those that edit, save or export
+    /// do nothing. True when the command was handled here.
     pub fn reading_menu(&self, id: TabId, menu: &str) -> bool {
         if self.tabs.get(&id).is_none_or(|tab| tab.reading.is_none()) {
             return false;
         }
         match menu {
-            "zoom-in" | "zoom-out" | "zoom-reset" => {
+            "zoom-in" | "zoom-out" | "zoom-reset" | "find" => {
                 self.shell(id, &format!("readingCommand({})", script_string(menu)));
                 true
             }
             // A LaTeX build has nothing to do with a note.
             "compile" => true,
+            // ⌘D marks the page being read; the page tells it from the note's cursors.
+            "editor:select-next-occurrence" => false,
             _ if self.note_shown(id) => false,
-            "save" | "save-as" | "reload" | "export-html" | "export-pdf" | "print" | "find"
-            | "toggle-source" => true,
+            "save" | "save-as" | "reload" | "export-html" | "export-docx" | "export-epub"
+            | "export-pdf" | "export-latex" | "export-slides" | "print" | "toggle-source" => true,
             _ => menu.starts_with(crate::menus::EDITOR_PREFIX),
         }
     }

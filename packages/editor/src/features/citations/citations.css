@@ -1,0 +1,32 @@
+/* A citation key reads as a reference, not prose; an unknown one is underlined as in LaTeX. */
+.cm-editor .ot-citation-key {
+  color: var(--ot-link);
+}
+.cm-editor .ot-citation-missing {
+  text-decoration: underline wavy #c8553d;
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+}
+.cm-editor .cm-tooltip.cm-tooltip-hover:has(.ot-citation-card) {
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+}
+.ot-citation-card {
+  max-width: 420px;
+  padding: 8px 12px;
+  font-family: var(--ui-font, -apple-system, BlinkMacSystemFont, system-ui, sans-serif);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.ot-citation-card strong {
+  font-weight: 600;
+}
+.ot-citation-card p {
+  margin: 0;
+}
+.ot-citation-card .ot-citation-source {
+  margin-top: 3px;
+  font-size: 12px;
+  opacity: 0.65;
+}

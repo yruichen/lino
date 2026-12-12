@@ -70,6 +70,9 @@ pub struct EditorPreferences {
     /// Missing in older settings, which keep typing brackets and quotes unpaired.
     #[serde(default)]
     pub auto_pair: bool,
+    /// Missing in older settings, which keep typed quotes, hyphens and dots as typed.
+    #[serde(default)]
+    pub smart_punctuation: bool,
     pub code_wrap: bool,
     pub code_numbers: bool,
     #[serde(default = "visual_mode")]
@@ -78,6 +81,9 @@ pub struct EditorPreferences {
     pub focus_mode: bool,
     #[serde(default)]
     pub typewriter_mode: bool,
+    /// Missing in older settings, which open documents with the writing check off.
+    #[serde(default)]
+    pub writing_check: bool,
     #[serde(default = "show_word_count")]
     pub show_word_count: bool,
     #[serde(default = "show_word_count")]
@@ -107,6 +113,22 @@ pub struct EditorPreferences {
     /// The `.bib` file that is My Library, chosen by the host; empty until set up.
     #[serde(default)]
     pub library_path: String,
+    /// The user's own snippets, typed as `;name` and expanded with Tab.
+    #[serde(default)]
+    pub snippets: Vec<UserSnippet>,
+}
+/// A snippet the user wrote in Settings.
+#[derive(Clone, Debug, Deserialize, Serialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct UserSnippet {
+    /// What is typed after `;`: letters, digits and hyphens.
+    pub name: String,
+    /// The editor it belongs to: "markdown" or "latex".
+    pub language: String,
+    /// The text it inserts; `${1:text}` marks a field and `${}` where the cursor ends.
+    pub body: String,
+    #[serde(default)]
+    pub description: String,
 }
 fn auto_save_delay() -> u32 {
     2

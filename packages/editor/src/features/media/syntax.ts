@@ -1,12 +1,17 @@
 import type { MarkdownConfig } from '@lezer/markdown';
 import { tags } from '@lezer/highlight';
+import { MATH_LABEL } from '../crossrefs/syntax.ts';
 
+/** A display equation's closing line: `$$`, with an equation label after it or not. */
+const closing = new RegExp(`^ {0,3}\\$\\$\\s*(?:${MATH_LABEL.source}\\s*)?$`, 'u');
 /** Math is part of the existing Markdown parser, not a second document scan. */
 export const mathSyntax: MarkdownConfig = {
   defineNodes: [
     { name: 'InlineMath', style: tags.special(tags.string) },
     { name: 'MathBlock', block: true, style: tags.special(tags.string) },
     { name: 'MathMark', style: tags.processingInstruction },
+    // A cross-reference label; defined here as an equation's closing line holds one.
+    { name: 'CrossLabel', style: tags.meta },
   ],
   parseInline: [
     {
@@ -68,9 +73,15 @@ export const mathSyntax: MarkdownConfig = {
         const marks = [cx.elt('MathMark', mark, mark + 2)];
         while (cx.nextLine()) {
           to = cx.lineStart + line.text.length;
-          if (/^ {0,3}\$\$\s*$/.test(line.text)) {
+          if (closing.test(line.text)) {
             const end = cx.lineStart + line.text.indexOf('$$');
             marks.push(cx.elt('MathMark', end, end + 2));
+            // pandoc-crossref's equation label: `$$ {#eq:id}`.
+            const label = MATH_LABEL.exec(line.text.slice(line.text.indexOf('$$') + 2));
+            if (label) {
+              const at = end + 2 + label.index;
+              marks.push(cx.elt('CrossLabel', at, at + label[0].length));
+            }
             cx.nextLine();
             break;
           }
@@ -78,7 +89,7 @@ export const mathSyntax: MarkdownConfig = {
         cx.addElement(cx.elt('MathBlock', from, to, marks));
         return true;
       },
-      endLeaf: (_cx, line) => /^ {0,3}\$\$\s*$/.test(line.text),
+      endLeaf: (_cx, line) => closing.test(line.text),
     },
   ],
 };

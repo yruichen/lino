@@ -12,6 +12,18 @@ pub struct ReadingState {
     pub bookmarks: Vec<ReadingBookmark>,
     #[serde(default)]
     pub highlights: Vec<ReadingHighlight>,
+    /// On the reading list, or finished; absent for neither.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub status: Option<ReadingStatus>,
+}
+
+/// Where a paper stands on the reading list.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize, TS)]
+#[serde(rename_all = "kebab-case")]
+pub enum ReadingStatus {
+    ToRead,
+    Finished,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize, TS)]
@@ -41,6 +53,10 @@ pub struct ReadingHighlight {
     pub page: u32,
     pub rects: Vec<ReadingRect>,
     pub text: String,
+    /// The reader's own words on the highlight.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub comment: Option<String>,
 }
 
 /// A piece of a highlight, as fractions of its page's width and height from the page's
@@ -123,6 +139,7 @@ pub struct PaperRow {
     /// When its reading state last changed, in seconds since 1970.
     #[ts(type = "number | null")]
     pub read: Option<u64>,
+    pub status: Option<ReadingStatus>,
 }
 
 /// What reading one PDF of the list found.
