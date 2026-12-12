@@ -72,11 +72,11 @@ function captionOf(state: EditorState, label: Node, kind: CrossKind): string {
   return short(text);
 }
 
-export function crossReferences(state: EditorState): CrossIndex {
+export function crossReferences(state: EditorState, tree = syntaxTree(state)): CrossIndex {
   const targets = new Map<string, CrossTarget>();
   const uses: CrossUse[] = [];
   const counts: Record<CrossKind, number> = { fig: 0, tbl: 0, eq: 0, sec: 0 };
-  syntaxTree(state).iterate({
+  tree.iterate({
     enter(node) {
       if (node.name === 'CrossLabel') {
         const name = state.sliceDoc(node.from + 2, node.to - 1);

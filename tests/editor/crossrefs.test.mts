@@ -5,7 +5,7 @@ import { CompletionContext } from '@codemirror/autocomplete';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { mathSyntax } from '../../packages/editor/src/features/media/syntax.ts';
-import { sourceNode } from '../../packages/editor/src/features/media/model.ts';
+import { previewSources, sourceNode } from '../../packages/editor/src/features/media/model.ts';
 import { referenceSyntax } from '../../packages/editor/src/features/references/syntax.ts';
 import { citationSyntax } from '../../packages/editor/src/features/citations/syntax.ts';
 import { crossrefSyntax } from '../../packages/editor/src/features/crossrefs/syntax.ts';
@@ -78,6 +78,13 @@ test('labels are numbered by kind in document order, with what they label', () =
     },
   });
   assert.equal((math as { text: string }).text, 'E = mc^2');
+  // The visual view numbers it as references do.
+  assert.deepEqual(
+    previewSources(state)
+      .filter(item => item.kind === 'math')
+      .map(item => item.number),
+    [1],
+  );
 });
 
 test('the cards say what a reference points to, and typing @fig: suggests the figures', () => {
@@ -118,4 +125,53 @@ test('in the visual view labels show their number and references what they name'
     editor.destroy();
     mount.remove();
   }
+});
+
+test('export numbers figures, tables and equations and links references to them', async () => {
+  const { ExportPlan } = await import('../../packages/editor/src/export/html.ts');
+  const { headings } = await import('../../packages/editor/src/features/analysis/model.ts');
+  assert.equal(headings(parsed(doc)).entries[0].title, 'Introduction');
+  const prefs = JSON.parse(
+    JSON.stringify({
+      language: 'en',
+      theme: 'light',
+      code_wrap: true,
+      background_opacity: 0,
+      font_size: 16,
+      line_height: 160,
+      page_width: 800,
+      content_width: 'adaptive',
+      theme_family: 'paper',
+      custom_themes: [],
+    }),
+  );
+  const raw = doc.replace('![A sunrise', '![A sunrise').replace('Mail me@fig:sun or `@fig:code`.', '');
+  const plan = new ExportPlan(
+    { job_id: '1', session_id: '1', revision: '1', text: raw, label: 'x.md', preferences: prefs } as never,
+    { request: async () => ({ html: '<span class="katex-display">E</span>' }) } as never,
+  );
+  const pixel =
+    'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>').toString('base64');
+  const html = await plan.render({ 'sun.png': pixel, 'two.png': pixel });
+  const page = new fixture.dom.window.DOMParser().parseFromString(html, 'text/html');
+  assert.equal(page.querySelector('h1')?.id, 'sec:intro');
+  assert.equal(page.querySelector('h1')?.textContent?.trim(), 'Introduction');
+  assert.equal(page.querySelector('#fig\\:sun .image-caption')?.textContent, 'Figure 1: A sunrise over the bay');
+  assert.equal(page.querySelector('#fig\\:two .image-caption')?.textContent, 'Figure 2: Second');
+  assert.equal(page.querySelector('#eq\\:energy .equation-number')?.textContent, '(1)');
+  assert.equal(page.querySelector('table#tbl\\:results caption')?.textContent, 'Table 1: Results by group');
+  assert(!page.body.textContent!.includes('{#'));
+  assert(!page.body.textContent!.includes('Table:'));
+  assert.deepEqual(
+    [...page.querySelectorAll('a.cross-reference')].map(link => [link.textContent, link.getAttribute('href')]),
+    [
+      ['Figure 2', '#fig:two'],
+      ['Figure 1', '#fig:sun'],
+      ['Table 1', '#tbl:results'],
+      ['Equation 1', '#eq:energy'],
+      ['Introduction', '#sec:intro'],
+    ],
+  );
+  // A reference to a missing label stays as written.
+  assert(page.body.textContent!.includes('@fig:gone'));
 });
