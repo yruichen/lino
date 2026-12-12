@@ -29,6 +29,7 @@ const prefs = {
   spell_check: false,
   continue_lists: true,
   auto_pair: false,
+  smart_punctuation: false,
   code_wrap: true,
   code_numbers: false,
   open_mode: 'visual',

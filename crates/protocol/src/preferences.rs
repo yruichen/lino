@@ -70,6 +70,9 @@ pub struct EditorPreferences {
     /// Missing in older settings, which keep typing brackets and quotes unpaired.
     #[serde(default)]
     pub auto_pair: bool,
+    /// Missing in older settings, which keep typed quotes, hyphens and dots as typed.
+    #[serde(default)]
+    pub smart_punctuation: bool,
     pub code_wrap: bool,
     pub code_numbers: bool,
     #[serde(default = "visual_mode")]

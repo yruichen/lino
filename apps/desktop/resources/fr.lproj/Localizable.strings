@@ -208,6 +208,7 @@
 "settings.pageWidth" = "Largeur d’écriture";
 "settings.continueLists" = "Poursuivre les listes et citations avec Retour";
 "settings.autoPair" = "Fermer automatiquement parenthèses et guillemets";
+"settings.smartPunctuation" = "Guillemets et tirets typographiques";
 "settings.openMode" = "Ouvrir les documents en";
 "settings.writingModes" = "Modes d’écriture";
 "settings.writingModesDetail" = "Les documents s’ouvrent avec ces modes. La palette de commandes (⇧⌘P) les change toujours pour un seul document.";

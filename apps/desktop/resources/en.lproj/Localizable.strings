@@ -208,6 +208,7 @@
 "settings.pageWidth" = "Writing width";
 "settings.continueLists" = "Continue lists and quotes on Return";
 "settings.autoPair" = "Auto-pair brackets and quotes";
+"settings.smartPunctuation" = "Smart quotes and dashes";
 "settings.openMode" = "Open documents in";
 "settings.writingModes" = "Writing modes";
 "settings.writingModesDetail" = "Documents open with these modes. The command palette (⇧⌘P) still switches them for one document.";

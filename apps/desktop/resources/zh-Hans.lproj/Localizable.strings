@@ -208,6 +208,7 @@
 "settings.pageWidth" = "写作宽度";
 "settings.continueLists" = "回车时延续列表和引用";
 "settings.autoPair" = "自动补全括号和引号";
+"settings.smartPunctuation" = "智能引号和破折号";
 "settings.openMode" = "打开文档时使用";
 "settings.writingModes" = "写作模式";
 "settings.writingModesDetail" = "文档打开时使用这些模式。仍可在命令面板（⇧⌘P）中为单个文档切换。";
