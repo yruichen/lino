@@ -348,6 +348,12 @@ const markdownCommands = (): Command[] => [
     title: t('templates.palette', 'Start from Template: %@', t('templates.journal', 'Journal')),
     run: editorCommand('template-journal'),
   },
+  {
+    id: 'cloze-deletion',
+    title: t('writing.cloze', 'Cloze Deletion'),
+    shortcut: '⇧⌘C',
+    run: editorCommand('cloze-deletion'),
+  },
   { id: 'focus-mode', title: t('writing.focus', 'Focus Mode'), run: editorCommand('focus-mode') },
   { id: 'typewriter-mode', title: t('writing.typewriter', 'Typewriter Mode'), run: editorCommand('typewriter-mode') },
   {

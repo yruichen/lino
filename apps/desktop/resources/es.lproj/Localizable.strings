@@ -261,6 +261,7 @@
 "writing.statistics" = "Recuento de palabras";
 "writing.setWordGoal" = "Fijar objetivo de palabras…";
 "writing.reviewFlashcards" = "Repasar tarjetas";
+"writing.cloze" = "Hueco para rellenar";
 "writing.focus" = "Modo concentración";
 "writing.typewriter" = "Modo máquina de escribir";
 "compare.show" = "Mostrar cambios desde el último guardado";

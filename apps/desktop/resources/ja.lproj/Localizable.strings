@@ -261,6 +261,7 @@
 "writing.statistics" = "単語数";
 "writing.setWordGoal" = "目標語数を設定…";
 "writing.reviewFlashcards" = "フラッシュカードを復習";
+"writing.cloze" = "穴埋め";
 "writing.focus" = "フォーカスモード";
 "writing.typewriter" = "タイプライターモード";
 "compare.show" = "保存以降の変更を表示";

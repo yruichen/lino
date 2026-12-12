@@ -261,6 +261,7 @@
 "writing.statistics" = "Word Count";
 "writing.setWordGoal" = "Set Word Goal…";
 "writing.reviewFlashcards" = "Review Flashcards";
+"writing.cloze" = "Cloze Deletion";
 "writing.focus" = "Focus Mode";
 "writing.typewriter" = "Typewriter Mode";
 "compare.show" = "Show Changes Since Saved";

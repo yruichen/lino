@@ -261,6 +261,7 @@
 "writing.statistics" = "Wortanzahl";
 "writing.setWordGoal" = "Wortziel festlegen …";
 "writing.reviewFlashcards" = "Karteikarten wiederholen";
+"writing.cloze" = "Lückentext";
 "writing.focus" = "Fokusmodus";
 "writing.typewriter" = "Schreibmaschinenmodus";
 "compare.show" = "Änderungen seit dem Sichern zeigen";

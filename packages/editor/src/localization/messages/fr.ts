@@ -277,7 +277,7 @@ export const fr: Messages = {
   'review.count': 'Cartes révisées : {count}',
   'review.next': 'Prochaine révision {when}.',
   'review.emptyHint':
-    'Écrivez une carte dans vos notes sous la forme Terme :: définition, ou placez une ligne ne contenant que ? entre une question et sa réponse.',
+    'Écrivez une carte dans vos notes sous la forme Terme :: définition, placez une ligne ne contenant que ? entre une question et sa réponse, ou sélectionnez des mots et appuyez sur Maj-Commande-C pour les masquer.',
   'review.readOnly': 'Cette note ne peut pas être modifiée',
   'review.readOnlyHint': 'Vos évaluations sont enregistrées dans la note : la révision nécessite une note modifiable.',
   'table.cell': 'Ligne {row}, colonne {column} du tableau',

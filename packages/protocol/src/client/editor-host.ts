@@ -152,6 +152,7 @@ export const editorCommands = [
   'toggle-statistics',
   'set-word-goal',
   'review-flashcards',
+  'cloze-deletion',
   'focus-mode',
   'typewriter-mode',
   'check-writing',

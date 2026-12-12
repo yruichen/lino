@@ -63,6 +63,7 @@ import { SearchQuery, getSearchQuery, setSearchQuery } from '@codemirror/search'
 import { goToLine, lineNavigation } from '../features/navigation/line.ts';
 import { setWordGoal, wordGoalPanel } from '../features/analysis/goal.ts';
 import { flashcardReview, reviewFlashcards } from '../features/flashcards/review.ts';
+import { clozeKeymap, insertCloze } from '../features/flashcards/cloze.ts';
 import '../features/flashcards/flashcards.css';
 import { historyPanel, openVersionHistory } from '../features/compare/history.ts';
 import { editorLocalization } from '../localization/editor.ts';
@@ -292,6 +293,7 @@ export class MarkdownEditor {
           lineNavigation,
           wordGoalPanel,
           flashcardReview,
+          clozeKeymap,
           tableControls,
           tableView,
           tableNavigation,
@@ -668,6 +670,7 @@ export class MarkdownEditor {
     if (command === 'review-flashcards') return reviewFlashcards(this.view);
     if ((templateCommands as readonly string[]).includes(command))
       return runTemplateCommand(this.view, command as TemplateCommand);
+    if (command === 'cloze-deletion') return insertCloze(this.view);
     if (command === 'link' || (referenceCommands as readonly string[]).includes(command))
       return runReferenceCommand(this.view, command as ReferenceCommand | 'link');
     if ((reviewCommands as readonly string[]).includes(command))

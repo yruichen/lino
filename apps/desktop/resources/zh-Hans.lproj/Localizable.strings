@@ -261,6 +261,7 @@
 "writing.statistics" = "字数统计";
 "writing.setWordGoal" = "设置字数目标…";
 "writing.reviewFlashcards" = "复习闪卡";
+"writing.cloze" = "挖空填空";
 "writing.focus" = "专注模式";
 "writing.typewriter" = "打字机模式";
 "compare.show" = "显示自上次保存后的改动";

@@ -261,6 +261,7 @@
 "writing.statistics" = "Nombre de mots";
 "writing.setWordGoal" = "Définir un objectif de mots…";
 "writing.reviewFlashcards" = "Réviser les cartes";
+"writing.cloze" = "Texte à trous";
 "writing.focus" = "Mode concentration";
 "writing.typewriter" = "Mode machine à écrire";
 "compare.show" = "Afficher les modifications depuis l’enregistrement";
