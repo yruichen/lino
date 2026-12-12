@@ -8,6 +8,17 @@
 "format.footnote" = "Insérer une note de bas de page";
 "format.gotoFootnote" = "Aller à la note de bas de page / référence";
 "format.toc" = "Insérer une table des matières";
+"text.lines" = "Lignes";
+"text.case" = "Changer la casse";
+"text.sortLines" = "Trier les lignes";
+"text.sortLinesDescending" = "Trier les lignes par ordre décroissant";
+"text.reverseLines" = "Inverser l’ordre des lignes";
+"text.uniqueLines" = "Supprimer les lignes en double";
+"text.joinLines" = "Joindre les lignes";
+"text.trimWhitespace" = "Supprimer les espaces en fin de ligne";
+"text.uppercase" = "Mettre en majuscules";
+"text.lowercase" = "Mettre en minuscules";
+"text.titleCase" = "Majuscule à chaque mot";
 "format.metadata" = "Insérer les informations du document";
 "format.rule" = "Insérer un trait horizontal";
 "format.highlight" = "Surligner";

@@ -8,6 +8,17 @@
 "format.footnote" = "Insert Footnote";
 "format.gotoFootnote" = "Go to Footnote / Reference";
 "format.toc" = "Insert Contents";
+"text.lines" = "Lines";
+"text.case" = "Change Case";
+"text.sortLines" = "Sort Lines";
+"text.sortLinesDescending" = "Sort Lines Descending";
+"text.reverseLines" = "Reverse Lines";
+"text.uniqueLines" = "Remove Duplicate Lines";
+"text.joinLines" = "Join Lines";
+"text.trimWhitespace" = "Trim Trailing Whitespace";
+"text.uppercase" = "Make Uppercase";
+"text.lowercase" = "Make Lowercase";
+"text.titleCase" = "Capitalize Words";
 "format.metadata" = "Insert Document Information";
 "format.rule" = "Insert Horizontal Rule";
 "format.highlight" = "Highlight";

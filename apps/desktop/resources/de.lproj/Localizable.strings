@@ -8,6 +8,17 @@
 "format.footnote" = "Fußnote einfügen";
 "format.gotoFootnote" = "Zu Fußnote / Verweis gehen";
 "format.toc" = "Inhaltsverzeichnis einfügen";
+"text.lines" = "Zeilen";
+"text.case" = "Groß-/Kleinschreibung";
+"text.sortLines" = "Zeilen sortieren";
+"text.sortLinesDescending" = "Zeilen absteigend sortieren";
+"text.reverseLines" = "Zeilenfolge umkehren";
+"text.uniqueLines" = "Doppelte Zeilen entfernen";
+"text.joinLines" = "Zeilen verbinden";
+"text.trimWhitespace" = "Leerzeichen am Zeilenende entfernen";
+"text.uppercase" = "In Großbuchstaben";
+"text.lowercase" = "In Kleinbuchstaben";
+"text.titleCase" = "Wortanfänge groß";
 "format.metadata" = "Dokumentinformationen einfügen";
 "format.rule" = "Trennlinie einfügen";
 "format.highlight" = "Hervorheben";

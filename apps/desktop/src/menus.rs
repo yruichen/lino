@@ -361,6 +361,45 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
     #[cfg(not(target_os = "macos"))]
     file.append_items(&[&separator(), &settings, &separator(), &quit])?;
     bar.append(&file)?;
+    // Text tools every editable document has; a document without them ignores them.
+    let text_item = |command: &str, key: &str, fallback: &str| {
+        MenuItem::with_id(
+            format!("{EDITOR_PREFIX}{command}"),
+            l(key, fallback),
+            true,
+            None,
+        )
+    };
+    let lines = Submenu::with_items(
+        l("text.lines", "Lines"),
+        true,
+        &[
+            &text_item("sort-lines", "text.sortLines", "Sort Lines"),
+            &text_item(
+                "sort-lines-descending",
+                "text.sortLinesDescending",
+                "Sort Lines Descending",
+            ),
+            &text_item("reverse-lines", "text.reverseLines", "Reverse Lines"),
+            &text_item("unique-lines", "text.uniqueLines", "Remove Duplicate Lines"),
+            &separator(),
+            &text_item("join-lines", "text.joinLines", "Join Lines"),
+            &text_item(
+                "trim-whitespace",
+                "text.trimWhitespace",
+                "Trim Trailing Whitespace",
+            ),
+        ],
+    )?;
+    let case = Submenu::with_items(
+        l("text.case", "Change Case"),
+        true,
+        &[
+            &text_item("uppercase", "text.uppercase", "Make Uppercase"),
+            &text_item("lowercase", "text.lowercase", "Make Lowercase"),
+            &text_item("title-case", "text.titleCase", "Capitalize Words"),
+        ],
+    )?;
     bar.append(&Submenu::with_items(
         l("menu.edit", "Edit"),
         true,
@@ -376,6 +415,9 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             &PredefinedMenuItem::select_all(Some(&l("menu.selectAll", "Select All"))),
             &separator(),
             &item("find", "menu.find", "Find…", key(false, Code::KeyF)),
+            &separator(),
+            &lines,
+            &case,
         ],
     )?)?;
     let compact = CheckMenuItem::with_id(

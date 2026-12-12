@@ -8,6 +8,17 @@
 "format.footnote" = "Insertar nota al pie";
 "format.gotoFootnote" = "Ir a nota al pie / referencia";
 "format.toc" = "Insertar índice";
+"text.lines" = "Líneas";
+"text.case" = "Cambiar mayúsculas y minúsculas";
+"text.sortLines" = "Ordenar líneas";
+"text.sortLinesDescending" = "Ordenar líneas en orden descendente";
+"text.reverseLines" = "Invertir el orden de las líneas";
+"text.uniqueLines" = "Eliminar líneas duplicadas";
+"text.joinLines" = "Unir líneas";
+"text.trimWhitespace" = "Quitar espacios al final de línea";
+"text.uppercase" = "Convertir a mayúsculas";
+"text.lowercase" = "Convertir a minúsculas";
+"text.titleCase" = "Poner en mayúscula cada palabra";
 "format.metadata" = "Insertar información del documento";
 "format.rule" = "Insertar línea horizontal";
 "format.highlight" = "Resaltar";

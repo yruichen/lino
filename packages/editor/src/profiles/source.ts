@@ -14,7 +14,15 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import type { EditorPreferences } from '@lino/protocol/generated/EditorPreferences';
-import type { EditorCommand, EditorHostEvent, EditorStatus } from '@lino/protocol/editor-host';
+import {
+  textCommands,
+  type EditorCommand,
+  type EditorHostEvent,
+  type EditorStatus,
+  type TextCommand,
+} from '@lino/protocol/editor-host';
+import { runTextCommand } from '../features/text/transform.ts';
+import { currentLocale } from '../localization/index.ts';
 import { sourceDocument } from '../transactions/line-endings.ts';
 import { documentSearch } from '../features/search/panel.ts';
 import { replacementVisible, runSearchCommand } from '../features/search/commands.ts';
@@ -258,6 +266,8 @@ export class SourceEditor {
       return runSearchCommand(this.view, command);
     }
     if (command === 'goto-line') return goToLine(this.view);
+    if ((textCommands as readonly string[]).includes(command))
+      return runTextCommand(this.view, command as TextCommand, { locale: currentLocale() });
     if (command === 'undo' || command === 'redo') {
       if (this.view.state.readOnly) return false;
       return (command === 'undo' ? undo : redo)(this.view);

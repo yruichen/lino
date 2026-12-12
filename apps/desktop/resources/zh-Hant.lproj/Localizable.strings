@@ -8,6 +8,17 @@
 "format.footnote" = "插入註腳";
 "format.gotoFootnote" = "前往註腳／參照";
 "format.toc" = "插入目錄";
+"text.lines" = "行";
+"text.case" = "更改大小寫";
+"text.sortLines" = "排序行";
+"text.sortLinesDescending" = "遞減排序行";
+"text.reverseLines" = "反轉行順序";
+"text.uniqueLines" = "刪除重複行";
+"text.joinLines" = "合併行";
+"text.trimWhitespace" = "刪除行尾空白";
+"text.uppercase" = "轉為大寫";
+"text.lowercase" = "轉為小寫";
+"text.titleCase" = "單字首字母大寫";
 "format.metadata" = "插入文件資訊";
 "format.rule" = "插入分隔線";
 "format.highlight" = "螢光標示";

@@ -8,6 +8,17 @@
 "format.footnote" = "각주 삽입";
 "format.gotoFootnote" = "각주/참조로 이동";
 "format.toc" = "목차 삽입";
+"text.lines" = "줄";
+"text.case" = "대소문자 변경";
+"text.sortLines" = "줄 정렬";
+"text.sortLinesDescending" = "줄 내림차순 정렬";
+"text.reverseLines" = "줄 순서 뒤집기";
+"text.uniqueLines" = "중복된 줄 제거";
+"text.joinLines" = "줄 합치기";
+"text.trimWhitespace" = "줄 끝 공백 제거";
+"text.uppercase" = "대문자로 변환";
+"text.lowercase" = "소문자로 변환";
+"text.titleCase" = "단어 첫 글자를 대문자로";
 "format.metadata" = "문서 정보 삽입";
 "format.rule" = "구분선 삽입";
 "format.highlight" = "강조 표시";
