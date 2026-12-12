@@ -95,6 +95,7 @@ fn local_document_links_are_scoped_to_the_bound_file_and_never_resolve_arbitrary
     fs::write(&original, "source").unwrap();
     fs::write(dir.path().join("中文 note.md"), "# Target").unwrap();
     fs::write(dir.path().join("script.sh"), "exit 0").unwrap();
+    fs::write(dir.path().join("tool.exe"), "MZ").unwrap();
     let runtime = DocumentRuntime::default();
     let doc = runtime.open_file(&original, None).unwrap();
     let id = &doc.status.session_id;
@@ -120,12 +121,17 @@ fn local_document_links_are_scoped_to_the_bound_file_and_never_resolve_arbitrary
         .document_link_path(id, file, "A%20paper.pdf")
         .unwrap()
         .ends_with("A paper.pdf"));
+    // A script opens in Lino as highlighted text; it is never run.
+    assert!(runtime
+        .document_link_path(id, file, "script.sh")
+        .unwrap()
+        .ends_with("script.sh"));
     for source in [
         "../outside.md",
         "%2e%2e/outside.md",
         "/etc/passwd",
         "https://example.invalid",
-        "script.sh",
+        "tool.exe",
     ] {
         assert!(
             runtime.document_link_path(id, file, source).is_err(),

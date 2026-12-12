@@ -219,7 +219,8 @@ fn unsupported_files_never_create_or_replace_a_document() {
     let good = dir.path().join("note.md");
     fs::write(&good, "original").unwrap();
     let opened = runtime.open_file(&good, None).unwrap();
-    for name in ["image.png", "archive.zip", "book.pdf", "page.html"] {
+    // Web pages and code open as highlighted text now; binaries and media still never do.
+    for name in ["image.png", "archive.zip", "book.pdf", "setup.exe"] {
         let file = dir.path().join(name);
         fs::write(&file, "even valid utf8").unwrap();
         assert_eq!(
