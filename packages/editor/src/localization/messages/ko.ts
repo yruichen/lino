@@ -402,4 +402,9 @@ export const ko: Messages = {
   'sections.fold': '섹션 접기',
   'sections.unfold': '섹션 펼치기',
   'sections.hidden': '{count}단어',
+  'sections.noSection': '먼저 커서를 섹션 안에 두세요',
+  'sections.firstSection': '이미 같은 수준의 첫 번째 섹션입니다',
+  'sections.lastSection': '이미 같은 수준의 마지막 섹션입니다',
+  'sections.topLevel': '이 섹션의 제목이 이미 1단계입니다',
+  'sections.bottomLevel': '이 섹션의 제목이 이미 6단계입니다',
 };

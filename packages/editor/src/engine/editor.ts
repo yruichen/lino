@@ -100,6 +100,7 @@ import { selectionToolbar } from '../controls/selection-toolbar.ts';
 import { reviewControls, runReviewCommand } from '../features/review/controls.ts';
 import { suggesting } from '../features/review/suggest.ts';
 import { runSectionCommand, sectionFolding } from '../features/sections/fold.ts';
+import { runStructureCommand, sectionStructure, type StructureCommand } from '../features/sections/structure.ts';
 import { htmlHasText, htmlToMarkdown } from '../features/markdown/paste.ts';
 import { guardTextBlocks } from '../features/markdown/selection.ts';
 import { componentMenus } from '../controls/components.ts';
@@ -273,6 +274,7 @@ export class MarkdownEditor {
           referencePanels,
           reviewControls,
           sectionFolding,
+          sectionStructure,
           referencePresentation,
           referenceInteraction,
           taskPresentation,
@@ -586,6 +588,12 @@ export class MarkdownEditor {
       return runReviewCommand(this.view, command as ReviewCommand);
     if ((sectionCommands as readonly string[]).includes(command))
       return runSectionCommand(this.view, command as SectionCommand);
+    if ((sectionCommands as readonly string[]).includes(command)) {
+      const section = command as SectionCommand;
+      return section === 'toggle-fold' || section === 'fold-all' || section === 'unfold-all'
+        ? runSectionCommand(this.view, section)
+        : runStructureCommand(this.view, section as StructureCommand);
+    }
     if ((mediaCommands as readonly string[]).includes(command))
       return runMediaCommand(this.view, command as MediaCommand);
     if ((codeCommands as readonly string[]).includes(command)) return runCodeCommand(this.view, command as CodeCommand);

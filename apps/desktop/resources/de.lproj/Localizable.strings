@@ -734,3 +734,7 @@
 "sections.toggleFold" = "Abschnitt ein- oder ausklappen";
 "sections.foldAll" = "Alle Abschnitte einklappen";
 "sections.unfoldAll" = "Alle Abschnitte ausklappen";
+"sections.moveUp" = "Abschnitt nach oben";
+"sections.moveDown" = "Abschnitt nach unten";
+"sections.promote" = "Abschnitt höherstufen";
+"sections.demote" = "Abschnitt tieferstufen";

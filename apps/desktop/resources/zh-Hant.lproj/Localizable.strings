@@ -734,3 +734,7 @@
 "sections.toggleFold" = "收合或展開此節";
 "sections.foldAll" = "收合所有章節";
 "sections.unfoldAll" = "展開所有章節";
+"sections.moveUp" = "上移此節";
+"sections.moveDown" = "下移此節";
+"sections.promote" = "提升此節層級";
+"sections.demote" = "降低此節層級";

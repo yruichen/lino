@@ -434,4 +434,9 @@ export const de: Messages = {
   'sections.fold': 'Abschnitt einklappen',
   'sections.unfold': 'Abschnitt ausklappen',
   'sections.hidden': '{count} Wörter',
+  'sections.noSection': 'Setze die Einfügemarke zuerst in einen Abschnitt',
+  'sections.firstSection': 'Das ist schon der erste Abschnitt auf dieser Ebene',
+  'sections.lastSection': 'Das ist schon der letzte Abschnitt auf dieser Ebene',
+  'sections.topLevel': 'Eine Überschrift in diesem Abschnitt ist schon auf Ebene 1',
+  'sections.bottomLevel': 'Eine Überschrift in diesem Abschnitt ist schon auf Ebene 6',
 };

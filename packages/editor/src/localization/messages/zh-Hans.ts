@@ -392,4 +392,9 @@ export const zhHans: Messages = {
   'sections.fold': '折叠此节',
   'sections.unfold': '展开此节',
   'sections.hidden': '{count} 字词',
+  'sections.noSection': '请先把光标放在某一节中',
+  'sections.firstSection': '这已是同级的第一节',
+  'sections.lastSection': '这已是同级的最后一节',
+  'sections.topLevel': '本节中已有一级标题，无法再提升',
+  'sections.bottomLevel': '本节中已有六级标题，无法再降低',
 };

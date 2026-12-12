@@ -263,6 +263,10 @@ function outlineRows(): Row[] {
       showMenu(
         [
           { label: t('sections.toggleFold', 'Fold or Unfold Section'), run: run('toggle-fold') },
+          { label: t('sections.moveUp', 'Move Section Up'), run: run('move-section-up'), rule: true },
+          { label: t('sections.moveDown', 'Move Section Down'), run: run('move-section-down') },
+          { label: t('sections.promote', 'Promote Section'), run: run('promote-section') },
+          { label: t('sections.demote', 'Demote Section'), run: run('demote-section') },
           { label: t('sections.foldAll', 'Fold All Sections'), run: run('fold-all'), rule: true },
           { label: t('sections.unfoldAll', 'Unfold All Sections'), run: run('unfold-all') },
         ],

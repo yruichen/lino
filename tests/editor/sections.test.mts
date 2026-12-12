@@ -104,3 +104,71 @@ test('fold all leaves only the headings, and unfold all brings everything back',
     editor.destroy();
   }
 });
+
+const outline = (text: string) =>
+  text
+    .split('\n')
+    .filter(line => /^#|^It|^We|^Fine|^Opening/.test(line))
+    .join(' | ');
+
+test('moving a section swaps it with its sibling, subsections and all, in one undo step', async () => {
+  const { mount, editor } = open(raw.indexOf('three things'));
+  const text = () => editor.view.state.doc.toString();
+  try {
+    assert(editor.command('move-section-down'));
+    assert.equal(
+      outline(text()),
+      '# Draft | Opening line with five words. | ## Results | It worked. | ## Method | We measured three things. | ### Detail | Fine print here.',
+    );
+    // The last section had no final newline; the blank line between sections is kept.
+    assert.match(text(), /It worked\.\n\n## Method/);
+    assert.equal(text().endsWith('Fine print here.'), true);
+    // The caret moved with its section.
+    assert.equal(text().slice(editor.view.state.selection.main.head).startsWith('three things'), true);
+    assert.equal(editor.command('move-section-down'), false);
+    await settleDOM();
+    assert.equal(
+      mount.querySelector('.ot-section-notice')?.textContent,
+      'This is already the last section at its level',
+    );
+    assert(editor.command('move-section-up'));
+    assert.equal(text(), raw);
+    assert(editor.command('move-section-down'));
+    assert(editor.command('undo'));
+    assert.equal(text(), raw);
+    // A subsection only moves among its siblings, never past its parent.
+    editor.select(raw.indexOf('Fine print'));
+    assert.equal(editor.command('move-section-up'), false);
+    // The first top-level section has nothing before it.
+    editor.select(0);
+    assert.equal(editor.command('move-section-up'), false);
+  } finally {
+    editor.destroy();
+  }
+});
+
+test('promoting or demoting a section shifts every heading in it, within levels 1 to 6', () => {
+  const { editor } = open(raw.indexOf('three things'));
+  const text = () => editor.view.state.doc.toString();
+  try {
+    assert(editor.command('demote-section'));
+    assert.equal(
+      outline(text()).replace(/ \| [A-Z][a-z].*?\./g, ''),
+      '# Draft | ### Method | #### Detail | ## Results',
+    );
+    assert(editor.command('promote-section'));
+    assert.equal(text(), raw);
+    // Promoting the whole document would push its title past level 1.
+    editor.select(0);
+    assert.equal(editor.command('promote-section'), false);
+    assert.equal(text(), raw);
+    // A Setext heading is rewritten as an ATX one at its new level.
+    editor.view.dispatch({ changes: { from: 0, to: text().length, insert: 'Title\n=====\n\nText.\n' } });
+    assert(forceParsing(editor.view, editor.view.state.doc.length, 50));
+    editor.select(0);
+    assert(editor.command('demote-section'));
+    assert.equal(text(), '## Title\n\nText.\n');
+  } finally {
+    editor.destroy();
+  }
+});

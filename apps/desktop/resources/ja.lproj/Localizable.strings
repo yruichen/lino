@@ -734,3 +734,7 @@
 "sections.toggleFold" = "セクションを折りたたむ／展開";
 "sections.foldAll" = "すべてのセクションを折りたたむ";
 "sections.unfoldAll" = "すべてのセクションを展開";
+"sections.moveUp" = "セクションを上へ移動";
+"sections.moveDown" = "セクションを下へ移動";
+"sections.promote" = "セクションのレベルを上げる";
+"sections.demote" = "セクションのレベルを下げる";

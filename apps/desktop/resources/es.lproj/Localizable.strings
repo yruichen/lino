@@ -734,3 +734,7 @@
 "sections.toggleFold" = "Contraer o expandir sección";
 "sections.foldAll" = "Contraer todas las secciones";
 "sections.unfoldAll" = "Expandir todas las secciones";
+"sections.moveUp" = "Subir sección";
+"sections.moveDown" = "Bajar sección";
+"sections.promote" = "Subir nivel de la sección";
+"sections.demote" = "Bajar nivel de la sección";

@@ -421,4 +421,9 @@ export const es: Messages = {
   'sections.fold': 'Contraer sección',
   'sections.unfold': 'Expandir sección',
   'sections.hidden': '{count} palabras',
+  'sections.noSection': 'Coloca primero el cursor en una sección',
+  'sections.firstSection': 'Ya es la primera sección de este nivel',
+  'sections.lastSection': 'Ya es la última sección de este nivel',
+  'sections.topLevel': 'Un encabezado de esta sección ya está en el nivel 1',
+  'sections.bottomLevel': 'Un encabezado de esta sección ya está en el nivel 6',
 };

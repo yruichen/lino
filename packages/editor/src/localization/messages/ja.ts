@@ -408,4 +408,9 @@ export const ja: Messages = {
   'sections.fold': 'セクションを折りたたむ',
   'sections.unfold': 'セクションを展開',
   'sections.hidden': '{count} 語',
+  'sections.noSection': '先にカーソルをセクション内に置いてください',
+  'sections.firstSection': '同じレベルで最初のセクションです',
+  'sections.lastSection': '同じレベルで最後のセクションです',
+  'sections.topLevel': 'このセクションの見出しはすでにレベル 1 です',
+  'sections.bottomLevel': 'このセクションの見出しはすでにレベル 6 です',
 };
