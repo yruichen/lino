@@ -694,3 +694,8 @@
 "bibliography.noBib" = "이 문서는 .bib 파일을 읽지 않으므로 컴파일할 때 %@이(가) 정의되지 않습니다. \\bibliography{…} 또는 \\addbibresource{…}로 지정하십시오.";
 "library.detail" = "모든 LaTeX 문서에서 인용할 수 있는 참고 문헌 .bib 파일입니다. Lino는 위치만 기억하며, 파일은 사용자가 직접 백업하고 동기화하고 다른 앱에서 열 수 있습니다.";
 "writing.check" = "글쓰기 검사";
+"check.suggestions" = "제안 %ld개";
+"check.noSuggestions" = "제안 없음";
+"check.nextHint" = "다음 글쓰기 제안으로 이동";
+"check.next" = "다음 글쓰기 제안";
+"check.previous" = "이전 글쓰기 제안";

@@ -109,6 +109,8 @@ export const editorCommands = [
   'focus-mode',
   'typewriter-mode',
   'check-writing',
+  'next-suggestion',
+  'previous-suggestion',
   'zoom-in',
   'zoom-out',
   'zoom-reset',
@@ -144,6 +146,9 @@ export interface EditorStatus {
   statistics: boolean;
   focus: boolean;
   typewriter: boolean;
+  /** Whether the writing check is on, and how many suggestions it has found (null until counted). */
+  writingCheck: boolean;
+  suggestions: number | null;
   zoom: number;
   cursorLine: number;
   cursorColumn: number;

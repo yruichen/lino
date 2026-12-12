@@ -694,3 +694,8 @@
 "bibliography.noBib" = "此文档没有读取任何 .bib 文件，编译时 %@ 将显示为未定义。请用 \\bibliography{…} 或 \\addbibresource{…} 指定一个。";
 "library.detail" = "一个存放参考文献的 .bib 文件，可在任何 LaTeX 文档中引用。Lino 只记住它的位置；文件归你所有，可以备份、同步，也可以用其它应用打开。";
 "writing.check" = "检查写作";
+"check.suggestions" = "%ld 条建议";
+"check.noSuggestions" = "没有建议";
+"check.nextHint" = "转到下一条写作建议";
+"check.next" = "下一条写作建议";
+"check.previous" = "上一条写作建议";

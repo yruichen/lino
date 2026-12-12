@@ -694,3 +694,8 @@
 "bibliography.noBib" = "This document reads no .bib file, so %@ will be undefined when it compiles. Name one with \\bibliography{…} or \\addbibresource{…}.";
 "library.detail" = "A .bib file of your references that you cite from in any LaTeX document. Lino remembers only where it is; the file stays yours to back up, sync and open in other apps.";
 "writing.check" = "Check Writing";
+"check.suggestions" = "%ld suggestions";
+"check.noSuggestions" = "No suggestions";
+"check.nextHint" = "Go to the next writing suggestion";
+"check.next" = "Next Writing Suggestion";
+"check.previous" = "Previous Writing Suggestion";

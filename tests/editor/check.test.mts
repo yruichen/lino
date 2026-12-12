@@ -92,3 +92,43 @@ test('the check reads prose only, underlines what it finds and applies a fix as 
     editor.destroy();
   }
 });
+
+test('the status counts suggestions, and next and previous step through them with their card open', async () => {
+  const raw = 'One one. Two  spaces.\n\nIn order to go , we go.';
+  const { mount, editor, text } = open(raw);
+  try {
+    assert.equal(editor.status().writingCheck, false);
+    assert.equal(editor.status().suggestions, null);
+    // Stepping turns the check on when it's off.
+    assert(editor.command('next-suggestion'));
+    const selected = () => {
+      const { from, to } = editor.view.state.selection.main;
+      return text().slice(from, to);
+    };
+    assert.equal(selected(), ' one');
+    await settleDOM();
+    assert.equal(mount.querySelector('.ot-check-card p')?.textContent, '“one” is written twice');
+    assert(editor.command('next-suggestion'));
+    assert.equal(selected(), '  ');
+    assert(editor.command('next-suggestion'));
+    assert.equal(selected(), 'In order to');
+    assert(editor.command('next-suggestion'));
+    assert.equal(selected(), ' ');
+    // It wraps round, and previous goes back.
+    assert(editor.command('next-suggestion'));
+    assert.equal(selected(), ' one');
+    assert(editor.command('previous-suggestion'));
+    assert.equal(selected(), ' ');
+    await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(editor.status().writingCheck, true);
+    assert.equal(editor.status().suggestions, 4);
+    // Fixing from the card lowers the count once typing settles.
+    mount.querySelector<HTMLButtonElement>('.ot-check-card .ot-check-fix')!.click();
+    assert.equal(text(), 'One one. Two  spaces.\n\nIn order to go, we go.');
+    await new Promise(resolve => setTimeout(resolve, 450));
+    assert.equal(editor.status().suggestions, 3);
+    assert.equal(mount.querySelector('.ot-check-card'), null);
+  } finally {
+    editor.destroy();
+  }
+});

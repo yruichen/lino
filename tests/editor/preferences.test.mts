@@ -38,6 +38,7 @@ const values = {
   open_mode: 'visual',
   focus_mode: false,
   typewriter_mode: false,
+  writing_check: false,
   show_word_count: true,
   highlight_current_line: true,
   keep_blank_lines: false,
@@ -474,5 +475,23 @@ test('page backdrop follows the active editor palette and appearance', async () 
   } finally {
     editor.destroy();
     mount.remove();
+  }
+});
+
+test('documents open with the writing check when the setting is on, and the toggle still works per document', async () => {
+  const mount = fixture.mount(),
+    editor = new MarkdownEditor(mount, 'The the end.', () => {});
+  try {
+    await editor.applyPreferences(values);
+    assert.equal(editor.status().writingCheck, false);
+    await editor.applyPreferences({ ...values, writing_check: true });
+    assert.equal(editor.status().writingCheck, true);
+    assert(editor.command('check-writing'));
+    assert.equal(editor.status().writingCheck, false);
+    // Another preference change leaves this document's toggle alone.
+    await editor.applyPreferences({ ...values, writing_check: true, spell_check: false });
+    assert.equal(editor.status().writingCheck, false);
+  } finally {
+    editor.destroy();
   }
 });

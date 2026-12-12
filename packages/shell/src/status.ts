@@ -1,7 +1,7 @@
 // The status line: notices, a file changed elsewhere, the cursor, zoom, word count, save
 // state and the document's kind; for a PDF being read, its page and zoom instead.
 import { isBibliography, isLatex } from './preview.ts';
-import { post, state, values, type DocumentInfo } from './state.ts';
+import { lino, post, state, values, type DocumentInfo } from './state.ts';
 import { t } from './i18n.ts';
 import { readingPage, readingPages, readingProblem, readingShown, readingZoom } from './reading.ts';
 import { documentKind } from './commands.ts';
@@ -31,6 +31,21 @@ export function renderStatus(): void {
     items.push(external);
   }
   if (state.mode === 'source' && state.cursor) items.push(`Ln ${state.cursor.line}, Col ${state.cursor.column}`);
+  // While the writing check is on, its count steps through the suggestions.
+  if (state.suggestions !== null && !isLatex() && !isBibliography()) {
+    const check = document.createElement('button');
+    check.className = 'status-action status-suggestions';
+    check.textContent = state.suggestions
+      ? t('check.suggestions', '%ld suggestions', state.suggestions.toLocaleString())
+      : t('check.noSuggestions', 'No suggestions');
+    check.title = t('check.nextHint', 'Go to the next writing suggestion');
+    check.disabled = !state.suggestions;
+    check.addEventListener('click', () => {
+      void lino()?.command('next-suggestion');
+      lino()?.focusEditor();
+    });
+    items.push(check);
+  }
   if (Math.abs(state.zoom - 1) > 0.001) items.push(`${Math.round(state.zoom * 100)}%`);
   // A bibliography counts entries in its library, not words.
   if (state.words !== null && !isBibliography() && values()?.show_word_count !== false)

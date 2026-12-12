@@ -78,6 +78,9 @@ pub struct EditorPreferences {
     pub focus_mode: bool,
     #[serde(default)]
     pub typewriter_mode: bool,
+    /// Missing in older settings, which open documents with the writing check off.
+    #[serde(default)]
+    pub writing_check: bool,
     #[serde(default = "show_word_count")]
     pub show_word_count: bool,
     #[serde(default = "show_word_count")]

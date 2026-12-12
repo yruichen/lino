@@ -694,3 +694,8 @@
 "bibliography.noBib" = "Ce document ne lit aucun fichier .bib : %@ sera indéfini à la compilation. Indiquez-en un avec \\bibliography{…} ou \\addbibresource{…}.";
 "library.detail" = "Un fichier .bib de vos références, à citer dans n’importe quel document LaTeX. Lino ne retient que son emplacement ; le fichier reste le vôtre, à sauvegarder, synchroniser et ouvrir dans d’autres apps.";
 "writing.check" = "Vérifier l’écriture";
+"check.suggestions" = "%ld suggestions";
+"check.noSuggestions" = "Aucune suggestion";
+"check.nextHint" = "Aller à la suggestion d’écriture suivante";
+"check.next" = "Suggestion d’écriture suivante";
+"check.previous" = "Suggestion d’écriture précédente";
