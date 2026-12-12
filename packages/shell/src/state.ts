@@ -8,8 +8,9 @@ import type { LatexProjectView } from '@lino/protocol/generated/LatexProjectView
 
 // Window chrome holds presentation only. Folders, listings, search, preferences
 // and documents stay with the Rust host and the editor; the chrome draws them.
-/** The sidebar's pages: the folder's files, what is in the document, or the folder's PDFs. */
-export type SidebarPage = 'files' | 'outline' | 'papers';
+/** The sidebar's pages: the folder's files, what is in the document, the folder's PDFs,
+ * or Find in Folder. */
+export type SidebarPage = 'files' | 'outline' | 'papers' | 'search';
 
 export interface Entry {
   path: string;

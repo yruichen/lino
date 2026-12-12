@@ -34,8 +34,9 @@ import {
   readingNotKept,
 } from './reading.ts';
 import { paperFileIdentified, paperFileReady, paperList } from './papers.ts';
+import { folderResults } from './folder-search.ts';
 import { commands, zoomPane, type CommandActions } from './commands.ts';
-import { savePresentation, setPage, toggleSidebar } from './presentation.ts';
+import { findInFolder, savePresentation, setPage, toggleSidebar } from './presentation.ts';
 import { renderToolbar } from './titlebar.ts';
 import { renderStatus } from './status.ts';
 import './styles.css';
@@ -258,6 +259,7 @@ Object.assign(window, {
       else if (id === 'show-files') setPage('files');
       else if (id === 'show-outline') setPage('outline');
       else if (id === 'show-papers') setPage('papers');
+      else if (id === 'find-in-folder') findInFolder();
       else if (id === 'compile') compileLatex();
       // Any other palette command by id, such as `--show add-by-doi`.
       else
@@ -287,6 +289,7 @@ Object.assign(window, {
     },
     highlightPdf,
     results: (id: number, files: QuickFile[]) => palette.results(id, files),
+    folderResults,
   },
 });
 

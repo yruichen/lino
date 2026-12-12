@@ -434,6 +434,12 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             &separator(),
             &lines,
             &case,
+            &item(
+                "find-in-folder",
+                "search.findInFolder",
+                "Find in Folder…",
+                key(true, Code::KeyF),
+            ),
         ],
     )?)?;
     let compact = CheckMenuItem::with_id(

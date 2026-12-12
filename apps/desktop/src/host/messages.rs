@@ -306,6 +306,20 @@ impl Host {
                 message["id"].as_u64().unwrap_or_default(),
                 message["query"].as_str().unwrap_or_default(),
             ),
+            "find-in-folder" => self.find_in_folder(id, message),
+            "find-in-folder-cancel" => {
+                self.cancel_find_in_folder(id, message["id"].as_u64().unwrap_or_default())
+            }
+            "open-hit" => {
+                if let (Some(path), Some(line)) = (
+                    message["path"].as_str(),
+                    message["line"]
+                        .as_u64()
+                        .and_then(|line| u32::try_from(line).ok()),
+                ) {
+                    self.open_hit(id, path, line);
+                }
+            }
             "choose-folder" => self.choose_folder(id),
             "switch-folder" => {
                 if let Some(root) = message["root"].as_str() {
