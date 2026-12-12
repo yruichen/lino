@@ -5,6 +5,7 @@ import type { ReadingState } from '@lino/protocol/generated/ReadingState';
 import type { PaperIdentity } from '@lino/protocol/generated/PaperIdentity';
 import type { EntryLookup } from '@lino/protocol/generated/EntryLookup';
 import { PdfView } from './pdf.ts';
+import { readingFind } from './reading-find.ts';
 import { changed, post } from './state.ts';
 import { showMenu } from './context.ts';
 import { t } from './i18n.ts';
@@ -21,6 +22,11 @@ export interface ContentsEntry {
 
 const element = document.getElementById('reader')!;
 let view: PdfView | undefined;
+const find = readingFind(
+  () => view,
+  () => page,
+  () => focusReader(),
+);
 let name = '';
 let note = '';
 let failure = '';
@@ -86,7 +92,7 @@ export async function openReading(opened: OpenedReading): Promise<void> {
     true,
   );
   view.element.tabIndex = 0;
-  element.replaceChildren(paperBar, view.element, selectionMenu);
+  element.replaceChildren(paperBar, find.element, view.element, selectionMenu);
   watchSelection(view);
   changed();
   try {
@@ -95,6 +101,7 @@ export async function openReading(opened: OpenedReading): Promise<void> {
     await view.show(new Uint8Array(await response.arrayBuffer()), { index: page, fraction });
     page = Math.min(page, view.pageCount - 1);
     drawMarks();
+    find.refresh();
     contents = await view.contents();
     identityText = await view.identityText();
     identifyPaper();
@@ -222,6 +229,15 @@ export function readingCommand(command: string): void {
   else if (command === 'zoom-reset') view.setZoom(1);
   else if (command === 'bookmark') toggleBookmark();
   else if (command === 'highlight') highlightSelection();
+  // Find starts from the words selected in the PDF, as Find does in any text.
+  else if (command === 'find')
+    find.open(
+      view
+        .selection()
+        .map(piece => piece.text)
+        .join(' '),
+    );
+  else if (command === 'find-next' || command === 'find-previous') find.step(command === 'find-previous');
   hideSelectionMenu();
   changed();
 }
@@ -349,8 +365,23 @@ window.addEventListener('pagehide', () => {
   if (saveTimer !== undefined) keep(true);
 });
 document.addEventListener('keydown', event => {
-  if (!readingShown() || !(event.metaKey || event.ctrlKey)) return;
+  if (!readingShown()) return;
   const target = event.target;
+  const inPages = !!view && target instanceof Node && view.element.contains(target);
+  if (event.key === 'Escape' && inPages && find.shown) {
+    event.preventDefault();
+    find.close();
+    return;
+  }
+  // ⌘G steps through the matches from the pages and from the words alike.
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'g' && !event.altKey && find.shown) {
+    if (inPages || element.contains(target as Node)) {
+      event.preventDefault();
+      find.step(event.shiftKey);
+    }
+    return;
+  }
+  if (!(event.metaKey || event.ctrlKey)) return;
   if (target instanceof Element && target.closest('input, textarea, [contenteditable="true"]')) return;
   const key = event.key.toLowerCase();
   if (key === 'd' && !event.shiftKey && !event.altKey) {

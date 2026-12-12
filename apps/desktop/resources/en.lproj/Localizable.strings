@@ -693,3 +693,12 @@
 "bibliography.entryRefused" = "%@ could not be added to %@; that file can't be edited right now.";
 "bibliography.noBib" = "This document reads no .bib file, so %@ will be undefined when it compiles. Name one with \\bibliography{…} or \\addbibresource{…}.";
 "library.detail" = "A .bib file of your references that you cite from in any LaTeX document. Lino remembers only where it is; the file stays yours to back up, sync and open in other apps.";
+"reading.find" = "Find in PDF";
+"reading.findCount" = "%d of %d";
+"reading.findCountMore" = "%d of more than %d";
+"reading.findNone" = "No matches";
+"reading.findSearching" = "Searching…";
+"reading.findNoText" = "This PDF has no text to search";
+"reading.findPrevious" = "Previous Match";
+"reading.findNext" = "Next Match";
+"reading.findClose" = "Close";
