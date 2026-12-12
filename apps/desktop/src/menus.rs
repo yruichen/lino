@@ -373,6 +373,16 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             &PredefinedMenuItem::cut(Some(&l("menu.cut", "Cut"))),
             &PredefinedMenuItem::copy(Some(&l("menu.copy", "Copy"))),
             &PredefinedMenuItem::paste(Some(&l("menu.paste", "Paste"))),
+            // The page's own paste turns copied web text into Markdown; this keeps it plain.
+            &item(
+                "paste-plain",
+                "menu.pastePlain",
+                "Paste as Plain Text",
+                Some(Accelerator::new(
+                    primary() | Modifiers::ALT | Modifiers::SHIFT,
+                    Code::KeyV,
+                )),
+            ),
             &PredefinedMenuItem::select_all(Some(&l("menu.selectAll", "Select All"))),
             &separator(),
             &item("find", "menu.find", "Find…", key(false, Code::KeyF)),

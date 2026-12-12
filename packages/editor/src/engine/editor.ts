@@ -450,6 +450,13 @@ export class MarkdownEditor {
   }
   /** Adds a block to the end as a paragraph of its own (a blank line before it), as one
    * undoable edit that leaves the cursor and view where they are. */
+  /** Paste as Plain Text: the clipboard's text as it is, with no conversion from HTML. */
+  pastePlain(text: string): boolean {
+    if (this.view.state.readOnly || this.composing() || this.disposed || !text) return false;
+    this.view.dispatch(this.view.state.replaceSelection(text), { scrollIntoView: true, userEvent: 'input.paste' });
+    this.view.focus();
+    return true;
+  }
   appendBlock(text: string): boolean {
     if (this.view.state.readOnly || this.composing() || this.disposed) return false;
     const doc = this.view.state.doc;

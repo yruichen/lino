@@ -74,6 +74,7 @@ Open a Markdown file with **⌘O**, or create one with **⌘N**. The [showcase d
 | Commands | ⇧⌘P |
 | Save / Save As | ⌘S / ⇧⌘S |
 | Find / Find next | ⌘F / ⌘G |
+| Paste as plain text | ⌥⇧⌘V |
 | Switch visual / source mode | ⌘/ |
 | Compile LaTeX | ⌘B |
 | Settings | ⌘, |

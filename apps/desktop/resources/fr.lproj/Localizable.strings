@@ -69,6 +69,8 @@
 "menu.cut" = "Couper";
 "menu.copy" = "Copier";
 "menu.paste" = "Coller";
+"menu.pastePlain" = "Coller en texte brut";
+"paste.noText" = "Le presse-papiers ne contient aucun texte à coller.";
 "menu.selectAll" = "Tout sélectionner";
 "menu.find" = "Rechercher…";
 "menu.replace" = "Rechercher et remplacer…";

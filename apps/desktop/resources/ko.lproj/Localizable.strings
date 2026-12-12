@@ -69,6 +69,8 @@
 "menu.cut" = "오려두기";
 "menu.copy" = "복사";
 "menu.paste" = "붙여넣기";
+"menu.pastePlain" = "일반 텍스트로 붙여넣기";
+"paste.noText" = "클립보드에 붙여넣을 텍스트가 없습니다.";
 "menu.selectAll" = "모두 선택";
 "menu.find" = "찾기…";
 "menu.replace" = "찾기 및 바꾸기…";

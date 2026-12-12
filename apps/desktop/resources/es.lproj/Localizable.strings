@@ -69,6 +69,8 @@
 "menu.cut" = "Cortar";
 "menu.copy" = "Copiar";
 "menu.paste" = "Pegar";
+"menu.pastePlain" = "Pegar como texto sin formato";
+"paste.noText" = "El portapapeles no contiene texto para pegar.";
 "menu.selectAll" = "Seleccionar todo";
 "menu.find" = "Buscar…";
 "menu.replace" = "Buscar y reemplazar…";

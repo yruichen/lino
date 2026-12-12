@@ -69,6 +69,8 @@
 "menu.cut" = "剪切";
 "menu.copy" = "复制";
 "menu.paste" = "粘贴";
+"menu.pastePlain" = "粘贴为纯文本";
+"paste.noText" = "剪贴板中没有可粘贴的文本。";
 "menu.selectAll" = "全选";
 "menu.find" = "查找…";
 "menu.replace" = "查找并替换…";

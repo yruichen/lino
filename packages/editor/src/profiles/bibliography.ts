@@ -187,6 +187,11 @@ export class BibliographyEditor extends SourceEditor {
     this.publishedToken = token;
   }
 
+  /** The library has no text to paste into; its fields take the text themselves. */
+  pastePlain(text: string): boolean {
+    return this.showingSource && super.pastePlain(text);
+  }
+
   command(command: EditorCommand): boolean {
     if (command === 'add-by-doi') {
       if (this.showingSource) this.setSource(false);

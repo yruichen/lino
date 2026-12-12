@@ -31,6 +31,8 @@ import {
   readingCommand,
   readingFailed,
   readingNotKept,
+  readingShown,
+  noteFocused,
 } from './reading.ts';
 import { paperFileIdentified, paperFileReady, paperList } from './papers.ts';
 import { commands, zoomPane, type CommandActions } from './commands.ts';
@@ -257,6 +259,19 @@ Object.assign(window, {
         commands(overlays)
           .find(command => command.id === id)
           ?.run();
+    },
+    /** Paste as Plain Text: the clipboard's text, which the host read, goes into the field
+     * with the keyboard as typed text, or into the document with no conversion from HTML. */
+    pastePlain(text: string): void {
+      const focused = document.activeElement;
+      if (
+        focused instanceof HTMLElement &&
+        !focused.closest('.cm-editor') &&
+        (focused.matches('input, textarea') || focused.isContentEditable)
+      )
+        return void document.execCommand('insertText', false, text);
+      if (readingShown() && !noteFocused()) return;
+      lino()?.pastePlain?.(text);
     },
     /** A menu's editor command. Its shortcut reaches the menu before the page, so a text
      * field outside the document keeps the keyboard: undo and redo act on the field and

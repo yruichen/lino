@@ -69,6 +69,8 @@
 "menu.cut" = "カット";
 "menu.copy" = "コピー";
 "menu.paste" = "ペースト";
+"menu.pastePlain" = "プレーンテキストとしてペースト";
+"paste.noText" = "クリップボードにペーストできるテキストがありません。";
 "menu.selectAll" = "すべてを選択";
 "menu.find" = "検索…";
 "menu.replace" = "検索と置換…";

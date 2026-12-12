@@ -25,7 +25,7 @@ const zoomCommand = (id: string) => () => zoomPane(id);
 export const documentKind = () =>
   readingShown() ? 'reading' : isLatex() ? 'latex' : isBibliography() ? 'bibliography' : 'markdown';
 /** Commands that act on an editor document, which a reading tab has only with its note. */
-const editing = new Set(['save', 'save-as', 'find', 'replace', 'undo', 'redo']);
+const editing = new Set(['save', 'save-as', 'find', 'replace', 'undo', 'redo', 'paste-plain']);
 export const commands = (actions: CommandActions): Command[] =>
   everyCommand(actions).filter(command => {
     const kind = documentKind();
@@ -58,6 +58,12 @@ const everyCommand = (actions: CommandActions): Command[] => [
   { id: 'show-papers', title: t('reading.showPapers', 'Show Papers'), run: () => setPage('papers') },
   { id: 'find', title: t('menu.find', 'Find'), shortcut: '⌘F', run: editorCommand('find') },
   { id: 'replace', title: t('menu.replace', 'Find and Replace'), run: editorCommand('replace') },
+  {
+    id: 'paste-plain',
+    title: t('menu.pastePlain', 'Paste as Plain Text'),
+    shortcut: '⌥⇧⌘V',
+    run: hostCommand('paste-plain'),
+  },
   { id: 'undo', title: t('menu.undo', 'Undo'), shortcut: '⌘Z', run: editorCommand('undo') },
   { id: 'redo', title: t('menu.redo', 'Redo'), shortcut: '⇧⌘Z', run: editorCommand('redo') },
   { id: 'zoom-in', title: t('writing.zoomIn', 'Zoom In'), shortcut: '⌘=', run: zoomCommand('zoom-in') },

@@ -60,6 +60,19 @@ impl Host {
         crate::i18n::t(&locale(&self.preferences.values), key, fallback, arguments)
     }
 
+    /// Paste as Plain Text: the clipboard's text, read here because a page may only read
+    /// the clipboard inside a paste it was given, goes to the page as it is.
+    fn paste_plain(&self, id: TabId) {
+        match arboard::Clipboard::new().and_then(|mut clipboard| clipboard.get_text()) {
+            Ok(text) if !text.is_empty() => {
+                self.shell(id, &format!("pastePlain({})", script_string(&text)))
+            }
+            _ => self.notice(
+                id,
+                &self.text("paste.noText", "The clipboard holds no text to paste.", &[]),
+            ),
+        }
+    }
     pub fn menu(&mut self, origin: Option<TabId>, menu: &str) {
         let target = origin.or(self.active);
         match menu {
@@ -141,6 +154,7 @@ impl Host {
                 .into();
                 self.set_preferences(id, values);
             }
+            "paste-plain" => self.paste_plain(id),
             "find" => self.command(id, "find"),
             "undo" | "redo" | "toggle-source" | "zoom-in" | "zoom-out" | "zoom-reset" => {
                 self.command(id, menu)

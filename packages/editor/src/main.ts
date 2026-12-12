@@ -204,6 +204,10 @@ const api = {
     if (!editorCommands.includes(command)) throw new Error(t('editor.unknownCommand'));
     return editor.command(command);
   },
+  /** Paste as Plain Text from the menu: the host reads the clipboard's text. */
+  pastePlain(text: string): boolean {
+    return editor.pastePlain(text);
+  },
   searchInput(text: string, sequence: string, owner: string, generation: number): void {
     if (session?.status.session_id === owner && hostGeneration() === generation) editor.search(text, sequence);
   },
