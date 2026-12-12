@@ -18,6 +18,8 @@ pub enum Format {
     Docx,
     /// A LaTeX document, written by the editor from the Markdown source itself.
     Latex,
+    /// An EPUB e-book, built by the editor from the same rendered page as HTML.
+    Epub,
 }
 
 fn base64(bytes: &[u8]) -> String {
@@ -191,11 +193,12 @@ impl Host {
             .unwrap_or(label);
         let target = match format {
             Format::Print => None,
-            Format::Html | Format::Pdf | Format::Docx | Format::Latex | Format::Slides => {
+            Format::Html | Format::Pdf | Format::Docx | Format::Latex | Format::Slides | Format::Epub => {
                 let (extension, kind) = match format {
                     Format::Html | Format::Slides => ("html", "Web page"),
                     Format::Docx => ("docx", "Word document"),
                     Format::Latex => ("tex", "LaTeX document"),
+                    Format::Epub => ("epub", "EPUB book"),
                     _ => ("pdf", "PDF"),
                 };
                 let name = if format == Format::Slides {
@@ -270,6 +273,24 @@ impl Host {
                     Ok(prepared) => prepared,
                     Err(error) => return host.finish_export(id, &job, target, Err(error)),
                 };
+                if format == Format::Epub {
+                    // E-book readers draw formulas from MathML, so no math styles go in.
+                    return host.call(
+                        id,
+                        "renderEpub",
+                        vec![
+                            job_id,
+                            json!(inlined.to_string()),
+                            json!(widths.to_string()),
+                        ],
+                        move |host, id, document| {
+                            let bytes = document.and_then(|document| {
+                                decode_base64(document.as_str().unwrap_or_default())
+                            });
+                            host.finish_export(id, &job, target, bytes);
+                        },
+                    );
+                }
                 if format == Format::Docx {
                     // Word draws formulas itself, so the page's math styles stay out.
                     return host.call(

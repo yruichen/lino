@@ -55,6 +55,7 @@
 "export.html" = "Als HTML exportieren …";
 "export.docx" = "Als Word-Dokument exportieren …";
 "export.slides" = "Als Folien exportieren …";
+"export.epub" = "Als EPUB exportieren …";
 "export.pdf" = "Als PDF exportieren …";
 "export.latex" = "Als LaTeX exportieren …";
 "export.print" = "Drucken …";

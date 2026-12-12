@@ -55,6 +55,7 @@
 "export.html" = "HTML로 내보내기…";
 "export.docx" = "Word 문서로 내보내기…";
 "export.slides" = "슬라이드로 내보내기…";
+"export.epub" = "EPUB으로 내보내기…";
 "export.pdf" = "PDF로 내보내기…";
 "export.latex" = "LaTeX로 내보내기…";
 "export.print" = "프린트…";

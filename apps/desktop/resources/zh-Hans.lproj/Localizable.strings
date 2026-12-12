@@ -55,6 +55,7 @@
 "export.html" = "导出 HTML…";
 "export.docx" = "导出 Word 文档…";
 "export.slides" = "导出幻灯片…";
+"export.epub" = "导出 EPUB…";
 "export.pdf" = "导出 PDF…";
 "export.latex" = "导出 LaTeX…";
 "export.print" = "打印…";

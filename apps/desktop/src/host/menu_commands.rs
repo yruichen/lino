@@ -138,6 +138,7 @@ impl Host {
             "export-docx" => self.export(id, crate::export::Format::Docx),
             "export-latex" => self.export(id, crate::export::Format::Latex),
             "export-slides" => self.export(id, crate::export::Format::Slides),
+            "export-epub" => self.export(id, crate::export::Format::Epub),
             // A LaTeX document's PDF is its compiled output.
             "export-pdf" if self.tabs[&id].document.latex => self.save_pdf(id),
             "export-pdf" => self.export(id, crate::export::Format::Pdf),
