@@ -782,3 +782,12 @@
 "templates.lecture" = "Notes de cours";
 "templates.meeting" = "Compte rendu de réunion";
 "templates.journal" = "Journal";
+"reading.find" = "Rechercher dans le PDF";
+"reading.findCount" = "%d sur %d";
+"reading.findCountMore" = "%d sur plus de %d";
+"reading.findNone" = "Aucun résultat";
+"reading.findSearching" = "Recherche…";
+"reading.findNoText" = "Ce PDF ne contient pas de texte à rechercher";
+"reading.findPrevious" = "Résultat précédent";
+"reading.findNext" = "Résultat suivant";
+"reading.findClose" = "Fermer";

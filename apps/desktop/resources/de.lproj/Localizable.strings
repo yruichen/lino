@@ -782,3 +782,12 @@
 "templates.lecture" = "Vorlesungsnotizen";
 "templates.meeting" = "Besprechungsnotizen";
 "templates.journal" = "Tagebuch";
+"reading.find" = "Im PDF suchen";
+"reading.findCount" = "%d von %d";
+"reading.findCountMore" = "%d von mehr als %d";
+"reading.findNone" = "Keine Treffer";
+"reading.findSearching" = "Suche läuft …";
+"reading.findNoText" = "Dieses PDF enthält keinen durchsuchbaren Text";
+"reading.findPrevious" = "Vorheriger Treffer";
+"reading.findNext" = "Nächster Treffer";
+"reading.findClose" = "Schließen";

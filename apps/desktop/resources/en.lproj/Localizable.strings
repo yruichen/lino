@@ -782,3 +782,12 @@
 "templates.lecture" = "Lecture notes";
 "templates.meeting" = "Meeting notes";
 "templates.journal" = "Journal";
+"reading.find" = "Find in PDF";
+"reading.findCount" = "%d of %d";
+"reading.findCountMore" = "%d of more than %d";
+"reading.findNone" = "No matches";
+"reading.findSearching" = "Searching…";
+"reading.findNoText" = "This PDF has no text to search";
+"reading.findPrevious" = "Previous Match";
+"reading.findNext" = "Next Match";
+"reading.findClose" = "Close";

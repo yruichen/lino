@@ -25,7 +25,7 @@ export interface CommandActions {
 
 export const editorCommand = (id: string) => () => void lino()?.command(id);
 const hostCommand = (id: string) => () => post({ kind: 'menu', id });
-// Zoom acts on the pane with the keyboard: the editor, or a PDF being read.
+// Zoom and Find act on the pane with the keyboard: the editor, or a PDF being read.
 export const zoomPane = (id: string) => (readingShown() && !noteFocused() ? readingCommand(id) : editorCommand(id)());
 const zoomCommand = (id: string) => () => zoomPane(id);
 // A document's kind decides its tools: Markdown formats and previews in place; LaTeX stays
@@ -94,7 +94,8 @@ const everyCommand = (actions: CommandActions): Command[] => [
   { id: 'show-files', title: t('navigation.files', 'Show Files'), run: () => setPage('files') },
   { id: 'show-outline', title: t('writing.outline', 'Show Outline'), run: () => setPage('outline') },
   { id: 'show-papers', title: t('reading.showPapers', 'Show Papers'), run: () => setPage('papers') },
-  { id: 'find', title: t('menu.find', 'Find'), shortcut: '⌘F', run: editorCommand('find') },
+  // In a PDF's tab, Find searches the PDF unless the keyboard is in its note.
+  { id: 'find', title: t('menu.find', 'Find'), shortcut: '⌘F', run: zoomCommand('find') },
   { id: 'replace', title: t('menu.replace', 'Find and Replace'), run: editorCommand('replace') },
   {
     id: 'find-in-folder',

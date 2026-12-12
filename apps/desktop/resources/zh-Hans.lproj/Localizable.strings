@@ -782,3 +782,12 @@
 "templates.lecture" = "课堂笔记";
 "templates.meeting" = "会议记录";
 "templates.journal" = "日记";
+"reading.find" = "在 PDF 中查找";
+"reading.findCount" = "%d / %d";
+"reading.findCountMore" = "%d / 超过 %d";
+"reading.findNone" = "无匹配项";
+"reading.findSearching" = "正在查找…";
+"reading.findNoText" = "此 PDF 没有可搜索的文字";
+"reading.findPrevious" = "上一个匹配项";
+"reading.findNext" = "下一个匹配项";
+"reading.findClose" = "关闭";

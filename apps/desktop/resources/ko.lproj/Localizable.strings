@@ -782,3 +782,12 @@
 "templates.lecture" = "강의 노트";
 "templates.meeting" = "회의록";
 "templates.journal" = "일기";
+"reading.find" = "PDF에서 찾기";
+"reading.findCount" = "%d / %d";
+"reading.findCountMore" = "%d / %d개 이상";
+"reading.findNone" = "일치 항목 없음";
+"reading.findSearching" = "검색 중…";
+"reading.findNoText" = "이 PDF에는 검색할 텍스트가 없습니다";
+"reading.findPrevious" = "이전 항목";
+"reading.findNext" = "다음 항목";
+"reading.findClose" = "닫기";

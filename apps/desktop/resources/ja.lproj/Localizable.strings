@@ -782,3 +782,12 @@
 "templates.lecture" = "講義ノート";
 "templates.meeting" = "議事録";
 "templates.journal" = "日記";
+"reading.find" = "PDF内を検索";
+"reading.findCount" = "%d / %d";
+"reading.findCountMore" = "%d / %d件以上";
+"reading.findNone" = "一致なし";
+"reading.findSearching" = "検索中…";
+"reading.findNoText" = "このPDFには検索できるテキストがありません";
+"reading.findPrevious" = "前の一致";
+"reading.findNext" = "次の一致";
+"reading.findClose" = "閉じる";

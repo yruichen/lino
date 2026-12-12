@@ -782,3 +782,12 @@
 "templates.lecture" = "Apuntes de clase";
 "templates.meeting" = "Acta de reunión";
 "templates.journal" = "Diario";
+"reading.find" = "Buscar en el PDF";
+"reading.findCount" = "%d de %d";
+"reading.findCountMore" = "%d de más de %d";
+"reading.findNone" = "Sin coincidencias";
+"reading.findSearching" = "Buscando…";
+"reading.findNoText" = "Este PDF no tiene texto que buscar";
+"reading.findPrevious" = "Coincidencia anterior";
+"reading.findNext" = "Coincidencia siguiente";
+"reading.findClose" = "Cerrar";
