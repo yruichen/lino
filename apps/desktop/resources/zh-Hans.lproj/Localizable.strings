@@ -693,3 +693,12 @@
 "bibliography.entryRefused" = "无法将 %@ 添加到 %@；该文件现在无法编辑。";
 "bibliography.noBib" = "此文档没有读取任何 .bib 文件，编译时 %@ 将显示为未定义。请用 \\bibliography{…} 或 \\addbibresource{…} 指定一个。";
 "library.detail" = "一个存放参考文献的 .bib 文件，可在任何 LaTeX 文档中引用。Lino 只记住它的位置；文件归你所有，可以备份、同步，也可以用其它应用打开。";
+"sprint.menu" = "写作冲刺";
+"sprint.length" = "%ld 分钟";
+"sprint.start" = "开始写作冲刺（%ld 分钟）";
+"sprint.stop" = "停止写作冲刺";
+"sprint.status" = "冲刺 %@ · %@ 字词";
+"sprint.done" = "冲刺完成 · %@ 字词（%ld 分钟）";
+"sprint.stopped" = "冲刺已停止 · %@ 字词（%ld 分钟）";
+"sprint.stopTitle" = "停止写作冲刺";
+"sprint.dismissTitle" = "关闭";

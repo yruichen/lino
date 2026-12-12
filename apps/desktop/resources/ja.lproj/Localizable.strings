@@ -693,3 +693,12 @@
 "bibliography.entryRefused" = "%@ を %@ に追加できませんでした。このファイルは現在編集できません。";
 "bibliography.noBib" = "この書類は .bib ファイルを読み込んでいないため、コンパイル時に %@ は未定義になります。\\bibliography{…} または \\addbibresource{…} で指定してください。";
 "library.detail" = "参考文献をまとめた .bib ファイルで、どの LaTeX 書類からも引用できます。Lino が記憶するのは場所だけで、ファイルはあなたのものとしてバックアップ、同期、ほかのアプリでの使用ができます。";
+"sprint.menu" = "ライティングスプリント";
+"sprint.length" = "%ld 分";
+"sprint.start" = "ライティングスプリントを開始（%ld 分）";
+"sprint.stop" = "ライティングスプリントを終了";
+"sprint.status" = "スプリント %@ · %@ 語";
+"sprint.done" = "スプリント完了 · %@ 語（%ld 分）";
+"sprint.stopped" = "スプリント終了 · %@ 語（%ld 分）";
+"sprint.stopTitle" = "ライティングスプリントを終了";
+"sprint.dismissTitle" = "閉じる";

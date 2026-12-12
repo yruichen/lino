@@ -2039,3 +2039,8 @@ body.resizing * {
   margin: 0;
   padding: 0;
 }
+
+/* A running writing sprint: the clock and the words added, in the accent colour. */
+.status-sprint.running {
+  font-variant-numeric: tabular-nums;
+}

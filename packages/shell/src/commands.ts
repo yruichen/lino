@@ -6,6 +6,8 @@ import { lino, post } from './state.ts';
 import { t } from './i18n.ts';
 import { highlightSelection, noteFocused, noteShown, readingCommand, readingShown, toggleBookmark } from './reading.ts';
 import { setPage, toggleSidebar } from './presentation.ts';
+import { SPRINT_LENGTHS } from './sprint.ts';
+import { sprintRunning, startSprint, stopSprint } from './sprint-view.ts';
 
 /** What commands open over the page, which belong to the page that runs them. */
 export interface CommandActions {
@@ -140,6 +142,13 @@ const markdownCommands = (): Command[] => [
   { id: 'insert-frontmatter', title: t('format.metadata', 'Front Matter'), run: editorCommand('insert-frontmatter') },
   { id: 'focus-mode', title: t('writing.focus', 'Focus Mode'), run: editorCommand('focus-mode') },
   { id: 'typewriter-mode', title: t('writing.typewriter', 'Typewriter Mode'), run: editorCommand('typewriter-mode') },
+  // A timed stretch of writing; the status bar counts down and counts the words added.
+  ...SPRINT_LENGTHS.map(minutes => ({
+    id: `sprint-${minutes}`,
+    title: t('sprint.start', 'Start Writing Sprint (%ld Minutes)', minutes),
+    run: () => startSprint(minutes),
+  })),
+  ...(sprintRunning() ? [{ id: 'sprint-stop', title: t('sprint.stop', 'Stop Writing Sprint'), run: stopSprint }] : []),
   { id: 'export-html', title: t('export.html', 'Export HTML…'), run: hostCommand('export-html') },
   { id: 'export-pdf', title: t('export.pdf', 'Export PDF…'), run: hostCommand('export-pdf') },
 ];

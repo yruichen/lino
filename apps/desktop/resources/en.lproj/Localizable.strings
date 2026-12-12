@@ -693,3 +693,12 @@
 "bibliography.entryRefused" = "%@ could not be added to %@; that file can't be edited right now.";
 "bibliography.noBib" = "This document reads no .bib file, so %@ will be undefined when it compiles. Name one with \\bibliography{…} or \\addbibresource{…}.";
 "library.detail" = "A .bib file of your references that you cite from in any LaTeX document. Lino remembers only where it is; the file stays yours to back up, sync and open in other apps.";
+"sprint.menu" = "Writing Sprint";
+"sprint.length" = "%ld Minutes";
+"sprint.start" = "Start Writing Sprint (%ld Minutes)";
+"sprint.stop" = "Stop Writing Sprint";
+"sprint.status" = "Sprint %@ · %@ words";
+"sprint.done" = "Sprint done · %@ words in %ld min";
+"sprint.stopped" = "Sprint stopped · %@ words in %ld min";
+"sprint.stopTitle" = "Stop the writing sprint";
+"sprint.dismissTitle" = "Dismiss";

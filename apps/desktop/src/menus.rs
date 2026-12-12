@@ -392,6 +392,29 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
         show_word_count,
         None,
     );
+    // A timed stretch of writing, counted in the status bar; the shell keeps the clock.
+    let sprint = Submenu::new(l("sprint.menu", "Writing Sprint"), true);
+    for minutes in [15, 25, 45] {
+        let label = t(
+            locale,
+            "sprint.length",
+            "%ld Minutes",
+            &[&minutes.to_string()],
+        );
+        sprint.append(&MenuItem::with_id(
+            format!("sprint-{minutes}"),
+            label,
+            true,
+            None,
+        ))?;
+    }
+    sprint.append(&separator())?;
+    sprint.append(&item(
+        "sprint-stop",
+        "sprint.stop",
+        "Stop Writing Sprint",
+        None,
+    ))?;
     // Format: every Markdown command with the shortcut the editor binds for it.
     let markdown = RefCell::new(vec![]);
     let editor_item = |command: &str, label: String| {
@@ -504,6 +527,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
                 "Typewriter Mode",
                 None,
             ),
+            &sprint,
             &word_count,
             &separator(),
             &item(

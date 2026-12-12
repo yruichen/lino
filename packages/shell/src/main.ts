@@ -37,6 +37,7 @@ import { commands, zoomPane, type CommandActions } from './commands.ts';
 import { savePresentation, setPage, toggleSidebar } from './presentation.ts';
 import { renderToolbar } from './titlebar.ts';
 import { renderStatus } from './status.ts';
+import { sprintCounted, sprintRenders, sprintSwitched } from './sprint-view.ts';
 import './styles.css';
 
 // One page for the whole window: sidebar, title bar, the editor and a status
@@ -79,6 +80,7 @@ function applyTheme(): void {
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => changed());
 
+sprintRenders(renderStatus);
 let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
 function render(): void {
@@ -101,6 +103,7 @@ window.addEventListener(hostEventName, event => {
   switch (detail.kind) {
     case 'document': {
       const sessionChanged = detail.sessionId !== state.document?.sessionId;
+      if (sessionChanged) sprintSwitched(state.document?.sessionId);
       state.document = detail;
       if (sessionChanged) {
         state.headings = [];
@@ -119,6 +122,7 @@ window.addEventListener(hostEventName, event => {
     case 'statistics':
       state.words = detail.counts.words;
       state.selection = detail.selection;
+      sprintCounted(detail.counts.words, detail.selection);
       renderStatus();
       break;
     case 'status': {
