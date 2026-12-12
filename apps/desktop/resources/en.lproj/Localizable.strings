@@ -234,6 +234,7 @@
 "compare.nextHint" = "Go to the next change since you last saved";
 "compare.next" = "Next Change Since Saved";
 "compare.previous" = "Previous Change Since Saved";
+"history.menu" = "Version History…";
 "writing.zoomIn" = "Zoom In";
 "writing.zoomOut" = "Zoom Out";
 "writing.zoomReset" = "Actual Size";

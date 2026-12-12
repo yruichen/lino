@@ -234,6 +234,7 @@
 "compare.nextHint" = "Zur nächsten Änderung seit dem letzten Sichern";
 "compare.next" = "Nächste Änderung seit dem Sichern";
 "compare.previous" = "Vorherige Änderung seit dem Sichern";
+"history.menu" = "Versionsverlauf…";
 "writing.zoomIn" = "Vergrößern";
 "writing.zoomOut" = "Verkleinern";
 "writing.zoomReset" = "Originalgröße";

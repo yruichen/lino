@@ -234,6 +234,7 @@
 "compare.nextHint" = "Aller à la modification suivante depuis le dernier enregistrement";
 "compare.next" = "Modification suivante depuis l’enregistrement";
 "compare.previous" = "Modification précédente depuis l’enregistrement";
+"history.menu" = "Historique des versions…";
 "writing.zoomIn" = "Zoom avant";
 "writing.zoomOut" = "Zoom arrière";
 "writing.zoomReset" = "Taille réelle";

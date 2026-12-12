@@ -111,6 +111,7 @@ export const editorCommands = [
   'show-changes',
   'next-unsaved-change',
   'previous-unsaved-change',
+  'version-history',
   'zoom-in',
   'zoom-out',
   'zoom-reset',

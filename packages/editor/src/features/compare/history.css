@@ -1,0 +1,26 @@
+.ot-history {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  font:
+    13px -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+}
+.ot-history select {
+  min-width: 14em;
+  max-width: 100%;
+}
+.ot-history output {
+  flex: 1 1 12em;
+  color: var(--ot-muted);
+}
+.ot-history output:empty {
+  display: none;
+}
+.ot-history button[hidden],
+.ot-history select[hidden] {
+  display: none;
+}
