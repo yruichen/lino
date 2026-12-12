@@ -69,6 +69,7 @@ import { nativeAnalysisView } from '../features/analysis/native.ts';
 import { nativeAnalysisUI, analysisEmitter } from '../features/analysis/capabilities.ts';
 import { documentAnalysis } from '../features/analysis/view.ts';
 import { writingCommand, writingOptions, changeWriting, type WritingOptions } from '../features/writing/state.ts';
+import { toggleWritingCheck, writingCheckExtension } from '../features/check/check.ts';
 import { writingPresentation } from '../features/writing/view.ts';
 import { zoomLayout } from '../features/writing/zoom.ts';
 import { mathSyntax } from '../features/media/syntax.ts';
@@ -258,6 +259,7 @@ export class MarkdownEditor {
           referencePresentation,
           referenceInteraction,
           taskPresentation,
+          writingCheckExtension,
           componentMenus.of((context, x, y, imageScale) =>
             this.emit({ kind: 'context-menu', context, x, y, imageScale }),
           ),
@@ -556,6 +558,7 @@ export class MarkdownEditor {
     )
       return runSearchCommand(this.view, command);
     if (writingCommand(this.view, command)) return true;
+    if (command === 'check-writing') return toggleWritingCheck(this.view);
     if (command === 'goto-line') return goToLine(this.view);
     if (command === 'link' || (referenceCommands as readonly string[]).includes(command))
       return runReferenceCommand(this.view, command as ReferenceCommand | 'link');

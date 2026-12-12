@@ -334,6 +334,18 @@ export const en = {
   'bibliography.keyInvalid': 'A key needs at least one character, without spaces, commas, braces or quotes.',
   'bibliography.keyTaken': 'Another entry already has this key.',
   'bibliography.unbalanced': 'The braces in this value do not pair up.',
+  'check.repeated': '“{word}” is written twice',
+  'check.remove': 'Remove',
+  'check.spaces': 'There is more than one space here',
+  'check.oneSpace': 'Use One Space',
+  'check.punctuation': 'There is a space before this punctuation',
+  'check.wordy': '“{phrase}” can be said more briefly',
+  'check.use': 'Use “{text}”',
+  'check.long': 'This sentence is long. Splitting it may make it easier to read.',
+  'check.ignore': 'Ignore',
+  'check.found': 'Writing suggestions: {count}',
+  'check.clean': 'No writing suggestions',
+  'check.off': 'Writing check off',
 } as const;
 export type MessageKey = keyof typeof en;
 /** Every other language provides exactly the English keys. */

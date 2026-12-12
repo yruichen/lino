@@ -140,6 +140,12 @@ const markdownCommands = (): Command[] => [
   { id: 'insert-frontmatter', title: t('format.metadata', 'Front Matter'), run: editorCommand('insert-frontmatter') },
   { id: 'focus-mode', title: t('writing.focus', 'Focus Mode'), run: editorCommand('focus-mode') },
   { id: 'typewriter-mode', title: t('writing.typewriter', 'Typewriter Mode'), run: editorCommand('typewriter-mode') },
+  {
+    id: 'check-writing',
+    title: t('writing.check', 'Check Writing'),
+    mode: 'markdown',
+    run: editorCommand('check-writing'),
+  },
   { id: 'export-html', title: t('export.html', 'Export HTML…'), run: hostCommand('export-html') },
   { id: 'export-pdf', title: t('export.pdf', 'Export PDF…'), run: hostCommand('export-pdf') },
 ];

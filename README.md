@@ -32,6 +32,7 @@ Lino combines visual Markdown editing with a LaTeX workspace in one window. Writ
 - **Papers and My Library** — Lino reads a PDF's DOI or arXiv ID on your Mac and shows its My Library entry above the pages, with **Cite**; a paper that isn't there can be looked up and added in one step. The sidebar's **Papers** page lists every PDF in your folder with where you stopped, highlights, notes and whether it's in My Library, and filters by them.
 - **File navigation** — A file tree and outline sidebar, **⌘P** Quick Open for files and headings, **⇧⌘P** for commands, and find and replace with regular expressions.
 - **Writing tools** — Focus and typewriter modes, word and selection counts, adjustable fonts, line spacing and page width.
+- **Writing check** — **View ▸ Check Writing** underlines words written twice, extra spaces, spaces before punctuation, very long sentences and, in English, wordy phrases such as “in order to”. Hover an underline to apply the suggested fix or ignore it. Nothing changes until you choose a fix.
 - **Light and dark themes** — Six paired themes, custom theme import and export, and background images.
 - **Window layout and density** — Choose a project or focus layout and a comfortable or compact interface in **Settings**.
 - **Local files** — Open and save ordinary `.md` and `.tex` files, with optional autosave, draft recovery and external-change detection.
@@ -40,7 +41,6 @@ Lino combines visual Markdown editing with a LaTeX workspace in one window. Writ
 The interface is available in **English, 简体中文, 繁體中文, 日本語, 한국어, Español, Français and Deutsch**.
 
 ![Lino’s dark appearance, showing syntax-highlighted Rust code and rendered equations](assets/screenshots/code-and-math.png)
-
 
 ## Download
 
@@ -68,15 +68,15 @@ Lino is under active development. Markdown compatibility, accessibility and prin
 
 Open a Markdown file with **⌘O**, or create one with **⌘N**. The [showcase document](examples/showcase/Lino-Showcase.md) includes writing, images, code, tables, equations and a diagram; keep its image folder alongside it.
 
-| Action | Shortcut |
-| --- | --- |
-| Quick Open | ⌘P |
-| Commands | ⇧⌘P |
-| Save / Save As | ⌘S / ⇧⌘S |
-| Find / Find next | ⌘F / ⌘G |
-| Switch visual / source mode | ⌘/ |
-| Compile LaTeX | ⌘B |
-| Settings | ⌘, |
+| Action                      | Shortcut |
+| --------------------------- | -------- |
+| Quick Open                  | ⌘P       |
+| Commands                    | ⇧⌘P      |
+| Save / Save As              | ⌘S / ⇧⌘S |
+| Find / Find next            | ⌘F / ⌘G  |
+| Switch visual / source mode | ⌘/       |
+| Compile LaTeX               | ⌘B       |
+| Settings                    | ⌘,       |
 
 Change the interface language in **Settings → Language**.
 
