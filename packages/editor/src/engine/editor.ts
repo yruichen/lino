@@ -55,6 +55,7 @@ import { replacementVisible } from '../features/search/commands.ts';
 import { nativeSearchUI, searchProjection } from '../features/search/state.ts';
 import { SearchQuery, getSearchQuery, setSearchQuery } from '@codemirror/search';
 import { goToLine, lineNavigation } from '../features/navigation/line.ts';
+import { chooseSnippet, markdownSnippetExtension } from '../features/snippets/snippets.ts';
 import { editorLocalization } from '../localization/editor.ts';
 import { t } from '../localization/index.ts';
 import { editorTheme, preferredAppearance, themePreferences } from '../themes/editor.ts';
@@ -224,6 +225,7 @@ export class MarkdownEditor {
           // line box it sits in, and its selection paints a box per inline piece.
           drawSelection(),
           textSelection,
+          markdownSnippetExtension(),
           modeState,
           compositionState,
           pointerPresentation,
@@ -557,6 +559,7 @@ export class MarkdownEditor {
       return runSearchCommand(this.view, command);
     if (writingCommand(this.view, command)) return true;
     if (command === 'goto-line') return goToLine(this.view);
+    if (command === 'insert-snippet') return chooseSnippet(this.view);
     if (command === 'link' || (referenceCommands as readonly string[]).includes(command))
       return runReferenceCommand(this.view, command as ReferenceCommand | 'link');
     if ((mediaCommands as readonly string[]).includes(command))

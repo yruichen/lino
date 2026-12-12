@@ -8,6 +8,8 @@
 "format.footnote" = "Insert Footnote";
 "format.gotoFootnote" = "Go to Footnote / Reference";
 "format.toc" = "Insert Contents";
+"format.snippet" = "Snippet…";
+"format.insertSnippet" = "Insert Snippet…";
 "format.metadata" = "Insert Document Information";
 "format.rule" = "Insert Horizontal Rule";
 "format.highlight" = "Highlight";

@@ -8,6 +8,8 @@
 "format.footnote" = "插入註腳";
 "format.gotoFootnote" = "前往註腳／參照";
 "format.toc" = "插入目錄";
+"format.snippet" = "片段…";
+"format.insertSnippet" = "插入片段…";
 "format.metadata" = "插入文件資訊";
 "format.rule" = "插入分隔線";
 "format.highlight" = "螢光標示";

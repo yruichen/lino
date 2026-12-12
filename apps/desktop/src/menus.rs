@@ -439,6 +439,8 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
                 "format.metadata",
                 "Insert Document Information",
             ),
+            &separator(),
+            &format_item("insert-snippet", "format.snippet", "Snippet…"),
         ],
     )?;
     let bold = format_item("bold", "format.bold", "Bold");
