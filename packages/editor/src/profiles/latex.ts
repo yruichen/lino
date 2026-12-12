@@ -9,6 +9,7 @@ import { latexFolding, latexHeadings, type LatexHeading } from '../features/late
 import { latexMarkup, latexMarkupCommands } from '../features/latex/markup.ts';
 import { latexCounts } from '../features/latex/statistics.ts';
 import { latexReferences, symbolsChanged } from '../features/latex/references.ts';
+import { latexMathPreview } from '../features/latex/math.ts';
 import { navigateSourcePosition } from '../features/navigation/line.ts';
 import { SourceEditor } from './source.ts';
 
@@ -57,7 +58,7 @@ export class LatexEditor extends SourceEditor {
       keys: [{ key: 'Mod-/', run: toggleComment }, ...foldKeymap],
       // TeX quotes are `` and ''; only brackets and braces close themselves.
       brackets: ['(', '[', '{'],
-      extensions: [StreamLanguage.define(stex), latexFolding, codeFolding()],
+      extensions: [StreamLanguage.define(stex), latexFolding, codeFolding(), latexMathPreview],
       afterNumbers: [foldGutter(), bracketMatching(), latexDiagnostics],
     });
     this.symbols = symbols;

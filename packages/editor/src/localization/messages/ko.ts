@@ -304,6 +304,7 @@ export const ko: Messages = {
   'bibliography.cite': '인용',
   'bibliography.myLibrary': '내 라이브러리',
   'latex.openHint': '⌘-클릭하여 열기',
+  'latex.mathPreviewError': '이 수식을 미리 볼 수 없습니다: {message}',
   'latex.labelAt': '{file}의 {line}번째 줄에 정의되어 있습니다.',
   'latex.undefinedCitation': '프로젝트의 .bib 파일에 “{key}” 항목이 없습니다.',
   'latex.inMyLibrary': '내 라이브러리에 있습니다. ⌘-클릭하면 프로젝트에 추가됩니다.',

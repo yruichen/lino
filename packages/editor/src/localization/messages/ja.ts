@@ -310,6 +310,7 @@ export const ja: Messages = {
   'bibliography.cite': '引用',
   'bibliography.myLibrary': 'マイライブラリ',
   'latex.openHint': '⌘ クリックで開く',
+  'latex.mathPreviewError': 'この数式をプレビューできません: {message}',
   'latex.labelAt': '{file} の {line} 行目で定義されています。',
   'latex.undefinedCitation': 'プロジェクトの .bib ファイルに「{key}」の項目がありません。',
   'latex.inMyLibrary': 'マイライブラリにあります。⌘ クリックでプロジェクトに追加します。',

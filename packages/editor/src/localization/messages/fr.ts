@@ -330,6 +330,7 @@ export const fr: Messages = {
   'bibliography.cite': 'Citer',
   'bibliography.myLibrary': 'Ma bibliothèque',
   'latex.openHint': '⌘-clic pour ouvrir',
+  'latex.mathPreviewError': 'Impossible d’afficher cette formule : {message}',
   'latex.labelAt': 'Définie dans {file}, ligne {line}.',
   'latex.undefinedCitation': 'Aucun fichier .bib du projet ne contient l’entrée « {key} ».',
   'latex.inMyLibrary': 'Elle est dans Ma bibliothèque : ⌘-clic pour l’ajouter au projet.',

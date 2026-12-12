@@ -294,6 +294,7 @@ export const zhHans: Messages = {
   'bibliography.cite': '引用',
   'bibliography.myLibrary': '我的文献库',
   'latex.openHint': '按住 ⌘ 点按以打开',
+  'latex.mathPreviewError': '无法预览此公式：{message}',
   'latex.labelAt': '定义于 {file} 第 {line} 行。',
   'latex.undefinedCitation': '项目的 .bib 文件中没有条目“{key}”。',
   'latex.inMyLibrary': '它在“我的文献库”中：按住 ⌘ 点按即可添加到项目。',
