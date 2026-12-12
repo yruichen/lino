@@ -461,6 +461,41 @@ impl Host {
             }
         }
     }
+    /// The notes that link to the tab's note, for the sidebar's "Linked from":
+    /// answered with `shell.backlinks(session, links, truncated)`.
+    pub fn backlinks(&mut self, id: TabId) {
+        let Some(session) = self
+            .tabs
+            .get(&id)
+            .and_then(|doc| doc.document.session.clone())
+        else {
+            return;
+        };
+        let document = self.runtime.document_path(&session).ok().flatten();
+        let folder = self.notes_folder(id, &session).ok().flatten();
+        let answer = move |links: Value, truncated: bool| {
+            format!(
+                "window.shell.backlinks({}, {links}, {truncated})",
+                script_string(&session)
+            )
+        };
+        let (Some(document), Some(folder)) = (document, folder) else {
+            return self.eval(id, &answer(json!([]), false));
+        };
+        let proxy = self.proxy.clone();
+        std::thread::spawn(move || {
+            let (links, truncated) = folder
+                .backlinks(Path::new(&document), &AtomicBool::new(false))
+                .unwrap_or_default();
+            let links = links
+                .into_iter()
+                .map(
+                    |link| json!({ "path": link.path, "line": link.line, "preview": link.preview }),
+                )
+                .collect();
+            let _ = proxy.send_event(UserEvent::Eval(id, answer(Value::Array(links), truncated)));
+        });
+    }
     pub fn search(&mut self, id: TabId, request: u64, query: &str) {
         let root = self.root(id);
         let runtime = self.runtime.clone();

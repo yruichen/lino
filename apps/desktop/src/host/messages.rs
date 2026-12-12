@@ -288,6 +288,17 @@ impl Host {
             }
             "open-entry" => self.open_entry(id, message["path"].as_str().unwrap_or_default()),
             "list" => self.list(id, message["path"].as_str().unwrap_or_default()),
+            "backlinks" => self.backlinks(id),
+            "open-at" => {
+                if let (Some(path), Some(line)) = (
+                    message["path"].as_str(),
+                    message["line"]
+                        .as_u64()
+                        .and_then(|line| u32::try_from(line).ok()),
+                ) {
+                    self.open_at(id, PathBuf::from(path), line);
+                }
+            }
             kind if kind.starts_with("entry-") => self.entry_message(id, kind, message),
             "welcome" => self.welcome_message(id, message),
             "search" => self.search(

@@ -8,7 +8,7 @@ use lino_runtime::{
     workspace::{Mutation, SearchOptions, WorkspaceRuntime},
     DocumentRuntime,
 };
-use std::{fs, sync::Arc, time::Duration};
+use std::{fs, sync::atomic::AtomicBool, sync::Arc, time::Duration};
 
 fn options(text: &str, content: bool) -> SearchOptions {
     SearchOptions {
@@ -418,4 +418,85 @@ fn note_links_find_the_nearest_markdown_note_by_name_or_path() {
             false
         )
     );
+}
+
+#[test]
+fn backlinks_list_the_notes_that_link_here() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir_all(dir.path().join("Projects")).unwrap();
+    fs::create_dir_all(dir.path().join("Archive")).unwrap();
+    for (file, text) in [
+        ("Projects/Plan.md", "# Plan\n"),
+        ("Archive/Plan.md", "# Old plan\n"),
+        (
+            "Inbox.md",
+            "Intro\nNext, see [[Plan|the plan]] for dates.\n[[Plan]] again\n",
+        ),
+        ("Projects/Status.md", "Done: [[Plan#Goals]]"),
+        ("Archive/Notes.md", "Older: [[Plan]]"),
+        ("Code.md", "```\n[[Plan]]\n```\n`[[Plan]]`"),
+        ("Exact.markdown", "By path: [[projects/plan]]"),
+        ("Plan.txt", "[[Plan]]"),
+    ] {
+        fs::write(dir.path().join(file), text).unwrap();
+    }
+    let workspace = WorkspaceRuntime::open(dir.path()).unwrap();
+    let links = |note: &str| {
+        let (links, truncated) = workspace
+            .backlinks(&dir.path().join(note), &AtomicBool::new(false))
+            .unwrap();
+        assert!(!truncated);
+        links
+            .into_iter()
+            .map(|link| {
+                let path = std::path::Path::new(&link.path)
+                    .strip_prefix(dir.path().canonicalize().unwrap())
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                (path, link.line, link.preview)
+            })
+            .collect::<Vec<_>>()
+    };
+    // `[[Plan]]` beside Archive/Plan.md names that one; elsewhere the nearest, which
+    // ties on depth and goes to the first by path: Archive/Plan.md.
+    assert_eq!(
+        links("Archive/Plan.md"),
+        vec![
+            (
+                "Archive/Notes.md".to_owned(),
+                1,
+                "Older: [[Plan]]".to_owned()
+            ),
+            (
+                "Inbox.md".to_owned(),
+                2,
+                "Next, see [[Plan|the plan]] for dates.".to_owned()
+            ),
+        ]
+    );
+    assert_eq!(
+        links("Projects/Plan.md"),
+        vec![
+            (
+                "Exact.markdown".to_owned(),
+                1,
+                "By path: [[projects/plan]]".to_owned()
+            ),
+            (
+                "Projects/Status.md".to_owned(),
+                1,
+                "Done: [[Plan#Goals]]".to_owned()
+            ),
+        ]
+    );
+    assert!(links("Inbox.md").is_empty());
+    assert!(workspace
+        .backlinks(
+            std::path::Path::new("/elsewhere/Plan.md"),
+            &AtomicBool::new(false)
+        )
+        .unwrap()
+        .0
+        .is_empty());
 }
