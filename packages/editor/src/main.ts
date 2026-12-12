@@ -23,7 +23,7 @@ import { verifyNavigation } from './features/navigation/verification.ts';
 import { verifyTheme } from './themes/verification.ts';
 import { verifyMediaLayout } from './features/media/verification.ts';
 import { verifyTableInsertion } from './features/tables/verification.ts';
-import { currentLocale, setLocale, t } from './localization/index.ts';
+import { currentLocale, normalizeLocale, setLocale, t } from './localization/index.ts';
 import { formatError } from './localization/errors.ts';
 import { linePosition, navigateSourcePosition } from './features/navigation/line.ts';
 import { previewSources } from './features/media/model.ts';
@@ -31,6 +31,7 @@ import { openLink } from './features/references/commands.ts';
 import { imageSizes } from './features/media/state.ts';
 import { selectedTheme } from './themes/catalog.ts';
 import { ExportPlan, type ExportPresentation } from './export/html.ts';
+import { markdownToLatex } from './export/latex.ts';
 import { citations, cites, loadCitations } from './features/citations/citations.ts';
 import './styles/editor.css';
 import './styles/bibliography.css';
@@ -200,6 +201,14 @@ const api = {
     if (plan !== exportPlan) throw new Error(t('export.cancelled'));
     exportPlan = undefined;
     return html;
+  },
+  /** The captured document as LaTeX, with the citations read for it, for the host to write. */
+  renderLatex(json: string): string {
+    const source = JSON.parse(json) as { text: string; preferences: { language: string } };
+    return markdownToLatex(source.text.replace(/^\uFEFF/, ''), {
+      locale: normalizeLocale(source.preferences.language),
+      entries: exportPresentation.citations,
+    });
   },
   cancelExport(): void {
     exportPlan?.cancel();
