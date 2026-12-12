@@ -14,6 +14,8 @@ pub enum Format {
     Print,
     /// A Word document, built by the editor from the same rendered page as HTML.
     Docx,
+    /// A LaTeX document, written by the editor from the Markdown source itself.
+    Latex,
 }
 
 fn base64(bytes: &[u8]) -> String {
@@ -191,6 +193,10 @@ impl Host {
                 let (extension, kind) = match format {
                     Format::Html => ("html", "Web page"),
                     Format::Docx => ("docx", "Word document"),
+            Format::Html | Format::Pdf | Format::Latex => {
+                let (extension, kind) = match format {
+                    Format::Html => ("html", "Web page"),
+                    Format::Latex => ("tex", "LaTeX document"),
                     _ => ("pdf", "PDF"),
                 };
                 let name = format!("{stem}.{extension}");
@@ -198,9 +204,16 @@ impl Host {
                     self.root(id)
                         .map(|root| std::path::Path::new(&root).join(&name))
                 } else {
-                    let dialog = rfd::FileDialog::new()
+                    let mut dialog = rfd::FileDialog::new()
                         .add_filter(kind, &[extension])
                         .set_file_name(&name);
+                    // A .tex file names its images by their paths from the document, so it
+                    // is offered the document's own folder.
+                    if format == Format::Latex {
+                        if let Some(folder) = self.document_folder(id) {
+                            dialog = dialog.set_directory(folder);
+                        }
+                    }
                     match self.tabs.get(&id) {
                         Some(doc) => dialog.set_parent(doc.window.as_ref()),
                         None => dialog,
@@ -223,6 +236,18 @@ impl Host {
             }
         };
         self.notice(id, "Preparing export…");
+        if format == Format::Latex {
+            return self.call(
+                id,
+                "renderLatex",
+                vec![json!(source)],
+                move |host, id, text| {
+                    let bytes =
+                        text.map(|text| text.as_str().unwrap_or_default().as_bytes().to_vec());
+                    host.finish_export(id, &job, target, bytes);
+                },
+            );
+        }
         let background = self.preferences.values.background_image.clone();
         self.call(
             id,
@@ -281,6 +306,14 @@ impl Host {
                 );
             },
         );
+    }
+    /// The folder of the tab's document, when it has been saved.
+    fn document_folder(&self, id: TabId) -> Option<std::path::PathBuf> {
+        let session = self.tabs.get(&id)?.document.session.clone()?;
+        let path = self.runtime.document_path(&session).ok()??;
+        std::path::Path::new(&path)
+            .parent()
+            .map(|folder| folder.to_path_buf())
     }
     /// Commits the exported bytes to the chosen file, or reports why not.
     pub fn finish_export(

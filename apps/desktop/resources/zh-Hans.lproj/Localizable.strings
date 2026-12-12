@@ -53,6 +53,7 @@
 "export.html" = "导出 HTML…";
 "export.docx" = "导出 Word 文档…";
 "export.pdf" = "导出 PDF…";
+"export.latex" = "导出 LaTeX…";
 "export.print" = "打印…";
 "export.pageSetup" = "页面设置…";
 "export.cancel" = "取消导出";

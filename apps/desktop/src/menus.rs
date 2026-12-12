@@ -311,6 +311,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
     let compile = item("compile", "latex.compile", "Compile LaTeX", None);
     let export_html = item("export-html", "export.html", "Export HTML…", None);
     let export_docx = item("export-docx", "export.docx", "Export Word Document…", None);
+    let export_latex = item("export-latex", "export.latex", "Export LaTeX…", None);
     let export_pdf_labels = [l("export.pdf", "Export PDF…"), "Save PDF…".to_owned()];
     let export_pdf = item("export-pdf", "export.pdf", "Export PDF…", None);
     let toggle_source = item(
@@ -369,6 +370,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             &export_html,
             &export_docx,
             &export_pdf,
+            &export_latex,
             &item("print", "export.print", "Print…", alt_key(Code::KeyP)),
             &separator(),
             &item("close", "menu.close", "Close", key(false, Code::KeyW)),
@@ -708,7 +710,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
         dock::install(dock.ns_menu());
     }
     let mut markdown = markdown.into_inner();
-    markdown.extend([export_html, export_docx, toggle_source]);
+    markdown.extend([export_html, export_docx, export_latex, toggle_source]);
     let menus = Menus {
         bar,
         compact,

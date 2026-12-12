@@ -395,4 +395,5 @@ const markdownCommands = (): Command[] => [
   { id: 'export-html', title: t('export.html', 'Export HTML…'), run: hostCommand('export-html') },
   { id: 'export-docx', title: t('export.docx', 'Export Word Document…'), run: hostCommand('export-docx') },
   { id: 'export-pdf', title: t('export.pdf', 'Export PDF…'), run: hostCommand('export-pdf') },
+  { id: 'export-latex', title: t('export.latex', 'Export LaTeX…'), run: hostCommand('export-latex') },
 ];

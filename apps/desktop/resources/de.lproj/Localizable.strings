@@ -53,6 +53,7 @@
 "export.html" = "Als HTML exportieren …";
 "export.docx" = "Als Word-Dokument exportieren …";
 "export.pdf" = "Als PDF exportieren …";
+"export.latex" = "Als LaTeX exportieren …";
 "export.print" = "Drucken …";
 "export.pageSetup" = "Papierformat …";
 "export.cancel" = "Export abbrechen";

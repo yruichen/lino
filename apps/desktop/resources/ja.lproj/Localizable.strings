@@ -53,6 +53,7 @@
 "export.html" = "HTML を書き出す…";
 "export.docx" = "Word 書類を書き出す…";
 "export.pdf" = "PDF を書き出す…";
+"export.latex" = "LaTeX を書き出す…";
 "export.print" = "プリント…";
 "export.pageSetup" = "ページ設定…";
 "export.cancel" = "書き出しをキャンセル";
