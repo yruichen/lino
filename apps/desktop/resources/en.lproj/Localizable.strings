@@ -842,3 +842,12 @@
 "reading.noteElsewhere" = "%@ is open in another tab; close it there to keep it beside the PDF.";
 "reading.noLibrary" = "Choose My Library first (File ▸ My Library).";
 "menu.copyRichText" = "Copy as Rich Text";
+"sprint.menu" = "Writing Sprint";
+"sprint.length" = "%ld Minutes";
+"sprint.start" = "Start Writing Sprint (%ld Minutes)";
+"sprint.stop" = "Stop Writing Sprint";
+"sprint.status" = "Sprint %@ · %@ words";
+"sprint.done" = "Sprint done · %@ words in %ld min";
+"sprint.stopped" = "Sprint stopped · %@ words in %ld min";
+"sprint.stopTitle" = "Stop the writing sprint";
+"sprint.dismissTitle" = "Dismiss";

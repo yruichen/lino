@@ -2207,3 +2207,8 @@ body.resizing * {
   background: color-mix(in srgb, var(--accent) 28%, transparent);
   color: inherit;
 }
+
+/* A running writing sprint: the clock and the words added, in the accent colour. */
+.status-sprint.running {
+  font-variant-numeric: tabular-nums;
+}

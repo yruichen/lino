@@ -8,6 +8,7 @@ import { t } from './i18n.ts';
 import { readingPage, readingPages, readingProblem, readingShown, readingZoom } from './reading.ts';
 import { documentKind, editorCommand } from './commands.ts';
 import { wordCountItem } from './word-goal.ts';
+import { sprintStatus } from './sprint-view.ts';
 
 const status = document.getElementById('status')!;
 
@@ -28,6 +29,8 @@ export function renderStatus(): void {
   if (readingShown()) return renderReadingStatus();
   const items: (string | HTMLElement)[] = [];
   if (state.notice) items.push(state.notice);
+  const sprint = sprintStatus();
+  if (sprint) items.push(sprint);
   if (state.external === 'changed' || state.external === 'deleted') {
     const external = document.createElement('button');
     external.className = 'status-action';
@@ -139,6 +142,8 @@ function renderReadingStatus(): void {
     items.push(item);
   };
   if (state.notice) text(state.notice);
+  const sprint = sprintStatus();
+  if (sprint) items.push(sprint);
   if (readingPages()) text(t('reading.pageOf', 'Page %@ of %@', String(readingPage() + 1), String(readingPages())));
   if (Math.abs(readingZoom() - 1) > 0.001) text(`${Math.round(readingZoom() * 100)}%`);
   if (readingProblem()) text(readingProblem());

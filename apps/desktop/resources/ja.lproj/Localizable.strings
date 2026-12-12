@@ -842,3 +842,12 @@
 "reading.noteElsewhere" = "%@ は別のタブで開かれています。PDF の横に表示するには、そちらを閉じてください。";
 "reading.noLibrary" = "先にマイライブラリを選択してください（ファイル ▸ マイライブラリ）。";
 "menu.copyRichText" = "リッチテキストとしてコピー";
+"sprint.menu" = "ライティングスプリント";
+"sprint.length" = "%ld 分";
+"sprint.start" = "ライティングスプリントを開始（%ld 分）";
+"sprint.stop" = "ライティングスプリントを終了";
+"sprint.status" = "スプリント %@ · %@ 語";
+"sprint.done" = "スプリント完了 · %@ 語（%ld 分）";
+"sprint.stopped" = "スプリント終了 · %@ 語（%ld 分）";
+"sprint.stopTitle" = "ライティングスプリントを終了";
+"sprint.dismissTitle" = "閉じる";

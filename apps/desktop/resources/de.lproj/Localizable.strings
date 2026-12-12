@@ -842,3 +842,12 @@
 "reading.noteElsewhere" = "%@ ist in einem anderen Tab geöffnet; schließe es dort, um es neben dem PDF zu behalten.";
 "reading.noLibrary" = "Wähle zuerst Meine Bibliothek (Ablage ▸ Meine Bibliothek).";
 "menu.copyRichText" = "Als formatierten Text kopieren";
+"sprint.menu" = "Schreibsprint";
+"sprint.length" = "%ld Minuten";
+"sprint.start" = "Schreibsprint starten (%ld Minuten)";
+"sprint.stop" = "Schreibsprint beenden";
+"sprint.status" = "Sprint %@ · %@ Wörter";
+"sprint.done" = "Sprint fertig · %@ Wörter in %ld Min.";
+"sprint.stopped" = "Sprint beendet · %@ Wörter in %ld Min.";
+"sprint.stopTitle" = "Schreibsprint beenden";
+"sprint.dismissTitle" = "Ausblenden";

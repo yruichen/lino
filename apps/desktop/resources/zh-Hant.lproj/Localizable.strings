@@ -842,3 +842,12 @@
 "reading.noteElsewhere" = "%@ 已在另一個標籤頁中打開；請在那裡關閉，以便在 PDF 旁顯示。";
 "reading.noLibrary" = "請先選擇我的文獻庫（檔案 ▸ 我的文獻庫）。";
 "menu.copyRichText" = "拷貝為格式化文字";
+"sprint.menu" = "寫作衝刺";
+"sprint.length" = "%ld 分鐘";
+"sprint.start" = "開始寫作衝刺（%ld 分鐘）";
+"sprint.stop" = "停止寫作衝刺";
+"sprint.status" = "衝刺 %@ · %@ 字詞";
+"sprint.done" = "衝刺完成 · %@ 字詞（%ld 分鐘）";
+"sprint.stopped" = "衝刺已停止 · %@ 字詞（%ld 分鐘）";
+"sprint.stopTitle" = "停止寫作衝刺";
+"sprint.dismissTitle" = "關閉";

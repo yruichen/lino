@@ -842,3 +842,12 @@
 "reading.noteElsewhere" = "%@ 已在另一个标签页中打开；请在那里关闭，以便在 PDF 旁显示。";
 "reading.noLibrary" = "请先选择我的文献库（文件 ▸ 我的文献库）。";
 "menu.copyRichText" = "拷贝为富文本";
+"sprint.menu" = "写作冲刺";
+"sprint.length" = "%ld 分钟";
+"sprint.start" = "开始写作冲刺（%ld 分钟）";
+"sprint.stop" = "停止写作冲刺";
+"sprint.status" = "冲刺 %@ · %@ 字词";
+"sprint.done" = "冲刺完成 · %@ 字词（%ld 分钟）";
+"sprint.stopped" = "冲刺已停止 · %@ 字词（%ld 分钟）";
+"sprint.stopTitle" = "停止写作冲刺";
+"sprint.dismissTitle" = "关闭";
