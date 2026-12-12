@@ -216,9 +216,9 @@ Object.assign(window, {
     openReading,
     goToPage,
     readingFailed,
-    /** Zoom from the menu acts on the pane with the keyboard; the rest on the PDF. */
+    /** Zoom and Find from the menu act on the pane with the keyboard; the rest on the PDF. */
     readingCommand(command: string): void {
-      if (command.startsWith('zoom-')) zoomPane(command);
+      if (command.startsWith('zoom-') || command === 'find') zoomPane(command);
       else readingCommand(command);
     },
     readingNotKept,

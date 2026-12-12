@@ -331,22 +331,23 @@ impl Host {
         self.notes_hidden.remove(&id);
         self.notes_attaching.remove(&id);
     }
-    /// Menu commands in a reading tab: zoom acts on the pane with the keyboard. With the
-    /// note in view, document commands act on the note; otherwise those that edit, save
-    /// or export do nothing. True when the command was handled here.
+    /// Menu commands in a reading tab: zoom and Find act on the pane with the keyboard,
+    /// so Find searches the PDF unless the keyboard is in the note. With the note in view,
+    /// other document commands act on the note; otherwise those that edit, save or export
+    /// do nothing. True when the command was handled here.
     pub fn reading_menu(&self, id: TabId, menu: &str) -> bool {
         if self.tabs.get(&id).is_none_or(|tab| tab.reading.is_none()) {
             return false;
         }
         match menu {
-            "zoom-in" | "zoom-out" | "zoom-reset" => {
+            "zoom-in" | "zoom-out" | "zoom-reset" | "find" => {
                 self.shell(id, &format!("readingCommand({})", script_string(menu)));
                 true
             }
             // A LaTeX build has nothing to do with a note.
             "compile" => true,
             _ if self.note_shown(id) => false,
-            "save" | "save-as" | "reload" | "export-html" | "export-pdf" | "print" | "find"
+            "save" | "save-as" | "reload" | "export-html" | "export-pdf" | "print"
             | "toggle-source" => true,
             _ => menu.starts_with(crate::menus::EDITOR_PREFIX),
         }

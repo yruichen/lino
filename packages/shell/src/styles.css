@@ -847,6 +847,69 @@ body.reading.note-beside #editor {
   background: var(--hover);
 }
 
+/* Find in the PDF: one row above the pages, like the paper's bar. */
+.reader-find {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--header);
+  padding: 0 10px 0 16px;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--bg);
+  font-size: 12px;
+  color: var(--muted);
+}
+.reader-find[hidden] {
+  display: none;
+}
+.reader-find input {
+  flex: 0 1 280px;
+  min-width: 120px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+.reader-find input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.reader-find input[aria-invalid] {
+  border-color: rgb(200 60 60);
+}
+.reader-find output {
+  min-width: 90px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.reader-find button {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: default;
+}
+.reader-find button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.reader-find button:disabled {
+  opacity: 0.4;
+}
+.reader-find .reader-find-close {
+  margin-left: auto;
+}
+
 /* The button beside selected text. */
 .reader-selection-menu {
   position: absolute;
