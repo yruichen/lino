@@ -64,6 +64,7 @@ import { goToLine, lineNavigation } from '../features/navigation/line.ts';
 import { setWordGoal, wordGoalPanel } from '../features/analysis/goal.ts';
 import { flashcardReview, reviewFlashcards } from '../features/flashcards/review.ts';
 import '../features/flashcards/flashcards.css';
+import { historyPanel, openVersionHistory } from '../features/compare/history.ts';
 import { editorLocalization } from '../localization/editor.ts';
 import { currentLocale, t } from '../localization/index.ts';
 import { runTextCommand } from '../features/text/transform.ts';
@@ -143,6 +144,7 @@ import '../features/code/code.css';
 import '../features/search/search.css';
 import '../features/tables/tables.css';
 import '../features/navigation/navigation.css';
+import '../features/compare/history.css';
 
 // Enter on an empty continued item exits its list level. The library default
 // instead expands a two-item tight list by inserting an extra blank line.
@@ -311,6 +313,7 @@ export class MarkdownEditor {
           taskPresentation,
           writingCheckExtension,
           compareExtension,
+          historyPanel,
           notices,
           templateExtension,
           notices,
@@ -640,6 +643,7 @@ export class MarkdownEditor {
     if (command === 'show-changes') return toggleShowChanges(this.view);
     if (command === 'next-unsaved-change' || command === 'previous-unsaved-change')
       return stepChange(this.view, command === 'next-unsaved-change');
+    if (command === 'version-history') return openVersionHistory(this.view);
     if (command === 'goto-line') return goToLine(this.view);
     if (command === 'set-word-goal') return setWordGoal(this.view);
     if ((textCommands as readonly string[]).includes(command))

@@ -300,6 +300,21 @@ impl Host {
                     copy_image_to_clipboard(&image.bytes)?;
                     Ok(Some("copied".into()))
                 }
+                "list-versions" => {
+                    let versions = runtime.versions(&session).map_err(|error| error.message)?;
+                    serde_json::to_string(&versions)
+                        .map(Some)
+                        .map_err(|error| error.to_string())
+                }
+                "read-version" => {
+                    let saved = payload
+                        .parse::<u64>()
+                        .map_err(|_| "This is not a saved version.".to_string())?;
+                    runtime
+                        .read_version(&session, saved)
+                        .map(Some)
+                        .map_err(|error| error.message)
+                }
                 "save-svg" => {
                     if payload.len() > 4 * 1024 * 1024 || !payload.contains("<svg") {
                         return Err("This is not a diagram image.".into());

@@ -466,6 +466,22 @@ export const en = {
   'templates.actionItems': 'Action items',
   'templates.today': 'Today',
   'templates.tomorrow': 'Tomorrow',
+  'history.title': 'Version History',
+  'history.choose': 'Choose an earlier save',
+  'history.loading': 'Loading earlier saves…',
+  'history.empty': 'No earlier saves yet. Lino keeps a copy each time you save.',
+  'history.unsaved': 'Save this document to start keeping its earlier versions.',
+  'history.failed': 'Earlier saves could not be read: {error}',
+  'history.today': 'Today {time}',
+  'history.yesterday': 'Yesterday {time}',
+  'history.count': 'Changes since this version: {count}',
+  'history.none': 'This version matches your text',
+  'history.restore': 'Restore',
+  'history.done': 'Done',
+  'history.restored': 'Restored the version from {when}. Undo brings your text back.',
+  'history.added': 'Added since this version',
+  'history.removed': 'Removed since this version',
+  'history.changed': 'Changed since this version',
 } as const;
 export type MessageKey = keyof typeof en;
 /** Every other language provides exactly the English keys. */

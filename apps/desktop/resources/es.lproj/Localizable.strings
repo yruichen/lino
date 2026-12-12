@@ -252,6 +252,7 @@
 "compare.nextHint" = "Ir al siguiente cambio desde la última vez que guardaste";
 "compare.next" = "Cambio siguiente desde el guardado";
 "compare.previous" = "Cambio anterior desde el guardado";
+"history.menu" = "Historial de versiones…";
 "writing.zoomIn" = "Ampliar";
 "writing.zoomOut" = "Reducir";
 "writing.zoomReset" = "Tamaño real";

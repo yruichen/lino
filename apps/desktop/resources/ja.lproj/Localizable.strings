@@ -252,6 +252,7 @@
 "compare.nextHint" = "前回の保存以降の次の変更へ移動";
 "compare.next" = "保存後の次の変更";
 "compare.previous" = "保存後の前の変更";
+"history.menu" = "バージョン履歴…";
 "writing.zoomIn" = "拡大";
 "writing.zoomOut" = "縮小";
 "writing.zoomReset" = "実際のサイズ";

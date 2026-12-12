@@ -168,6 +168,7 @@ export const editorCommands = [
   'template-journal',
   'latex-toggle-star',
   'latex-select-environment',
+  'version-history',
   'zoom-in',
   'zoom-out',
   'zoom-reset',

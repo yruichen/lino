@@ -380,6 +380,12 @@ const markdownCommands = (): Command[] => [
     mode: 'markdown',
     run: editorCommand('previous-unsaved-change'),
   },
+  {
+    id: 'version-history',
+    title: t('history.menu', 'Version History…'),
+    mode: 'markdown',
+    run: editorCommand('version-history'),
+  },
   { id: 'export-html', title: t('export.html', 'Export HTML…'), run: hostCommand('export-html') },
   { id: 'export-docx', title: t('export.docx', 'Export Word Document…'), run: hostCommand('export-docx') },
   { id: 'export-pdf', title: t('export.pdf', 'Export PDF…'), run: hostCommand('export-pdf') },

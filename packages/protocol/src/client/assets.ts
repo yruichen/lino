@@ -10,6 +10,9 @@ export type AssetOperation =
   | 'open-note'
   | 'list-notes'
   | 'copy-save-images';
+  | 'copy-save-images'
+  | 'list-versions'
+  | 'read-version';
 export interface AssetPort {
   request(operation: AssetOperation, payload?: string): Promise<string | null>;
   imageURL(source: string, fresh?: boolean): string;
