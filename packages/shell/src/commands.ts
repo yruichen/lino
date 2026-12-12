@@ -300,6 +300,36 @@ const markdownCommands = (): Command[] => [
     mode: 'markdown',
     run: editorCommand('demote-section'),
   },
+  {
+    id: 'template-essay',
+    title: t('templates.palette', 'Start from Template: %@', t('templates.essay', 'Essay')),
+    run: editorCommand('template-essay'),
+  },
+  {
+    id: 'template-paper',
+    title: t('templates.palette', 'Start from Template: %@', t('templates.paper', 'Paper')),
+    run: editorCommand('template-paper'),
+  },
+  {
+    id: 'template-reading',
+    title: t('templates.palette', 'Start from Template: %@', t('templates.reading', 'Reading notes')),
+    run: editorCommand('template-reading'),
+  },
+  {
+    id: 'template-lecture',
+    title: t('templates.palette', 'Start from Template: %@', t('templates.lecture', 'Lecture notes')),
+    run: editorCommand('template-lecture'),
+  },
+  {
+    id: 'template-meeting',
+    title: t('templates.palette', 'Start from Template: %@', t('templates.meeting', 'Meeting notes')),
+    run: editorCommand('template-meeting'),
+  },
+  {
+    id: 'template-journal',
+    title: t('templates.palette', 'Start from Template: %@', t('templates.journal', 'Journal')),
+    run: editorCommand('template-journal'),
+  },
   { id: 'focus-mode', title: t('writing.focus', 'Focus Mode'), run: editorCommand('focus-mode') },
   { id: 'typewriter-mode', title: t('writing.typewriter', 'Typewriter Mode'), run: editorCommand('typewriter-mode') },
   {

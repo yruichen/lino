@@ -750,3 +750,11 @@
 "check.nextHint" = "Aller à la suggestion d’écriture suivante";
 "check.next" = "Suggestion d’écriture suivante";
 "check.previous" = "Suggestion d’écriture précédente";
+"templates.menu" = "Modèle";
+"templates.palette" = "Partir d’un modèle : %@";
+"templates.essay" = "Dissertation";
+"templates.paper" = "Article";
+"templates.reading" = "Notes de lecture";
+"templates.lecture" = "Notes de cours";
+"templates.meeting" = "Compte rendu de réunion";
+"templates.journal" = "Journal";

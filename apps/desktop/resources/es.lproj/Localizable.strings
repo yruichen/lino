@@ -750,3 +750,11 @@
 "check.nextHint" = "Ir a la siguiente sugerencia de escritura";
 "check.next" = "Siguiente sugerencia de escritura";
 "check.previous" = "Sugerencia de escritura anterior";
+"templates.menu" = "Plantilla";
+"templates.palette" = "Empezar con plantilla: %@";
+"templates.essay" = "Ensayo";
+"templates.paper" = "Artículo";
+"templates.reading" = "Notas de lectura";
+"templates.lecture" = "Apuntes de clase";
+"templates.meeting" = "Acta de reunión";
+"templates.journal" = "Diario";

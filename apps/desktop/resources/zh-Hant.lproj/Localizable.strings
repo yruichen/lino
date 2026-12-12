@@ -750,3 +750,11 @@
 "check.nextHint" = "前往下一則寫作建議";
 "check.next" = "下一則寫作建議";
 "check.previous" = "上一則寫作建議";
+"templates.menu" = "範本";
+"templates.palette" = "從範本開始：%@";
+"templates.essay" = "文章";
+"templates.paper" = "論文";
+"templates.reading" = "閱讀筆記";
+"templates.lecture" = "課堂筆記";
+"templates.meeting" = "會議記錄";
+"templates.journal" = "日記";

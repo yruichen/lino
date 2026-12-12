@@ -750,3 +750,11 @@
 "check.nextHint" = "다음 글쓰기 제안으로 이동";
 "check.next" = "다음 글쓰기 제안";
 "check.previous" = "이전 글쓰기 제안";
+"templates.menu" = "템플릿";
+"templates.palette" = "템플릿으로 시작: %@";
+"templates.essay" = "에세이";
+"templates.paper" = "논문";
+"templates.reading" = "읽기 노트";
+"templates.lecture" = "강의 노트";
+"templates.meeting" = "회의록";
+"templates.journal" = "일기";

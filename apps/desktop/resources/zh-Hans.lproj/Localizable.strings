@@ -750,3 +750,11 @@
 "check.nextHint" = "转到下一条写作建议";
 "check.next" = "下一条写作建议";
 "check.previous" = "上一条写作建议";
+"templates.menu" = "模板";
+"templates.palette" = "从模板开始：%@";
+"templates.essay" = "文章";
+"templates.paper" = "论文";
+"templates.reading" = "阅读笔记";
+"templates.lecture" = "课堂笔记";
+"templates.meeting" = "会议记录";
+"templates.journal" = "日记";

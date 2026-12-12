@@ -750,3 +750,11 @@
 "check.nextHint" = "次の文章の提案へ移動";
 "check.next" = "次の文章の提案";
 "check.previous" = "前の文章の提案";
+"templates.menu" = "テンプレート";
+"templates.palette" = "テンプレートから始める：%@";
+"templates.essay" = "エッセイ";
+"templates.paper" = "論文";
+"templates.reading" = "文献メモ";
+"templates.lecture" = "講義ノート";
+"templates.meeting" = "議事録";
+"templates.journal" = "日記";

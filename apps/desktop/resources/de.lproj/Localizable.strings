@@ -750,3 +750,11 @@
 "check.nextHint" = "Zum nächsten Schreibvorschlag";
 "check.next" = "Nächster Schreibvorschlag";
 "check.previous" = "Vorheriger Schreibvorschlag";
+"templates.menu" = "Vorlage";
+"templates.palette" = "Mit Vorlage beginnen: %@";
+"templates.essay" = "Aufsatz";
+"templates.paper" = "Wissenschaftlicher Artikel";
+"templates.reading" = "Lesenotizen";
+"templates.lecture" = "Vorlesungsnotizen";
+"templates.meeting" = "Besprechungsnotizen";
+"templates.journal" = "Tagebuch";

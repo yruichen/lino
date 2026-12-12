@@ -750,3 +750,11 @@
 "check.nextHint" = "Go to the next writing suggestion";
 "check.next" = "Next Writing Suggestion";
 "check.previous" = "Previous Writing Suggestion";
+"templates.menu" = "Template";
+"templates.palette" = "Start from Template: %@";
+"templates.essay" = "Essay";
+"templates.paper" = "Paper";
+"templates.reading" = "Reading notes";
+"templates.lecture" = "Lecture notes";
+"templates.meeting" = "Meeting notes";
+"templates.journal" = "Journal";

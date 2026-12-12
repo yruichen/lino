@@ -934,3 +934,47 @@ body,
   font: inherit;
   cursor: pointer;
 }
+
+/* Templates: an empty document offers them under the caret, quietly. */
+.ot-template-starter {
+  margin-top: 0.6em;
+  color: color-mix(in srgb, var(--ot-text) 55%, transparent);
+  font-family: system-ui, sans-serif;
+  font-size: 13px;
+  user-select: none;
+}
+.ot-template-starter p {
+  margin: 0 0 0.5em;
+}
+.ot-template-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em;
+}
+.ot-template-list button {
+  padding: 0.25em 0.75em;
+  border: 1px solid color-mix(in srgb, var(--ot-text) 16%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  color: color-mix(in srgb, var(--ot-text) 80%, transparent);
+  font: inherit;
+  cursor: pointer;
+}
+.ot-template-list button:hover,
+.ot-template-list button:focus-visible {
+  background: color-mix(in srgb, var(--ot-text) 7%, transparent);
+  color: var(--ot-text);
+  outline: none;
+}
+.ot-notice {
+  max-width: 22rem;
+  padding: 0.5em 0.7em;
+  border: 1px solid color-mix(in srgb, var(--ot-text) 14%, transparent);
+  border-radius: 8px;
+  background: var(--ot-background);
+  color: var(--ot-text);
+  font-family: system-ui, sans-serif;
+  font-size: 12.5px;
+  line-height: 1.4;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 14%);
+}
