@@ -44,6 +44,8 @@
 "export.pageSetup" = "Ajustar página…";
 "export.cancel" = "Cancelar exportación";
 "latex.compile" = "Compilar LaTeX";
+"latex.toggleStar" = "Alternar entorno con asterisco";
+"latex.selectEnvironment" = "Seleccionar entorno";
 "latex.cancel" = "Cancelar compilación de LaTeX";
 "latex.compiling" = "Compilando LaTeX…";
 "latex.compiled" = "Compilación de LaTeX terminada";

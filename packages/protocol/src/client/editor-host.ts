@@ -108,6 +108,8 @@ export const editorCommands = [
   'toggle-statistics',
   'focus-mode',
   'typewriter-mode',
+  'latex-toggle-star',
+  'latex-select-environment',
   'zoom-in',
   'zoom-out',
   'zoom-reset',

@@ -9,6 +9,8 @@ import { latexFolding, latexHeadings, type LatexHeading } from '../features/late
 import { latexMarkup, latexMarkupCommands } from '../features/latex/markup.ts';
 import { latexCounts } from '../features/latex/statistics.ts';
 import { latexReferences, symbolsChanged } from '../features/latex/references.ts';
+import { environmentSync, selectEnvironment, toggleStarredEnvironment } from '../features/latex/environments.ts';
+import { notices } from '../features/notice/notice.ts';
 import { navigateSourcePosition } from '../features/navigation/line.ts';
 import { SourceEditor } from './source.ts';
 
@@ -57,7 +59,7 @@ export class LatexEditor extends SourceEditor {
       keys: [{ key: 'Mod-/', run: toggleComment }, ...foldKeymap],
       // TeX quotes are `` and ''; only brackets and braces close themselves.
       brackets: ['(', '[', '{'],
-      extensions: [StreamLanguage.define(stex), latexFolding, codeFolding()],
+      extensions: [StreamLanguage.define(stex), latexFolding, codeFolding(), environmentSync, notices],
       afterNumbers: [foldGutter(), bracketMatching(), latexDiagnostics],
     });
     this.symbols = symbols;
@@ -160,6 +162,8 @@ export class LatexEditor extends SourceEditor {
     if (command === 'toggle-source' || command === 'source' || command === 'visual') return true;
     const shared = this.sharedCommand(command);
     if (shared !== undefined) return shared;
+    if (command === 'latex-toggle-star') return toggleStarredEnvironment(this.view);
+    if (command === 'latex-select-environment') return selectEnvironment(this.view);
     if (latexMarkupCommands.includes(command)) {
       if (this.view.state.readOnly) return false;
       this.view.focus();

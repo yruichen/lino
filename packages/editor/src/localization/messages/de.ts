@@ -333,6 +333,7 @@ export const de: Messages = {
   'bibliography.cite': 'Zitieren',
   'bibliography.myLibrary': 'Meine Bibliothek',
   'latex.openHint': '⌘-Klick zum Öffnen',
+  'latex.noEnvironment': 'Um den Cursor herum gibt es keine Umgebung.',
   'latex.labelAt': 'Definiert in {file}, Zeile {line}.',
   'latex.undefinedCitation': 'Keine .bib-Datei des Projekts enthält den Eintrag „{key}“.',
   'latex.inMyLibrary': 'Er ist in Meine Bibliothek: Mit ⌘-Klick fügst du ihn dem Projekt hinzu.',

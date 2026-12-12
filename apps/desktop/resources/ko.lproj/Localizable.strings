@@ -44,6 +44,8 @@
 "export.pageSetup" = "페이지 설정…";
 "export.cancel" = "내보내기 취소";
 "latex.compile" = "LaTeX 컴파일";
+"latex.toggleStar" = "별표 환경 전환";
+"latex.selectEnvironment" = "환경 선택";
 "latex.cancel" = "LaTeX 컴파일 취소";
 "latex.compiling" = "LaTeX 컴파일 중…";
 "latex.compiled" = "LaTeX 컴파일이 완료되었습니다";
