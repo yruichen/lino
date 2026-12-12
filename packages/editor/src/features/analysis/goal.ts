@@ -111,6 +111,7 @@ function createGoalPanel(view: EditorView): Panel {
     const invalid = draft.attempted && parseGoal(input.value) === null;
     input.setAttribute('aria-invalid', String(invalid));
     note.textContent = invalid ? tFor(locale, 'goal.invalid') : tFor(locale, 'goal.hint');
+    note.classList.toggle('ot-word-goal-error', invalid);
     save.disabled = composing(view) || inputComposing || view.state.readOnly;
   };
   const dismiss = () => {

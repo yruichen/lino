@@ -94,6 +94,7 @@ test('Set Word Goal opens a panel with the current goal, and saving updates the 
     input.dispatchEvent(new fixture.dom.window.Event('input'));
     form.dispatchEvent(new fixture.dom.window.Event('submit', { cancelable: true }));
     assert.equal(input.getAttribute('aria-invalid'), 'true');
+    assert(form.querySelector('output')!.classList.contains('ot-word-goal-error'));
     assert.equal(editor.view.state.doc.toString(), '---\nword-goal: 800\n---\n\nDraft');
     input.value = '1200';
     input.dispatchEvent(new fixture.dom.window.Event('input'));
