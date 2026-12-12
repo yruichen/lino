@@ -619,6 +619,8 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             ),
             &separator(),
             &templates,
+            &separator(),
+            &format_item("insert-snippet", "format.snippet", "Snippet…"),
         ],
     )?;
     // Review: suggestions and comments written as review marks, in the order a reviewer

@@ -248,6 +248,12 @@ const latexCommands = (actions: CommandActions): Command[] => [
     run: () => actions.settings('latex'),
   },
   { id: 'export-pdf', title: t('latex.savePdf', 'Save PDF…'), mode: 'latex', run: hostCommand('export-pdf') },
+  {
+    id: 'insert-snippet',
+    title: t('format.insertSnippet', 'Insert Snippet…'),
+    mode: 'latex',
+    run: editorCommand('insert-snippet'),
+  },
 ];
 // The system's voice reads Markdown prose; a web view without one offers neither command.
 const speech = (): Command[] =>
@@ -289,6 +295,7 @@ const markdownCommands = (): Command[] => [
   { id: 'insert-footnote', title: t('format.footnote', 'Footnote'), run: editorCommand('insert-footnote') },
   { id: 'insert-toc', title: t('format.toc', 'Table of Contents'), run: editorCommand('insert-toc') },
   { id: 'insert-callout', title: t('format.callout', 'Callout'), run: editorCommand('insert-callout') },
+  { id: 'insert-snippet', title: t('format.insertSnippet', 'Insert Snippet…'), run: editorCommand('insert-snippet') },
   { id: 'insert-frontmatter', title: t('format.metadata', 'Front Matter'), run: editorCommand('insert-frontmatter') },
   { id: 'set-word-goal', title: t('writing.setWordGoal', 'Set Word Goal…'), run: editorCommand('set-word-goal') },
   {

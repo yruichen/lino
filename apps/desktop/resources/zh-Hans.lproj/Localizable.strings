@@ -20,6 +20,8 @@
 "text.uppercase" = "转为大写";
 "text.lowercase" = "转为小写";
 "text.titleCase" = "单词首字母大写";
+"format.snippet" = "片段…";
+"format.insertSnippet" = "插入片段…";
 "format.metadata" = "插入文档信息";
 "format.rule" = "插入分隔线";
 "format.highlight" = "高亮";

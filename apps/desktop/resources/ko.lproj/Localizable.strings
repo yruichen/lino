@@ -20,6 +20,8 @@
 "text.uppercase" = "대문자로 변환";
 "text.lowercase" = "소문자로 변환";
 "text.titleCase" = "단어 첫 글자를 대문자로";
+"format.snippet" = "스니펫…";
+"format.insertSnippet" = "스니펫 삽입…";
 "format.metadata" = "문서 정보 삽입";
 "format.rule" = "구분선 삽입";
 "format.highlight" = "강조 표시";

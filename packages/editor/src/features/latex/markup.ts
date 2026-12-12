@@ -3,6 +3,7 @@ import { indentLess, indentMore } from '@codemirror/commands';
 import { getIndentUnit, indentString } from '@codemirror/language';
 import type { EditorView } from '@codemirror/view';
 import { latexMarkupCommands } from '@lino/protocol/editor-host';
+import { chooseSnippet } from '../snippets/snippets.ts';
 
 // The Format menu in a LaTeX document writes TeX markup instead of Markdown. A command
 // wraps the selection, or places the cursor inside new empty markup; running it again on
@@ -169,4 +170,5 @@ export const latexMarkup: Record<string, (view: EditorView) => boolean> = {
   'horizontal-rule': view => block(view, '\\noindent\\rule{\\linewidth}{0.4pt}'),
   'insert-footnote': view => wrap(view, '\\footnote{', '}'),
   'insert-toc': view => block(view, '\\tableofcontents'),
+  'insert-snippet': view => chooseSnippet(view),
 };

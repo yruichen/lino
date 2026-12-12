@@ -20,6 +20,8 @@
 "text.uppercase" = "Convertir a mayúsculas";
 "text.lowercase" = "Convertir a minúsculas";
 "text.titleCase" = "Poner en mayúscula cada palabra";
+"format.snippet" = "Fragmento…";
+"format.insertSnippet" = "Insertar fragmento…";
 "format.metadata" = "Insertar información del documento";
 "format.rule" = "Insertar línea horizontal";
 "format.highlight" = "Resaltar";

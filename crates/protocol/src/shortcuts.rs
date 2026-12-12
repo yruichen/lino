@@ -226,4 +226,5 @@ pub const LATEX_MARKUP_COMMANDS: &[&str] = &[
     "horizontal-rule",
     "insert-footnote",
     "insert-toc",
+    "insert-snippet",
 ];

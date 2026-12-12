@@ -70,6 +70,7 @@ import '../features/flashcards/flashcards.css';
 import { historyPanel, openVersionHistory } from '../features/compare/history.ts';
 import { multipleSelections, runSelectionCommand } from '../features/selection/cursors.ts';
 import { readAloud, stopReading, toggleReading } from '../features/speech/view.ts';
+import { chooseSnippet, markdownSnippetExtension } from '../features/snippets/snippets.ts';
 import { editorLocalization } from '../localization/editor.ts';
 import { currentLocale, t } from '../localization/index.ts';
 import { runTextCommand } from '../features/text/transform.ts';
@@ -287,6 +288,7 @@ export class MarkdownEditor {
           textSelection,
           multipleSelections,
           readAloud,
+          markdownSnippetExtension(),
           modeState,
           compositionState,
           pointerPresentation,
@@ -695,6 +697,7 @@ export class MarkdownEditor {
       if (result === 'unavailable') this.emit({ kind: 'error', message: t('speech.unavailable') });
       return result === 'started' || result === 'stopped';
     }
+    if (command === 'insert-snippet') return chooseSnippet(this.view);
     if (command === 'link' || (referenceCommands as readonly string[]).includes(command))
       return runReferenceCommand(this.view, command as ReferenceCommand | 'link');
     if ((reviewCommands as readonly string[]).includes(command))

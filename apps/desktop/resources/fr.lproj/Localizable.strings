@@ -20,6 +20,8 @@
 "text.uppercase" = "Mettre en majuscules";
 "text.lowercase" = "Mettre en minuscules";
 "text.titleCase" = "Majuscule à chaque mot";
+"format.snippet" = "Extrait…";
+"format.insertSnippet" = "Insérer un extrait…";
 "format.metadata" = "Insérer les informations du document";
 "format.rule" = "Insérer un trait horizontal";
 "format.highlight" = "Surligner";

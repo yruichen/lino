@@ -133,6 +133,7 @@ export const editorCommands = [
   'find-next',
   'find-previous',
   'goto-line',
+  'insert-snippet',
   'bold',
   'italic',
   'strikethrough',

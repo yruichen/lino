@@ -20,6 +20,8 @@
 "text.uppercase" = "Make Uppercase";
 "text.lowercase" = "Make Lowercase";
 "text.titleCase" = "Capitalize Words";
+"format.snippet" = "Snippet…";
+"format.insertSnippet" = "Insert Snippet…";
 "format.metadata" = "Insert Document Information";
 "format.rule" = "Insert Horizontal Rule";
 "format.highlight" = "Highlight";

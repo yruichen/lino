@@ -20,6 +20,8 @@
 "text.uppercase" = "In Großbuchstaben";
 "text.lowercase" = "In Kleinbuchstaben";
 "text.titleCase" = "Wortanfänge groß";
+"format.snippet" = "Textbaustein …";
+"format.insertSnippet" = "Textbaustein einfügen …";
 "format.metadata" = "Dokumentinformationen einfügen";
 "format.rule" = "Trennlinie einfügen";
 "format.highlight" = "Hervorheben";
