@@ -60,7 +60,8 @@ const source = (text: string) => ({
   revision: '3',
   text,
   label: '测试.md',
-  preferences: prefs,
+  // Typed loosely so new preferences elsewhere don't make this fixture fall behind.
+  preferences: prefs as never,
 });
 
 const entry = (key: string, fields: Partial<CitationEntry>): CitationEntry => ({
