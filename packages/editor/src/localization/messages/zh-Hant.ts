@@ -328,6 +328,7 @@ export const zhHant: Messages = {
   'latex.openHint': '按住 ⌘ 點按以開啟',
   'latex.mathPreviewError': '無法預覽此公式：{message}',
   'latex.noEnvironment': '游標周圍沒有環境。',
+  'latex.pastedTable': '已貼上為表格。還原可保留以定位字元分隔的文字。',
   'latex.labelAt': '定義於 {file} 第 {line} 行。',
   'latex.undefinedCitation': '專案的 .bib 檔案中沒有條目「{key}」。',
   'latex.inMyLibrary': '它在「我的文獻庫」中：按住 ⌘ 點按即可加入專案。',

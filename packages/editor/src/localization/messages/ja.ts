@@ -344,6 +344,7 @@ export const ja: Messages = {
   'latex.openHint': '⌘ クリックで開く',
   'latex.mathPreviewError': 'この数式をプレビューできません: {message}',
   'latex.noEnvironment': 'カーソルの周りに環境がありません。',
+  'latex.pastedTable': '表として貼り付けました。取り消すとタブ区切りのテキストに戻ります。',
   'latex.labelAt': '{file} の {line} 行目で定義されています。',
   'latex.undefinedCitation': 'プロジェクトの .bib ファイルに「{key}」の項目がありません。',
   'latex.inMyLibrary': 'マイライブラリにあります。⌘ クリックでプロジェクトに追加します。',

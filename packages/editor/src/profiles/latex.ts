@@ -8,6 +8,7 @@ import { latexDiagnostics, setLatexDiagnostics, type LineDiagnostic } from '../f
 import { latexFolding, latexHeadings, type LatexHeading } from '../features/latex/structure.ts';
 import { latexMarkup, latexMarkupCommands } from '../features/latex/markup.ts';
 import { latexCounts } from '../features/latex/statistics.ts';
+import { latexTablePaste } from '../features/latex/paste-table.ts';
 import { latexReferences, symbolsChanged } from '../features/latex/references.ts';
 import { latexMathPreview } from '../features/latex/math.ts';
 import { environmentSync, selectEnvironment, toggleStarredEnvironment } from '../features/latex/environments.ts';
@@ -60,7 +61,7 @@ export class LatexEditor extends SourceEditor {
       keys: [{ key: 'Mod-/', run: toggleComment }, ...foldKeymap],
       // TeX quotes are `` and ''; only brackets and braces close themselves.
       brackets: ['(', '[', '{'],
-      extensions: [StreamLanguage.define(stex), latexFolding, codeFolding(), latexMathPreview, environmentSync, notices],
+      extensions: [StreamLanguage.define(stex), latexFolding, codeFolding(), latexMathPreview, environmentSync, notices, latexTablePaste],
       afterNumbers: [foldGutter(), bracketMatching(), latexDiagnostics],
     });
     this.symbols = symbols;

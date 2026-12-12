@@ -328,6 +328,7 @@ export const zhHans: Messages = {
   'latex.openHint': '按住 ⌘ 点按以打开',
   'latex.mathPreviewError': '无法预览此公式：{message}',
   'latex.noEnvironment': '光标周围没有环境。',
+  'latex.pastedTable': '已粘贴为表格。撤销可保留以制表符分隔的文本。',
   'latex.labelAt': '定义于 {file} 第 {line} 行。',
   'latex.undefinedCitation': '项目的 .bib 文件中没有条目“{key}”。',
   'latex.inMyLibrary': '它在“我的文献库”中：按住 ⌘ 点按即可添加到项目。',
