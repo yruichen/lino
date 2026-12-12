@@ -98,3 +98,51 @@ test('Show Changes marks what changed since the saved version and reverts one ch
     fixture.dom.window.close();
   }
 });
+
+test('Next and Previous Change step through the changes, and the status counts them', async () => {
+  const { setupDOM, settleDOM } = await import('./dom.mts');
+  const fixture = setupDOM();
+  const { MarkdownEditor } = await import('../../packages/editor/src/engine/editor.ts');
+  const saved = 'One fish.\n\nTwo fish.\n\nRed fish.';
+  const mount = fixture.mount();
+  const editor = new MarkdownEditor(mount, saved, () => {});
+  const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+  const selected = () => {
+    const { from, to } = editor.view.state.selection.main;
+    return editor.view.state.sliceDoc(from, to);
+  };
+  try {
+    editor.setBaseline(saved);
+    await settleDOM();
+    editor.view.dispatch({
+      changes: [
+        { from: 0, to: 3, insert: 'Uno' },
+        { from: saved.indexOf('Red'), to: saved.indexOf('Red') + 3, insert: 'Blue' },
+      ],
+    });
+    // Off, the status has no count; stepping turns Show Changes on and goes to the first change.
+    assert.equal(editor.status().showChanges, false);
+    assert.equal(editor.status().changes, null);
+    editor.view.dispatch({ selection: { anchor: 0 } });
+    assert(editor.command('next-change'));
+    assert.equal(selected(), 'Blue');
+    assert.equal(editor.status().showChanges, true);
+    await settleDOM();
+    assert.equal(mount.querySelector('.ot-change-card .ot-change-was')?.textContent, 'Was: Red');
+    // From the change on show, the next wraps round to the first, and Previous goes back.
+    assert(editor.command('next-change'));
+    assert.equal(selected(), 'Uno');
+    assert(editor.command('previous-change'));
+    assert.equal(selected(), 'Blue');
+    await wait(20);
+    assert.equal(editor.status().changes, 2);
+    // Once everything is reverted, there is nothing to step to.
+    editor.view.dispatch({ changes: { from: 0, to: editor.view.state.doc.length, insert: saved } });
+    await wait(350);
+    assert.equal(editor.status().changes, 0);
+    assert.equal(editor.command('next-change'), false);
+  } finally {
+    editor.destroy();
+    fixture.dom.window.close();
+  }
+});

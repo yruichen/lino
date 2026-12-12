@@ -56,7 +56,14 @@ import { nativeSearchUI, searchProjection } from '../features/search/state.ts';
 import { SearchQuery, getSearchQuery, setSearchQuery } from '@codemirror/search';
 import { goToLine, lineNavigation } from '../features/navigation/line.ts';
 import { editorLocalization } from '../localization/editor.ts';
-import { compareExtension, setBaseline, toggleShowChanges } from '../features/compare/compare.ts';
+import {
+  changeCount,
+  compareExtension,
+  setBaseline,
+  showChanges,
+  stepChange,
+  toggleShowChanges,
+} from '../features/compare/compare.ts';
 import { notices } from '../features/notice/notice.ts';
 import { t } from '../localization/index.ts';
 import { editorTheme, preferredAppearance, themePreferences } from '../themes/editor.ts';
@@ -518,6 +525,8 @@ export class MarkdownEditor {
     const line = this.view.state.doc.lineAt(selection.head);
     return {
       ...writing,
+      showChanges: this.view.state.field(showChanges),
+      changes: this.view.state.field(changeCount),
       cursorLine: line.number,
       cursorColumn: selection.head - line.from + 1,
       selectionLength: selection.to - selection.from,
@@ -572,6 +581,8 @@ export class MarkdownEditor {
       return runSearchCommand(this.view, command);
     if (writingCommand(this.view, command)) return true;
     if (command === 'show-changes') return toggleShowChanges(this.view);
+    if (command === 'next-change' || command === 'previous-change')
+      return stepChange(this.view, command === 'next-change');
     if (command === 'goto-line') return goToLine(this.view);
     if (command === 'link' || (referenceCommands as readonly string[]).includes(command))
       return runReferenceCommand(this.view, command as ReferenceCommand | 'link');

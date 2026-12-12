@@ -146,6 +146,13 @@ const markdownCommands = (): Command[] => [
     mode: 'markdown',
     run: editorCommand('show-changes'),
   },
+  { id: 'next-change', title: t('compare.next', 'Next Change'), mode: 'markdown', run: editorCommand('next-change') },
+  {
+    id: 'previous-change',
+    title: t('compare.previous', 'Previous Change'),
+    mode: 'markdown',
+    run: editorCommand('previous-change'),
+  },
   { id: 'export-html', title: t('export.html', 'Export HTML…'), run: hostCommand('export-html') },
   { id: 'export-pdf', title: t('export.pdf', 'Export PDF…'), run: hostCommand('export-pdf') },
 ];

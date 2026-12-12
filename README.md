@@ -32,7 +32,7 @@ Lino combines visual Markdown editing with a LaTeX workspace in one window. Writ
 - **Papers and My Library** — Lino reads a PDF's DOI or arXiv ID on your Mac and shows its My Library entry above the pages, with **Cite**; a paper that isn't there can be looked up and added in one step. The sidebar's **Papers** page lists every PDF in your folder with where you stopped, highlights, notes and whether it's in My Library, and filters by them.
 - **File navigation** — A file tree and outline sidebar, **⌘P** Quick Open for files and headings, **⇧⌘P** for commands, and find and replace with regular expressions.
 - **Writing tools** — Focus and typewriter modes, word and selection counts, adjustable fonts, line spacing and page width.
-- **Changes since saved** — **View ▸ Show Changes Since Saved** tints what you added and shows what you removed, struck through, where it was. Hover a change to see what it said before and put it back with **Revert**.
+- **Changes since saved** — **View ▸ Show Changes Since Saved** tints what you added and shows what you removed, struck through, where it was. Hover a change to see what it said before and put it back with **Revert**. The status bar counts the changes; click the count, or use **Next Change** in the command palette, to step through them.
 - **Light and dark themes** — Six paired themes, custom theme import and export, and background images.
 - **Window layout and density** — Choose a project or focus layout and a comfortable or compact interface in **Settings**.
 - **Local files** — Open and save ordinary `.md` and `.tex` files, with optional autosave, draft recovery and external-change detection.

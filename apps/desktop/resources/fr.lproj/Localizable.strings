@@ -229,6 +229,11 @@
 "writing.focus" = "Mode concentration";
 "writing.typewriter" = "Mode machine à écrire";
 "compare.show" = "Afficher les modifications depuis l’enregistrement";
+"compare.changes" = "%ld modifications";
+"compare.noChanges" = "Aucune modification";
+"compare.nextHint" = "Aller à la modification suivante depuis le dernier enregistrement";
+"compare.next" = "Modification suivante";
+"compare.previous" = "Modification précédente";
 "writing.zoomIn" = "Zoom avant";
 "writing.zoomOut" = "Zoom arrière";
 "writing.zoomReset" = "Taille réelle";
