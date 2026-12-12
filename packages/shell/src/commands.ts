@@ -28,7 +28,6 @@ import {
 import { findInFolder, setPage, toggleSidebar } from './presentation.ts';
 import { SPRINT_LENGTHS } from './sprint.ts';
 import { sprintRunning, startSprint, stopSprint } from './sprint-view.ts';
-import { setPage, toggleSidebar } from './presentation.ts';
 import { newSnippet } from './settings/snippets.ts';
 import { pauseReading, readingAloud, readingPaused, speechAvailable, stopReading } from './reading-speech.ts';
 

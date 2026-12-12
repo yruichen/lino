@@ -193,7 +193,12 @@ impl Host {
             .unwrap_or(label);
         let target = match format {
             Format::Print => None,
-            Format::Html | Format::Pdf | Format::Docx | Format::Latex | Format::Slides | Format::Epub => {
+            Format::Html
+            | Format::Pdf
+            | Format::Docx
+            | Format::Latex
+            | Format::Slides
+            | Format::Epub => {
                 let (extension, kind) = match format {
                     Format::Html | Format::Slides => ("html", "Web page"),
                     Format::Docx => ("docx", "Word document"),
