@@ -5,7 +5,7 @@ import {
   type CompletionResult,
 } from '@codemirror/autocomplete';
 import { syntaxTree } from '@codemirror/language';
-import type { Extension } from '@codemirror/state';
+import { EditorState, type Extension } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { mediaHost } from '../media/state.ts';
 
@@ -87,8 +87,9 @@ export async function noteCompletionSource(context: CompletionContext): Promise<
   return { from: typed.from + 2, options: noteOptions(paths), validFor: /^[^[\]|#\n]*$/ };
 }
 
-export const noteCompletion: Extension = autocompletion({
-  override: [noteCompletionSource],
-  icons: false,
-  activateOnTyping: true,
-});
+// A language-data source rather than an `override`, which would turn off every other
+// Markdown source (such as citation keys after `[@`).
+export const noteCompletion: Extension = [
+  EditorState.languageData.of(() => [{ autocomplete: noteCompletionSource }]),
+  autocompletion({ icons: false }),
+];

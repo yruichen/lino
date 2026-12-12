@@ -135,6 +135,8 @@ test('typing [[ suggests notes by name, using a path only where names repeat, an
   try {
     assert(forceParsing(editor.view, editor.view.state.doc.length, 50));
     const at = raw.indexOf('[[Wee') + 5;
+    // Offered as language data, so other Markdown sources keep working beside it.
+    assert(editor.view.state.languageDataAt('autocomplete', at).includes(noteCompletionSource));
     const result = await noteCompletionSource(new CompletionContext(editor.view.state, at, false, editor.view));
     assert.equal(result?.from, raw.indexOf('[[Wee') + 2);
     const inCode = await noteCompletionSource(
