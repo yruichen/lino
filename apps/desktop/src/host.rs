@@ -60,6 +60,8 @@ pub struct DocumentState {
     pub saving: bool,
     pub latex: bool,
     pub bibliography: bool,
+    /// A plain text or code file, which takes none of the Markdown tools.
+    pub text: bool,
     pub label: Option<String>,
     pub session: Option<String>,
     pub file_ref: Option<String>,

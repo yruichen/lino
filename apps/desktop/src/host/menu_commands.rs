@@ -49,6 +49,7 @@ impl Host {
             }
             Some(document) if document.latex => menus::Tools::Latex,
             Some(document) if document.bibliography => menus::Tools::Bibliography,
+            Some(document) if document.text => menus::Tools::Text,
             _ => menus::Tools::Markdown,
         };
         if tools == menus::Tools::Latex {
@@ -73,7 +74,7 @@ impl Host {
                 if let Some(path) = rfd::FileDialog::new()
                     .add_filter(
                         "Documents",
-                        &["md", "markdown", "mdown", "mkd", "txt", "tex", "bib", "pdf"],
+                        &lino_runtime::navigation::openable_extensions(),
                     )
                     .pick_file()
                 {
