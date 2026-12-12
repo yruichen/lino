@@ -42,6 +42,7 @@ export const ko: Messages = {
     '변경 사항은 이 링크에만 적용됩니다. 같은 주소를 사용하는 다른 링크는 그대로 유지됩니다.',
   'references.changed': '이 링크가 변경되었습니다. 패널을 닫고 링크 속성을 다시 여십시오.',
   'references.missingAnchor': '링크가 가리키는 제목을 찾을 수 없습니다.',
+  'references.noteLinkEdit': '노트 링크는 이중 대괄호 안에서 직접 편집하세요.',
   'references.missingFootnote': '각주 정의 또는 참조를 찾을 수 없습니다.',
   'references.footnote': '각주',
   'references.toc': '목차',

@@ -4,7 +4,7 @@ import type { EditorView } from '@codemirror/view';
 import { compositionState } from '../source-mode/state.ts';
 import { guardTextBlocks } from '../markdown/selection.ts';
 import { escapedLabel, escapedDestination, escapedTitle } from '../markdown/urls.ts';
-import { referenceIndex, linkAt, type DocumentLink } from './model.ts';
+import { referenceIndex, linkAt, headingAnchor, type DocumentLink } from './model.ts';
 import { navigateSourcePosition } from '../navigation/line.ts';
 import { mediaHost } from '../media/state.ts';
 import { t } from '../../localization/index.ts';
@@ -44,6 +44,32 @@ export function openLink(view: EditorView, url: string, report: (error: unknown)
     if (view.dom.isConnected && view.state.doc === doc) report(error);
   });
   return true;
+}
+/** Opens a note link: a heading of this document for `[[#Heading]]`, otherwise the note the
+ * host finds by name, beside this document first and then in the open folder. */
+export function openNote(view: EditorView, target: string, report: (error: unknown) => void): boolean {
+  const hash = target.indexOf('#'),
+    name = (hash < 0 ? target : target.slice(0, hash)).trim(),
+    heading = hash < 0 ? '' : target.slice(hash + 1).trim();
+  if (!name) {
+    const wanted = heading.toLowerCase();
+    const match = view.state
+      .field(referenceIndex)
+      .headings.find(entry => entry.title.trim().toLowerCase() === wanted || entry.anchor === headingAnchor(heading));
+    if (!match) throw new Error(t('references.missingAnchor'));
+    return navigateSourcePosition(view, match.from);
+  }
+  const host = mediaHost(view);
+  if (!host) throw new Error(t('media.noHost'));
+  const doc = view.state.doc;
+  void host.assets.request('open-note', name).catch(error => {
+    if (view.dom.isConnected && view.state.doc === doc) report(error);
+  });
+  return true;
+}
+/** Opens a link of any kind: a note link, a heading in this document, or an address. */
+export function openDocumentLink(view: EditorView, link: DocumentLink, report: (error: unknown) => void): boolean {
+  return link.note ? openNote(view, link.url, report) : openLink(view, link.url, report);
 }
 export function navigateFootnote(view: EditorView): boolean {
   const index = view.state.field(referenceIndex),

@@ -367,3 +367,41 @@ fn recursive_watcher_invalidates_once_until_the_next_read_and_releases_on_unwatc
     receive.recv_timeout(Duration::from_secs(5)).unwrap();
     workspace.unwatch();
 }
+
+#[test]
+fn note_links_find_the_nearest_markdown_note_by_name_or_path() {
+    let dir = tempfile::tempdir().unwrap();
+    for folder in ["a/b", "Projects", ".hidden"] {
+        fs::create_dir_all(dir.path().join(folder)).unwrap();
+    }
+    for file in [
+        "a/b/Plan.md",
+        "a/Plan.markdown",
+        "Projects/Plan.md",
+        ".hidden/Secret.md",
+        "Reading list.md",
+        "Plan.txt",
+        "Notes.MD",
+    ] {
+        fs::write(dir.path().join(file), "x").unwrap();
+    }
+    let workspace = WorkspaceRuntime::open(dir.path()).unwrap();
+    let found = |name: &str| {
+        workspace.find_note(name).unwrap().map(|path| {
+            std::path::Path::new(&path)
+                .strip_prefix(dir.path().canonicalize().unwrap())
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/")
+        })
+    };
+    // The shallowest match wins, then the first by path.
+    assert_eq!(found("plan").as_deref(), Some("Projects/Plan.md"));
+    assert_eq!(found("A/Plan").as_deref(), Some("a/Plan.markdown"));
+    assert_eq!(found("b/plan.md").as_deref(), Some("a/b/Plan.md"));
+    assert_eq!(found("Reading List").as_deref(), Some("Reading list.md"));
+    assert_eq!(found("notes").as_deref(), Some("Notes.MD"));
+    assert_eq!(found("Secret"), None, "hidden folders are left out");
+    assert_eq!(found("Missing"), None);
+    assert_eq!(found("../Plan"), None);
+}

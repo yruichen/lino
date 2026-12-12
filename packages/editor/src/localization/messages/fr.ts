@@ -43,6 +43,7 @@ export const fr: Messages = {
     'Les modifications ne s’appliquent qu’à ce lien. Les autres liens ayant la même adresse restent inchangés.',
   'references.changed': 'Ce lien a changé. Fermez ce panneau et rouvrez ses propriétés.',
   'references.missingAnchor': 'Le titre ciblé par le lien est introuvable.',
+  'references.noteLinkEdit': 'Modifiez un lien de note en tapant entre ses doubles crochets.',
   'references.missingFootnote': 'La définition ou la référence de la note de bas de page est introuvable.',
   'references.footnote': 'Note de bas de page',
   'references.toc': 'Table des matières',

@@ -42,6 +42,7 @@ export const es: Messages = {
     'Los cambios se aplican solo a este enlace. Los demás enlaces con la misma dirección no cambian.',
   'references.changed': 'Este enlace cambió. Cierra este panel y abre de nuevo sus propiedades.',
   'references.missingAnchor': 'No se encontró el encabezado enlazado.',
+  'references.noteLinkEdit': 'Edita un enlace a nota escribiendo entre sus corchetes dobles.',
   'references.missingFootnote': 'No se encontró la definición de la nota al pie o su referencia.',
   'references.footnote': 'Nota al pie',
   'references.toc': 'Índice',

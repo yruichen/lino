@@ -42,6 +42,7 @@ export const ja: Messages = {
   'references.inlineOccurrence': '変更はこのリンクにのみ適用されます。同じアドレスを使うほかのリンクは変わりません。',
   'references.changed': 'このリンクは変更されました。パネルを閉じてプロパティを開き直してください。',
   'references.missingAnchor': 'リンク先の見出しが見つかりませんでした。',
+  'references.noteLinkEdit': 'ノートリンクは二重角括弧の中を直接編集してください。',
   'references.missingFootnote': '脚注の定義または参照が見つかりませんでした。',
   'references.footnote': '脚注',
   'references.toc': '目次',

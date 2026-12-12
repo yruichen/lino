@@ -14,6 +14,7 @@ import { sourceNode, type PreviewSource } from '../features/media/model.ts';
 import { referenceSyntax } from '../features/references/syntax.ts';
 import { reviewSyntax } from '../features/review/syntax.ts';
 import { anchoredHeadings } from '../features/references/model.ts';
+import { anchoredHeadings, headingAnchor } from '../features/references/model.ts';
 import { languageForCode, loadCodeLanguage } from '../features/code/languages.ts';
 import { previewRenderer, type PreviewRenderer, type RenderInput } from '../renderers/previews.ts';
 import { t, normalizeLocale } from '../localization/index.ts';
@@ -172,6 +173,23 @@ export class ExportPlan {
         if (node.name === 'CriticSubstitution')
           return `<del class="critic">${inner('CriticOld')}</del><ins class="critic">${inner('CriticNew')}</ins>`;
         if (node.name === 'CriticComment') return `<span class="critic-comment">${escape(inner('CriticNote'))}</span>`;
+      }
+      if (node.name === 'NoteLink') {
+        // Another note can't be reached from an exported page, so its link reads as its
+        // text; a heading of this document stays a link to that heading.
+        const target = node.getChild('NoteTarget'),
+          shown = node.getChild('NoteLabel') ?? target;
+        const text = shown ? state.sliceDoc(shown.from, shown.to).trim() : '';
+        const escaped = text.replace(/[\\`*_{}[\]()#+\-.!|<>~=^$&]/g, '\\$&');
+        const goal = target ? state.sliceDoc(target.from, target.to).trim() : '';
+        if (goal.startsWith('#')) {
+          const wanted = goal.slice(1).trim();
+          const entry = outline.find(
+            heading => heading.title.toLowerCase() === wanted.toLowerCase() || heading.anchor === headingAnchor(wanted),
+          );
+          if (entry) return `[${escaped}](<#${entry.anchor.replace(/[<>]/g, '')}>)`;
+        }
+        return escaped;
       }
       if (['InlineCode', 'CodeBlock', 'HTMLBlock', 'HTMLTag', 'Image', 'LinkReference'].includes(node.name))
         return state.sliceDoc(node.from, node.to);

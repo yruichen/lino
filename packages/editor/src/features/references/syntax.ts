@@ -63,6 +63,10 @@ export const referenceSyntax: MarkdownConfig = {
     { name: 'Superscript', style: tags.special(tags.content) },
     { name: 'Subscript', style: tags.special(tags.content) },
     { name: 'ScriptMark', style: tags.processingInstruction },
+    { name: 'NoteLink', style: tags.link },
+    { name: 'NoteLinkMark', style: tags.processingInstruction },
+    { name: 'NoteTarget', style: tags.url },
+    { name: 'NoteLabel', style: tags.link },
   ],
   parseBlock: [
     {
@@ -132,6 +136,29 @@ export const referenceSyntax: MarkdownConfig = {
     },
   ],
   parseInline: [
+    {
+      // `[[Note]]`, `[[Note#Heading]]`, `[[#Heading]]` or `[[Note|shown text]]`, on one line.
+      name: 'NoteLink',
+      before: 'Link',
+      parse(cx, next, pos) {
+        if (next !== 91 || cx.char(pos + 1) !== 91 || cx.char(pos + 2) === 94) return -1;
+        let bar = -1;
+        for (let end = pos + 2; end < cx.end; end++) {
+          const char = cx.char(end);
+          if (char === 91 || char === 10 || char === 13) return -1;
+          if (char === 124 && bar < 0) bar = end;
+          if (char !== 93) continue;
+          if (cx.char(end + 1) !== 93) return -1;
+          const target = cx.slice(pos + 2, bar < 0 ? end : bar);
+          if (!target.trim() || (bar >= 0 && !cx.slice(bar + 1, end).trim())) return -1;
+          const children = [cx.elt('NoteLinkMark', pos, pos + 2), cx.elt('NoteTarget', pos + 2, bar < 0 ? end : bar)];
+          if (bar >= 0) children.push(cx.elt('NoteLinkMark', bar, bar + 1), cx.elt('NoteLabel', bar + 1, end));
+          children.push(cx.elt('NoteLinkMark', end, end + 2));
+          return cx.addElement(cx.elt('NoteLink', pos, end + 2, children));
+        }
+        return -1;
+      },
+    },
     {
       name: 'FootnoteReference',
       before: 'Link',
