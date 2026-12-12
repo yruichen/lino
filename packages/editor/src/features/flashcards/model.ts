@@ -1,5 +1,5 @@
 // Flashcards written in Markdown notes, and the spaced-review schedule kept beside each one.
-// See docs/design/flashcards.md for the syntax and why the schedule lives in the file.
+// The schedule lives in the file, as a comment after the card, so it travels with the note.
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import type { ChangeSpec, EditorState } from '@codemirror/state';
 
