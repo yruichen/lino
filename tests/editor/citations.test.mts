@@ -45,6 +45,7 @@ test('bracketed Pandoc citations are parsed, links, notes, code and mail address
   assert.deepEqual(keysIn('[@a](https://x.org) [@b][ref] [^note] `[@code]` [write a@b.com] [[@wiki]]'), []);
   assert.deepEqual(keysIn('```\n[@fenced]\n```\n\n$[@math]$'), []);
   assert.deepEqual(keysIn('[@open\nclose]'), []);
+  assert.deepEqual(keysIn('Shown [@a][^n].\n\n[^n]: note'), ['@a']);
 });
 
 test('the front matter names bibliographies as one value, a flow list or a block list', () => {

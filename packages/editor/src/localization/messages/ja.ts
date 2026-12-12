@@ -343,4 +343,5 @@ export const ja: Messages = {
   'citations.unknown': '{key} は Lino が読み込めた文献リストにありません。',
   'citations.library': 'マイライブラリから',
   'citations.inFile': '{file}、{line} 行目',
+  'citations.references': '参考文献',
 };
