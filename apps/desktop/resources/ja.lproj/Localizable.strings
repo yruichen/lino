@@ -8,6 +8,8 @@
 "format.footnote" = "脚注を挿入";
 "format.gotoFootnote" = "脚注／参照へ移動";
 "format.toc" = "目次を挿入";
+"edit.acceptSuggestions" = "提案を承認";
+"edit.rejectSuggestions" = "提案を却下";
 "format.metadata" = "書類情報を挿入";
 "format.rule" = "区切り線を挿入";
 "format.highlight" = "ハイライト";

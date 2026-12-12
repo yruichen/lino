@@ -55,6 +55,8 @@ export const structureCommands = [
   'indent',
   'outdent',
   'toggle-task',
+  'accept-suggestions',
+  'reject-suggestions',
 ] as const;
 export const editorCommands = [
   'toggle-find',

@@ -8,6 +8,8 @@
 "format.footnote" = "插入脚注";
 "format.gotoFootnote" = "跳转到脚注 / 引用";
 "format.toc" = "插入文内目录";
+"edit.acceptSuggestions" = "接受修订建议";
+"edit.rejectSuggestions" = "拒绝修订建议";
 "format.metadata" = "插入文档信息";
 "format.rule" = "插入分隔线";
 "format.highlight" = "高亮";

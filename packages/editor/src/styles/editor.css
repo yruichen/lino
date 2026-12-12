@@ -340,6 +340,38 @@ body,
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
+/* CriticMarkup suggestions, shown as tracked changes. */
+.ot-critic-add {
+  color: light-dark(#1a7f37, #3fb950);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+.ot-critic-delete {
+  color: light-dark(#cf222e, #f85149);
+  text-decoration: line-through;
+}
+.ot-critic-add .ot-critic-delete,
+.ot-critic-delete .ot-critic-add {
+  text-decoration: none;
+}
+.ot-critic-highlight {
+  border-radius: 3px;
+  background: var(--ot-match);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.ot-critic-comment {
+  margin: 0 0.15em;
+  padding: 0.05em 0.4em;
+  border-radius: 0.6em;
+  font-size: 0.85em;
+  font-style: italic;
+  color: var(--ot-muted);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
 .ot-inline-code {
   padding: 0.12em 0.32em;
   border-radius: 4px;

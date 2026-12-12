@@ -1,4 +1,5 @@
 import MarkdownIt, { type Token } from 'markdown-it';
+import { criticExport, criticSyntax } from '../features/markdown/critic.ts';
 import footnotes from 'markdown-it-footnote';
 import DOMPurify from 'dompurify';
 import { EditorState } from '@codemirror/state';
@@ -65,9 +66,10 @@ export class ExportPlan {
     const md = this.markdown;
     underlineReading(md);
     md.use(footnotes);
+    criticExport(md);
     md.disable('footnote_inline');
     const state = EditorState.create({ doc: sourceDocument(source.text).doc });
-    const tree = parser.configure([GFM, mathSyntax, referenceSyntax]).parse(state.doc.toString());
+    const tree = parser.configure([GFM, mathSyntax, referenceSyntax, criticSyntax]).parse(state.doc.toString());
     const definitions = linkDefinitions(state, tree, footnoteBodies(state, tree));
     const headings: { from: number; to: number; title: string; level: number }[] = [];
     tree.iterate({
@@ -155,6 +157,8 @@ export class ExportPlan {
         const image = sourceNode(state, node, definitions);
         if (image) return slot(node, { block: false, image });
       }
+      // CriticMarkup stays as written; the export's own rule turns it into <ins>, <del> and <mark>.
+      if (node.name.startsWith('Critic')) return state.sliceDoc(node.from, node.to);
       if (['InlineCode', 'CodeBlock', 'HTMLBlock', 'HTMLTag', 'Image', 'LinkReference'].includes(node.name))
         return state.sliceDoc(node.from, node.to);
       const tag = inlineTags[node.name];

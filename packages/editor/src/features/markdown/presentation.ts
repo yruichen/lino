@@ -16,6 +16,7 @@ const hiddenMarks = new Set([
   'CodeMark',
   'HighlightMark',
   'ScriptMark',
+  'CriticMark',
 ]);
 const inlineStyles: Readonly<Record<string, string>> = {
   Highlight: 'ot-highlight',
@@ -24,6 +25,12 @@ const inlineStyles: Readonly<Record<string, string>> = {
   Subscript: 'ot-subscript',
   FrontMatter: 'ot-frontmatter',
   FootnoteDefinition: 'ot-footnote-definition',
+  CriticAddition: 'ot-critic-add',
+  CriticDeletion: 'ot-critic-delete',
+  CriticOld: 'ot-critic-delete',
+  CriticNew: 'ot-critic-add',
+  CriticHighlight: 'ot-critic-highlight',
+  CriticComment: 'ot-critic-comment',
 };
 const refreshHTMLBlocks = StateEffect.define<null>();
 

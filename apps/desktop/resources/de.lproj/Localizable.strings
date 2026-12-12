@@ -8,6 +8,8 @@
 "format.footnote" = "Fußnote einfügen";
 "format.gotoFootnote" = "Zu Fußnote / Verweis gehen";
 "format.toc" = "Inhaltsverzeichnis einfügen";
+"edit.acceptSuggestions" = "Vorschläge annehmen";
+"edit.rejectSuggestions" = "Vorschläge ablehnen";
 "format.metadata" = "Dokumentinformationen einfügen";
 "format.rule" = "Trennlinie einfügen";
 "format.highlight" = "Hervorheben";

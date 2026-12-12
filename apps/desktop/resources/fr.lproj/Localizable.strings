@@ -8,6 +8,8 @@
 "format.footnote" = "Insérer une note de bas de page";
 "format.gotoFootnote" = "Aller à la note de bas de page / référence";
 "format.toc" = "Insérer une table des matières";
+"edit.acceptSuggestions" = "Accepter les suggestions";
+"edit.rejectSuggestions" = "Refuser les suggestions";
 "format.metadata" = "Insérer les informations du document";
 "format.rule" = "Insérer un trait horizontal";
 "format.highlight" = "Surligner";

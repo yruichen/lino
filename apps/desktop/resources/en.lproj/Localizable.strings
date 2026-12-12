@@ -8,6 +8,8 @@
 "format.footnote" = "Insert Footnote";
 "format.gotoFootnote" = "Go to Footnote / Reference";
 "format.toc" = "Insert Contents";
+"edit.acceptSuggestions" = "Accept Suggestions";
+"edit.rejectSuggestions" = "Reject Suggestions";
 "format.metadata" = "Insert Document Information";
 "format.rule" = "Insert Horizontal Rule";
 "format.highlight" = "Highlight";

@@ -1,4 +1,5 @@
 import { Compartment, EditorSelection, EditorState, Prec } from '@codemirror/state';
+import { criticSyntax, resolveSuggestions } from '../features/markdown/critic.ts';
 import {
   defaultKeymap,
   history,
@@ -217,7 +218,7 @@ export class MarkdownEditor {
             base: markdownLanguage,
             addKeymap: false,
             codeLanguages: codeLanguageForMarkdown,
-            extensions: [mathSyntax, referenceSyntax],
+            extensions: [mathSyntax, referenceSyntax, criticSyntax],
           }),
           editorTheme(),
           // The caret and selection are drawn: WebKit's own caret is as tall as whatever
@@ -572,6 +573,8 @@ export class MarkdownEditor {
     if (this.view.state.readOnly) return false;
     if (command === 'indent' || command === 'outdent')
       return (command === 'indent' ? indentMore : indentLess)(this.view);
+    if (command === 'accept-suggestions' || command === 'reject-suggestions')
+      return resolveSuggestions(this.view, command === 'accept-suggestions');
     if (command === 'toggle-task') {
       try {
         return toggleTasks(this.view);
