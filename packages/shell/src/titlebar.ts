@@ -113,12 +113,12 @@ function toolbarLeading(actions: TitleBarActions): HTMLElement {
   if (leadingControls) return leadingControls;
   const toggle = document.createElement('button');
   toggle.className = 'icon-button';
-  toggle.title = 'Show sidebar (⌘\\)';
+  toggle.title = t('sidebar.show', 'Show sidebar (%@)', '⌘\\');
   toggle.innerHTML = icon('sidebar', 17);
   toggle.addEventListener('click', toggleSidebar);
   const search = document.createElement('button');
   search.className = 'icon-button';
-  search.title = 'Search (⌘P)';
+  search.title = t('titlebar.search', 'Search (%@)', '⌘P');
   search.innerHTML = icon('search', 16);
   search.addEventListener('click', () => actions.quickOpen());
   leadingControls = document.createElement('div');

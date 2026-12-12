@@ -348,7 +348,7 @@ export function renderSidebar(next: SidebarActions): void {
   header.dataset.drag = '';
   const toggle = document.createElement('button');
   toggle.className = 'icon-button';
-  toggle.title = 'Hide sidebar (⌘\\)';
+  toggle.title = t('sidebar.hide', 'Hide sidebar (%@)', '⌘\\');
   toggle.innerHTML = icon('sidebar', 17);
   toggle.addEventListener('click', () => {
     state.collapsed = true;
@@ -454,7 +454,7 @@ export function renderSidebar(next: SidebarActions): void {
   const footer = document.createElement('footer');
   const folder = document.createElement('button');
   folder.className = 'folder';
-  const title = state.root ? baseName(state.root) : 'No folder';
+  const title = state.root ? baseName(state.root) : t('sidebar.noFolder', 'No folder');
   folder.innerHTML = `<span class="badge"></span><span class="label"></span>${icon('chevronDown', 12)}`;
   folder.querySelector('.badge')!.textContent = title.slice(0, 1).toUpperCase();
   folder.querySelector('.label')!.textContent = title;
