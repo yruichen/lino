@@ -362,4 +362,5 @@ export const es: Messages = {
   'crossrefs.section': 'Sección',
   'crossrefs.missing': 'Ninguna figura, tabla, ecuación o sección tiene la etiqueta {name}.',
   'crossrefs.openHint': '⌘-clic para ir allí',
+  'crossrefs.captioned': '{name}: {caption}',
 };
