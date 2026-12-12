@@ -372,6 +372,13 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             &separator(),
             &PredefinedMenuItem::cut(Some(&l("menu.cut", "Cut"))),
             &PredefinedMenuItem::copy(Some(&l("menu.copy", "Copy"))),
+            // Formatting goes along, for mail and word processors; the whole note when nothing is selected.
+            &item(
+                "editor:copy-rich-text",
+                "menu.copyRichText",
+                "Copy as Rich Text",
+                alt_key(Code::KeyC),
+            ),
             &PredefinedMenuItem::paste(Some(&l("menu.paste", "Paste"))),
             &PredefinedMenuItem::select_all(Some(&l("menu.selectAll", "Select All"))),
             &separator(),

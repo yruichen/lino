@@ -164,8 +164,13 @@ impl Host {
             "clipboard-write" => {
                 let request = message["requestId"].as_str().unwrap_or_default();
                 let text = message["text"].as_str().unwrap_or_default();
+                // Formatted copies carry HTML too; the text goes beside it for plain-text apps.
+                let html = message["html"].as_str();
                 let failure = arboard::Clipboard::new()
-                    .and_then(|mut clipboard| clipboard.set_text(text))
+                    .and_then(|mut clipboard| match html {
+                        Some(html) => clipboard.set_html(html, Some(text)),
+                        None => clipboard.set_text(text),
+                    })
                     .err()
                     .map(|error| error.to_string());
                 self.eval(

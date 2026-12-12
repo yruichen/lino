@@ -363,4 +363,6 @@ export const de: Messages = {
     'Ein Schlüssel braucht mindestens ein Zeichen, ohne Leerzeichen, Kommas, geschweifte Klammern oder Anführungszeichen.',
   'bibliography.keyTaken': 'Ein anderer Eintrag hat bereits diesen Schlüssel.',
   'bibliography.unbalanced': 'Die geschweiften Klammern in diesem Wert sind nicht paarig.',
+  'copy.rich': 'Als formatierter Text kopiert',
+  'copy.richFailed': 'Kopieren als formatierter Text fehlgeschlagen',
 };

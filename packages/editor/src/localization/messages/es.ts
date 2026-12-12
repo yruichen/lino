@@ -351,4 +351,6 @@ export const es: Messages = {
   'bibliography.keyInvalid': 'Una clave necesita al menos un carácter, sin espacios, comas, llaves ni comillas.',
   'bibliography.keyTaken': 'Otra entrada ya tiene esta clave.',
   'bibliography.unbalanced': 'Las llaves de este valor no están emparejadas.',
+  'copy.rich': 'Copiado como texto enriquecido',
+  'copy.richFailed': 'No se pudo copiar como texto enriquecido',
 };

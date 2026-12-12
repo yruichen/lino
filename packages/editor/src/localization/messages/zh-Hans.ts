@@ -323,4 +323,6 @@ export const zhHans: Messages = {
   'bibliography.keyInvalid': '键至少需要一个字符，且不能包含空格、逗号、花括号或引号。',
   'bibliography.keyTaken': '另一个条目已使用此键。',
   'bibliography.unbalanced': '此值中的花括号没有配对。',
+  'copy.rich': '已拷贝为富文本',
+  'copy.richFailed': '无法拷贝为富文本',
 };

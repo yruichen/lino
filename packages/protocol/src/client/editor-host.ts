@@ -106,6 +106,7 @@ export const editorCommands = [
   ...structureCommands,
   'toggle-outline',
   'toggle-statistics',
+  'copy-rich-text',
   'focus-mode',
   'typewriter-mode',
   'zoom-in',
@@ -196,7 +197,8 @@ export type EditorHostEvent =
   | { kind: 'look-up'; requestId: string; input: string }
   /** Show a line of another file of the LaTeX project, such as where a citation's entry is. */
   | { kind: 'open-project-file'; path: string; line: number }
-  | { kind: 'clipboard-write'; requestId: string; text: string }
+  /** `html`, when given, goes on the clipboard beside the text, for apps that paste formatting. */
+  | { kind: 'clipboard-write'; requestId: string; text: string; html?: string }
   | {
       kind: 'asset-operation';
       requestId: string;

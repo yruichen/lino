@@ -25,7 +25,8 @@ interface CodeDraft {
   error?: unknown;
   copied?: boolean;
 }
-export type WriteClipboard = (text: string) => Promise<void>;
+/** Writes text to the clipboard, with HTML beside it when given. */
+export type WriteClipboard = (text: string, html?: string) => Promise<void>;
 const writers = new WeakMap<EditorView, WriteClipboard>();
 export function setCodeClipboard(view: EditorView, write: WriteClipboard): void {
   writers.set(view, write);

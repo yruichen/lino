@@ -87,6 +87,7 @@ import { localImageSources } from '../features/media/resources.ts';
 import { contextualViewport } from '../controls/contextual.ts';
 import { selectionToolbar } from '../controls/selection-toolbar.ts';
 import { htmlHasText, htmlToMarkdown } from '../features/markdown/paste.ts';
+import { copyRichText, richCopyHint, setRichClipboard } from '../features/markdown/rich-copy.ts';
 import { guardTextBlocks } from '../features/markdown/selection.ts';
 import { componentMenus } from '../controls/components.ts';
 import { pointerPresentation } from '../controls/pointer.ts';
@@ -232,6 +233,7 @@ export class MarkdownEditor {
           selectionToolbar,
           documentSearch,
           lineNavigation,
+          richCopyHint,
           tableControls,
           tableView,
           tableNavigation,
@@ -347,7 +349,10 @@ export class MarkdownEditor {
         ],
       }),
     });
-    if (writeClipboard) setCodeClipboard(this.view, writeClipboard);
+    if (writeClipboard) {
+      setCodeClipboard(this.view, writeClipboard);
+      setRichClipboard(this.view, (text, html) => writeClipboard(text, html));
+    }
     if (assets && writeClipboard) setMediaHost(this.view, { assets, copy: writeClipboard });
     this.publish();
   }
@@ -557,6 +562,7 @@ export class MarkdownEditor {
       return runSearchCommand(this.view, command);
     if (writingCommand(this.view, command)) return true;
     if (command === 'goto-line') return goToLine(this.view);
+    if (command === 'copy-rich-text') return copyRichText(this.view);
     if (command === 'link' || (referenceCommands as readonly string[]).includes(command))
       return runReferenceCommand(this.view, command as ReferenceCommand | 'link');
     if ((mediaCommands as readonly string[]).includes(command))
