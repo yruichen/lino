@@ -581,8 +581,8 @@ export class MarkdownEditor {
       return runSearchCommand(this.view, command);
     if (writingCommand(this.view, command)) return true;
     if (command === 'show-changes') return toggleShowChanges(this.view);
-    if (command === 'next-change' || command === 'previous-change')
-      return stepChange(this.view, command === 'next-change');
+    if (command === 'next-unsaved-change' || command === 'previous-unsaved-change')
+      return stepChange(this.view, command === 'next-unsaved-change');
     if (command === 'goto-line') return goToLine(this.view);
     if (command === 'link' || (referenceCommands as readonly string[]).includes(command))
       return runReferenceCommand(this.view, command as ReferenceCommand | 'link');

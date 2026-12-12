@@ -41,7 +41,7 @@ export function renderStatus(): void {
     changes.title = t('compare.nextHint', 'Go to the next change since you last saved');
     changes.disabled = !state.changes;
     changes.addEventListener('click', () => {
-      void lino()?.command('next-change');
+      void lino()?.command('next-unsaved-change');
       lino()?.focusEditor();
     });
     items.push(changes);

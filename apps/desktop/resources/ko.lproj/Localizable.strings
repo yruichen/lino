@@ -232,8 +232,8 @@
 "compare.changes" = "변경 %ld개";
 "compare.noChanges" = "변경 없음";
 "compare.nextHint" = "마지막 저장 이후의 다음 변경으로 이동";
-"compare.next" = "다음 변경";
-"compare.previous" = "이전 변경";
+"compare.next" = "저장 후 다음 변경";
+"compare.previous" = "저장 후 이전 변경";
 "writing.zoomIn" = "확대";
 "writing.zoomOut" = "축소";
 "writing.zoomReset" = "실제 크기";

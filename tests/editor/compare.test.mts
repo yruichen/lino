@@ -124,15 +124,15 @@ test('Next and Previous Change step through the changes, and the status counts t
     assert.equal(editor.status().showChanges, false);
     assert.equal(editor.status().changes, null);
     editor.view.dispatch({ selection: { anchor: 0 } });
-    assert(editor.command('next-change'));
+    assert(editor.command('next-unsaved-change'));
     assert.equal(selected(), 'Blue');
     assert.equal(editor.status().showChanges, true);
     await settleDOM();
     assert.equal(mount.querySelector('.ot-change-card .ot-change-was')?.textContent, 'Was: Red');
     // From the change on show, the next wraps round to the first, and Previous goes back.
-    assert(editor.command('next-change'));
+    assert(editor.command('next-unsaved-change'));
     assert.equal(selected(), 'Uno');
-    assert(editor.command('previous-change'));
+    assert(editor.command('previous-unsaved-change'));
     assert.equal(selected(), 'Blue');
     await wait(20);
     assert.equal(editor.status().changes, 2);
@@ -140,7 +140,7 @@ test('Next and Previous Change step through the changes, and the status counts t
     editor.view.dispatch({ changes: { from: 0, to: editor.view.state.doc.length, insert: saved } });
     await wait(350);
     assert.equal(editor.status().changes, 0);
-    assert.equal(editor.command('next-change'), false);
+    assert.equal(editor.command('next-unsaved-change'), false);
   } finally {
     editor.destroy();
     fixture.dom.window.close();
