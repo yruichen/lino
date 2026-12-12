@@ -127,6 +127,7 @@ fn older_settings_get_writing_saving_and_latex_defaults_and_delays_stay_in_range
         "indent_unit",
         "open_in",
         "library_path",
+        "snippets",
     ] {
         assert!(fields.remove(key).is_some(), "{key}");
     }
@@ -146,6 +147,7 @@ fn older_settings_get_writing_saving_and_latex_defaults_and_delays_stay_in_range
     assert_eq!(values.indent_unit, "2");
     assert_eq!(values.open_in, "tab");
     assert_eq!(values.library_path, "");
+    assert!(values.snippets.is_empty());
     let bytes = fs::read(&path).unwrap();
     for invalid in [
         |v: &mut lino_protocol::EditorPreferences| v.auto_save_delay = 0,
@@ -154,6 +156,17 @@ fn older_settings_get_writing_saving_and_latex_defaults_and_delays_stay_in_range
         |v: &mut lino_protocol::EditorPreferences| v.indent_unit = "3".into(),
         |v: &mut lino_protocol::EditorPreferences| v.open_in = "pane".into(),
         |v: &mut lino_protocol::EditorPreferences| v.library_path = "a\nb.bib".into(),
+        |v: &mut lino_protocol::EditorPreferences| v.snippets = vec![snippet("a b", "markdown")],
+        |v: &mut lino_protocol::EditorPreferences| v.snippets = vec![snippet("sig", "html")],
+        |v: &mut lino_protocol::EditorPreferences| {
+            v.snippets = vec![snippet("sig", "latex"), snippet("SIG", "latex")]
+        },
+        |v: &mut lino_protocol::EditorPreferences| {
+            v.snippets = vec![lino_protocol::UserSnippet {
+                body: " \n ".into(),
+                ..snippet("sig", "markdown")
+            }]
+        },
     ] {
         let mut candidate = current.values.clone();
         invalid(&mut candidate);
@@ -167,6 +180,8 @@ fn older_settings_get_writing_saving_and_latex_defaults_and_delays_stay_in_range
     chosen.reopen_documents = true;
     chosen.latex_compile_on_save = false;
     chosen.library_path = "/Users/me/Documents/Lino/library.bib".into();
+    // The same name may be used once in each editor.
+    chosen.snippets = vec![snippet("sig", "markdown"), snippet("sig", "latex")];
     restored
         .update_preferences(&current.revision, chosen)
         .unwrap();
@@ -180,6 +195,18 @@ fn older_settings_get_writing_saving_and_latex_defaults_and_delays_stay_in_range
         reloaded.values.library_path,
         "/Users/me/Documents/Lino/library.bib"
     );
+    assert_eq!(reloaded.values.snippets.len(), 2);
+    assert_eq!(reloaded.values.snippets[1].language, "latex");
+    assert_eq!(reloaded.values.snippets[0].body, "Best,\n${1:name}");
+}
+
+fn snippet(name: &str, language: &str) -> lino_protocol::UserSnippet {
+    lino_protocol::UserSnippet {
+        name: name.into(),
+        language: language.into(),
+        body: "Best,\n${1:name}".into(),
+        description: String::new(),
+    }
 }
 
 #[test]

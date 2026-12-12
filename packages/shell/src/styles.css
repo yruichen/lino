@@ -1970,6 +1970,49 @@ body.resizing * {
   align-items: center;
   gap: 8px;
 }
+.setting-row .pill.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+.setting-row .pill.primary:hover {
+  background: color-mix(in srgb, var(--accent) 88%, #000);
+}
+/* A snippet's name reads as what is typed: the ; stays in front of the field. */
+.snippet-prefix {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--muted);
+}
+.snippet-prefix .text-input {
+  width: 160px;
+  font-family: inherit;
+  color: var(--text);
+}
+.snippet-body {
+  min-height: 120px;
+  padding: 8px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--hover);
+  color: var(--text);
+  font:
+    13px/1.5 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  resize: vertical;
+  outline: none;
+}
+.snippet-body:focus {
+  border-color: var(--border);
+  background: var(--bg);
+}
+.snippet-error {
+  color: #c0392b;
+}
 .range-input {
   width: 160px;
   accent-color: var(--accent);

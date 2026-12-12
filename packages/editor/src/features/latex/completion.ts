@@ -10,7 +10,7 @@ import { EditorSelection, type EditorState, type Extension, type SelectionRange 
 import { keymap, type EditorView } from '@codemirror/view';
 import { t } from '../../localization/index.ts';
 import { environmentBalance, openEnvironment } from './structure.ts';
-import { latexLiteral, latexSnippetKeys, latexSnippets, snippetSource } from '../snippets/snippets.ts';
+import { latexLiteral, latexSnippetKeys, latexSnippets, snippetSource, snippetsFor } from '../snippets/snippets.ts';
 
 // Completion for LaTeX source: commands after `\`, environment names inside `\begin{}`,
 // the open environment inside `\end{}`, label keys inside reference commands and
@@ -253,7 +253,10 @@ const unit = (state: EditorState) => indentString(state, getIndentUnit(state));
 export function latexCompletion(symbols: () => LatexSymbols, fromLibrary: (key: string) => void = () => {}): Extension {
   return [
     autocompletion({
-      override: [latexCompletionSource(symbols, fromLibrary), snippetSource(() => latexSnippets, latexLiteral)],
+      override: [
+        latexCompletionSource(symbols, fromLibrary),
+        snippetSource(snippetsFor('latex', latexSnippets), latexLiteral),
+      ],
       icons: false,
       activateOnTyping: true,
     }),

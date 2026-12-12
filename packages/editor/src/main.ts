@@ -252,6 +252,13 @@ const api = {
   cancelImageDrop: () => editor.cancelImageDrop(),
   commitImageDrop: (paths: string[]) => editor.commitImageDrop(paths),
   formatFailure: (error: unknown) => formatError(error),
+  /** The selected text and its editor, for Save Selection as Snippet. */
+  snippetSelection(): { language: 'markdown' | 'latex'; text: string } | null {
+    const language = editor instanceof LatexEditor ? 'latex' : editor instanceof MarkdownEditor ? 'markdown' : null;
+    if (!language) return null;
+    const { from, to } = editor.view.state.selection.main;
+    return { language, text: editor.view.state.sliceDoc(from, to) };
+  },
   focusEditor(): void {
     if (editor instanceof BibliographyEditor) editor.focus();
     else editor.view.focus();

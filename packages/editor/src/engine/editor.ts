@@ -55,7 +55,7 @@ import { replacementVisible } from '../features/search/commands.ts';
 import { nativeSearchUI, searchProjection } from '../features/search/state.ts';
 import { SearchQuery, getSearchQuery, setSearchQuery } from '@codemirror/search';
 import { goToLine, lineNavigation } from '../features/navigation/line.ts';
-import { chooseSnippet, markdownSnippetExtension } from '../features/snippets/snippets.ts';
+import { chooseSnippet, markdownSnippetExtension, userSnippets } from '../features/snippets/snippets.ts';
 import { editorLocalization } from '../localization/editor.ts';
 import { t } from '../localization/index.ts';
 import { editorTheme, preferredAppearance, themePreferences } from '../themes/editor.ts';
@@ -429,6 +429,7 @@ export class MarkdownEditor {
           values.auto_pair ? [closeBrackets(), keymap.of(closeBracketsKeymap)] : [],
           values.highlight_current_line ? highlightActiveLine() : [],
           keepBlankLines.of(values.keep_blank_lines),
+          userSnippets.of(values.snippets ?? []),
           // Settings from a host that predates this key carry none; they indent by two spaces.
           indentUnit.of((values.indent_unit ?? '2') === 'tab' ? '\t' : ' '.repeat(Number(values.indent_unit ?? '2'))),
           EditorView.contentAttributes.of({ spellcheck: String(values.spell_check) }),

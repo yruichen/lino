@@ -6,6 +6,7 @@ import { lino, post } from './state.ts';
 import { t } from './i18n.ts';
 import { highlightSelection, noteFocused, noteShown, readingCommand, readingShown, toggleBookmark } from './reading.ts';
 import { setPage, toggleSidebar } from './presentation.ts';
+import { newSnippet } from './settings/snippets.ts';
 
 /** What commands open over the page, which belong to the page that runs them. */
 export interface CommandActions {
@@ -98,6 +99,20 @@ const everyCommand = (actions: CommandActions): Command[] => [
     run: editorCommand('add-by-doi'),
   },
   ...markdownCommands().map(command => ({ ...command, mode: 'markdown' as const })),
+  ...(['markdown', 'latex'] as const).map(mode => ({
+    id: 'save-snippet',
+    title: t('settings.saveSnippet', 'Save Selection as Snippet…'),
+    mode,
+    run: () => {
+      newSnippet();
+      actions.settings('snippets');
+    },
+  })),
+  {
+    id: 'snippet-settings',
+    title: t('settings.editSnippets', 'Edit Snippets…'),
+    run: () => actions.settings('snippets'),
+  },
 ];
 const latexCommands = (actions: CommandActions): Command[] => [
   { id: 'compile', title: t('latex.compile', 'Compile LaTeX'), shortcut: '⌘B', mode: 'latex', run: compileLatex },
