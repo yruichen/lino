@@ -364,7 +364,7 @@ export const es: Messages = {
   'review.removeHighlight': 'Quitar resaltado',
   'review.addComment': 'Añadir comentario',
   'review.noneHere': 'Coloca primero el cursor en una sugerencia o un comentario.',
-  'review.none': 'Este documento no tiene sugerencias ni comentarios.',
+  'review.noMarks': 'Este documento no tiene sugerencias ni comentarios.',
   'review.noEdits': 'Este documento no tiene cambios sugeridos.',
   'review.accepted': 'Sugerencias aceptadas: {count}',
   'review.rejected': 'Sugerencias rechazadas: {count}',

@@ -372,7 +372,7 @@ export const fr: Messages = {
   'review.removeHighlight': 'Retirer le surlignage',
   'review.addComment': 'Ajouter un commentaire',
   'review.noneHere': 'Placez d’abord le curseur dans une suggestion ou un commentaire.',
-  'review.none': 'Ce document ne contient ni suggestion ni commentaire.',
+  'review.noMarks': 'Ce document ne contient ni suggestion ni commentaire.',
   'review.noEdits': 'Ce document ne contient aucune modification suggérée.',
   'review.accepted': 'Suggestions acceptées : {count}',
   'review.rejected': 'Suggestions refusées : {count}',

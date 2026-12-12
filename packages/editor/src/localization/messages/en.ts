@@ -347,7 +347,7 @@ export const en = {
   'review.removeHighlight': 'Remove Highlight',
   'review.addComment': 'Add Comment',
   'review.noneHere': 'Place the caret in a suggestion or comment first.',
-  'review.none': 'This document has no suggestions or comments.',
+  'review.noMarks': 'This document has no suggestions or comments.',
   'review.noEdits': 'This document has no suggested edits.',
   'review.accepted': 'Suggestions accepted: {count}',
   'review.rejected': 'Suggestions rejected: {count}',

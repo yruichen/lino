@@ -336,7 +336,7 @@ export const zhHans: Messages = {
   'review.removeHighlight': '移除高亮',
   'review.addComment': '添加批注',
   'review.noneHere': '请先把光标放在建议或批注中。',
-  'review.none': '此文稿没有建议或批注。',
+  'review.noMarks': '此文稿没有建议或批注。',
   'review.noEdits': '此文稿没有修改建议。',
   'review.accepted': '已接受的建议：{count}',
   'review.rejected': '已拒绝的建议：{count}',

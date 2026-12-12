@@ -174,7 +174,7 @@ export function runReviewCommand(view: EditorView, command: ReviewCommand): bool
   if (view.composing || view.state.field(compositionState, false)) return false;
   if (command === 'next-change' || command === 'previous-change') {
     const change = adjacentChange(view.state, command === 'next-change');
-    if (!change) notify(view, t('review.none'));
+    if (!change) notify(view, t('review.noMarks'));
     else goToChange(view, change);
     view.focus();
     return true;
