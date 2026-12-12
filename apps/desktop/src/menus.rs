@@ -421,6 +421,18 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
         );
         heading.append(&editor_item(&format!("heading-{level}"), label))?;
     }
+    let templates = Submenu::with_items(
+        l("templates.menu", "Template"),
+        true,
+        &[
+            &format_item("template-essay", "templates.essay", "Essay"),
+            &format_item("template-paper", "templates.paper", "Paper"),
+            &format_item("template-reading", "templates.reading", "Reading notes"),
+            &format_item("template-lecture", "templates.lecture", "Lecture notes"),
+            &format_item("template-meeting", "templates.meeting", "Meeting notes"),
+            &format_item("template-journal", "templates.journal", "Journal"),
+        ],
+    )?;
     let insert = Submenu::with_items(
         l("format.insertMenu", "Insert"),
         true,
@@ -439,6 +451,8 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
                 "format.metadata",
                 "Insert Document Information",
             ),
+            &separator(),
+            &templates,
         ],
     )?;
     let bold = format_item("bold", "format.bold", "Bold");

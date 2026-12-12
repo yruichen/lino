@@ -693,3 +693,11 @@
 "bibliography.entryRefused" = "No se pudo añadir %@ a %@; ese archivo no se puede editar ahora.";
 "bibliography.noBib" = "Este documento no lee ningún archivo .bib, así que %@ quedará sin definir al compilar. Indica uno con \\bibliography{…} o \\addbibresource{…}.";
 "library.detail" = "Un archivo .bib con tus referencias para citarlas en cualquier documento LaTeX. Lino solo recuerda dónde está; el archivo sigue siendo tuyo para hacer copias, sincronizarlo y abrirlo en otras apps.";
+"templates.menu" = "Plantilla";
+"templates.palette" = "Empezar con plantilla: %@";
+"templates.essay" = "Ensayo";
+"templates.paper" = "Artículo";
+"templates.reading" = "Notas de lectura";
+"templates.lecture" = "Apuntes de clase";
+"templates.meeting" = "Acta de reunión";
+"templates.journal" = "Diario";

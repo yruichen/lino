@@ -693,3 +693,11 @@
 "bibliography.entryRefused" = "%@ could not be added to %@; that file can't be edited right now.";
 "bibliography.noBib" = "This document reads no .bib file, so %@ will be undefined when it compiles. Name one with \\bibliography{…} or \\addbibresource{…}.";
 "library.detail" = "A .bib file of your references that you cite from in any LaTeX document. Lino remembers only where it is; the file stays yours to back up, sync and open in other apps.";
+"templates.menu" = "Template";
+"templates.palette" = "Start from Template: %@";
+"templates.essay" = "Essay";
+"templates.paper" = "Paper";
+"templates.reading" = "Reading notes";
+"templates.lecture" = "Lecture notes";
+"templates.meeting" = "Meeting notes";
+"templates.journal" = "Journal";

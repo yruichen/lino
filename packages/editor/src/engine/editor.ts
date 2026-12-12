@@ -83,6 +83,13 @@ import { referencePanels, runReferenceCommand } from '../features/references/con
 import { openLink } from '../features/references/commands.ts';
 import { referencePresentation, referenceInteraction } from '../features/references/view.ts';
 import { taskPresentation, toggleTasks } from '../features/markdown/tasks.ts';
+import {
+  runTemplateCommand,
+  templateCommands,
+  templateExtension,
+  type TemplateCommand,
+} from '../features/templates/templates.ts';
+import { notices } from '../features/notice/notice.ts';
 import { localImageSources } from '../features/media/resources.ts';
 import { contextualViewport } from '../controls/contextual.ts';
 import { selectionToolbar } from '../controls/selection-toolbar.ts';
@@ -258,6 +265,8 @@ export class MarkdownEditor {
           referencePresentation,
           referenceInteraction,
           taskPresentation,
+          templateExtension,
+          notices,
           componentMenus.of((context, x, y, imageScale) =>
             this.emit({ kind: 'context-menu', context, x, y, imageScale }),
           ),
@@ -557,6 +566,8 @@ export class MarkdownEditor {
       return runSearchCommand(this.view, command);
     if (writingCommand(this.view, command)) return true;
     if (command === 'goto-line') return goToLine(this.view);
+    if ((templateCommands as readonly string[]).includes(command))
+      return runTemplateCommand(this.view, command as TemplateCommand);
     if (command === 'link' || (referenceCommands as readonly string[]).includes(command))
       return runReferenceCommand(this.view, command as ReferenceCommand | 'link');
     if ((mediaCommands as readonly string[]).includes(command))
