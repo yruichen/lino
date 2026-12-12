@@ -40,6 +40,7 @@
 "menu.readOnly" = "Lecture seule";
 "export.html" = "Exporter en HTML…";
 "export.pdf" = "Exporter en PDF…";
+"export.latex" = "Exporter en LaTeX…";
 "export.print" = "Imprimer…";
 "export.pageSetup" = "Mise en page…";
 "export.cancel" = "Annuler l’exportation";

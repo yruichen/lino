@@ -117,6 +117,7 @@ impl Host {
             "close" => self.close_tab(id),
             "reload" => self.reload(id),
             "export-html" => self.export(id, crate::export::Format::Html),
+            "export-latex" => self.export(id, crate::export::Format::Latex),
             // A LaTeX document's PDF is its compiled output.
             "export-pdf" if self.tabs[&id].document.latex => self.save_pdf(id),
             "export-pdf" => self.export(id, crate::export::Format::Pdf),
