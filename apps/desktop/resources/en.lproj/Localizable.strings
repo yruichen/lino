@@ -39,6 +39,7 @@
 "menu.reload" = "Reload File…";
 "menu.readOnly" = "Read Only";
 "export.html" = "Export HTML…";
+"export.docx" = "Export Word Document…";
 "export.pdf" = "Export PDF…";
 "export.print" = "Print…";
 "export.pageSetup" = "Page Setup…";
