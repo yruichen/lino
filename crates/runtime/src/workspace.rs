@@ -17,6 +17,54 @@ use std::{
     },
 };
 
+/// Makes the note a `[[Name]]` link names, as an empty Markdown file under `directory`
+/// (a link's folders included), and returns its path. An existing note is returned as
+/// it is, never overwritten. None of the name may leave `directory`.
+pub fn create_note(directory: &Path, name: &str) -> Result<std::path::PathBuf, String> {
+    if note_key(name).is_none() {
+        return Err("This note link has no name.".into());
+    }
+    let stem = note_stem(name).replace('\\', "/");
+    let parts: Vec<&str> = stem
+        .split('/')
+        .map(str::trim)
+        .filter(|part| !part.is_empty() && *part != ".")
+        .collect();
+    let plain = |part: &&str| {
+        let mut components = Path::new(part).components();
+        matches!(components.next(), Some(std::path::Component::Normal(_)))
+            && components.next().is_none()
+            && !part.contains(':')
+    };
+    if !parts.iter().all(plain) {
+        return Err(format!("“{name}” can't be used as a file name."));
+    }
+    let mut path = directory.to_path_buf();
+    for part in &parts {
+        path.push(part);
+    }
+    path.set_file_name(format!("{}.md", parts.last().copied().unwrap_or_default()));
+    if let Some(existing) = NOTE_EXTENSIONS
+        .iter()
+        .map(|extension| path.with_extension(extension))
+        .find(|candidate| candidate.is_file())
+    {
+        return Ok(existing);
+    }
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    }
+    match std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&path)
+    {
+        Ok(_) => Ok(path),
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Ok(path),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
 pub struct WorkspaceRuntime {
     files: Arc<FileWorkspace>,
     workspace: Workspace,

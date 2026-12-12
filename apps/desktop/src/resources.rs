@@ -102,7 +102,7 @@ impl Host {
     }
     /// The work for a note link's request, checked on the window thread and run off it:
     /// `open-note` finds `[[Name]]` beside this document first, then anywhere in the
-    /// folder; `list-notes` lists the notes a `[[` link can name, as paths from the folder.
+    /// folder, and makes it when it is nowhere; `list-notes` lists the notes a `[[` link can name, as paths from the folder.
     #[allow(clippy::type_complexity)]
     fn note_job(
         &self,
@@ -152,21 +152,37 @@ impl Host {
                 }
             }
         }
-        let missing = if !doc.document.has_file && self.folder(id).is_none() {
-            "Save the document or open its folder first, so its note links can be found.".to_owned()
+        // A note that isn't there yet is made beside this document, or at the top of the
+        // open folder when the document isn't saved, the way note apps do.
+        let base = if doc.document.has_file {
+            self.runtime
+                .document_path(&session)
+                .ok()
+                .flatten()
+                .and_then(|path| Path::new(&path).parent().map(Path::to_path_buf))
         } else {
-            format!("No note named “{name}” was found beside this document or in the open folder.")
+            self.folder(id).map(|folder| PathBuf::from(folder.root()))
+        };
+        let Some(base) = base else {
+            return Err(
+                "Save the document or open its folder first, so its note links can be found."
+                    .to_owned(),
+            );
         };
         Ok(Box::new(move || {
-            match folder
+            let found = folder
                 .map(|folder| folder.find_note(&name))
                 .transpose()
                 .map_err(|error| error.message)?
-                .flatten()
-            {
-                Some(path) => Ok(Some(format!("open:{path}"))),
-                None => Err(missing),
-            }
+                .flatten();
+            let path = match found {
+                Some(path) => path,
+                None => lino_runtime::workspace::create_note(&base, &name)
+                    .map_err(|error| format!("The note “{name}” couldn't be made: {error}"))?
+                    .to_string_lossy()
+                    .into_owned(),
+            };
+            Ok(Some(format!("open:{path}")))
         }))
     }
     /// One resource request from the editor, answered with `receiveAsset(id, value, error)`.
