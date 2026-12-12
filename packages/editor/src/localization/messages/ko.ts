@@ -18,6 +18,8 @@ export const ko: Messages = {
   'export.cancelled': '내보내기가 취소되었습니다.',
   'export.missingImage': '이미지를 포함할 수 없습니다: {source}',
   'export.invalid': '내보내기를 준비할 수 없었습니다. 다시 시도하십시오.',
+  'export.slide': '슬라이드 {number}/{total}',
+  'export.slideRole': '슬라이드',
   'format.selectTask': '먼저 작업 목록 항목을 선택하십시오.',
   'format.toggleTask': '작업 완료 전환',
   'format.selectionToolbar': '텍스트 서식',

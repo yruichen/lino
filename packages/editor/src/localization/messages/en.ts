@@ -18,6 +18,8 @@ export const en = {
   'export.cancelled': 'Export cancelled.',
   'export.missingImage': 'Could not embed image: {source}',
   'export.invalid': 'The export could not be prepared. Try again.',
+  'export.slide': 'Slide {number} of {total}',
+  'export.slideRole': 'slide',
   'format.selectTask': 'Select a task-list item first.',
   'format.toggleTask': 'Toggle task completion',
   'format.selectionToolbar': 'Text formatting',

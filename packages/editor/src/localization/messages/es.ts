@@ -18,6 +18,8 @@ export const es: Messages = {
   'export.cancelled': 'Exportación cancelada.',
   'export.missingImage': 'No se pudo incrustar la imagen: {source}',
   'export.invalid': 'No se pudo preparar la exportación. Inténtalo de nuevo.',
+  'export.slide': 'Diapositiva {number} de {total}',
+  'export.slideRole': 'diapositiva',
   'format.selectTask': 'Selecciona primero un elemento de la lista de tareas.',
   'format.toggleTask': 'Alternar tarea completada',
   'format.selectionToolbar': 'Formato de texto',

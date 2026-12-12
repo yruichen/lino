@@ -19,6 +19,8 @@ export const ja: Messages = {
   'export.cancelled': '書き出しをキャンセルしました。',
   'export.missingImage': '画像を埋め込めませんでした：{source}',
   'export.invalid': '書き出しを準備できませんでした。もう一度お試しください。',
+  'export.slide': 'スライド {number}/{total}',
+  'export.slideRole': 'スライド',
   'format.selectTask': '先にタスクリストの項目を選択してください。',
   'format.toggleTask': 'タスクの完了を切り替え',
   'format.selectionToolbar': 'テキストの書式',
