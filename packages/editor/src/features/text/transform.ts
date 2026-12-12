@@ -1,6 +1,7 @@
 import { EditorSelection, type ChangeSpec, type EditorState, type SelectionRange } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import type { TextCommand } from '@lino/protocol/editor-host';
+import { compositionState } from '../source-mode/state.ts';
 
 // Everyday text tools for any document: sort, reverse, deduplicate, join and tidy lines,
 // and change the case of words. Line tools act on the lines a selection touches, or on the
@@ -26,7 +27,8 @@ const lineCommands = new Set<TextCommand>([
 ]);
 
 export function runTextCommand(view: EditorView, command: TextCommand, options: TextOptions = {}): boolean {
-  if (view.state.readOnly) return false;
+  // Rewriting text under an input method's composition would tear the composed text.
+  if (view.state.readOnly || view.composing || view.state.field(compositionState, false)) return false;
   const spec = lineCommands.has(command)
     ? lineEdit(view.state, command, options)
     : caseEdit(view.state, command, options);

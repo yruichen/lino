@@ -89,4 +89,18 @@ test('LaTeX source has the same tools, and a read-only document refuses them', (
   });
   assert(editor.command('sort-lines'));
   assert.equal(editor.read(), '\\usepackage{a}\n\\usepackage{b}\n');
+  editor.setReadOnly(true);
+  assert(!editor.command('sort-lines-descending'));
+  assert.equal(editor.read(), '\\usepackage{a}\n\\usepackage{b}\n');
+});
+
+test('no text tool runs while an input method is composing', async () => {
+  const { changeComposition } = await import('../../packages/editor/src/features/source-mode/state.ts');
+  const editor = markdown('b\na');
+  editor.view.dispatch({ effects: changeComposition.of(true) });
+  assert(!editor.command('sort-lines'));
+  assert.equal(editor.read(), 'b\na');
+  editor.view.dispatch({ effects: changeComposition.of(false) });
+  assert(editor.command('sort-lines'));
+  assert.equal(editor.read(), 'a\nb');
 });
