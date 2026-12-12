@@ -781,6 +781,24 @@ body.reading.note-beside #editor {
   border-radius: 2px;
 }
 
+/* A search's matches, over the highlights: every match tinted, the current one ringed. */
+.pdf-found {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.pdf-match {
+  position: absolute;
+  background: rgb(255 170 0 / 0.32);
+  mix-blend-mode: multiply;
+  border-radius: 2px;
+}
+.pdf-match.current {
+  background: rgb(255 140 0 / 0.55);
+  box-shadow: 0 0 0 2px rgb(230 110 0);
+}
+
 /* Which paper this is, above its pages: quiet text, outlined buttons. */
 .reader-paper {
   flex: none;
