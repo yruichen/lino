@@ -39,6 +39,7 @@
 "menu.reload" = "Datei neu laden …";
 "menu.readOnly" = "Schreibgeschützt";
 "export.html" = "Als HTML exportieren …";
+"export.slides" = "Als Folien exportieren …";
 "export.pdf" = "Als PDF exportieren …";
 "export.print" = "Drucken …";
 "export.pageSetup" = "Papierformat …";

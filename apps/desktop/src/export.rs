@@ -10,6 +10,8 @@ use std::{io::Cursor, sync::Arc};
 #[derive(Clone, Copy, PartialEq)]
 pub enum Format {
     Html,
+    /// A web page of full-window slides, one per part of the document.
+    Slides,
     Pdf,
     Print,
 }
@@ -159,13 +161,17 @@ impl Host {
             .unwrap_or(label);
         let target = match format {
             Format::Print => None,
-            Format::Html | Format::Pdf => {
-                let (extension, kind) = if format == Format::Html {
-                    ("html", "Web page")
-                } else {
+            Format::Html | Format::Slides | Format::Pdf => {
+                let (extension, kind) = if format == Format::Pdf {
                     ("pdf", "PDF")
+                } else {
+                    ("html", "Web page")
                 };
-                let name = format!("{stem}.{extension}");
+                let name = if format == Format::Slides {
+                    format!("{stem}-slides.{extension}")
+                } else {
+                    format!("{stem}.{extension}")
+                };
                 let chosen = if self.options.verifying {
                     self.root(id)
                         .map(|root| std::path::Path::new(&root).join(&name))
@@ -199,7 +205,7 @@ impl Host {
         self.call(
             id,
             "prepareExport",
-            vec![json!(source)],
+            vec![json!(source), json!(format == Format::Slides)],
             move |host, id, plan| {
                 let prepared = plan.and_then(|plan| {
                     let images = plan["images"].as_array().cloned().unwrap_or_default();
@@ -221,7 +227,7 @@ impl Host {
                         json!(widths.to_string()),
                     ],
                     move |host, id, html| match (html, format) {
-                        (Ok(html), Format::Html) => {
+                        (Ok(html), Format::Html | Format::Slides) => {
                             let html = html.as_str().unwrap_or_default().as_bytes().to_vec();
                             host.finish_export(id, &job, target, Ok(html));
                         }

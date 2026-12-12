@@ -346,8 +346,8 @@ impl Host {
             // A LaTeX build has nothing to do with a note.
             "compile" => true,
             _ if self.note_shown(id) => false,
-            "save" | "save-as" | "reload" | "export-html" | "export-pdf" | "print" | "find"
-            | "toggle-source" => true,
+            "save" | "save-as" | "reload" | "export-html" | "export-slides" | "export-pdf"
+            | "print" | "find" | "toggle-source" => true,
             _ => menu.starts_with(crate::menus::EDITOR_PREFIX),
         }
     }
