@@ -157,7 +157,11 @@ export class Palette {
     if (!this.items.length) {
       const empty = document.createElement('div');
       empty.className = 'palette-empty';
-      empty.textContent = this.commandMode ? 'No matching commands' : query ? 'No matches' : 'Type to search files';
+      empty.textContent = this.commandMode
+        ? t('palette.noCommands', 'No matching commands')
+        : query
+          ? t('palette.noMatches', 'No matches')
+          : t('palette.typeToSearch', 'Type to search files');
       fragment.append(empty);
     }
     this.list.replaceChildren(fragment);

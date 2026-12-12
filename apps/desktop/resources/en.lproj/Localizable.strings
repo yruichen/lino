@@ -703,3 +703,14 @@
 "latex.pdfSaved" = "PDF saved";
 "latex.pdfSavedUnsynced" = "PDF saved; the disk may not have kept it yet";
 "papers.copyKeyFailed" = "The key could not be copied.";
+"latex.togglePreview" = "Show or Hide PDF";
+"latex.showInPdf" = "Show Line in PDF";
+"latex.toggleLog" = "Show or Hide Compile Log";
+"latex.settingsCommand" = "LaTeX Settings…";
+"palette.noCommands" = "No matching commands";
+"palette.noMatches" = "No matches";
+"palette.typeToSearch" = "Type to search files";
+"sidebar.hide" = "Hide sidebar (%@)";
+"sidebar.show" = "Show sidebar (%@)";
+"sidebar.noFolder" = "No folder";
+"titlebar.search" = "Search (%@)";

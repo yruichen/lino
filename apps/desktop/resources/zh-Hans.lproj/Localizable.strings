@@ -703,3 +703,14 @@
 "latex.pdfSaved" = "PDF 已保存";
 "latex.pdfSavedUnsynced" = "PDF 已保存；磁盘可能尚未写入";
 "papers.copyKeyFailed" = "无法拷贝键。";
+"latex.togglePreview" = "显示或隐藏 PDF";
+"latex.showInPdf" = "在 PDF 中显示此行";
+"latex.toggleLog" = "显示或隐藏编译日志";
+"latex.settingsCommand" = "LaTeX 设置…";
+"palette.noCommands" = "没有匹配的命令";
+"palette.noMatches" = "没有匹配项";
+"palette.typeToSearch" = "输入以搜索文件";
+"sidebar.hide" = "隐藏侧栏（%@）";
+"sidebar.show" = "显示侧栏（%@）";
+"sidebar.noFolder" = "没有文件夹";
+"titlebar.search" = "搜索（%@）";

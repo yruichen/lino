@@ -101,11 +101,16 @@ const everyCommand = (actions: CommandActions): Command[] => [
 ];
 const latexCommands = (actions: CommandActions): Command[] => [
   { id: 'compile', title: t('latex.compile', 'Compile LaTeX'), shortcut: '⌘B', mode: 'latex', run: compileLatex },
-  { id: 'toggle-preview', title: 'Show or Hide PDF', mode: 'latex', run: togglePreview },
-  { id: 'show-in-pdf', title: 'Show Line in PDF', shortcut: '⌘J', mode: 'latex', run: showInPdf },
-  { id: 'compile-log', title: 'Show or Hide Compile Log', mode: 'latex', run: toggleLog },
-  { id: 'latex-settings', title: 'LaTeX Settings…', mode: 'latex', run: () => actions.settings('latex') },
-  { id: 'export-pdf', title: 'Save PDF…', mode: 'latex', run: hostCommand('export-pdf') },
+  { id: 'toggle-preview', title: t('latex.togglePreview', 'Show or Hide PDF'), mode: 'latex', run: togglePreview },
+  { id: 'show-in-pdf', title: t('latex.showInPdf', 'Show Line in PDF'), shortcut: '⌘J', mode: 'latex', run: showInPdf },
+  { id: 'compile-log', title: t('latex.toggleLog', 'Show or Hide Compile Log'), mode: 'latex', run: toggleLog },
+  {
+    id: 'latex-settings',
+    title: t('latex.settingsCommand', 'LaTeX Settings…'),
+    mode: 'latex',
+    run: () => actions.settings('latex'),
+  },
+  { id: 'export-pdf', title: t('latex.savePdf', 'Save PDF…'), mode: 'latex', run: hostCommand('export-pdf') },
 ];
 const markdownCommands = (): Command[] => [
   {

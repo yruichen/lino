@@ -703,3 +703,14 @@
 "latex.pdfSaved" = "PDF gesichert";
 "latex.pdfSavedUnsynced" = "PDF gesichert; der Datenträger hat es möglicherweise noch nicht gespeichert";
 "papers.copyKeyFailed" = "Der Schlüssel konnte nicht kopiert werden.";
+"latex.togglePreview" = "PDF ein- oder ausblenden";
+"latex.showInPdf" = "Zeile im PDF zeigen";
+"latex.toggleLog" = "Kompilierprotokoll ein- oder ausblenden";
+"latex.settingsCommand" = "LaTeX-Einstellungen …";
+"palette.noCommands" = "Keine passenden Befehle";
+"palette.noMatches" = "Keine Treffer";
+"palette.typeToSearch" = "Tippen, um Dateien zu suchen";
+"sidebar.hide" = "Seitenleiste ausblenden (%@)";
+"sidebar.show" = "Seitenleiste einblenden (%@)";
+"sidebar.noFolder" = "Kein Ordner";
+"titlebar.search" = "Suchen (%@)";

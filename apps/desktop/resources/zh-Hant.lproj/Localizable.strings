@@ -703,3 +703,14 @@
 "latex.pdfSaved" = "PDF 已儲存";
 "latex.pdfSavedUnsynced" = "PDF 已儲存；磁碟可能尚未寫入";
 "papers.copyKeyFailed" = "無法拷貝鍵。";
+"latex.togglePreview" = "顯示或隱藏 PDF";
+"latex.showInPdf" = "在 PDF 中顯示此行";
+"latex.toggleLog" = "顯示或隱藏編譯記錄";
+"latex.settingsCommand" = "LaTeX 設定…";
+"palette.noCommands" = "沒有符合的指令";
+"palette.noMatches" = "沒有符合項目";
+"palette.typeToSearch" = "輸入以搜尋檔案";
+"sidebar.hide" = "隱藏側邊欄（%@）";
+"sidebar.show" = "顯示側邊欄（%@）";
+"sidebar.noFolder" = "沒有檔案夾";
+"titlebar.search" = "搜尋（%@）";

@@ -92,4 +92,10 @@ test('the desktop app and the status bar look their words up instead of writing 
   const status = readFileSync('packages/shell/src/status.ts', 'utf8');
   assert.doesNotMatch(status, /return '[A-Z][a-z]/, 'a save state is looked up with t()');
   assert.doesNotMatch(status, /`Ln \$\{/, 'the cursor position is looked up with t()');
+  for (const file of readdirSync('packages/shell/src').filter(name => name.endsWith('.ts'))) {
+    const source = readFileSync(`packages/shell/src/${file}`, 'utf8');
+    // Palette titles, tooltips and empty states that people read.
+    const literal = source.match(/(?:title: |\.title = |textContent = [^;]*\? )'[A-Z][a-z]+ [^']*'/);
+    assert.equal(literal, null, `packages/shell/src/${file}: ${literal?.[0]}`);
+  }
 });

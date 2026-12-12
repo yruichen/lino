@@ -703,3 +703,14 @@
 "latex.pdfSaved" = "PDF enregistré";
 "latex.pdfSavedUnsynced" = "PDF enregistré ; le disque ne l’a peut-être pas encore conservé";
 "papers.copyKeyFailed" = "La clé n’a pas pu être copiée.";
+"latex.togglePreview" = "Afficher ou masquer le PDF";
+"latex.showInPdf" = "Afficher la ligne dans le PDF";
+"latex.toggleLog" = "Afficher ou masquer le journal de compilation";
+"latex.settingsCommand" = "Réglages LaTeX…";
+"palette.noCommands" = "Aucune commande correspondante";
+"palette.noMatches" = "Aucun résultat";
+"palette.typeToSearch" = "Tapez pour rechercher des fichiers";
+"sidebar.hide" = "Masquer la barre latérale (%@)";
+"sidebar.show" = "Afficher la barre latérale (%@)";
+"sidebar.noFolder" = "Aucun dossier";
+"titlebar.search" = "Rechercher (%@)";
