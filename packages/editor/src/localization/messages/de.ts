@@ -375,4 +375,8 @@ export const de: Messages = {
   'csv.unclosed': 'Ein Anführungszeichen wird nie geschlossen, daher wird der Rest der Datei als eine Zelle gelesen.',
   'csv.editCell': 'Zelle {cell} bearbeiten',
   'csv.addRowHint': 'Hier tippen, um eine Zeile hinzuzufügen',
+  'csv.actions': 'Zeilen und Spalten',
+  'csv.actionsHint': 'Zeilen und Spalten einfügen, löschen und sortieren oder die Tabelle kopieren',
+  'csv.alreadySorted': 'Schon in dieser Reihenfolge',
+  'csv.copied': '{rows} Zeilen als Markdown-Tabelle kopiert',
 };

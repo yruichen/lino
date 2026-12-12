@@ -641,6 +641,13 @@
 "latex.noMatch" = "沒有符合的項目。";
 "bibliography.toggle" = "顯示文獻庫或原始碼";
 "csv.toggle" = "顯示表格或原始文字";
+"csv.rowAbove" = "在上方插入列";
+"csv.rowBelow" = "在下方插入列";
+"csv.columnLeft" = "在左側插入欄";
+"csv.columnRight" = "在右側插入欄";
+"csv.sortAscending" = "依此欄遞增排序";
+"csv.sortDescending" = "依此欄遞減排序";
+"csv.copyMarkdown" = "拷貝為 Markdown 表格";
 "bibliography.addByDoi" = "依 DOI 或 arXiv 加入條目…";
 "bibliography.library" = "文獻庫";
 "bibliography.source" = "原始碼";

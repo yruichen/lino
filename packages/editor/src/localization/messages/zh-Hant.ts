@@ -335,4 +335,8 @@ export const zhHant: Messages = {
   'csv.unclosed': '有一個引號沒有閉合，因此檔案的其餘部分被讀作一個儲存格。',
   'csv.editCell': '編輯儲存格 {cell}',
   'csv.addRowHint': '在此輸入以新增一列',
+  'csv.actions': '列與欄',
+  'csv.actionsHint': '插入、刪除和排序列與欄，或拷貝表格',
+  'csv.alreadySorted': '已經是這個順序',
+  'csv.copied': '已將 {rows} 列拷貝為 Markdown 表格',
 };

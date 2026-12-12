@@ -266,13 +266,15 @@ export function looksLikeHeader(table: CsvTable): boolean {
   return first.cells.every(cell => cell.value.trim() && cell.value.length <= 40);
 }
 
-/** The table as a Markdown table, for pasting into notes. */
-export function toMarkdown(table: CsvTable): string {
-  if (!table.rows.length) return '';
-  const width = Math.max(table.columns, 1);
-  const line = (values: string[]) =>
+/** The table as a Markdown table, for pasting into notes: its first row heads it, or
+ * `names` do and every row is a body row. */
+export function toMarkdown(table: CsvTable, names?: readonly string[]): string {
+  if (!table.rows.length && !names) return '';
+  const width = Math.max(table.columns, names?.length ?? 0, 1);
+  const line = (values: readonly string[]) =>
     `| ${Array.from({ length: width }, (_, index) => (values[index] ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ')).join(' | ')} |`;
-  const [head, ...body] = table.rows.map(row => row.cells.map(cell => cell.value));
+  const values = table.rows.map(row => row.cells.map(cell => cell.value));
+  const [head, ...body] = names ? [names, ...values] : values;
   return [line(head), `| ${Array.from({ length: width }, () => '---').join(' | ')} |`, ...body.map(line)].join('\n');
 }
 

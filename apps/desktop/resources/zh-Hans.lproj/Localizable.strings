@@ -641,6 +641,13 @@
 "latex.noMatch" = "没有匹配项。";
 "bibliography.toggle" = "显示文献库或源码";
 "csv.toggle" = "显示表格或源文本";
+"csv.rowAbove" = "在上方插入行";
+"csv.rowBelow" = "在下方插入行";
+"csv.columnLeft" = "在左侧插入列";
+"csv.columnRight" = "在右侧插入列";
+"csv.sortAscending" = "按此列升序排序";
+"csv.sortDescending" = "按此列降序排序";
+"csv.copyMarkdown" = "拷贝为 Markdown 表格";
 "bibliography.addByDoi" = "按 DOI 或 arXiv 添加条目…";
 "bibliography.library" = "文献库";
 "bibliography.source" = "源码";

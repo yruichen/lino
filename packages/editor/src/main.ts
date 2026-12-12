@@ -329,13 +329,16 @@ const api = {
         : opened.status.document_kind === 'bibliography'
           ? new BibliographyEditor(holder, opened.text, notifyHost, changed)
           : opened.status.document_kind === 'text'
-            ? new (isTableFile(opened.status.label) ? CsvEditor : TextEditor)(
-                holder,
-                opened.text,
-                opened.status.label,
-                notifyHost,
-                changed,
-              )
+            ? isTableFile(opened.status.label)
+              ? new CsvEditor(
+                  holder,
+                  opened.text,
+                  opened.status.label,
+                  notifyHost,
+                  changed,
+                  text => void clipboard.write(text).catch(error => report(formatError(error))),
+                )
+              : new TextEditor(holder, opened.text, opened.status.label, notifyHost, changed)
             : new MarkdownEditor(holder, opened.text, notifyHost, changed, text => clipboard.write(text), assets, {
                 nativeSearch,
                 nativeAnalysis: true,

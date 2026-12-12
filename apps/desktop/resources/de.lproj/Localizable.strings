@@ -641,6 +641,13 @@
 "latex.noMatch" = "Keine Treffer.";
 "bibliography.toggle" = "Bibliothek oder Quelltext zeigen";
 "csv.toggle" = "Tabelle oder Quelltext zeigen";
+"csv.rowAbove" = "Zeile oberhalb einfügen";
+"csv.rowBelow" = "Zeile unterhalb einfügen";
+"csv.columnLeft" = "Spalte links einfügen";
+"csv.columnRight" = "Spalte rechts einfügen";
+"csv.sortAscending" = "Spalte aufsteigend sortieren";
+"csv.sortDescending" = "Spalte absteigend sortieren";
+"csv.copyMarkdown" = "Als Markdown-Tabelle kopieren";
 "bibliography.addByDoi" = "Eintrag per DOI oder arXiv hinzufügen…";
 "bibliography.library" = "Bibliothek";
 "bibliography.source" = "Quelltext";

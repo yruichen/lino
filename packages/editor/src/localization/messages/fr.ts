@@ -371,4 +371,8 @@ export const fr: Messages = {
   'csv.unclosed': 'Un guillemet n’est jamais fermé : le reste du fichier est lu comme une seule cellule.',
   'csv.editCell': 'Modifier la cellule {cell}',
   'csv.addRowHint': 'Tapez ici pour ajouter une ligne',
+  'csv.actions': 'Lignes et colonnes',
+  'csv.actionsHint': 'Insérer, supprimer et trier les lignes et les colonnes, ou copier le tableau',
+  'csv.alreadySorted': 'Déjà dans cet ordre',
+  'csv.copied': '{rows} lignes copiées en tableau Markdown',
 };

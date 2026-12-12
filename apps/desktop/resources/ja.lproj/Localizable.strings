@@ -641,6 +641,13 @@
 "latex.noMatch" = "一致する項目はありません。";
 "bibliography.toggle" = "ライブラリまたはソースを表示";
 "csv.toggle" = "表またはソースを表示";
+"csv.rowAbove" = "上に行を挿入";
+"csv.rowBelow" = "下に行を挿入";
+"csv.columnLeft" = "左に列を挿入";
+"csv.columnRight" = "右に列を挿入";
+"csv.sortAscending" = "この列で昇順に並べ替え";
+"csv.sortDescending" = "この列で降順に並べ替え";
+"csv.copyMarkdown" = "Markdown の表としてコピー";
 "bibliography.addByDoi" = "DOI または arXiv でエントリを追加…";
 "bibliography.library" = "ライブラリ";
 "bibliography.source" = "ソース";

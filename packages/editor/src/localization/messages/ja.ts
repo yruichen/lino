@@ -351,4 +351,8 @@ export const ja: Messages = {
   'csv.unclosed': '閉じられていない引用符があるため、ファイルの残りが1つのセルとして読まれています。',
   'csv.editCell': 'セル {cell} を編集',
   'csv.addRowHint': 'ここに入力すると行を追加します',
+  'csv.actions': '行と列',
+  'csv.actionsHint': '行と列の挿入、削除、並べ替え、または表のコピー',
+  'csv.alreadySorted': 'すでにその順番です',
+  'csv.copied': '{rows} 行を Markdown の表としてコピーしました',
 };

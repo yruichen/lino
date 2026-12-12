@@ -641,6 +641,13 @@
 "latex.noMatch" = "Aucun résultat.";
 "bibliography.toggle" = "Afficher la bibliothèque ou la source";
 "csv.toggle" = "Afficher le tableau ou la source";
+"csv.rowAbove" = "Insérer une ligne au-dessus";
+"csv.rowBelow" = "Insérer une ligne en dessous";
+"csv.columnLeft" = "Insérer une colonne à gauche";
+"csv.columnRight" = "Insérer une colonne à droite";
+"csv.sortAscending" = "Trier la colonne par ordre croissant";
+"csv.sortDescending" = "Trier la colonne par ordre décroissant";
+"csv.copyMarkdown" = "Copier en tableau Markdown";
 "bibliography.addByDoi" = "Ajouter une entrée par DOI ou arXiv…";
 "bibliography.library" = "Bibliothèque";
 "bibliography.source" = "Source";
