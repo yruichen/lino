@@ -375,6 +375,13 @@
 "failure.unsupported_operation" = "この操作は現在のアプリケーションでは使用できません。";
 "failure.internal" = "Lino はこの操作を完了できませんでした。このウインドウを開いたまま、もう一度お試しください。";
 
+// The Papers page and the reader: the reading list.
+"reading.addToList" = "リーディングリストに追加";
+"reading.markFinished" = "読了にする";
+"reading.removeFromList" = "リーディングリストから削除";
+"reading.toRead" = "未読";
+"reading.finished" = "読了";
+
 // Personal navigation and transient file search.
 "navigation.files" = "ファイル";
 "navigation.favorites" = "よく使う項目";

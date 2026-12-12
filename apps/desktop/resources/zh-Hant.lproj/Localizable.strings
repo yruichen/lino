@@ -375,6 +375,13 @@
 "failure.unsupported_operation" = "目前的應用程式不支援此操作。";
 "failure.internal" = "Lino 無法完成此操作。請保留此視窗並再試一次。";
 
+// The Papers page and the reader: the reading list.
+"reading.addToList" = "加入閱讀列表";
+"reading.markFinished" = "標示為已讀完";
+"reading.removeFromList" = "從閱讀列表中移除";
+"reading.toRead" = "待讀";
+"reading.finished" = "已讀完";
+
 // Personal navigation and transient file search.
 "navigation.files" = "檔案";
 "navigation.favorites" = "喜好項目";

@@ -2,6 +2,7 @@ import type { OpenedReading } from '@lino/protocol/generated/OpenedReading';
 import type { ReadingBookmark } from '@lino/protocol/generated/ReadingBookmark';
 import type { ReadingHighlight } from '@lino/protocol/generated/ReadingHighlight';
 import type { ReadingState } from '@lino/protocol/generated/ReadingState';
+import type { ReadingStatus } from '@lino/protocol/generated/ReadingStatus';
 import type { PaperIdentity } from '@lino/protocol/generated/PaperIdentity';
 import type { EntryLookup } from '@lino/protocol/generated/EntryLookup';
 import { PdfView } from './pdf.ts';
@@ -37,6 +38,8 @@ let fraction = 0;
 let bookmarks: ReadingBookmark[] = [];
 let highlights: ReadingHighlight[] = [];
 let contents: ContentsEntry[] = [];
+/** On the reading list, or finished: kept beside the PDF with the place. */
+let status: ReadingStatus | null = null;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
 export const readingShown = (): boolean => document.body.classList.contains('reading');
@@ -49,10 +52,12 @@ export const readingContents = (): ContentsEntry[] => contents;
 export const readingBookmarks = (): ReadingBookmark[] => bookmarks;
 export const readingHighlights = (): ReadingHighlight[] => highlights;
 export const readingProblem = (): string => failure || problem || '';
+export const readingStatus = (): ReadingStatus | null => status;
+export const onLastPage = (): boolean => !!view && view.pageCount > 0 && page >= view.pageCount - 1;
 export const pageBookmarked = (): boolean => bookmarks.some(bookmark => bookmark.page === page + 1);
 
 function state(): ReadingState {
-  return { position: { page: page + 1, fraction }, bookmarks, highlights };
+  return { position: { page: page + 1, fraction }, bookmarks, highlights, ...(status ? { status } : {}) };
 }
 /** Marks are kept at once; the place once scrolling pauses. */
 function keep(now: boolean): void {
@@ -74,6 +79,7 @@ export async function openReading(opened: OpenedReading): Promise<void> {
   problem = opened.problem;
   bookmarks = opened.state.bookmarks;
   highlights = opened.state.highlights;
+  status = opened.state.status ?? null;
   const at = opened.page ? { page: opened.page, fraction: 0 } : (opened.state.position ?? { page: 1, fraction: 0 });
   page = at.page - 1;
   fraction = at.fraction;
@@ -84,8 +90,13 @@ export async function openReading(opened: OpenedReading): Promise<void> {
       page = place.index;
       fraction = Math.min(0.999, place.fraction);
       hideSelectionMenu();
+      // A paper on the reading list is being read once its first page is turned.
+      if (turned && page > 0 && status === 'to-read') status = null;
       keep(false);
-      if (turned) changed();
+      if (turned) {
+        renderPaper();
+        changed();
+      }
     },
     // A letter page at about 920 pixels: comfortable to read in a wide window.
     1.5,
@@ -102,6 +113,7 @@ export async function openReading(opened: OpenedReading): Promise<void> {
     page = Math.min(page, view.pageCount - 1);
     drawMarks();
     find.refresh();
+    renderPaper();
     contents = await view.contents();
     identityText = await view.identityText();
     identifyPaper();
@@ -126,6 +138,15 @@ export function readingFailed(message: string): void {
   showFailure(message);
   changed();
   post({ kind: 'reading-shown' });
+}
+
+/** Puts this paper on the reading list, marks it finished, or takes it off: from the
+ * paper bar, the palette, or the Papers page while this tab reads it. */
+export function setReadingStatus(next: ReadingStatus | null): void {
+  status = next;
+  keep(true);
+  renderPaper();
+  changed();
 }
 
 /** The state beside the PDF could not be written; say so once, keep reading. */
@@ -496,6 +517,10 @@ function renderPaper(): void {
       }),
     );
   }
+  // Done reading: on the last page, one press marks the paper finished.
+  if (status === 'finished') parts.push(paperText('paper-finished', t('reading.finished', 'Finished')));
+  else if (onLastPage())
+    parts.push(paperButton(t('reading.markFinished', 'Mark as Finished'), () => setReadingStatus('finished')));
   paperBar.replaceChildren(...parts);
   paperBar.hidden = parts.length === 0;
 }

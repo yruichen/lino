@@ -232,8 +232,7 @@ impl DocumentRuntime {
                 let key = path.to_string_lossy().into_owned();
                 let remembered = self.remembered(&key, file.bytes, file.modified);
                 let identifier = remembered.clone().flatten().as_deref().and_then(identify);
-                let (page, bookmarks, highlights, read) =
-                    reading_summary(&path).unwrap_or((None, 0, 0, None));
+                let summary = reading_summary(&path);
                 PaperRow {
                     folder: Path::new(&file.path)
                         .parent()
@@ -247,10 +246,11 @@ impl DocumentRuntime {
                     identifier: identifier.as_ref().map(shown),
                     name: file.name,
                     path: key,
-                    page,
-                    bookmarks,
-                    highlights,
-                    read,
+                    page: summary.as_ref().and_then(|kept| kept.page),
+                    bookmarks: summary.as_ref().map_or(0, |kept| kept.bookmarks),
+                    highlights: summary.as_ref().map_or(0, |kept| kept.highlights),
+                    read: summary.as_ref().and_then(|kept| kept.read),
+                    status: summary.and_then(|kept| kept.status),
                 }
             })
             .collect();

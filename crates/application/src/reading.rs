@@ -79,6 +79,14 @@ pub struct Highlight {
     pub text: String,
 }
 
+/// Where a paper stands on the reader's list: one to read, or one read to the end.
+/// A paper with neither is simply in the folder; one with a place is being read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReadingStatus {
+    ToRead,
+    Finished,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ReadingState {
     pub position: Option<Position>,
@@ -86,6 +94,7 @@ pub struct ReadingState {
     pub bookmarks: Vec<Bookmark>,
     /// In the order they were made.
     pub highlights: Vec<Highlight>,
+    pub status: Option<ReadingStatus>,
 }
 
 impl ReadingState {
@@ -166,6 +175,7 @@ impl ReadingState {
     pub fn is_blank(&self) -> bool {
         self.bookmarks.is_empty()
             && self.highlights.is_empty()
+            && self.status.is_none()
             && self
                 .position
                 .is_none_or(|position| position.page == 1 && position.fraction < 0.01)
@@ -207,6 +217,7 @@ mod tests {
                 bookmark(5, &"x".repeat(300)),
             ],
             highlights: vec![],
+            status: None,
         }
         .normalized();
         assert_eq!(state.bookmarks[0], bookmark(2, "Method section"));
@@ -229,6 +240,7 @@ mod tests {
             position: None,
             bookmarks: vec![bookmark(4, ""), bookmark(4, "")],
             highlights: vec![],
+            status: None,
         };
         assert!(unordered.validate().is_err());
     }
@@ -273,6 +285,7 @@ mod tests {
             }),
             bookmarks: vec![],
             highlights: vec![],
+            status: None,
         };
         assert!(start.is_blank());
         let further = ReadingState {
@@ -285,8 +298,14 @@ mod tests {
         assert!(!further.is_blank());
         let marked = ReadingState {
             bookmarks: vec![bookmark(1, "")],
-            ..start
+            ..start.clone()
         };
         assert!(!marked.is_blank());
+        // A paper put on the list is kept even before it is opened.
+        let listed = ReadingState {
+            status: Some(ReadingStatus::ToRead),
+            ..start
+        };
+        assert!(!listed.is_blank());
     }
 }
