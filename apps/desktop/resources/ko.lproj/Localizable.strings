@@ -841,3 +841,4 @@
 "reading.quoteRefused" = "%@에 인용을 추가할 수 없습니다. 지금은 편집할 수 없습니다.";
 "reading.noteElsewhere" = "%@이(가) 다른 탭에서 열려 있습니다. PDF 옆에 두려면 그 탭에서 닫으세요.";
 "reading.noLibrary" = "먼저 내 라이브러리를 선택하세요(파일 ▸ 내 라이브러리).";
+"menu.copyRichText" = "서식 있는 텍스트로 복사";

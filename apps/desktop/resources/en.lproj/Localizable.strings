@@ -841,3 +841,4 @@
 "reading.quoteRefused" = "The quote could not be added to %@; it can't be edited right now.";
 "reading.noteElsewhere" = "%@ is open in another tab; close it there to keep it beside the PDF.";
 "reading.noLibrary" = "Choose My Library first (File ▸ My Library).";
+"menu.copyRichText" = "Copy as Rich Text";

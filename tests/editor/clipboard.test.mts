@@ -40,3 +40,25 @@ test('clipboard failures release the request and close/limits never silently cla
   pending.destroy();
   await assert.rejects(result, /closed/);
 });
+test('formatted copies send their HTML beside the text, and plain copies send none', async () => {
+  const sent: EditorHostEvent[] = [],
+    client = new ClipboardClient(event => sent.push(event));
+  try {
+    const plain = client.write('plain');
+    const first = sent[0];
+    if (first.kind !== 'clipboard-write') throw new Error('Unexpected event');
+    assert.equal('html' in first, false);
+    client.receive(first.requestId, null);
+    await plain;
+    const rich = client.write('bold', '<strong>bold</strong>');
+    const second = sent[1];
+    if (second.kind !== 'clipboard-write') throw new Error('Unexpected event');
+    assert.equal(second.text, 'bold');
+    assert.equal(second.html, '<strong>bold</strong>');
+    client.receive(second.requestId, null);
+    await rich;
+    await assert.rejects(client.write('x', 'y'.repeat(4 * 1024 * 1024)), /limit/);
+  } finally {
+    client.destroy();
+  }
+});

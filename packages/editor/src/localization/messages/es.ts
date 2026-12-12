@@ -529,4 +529,6 @@ export const es: Messages = {
   'crossrefs.missing': 'Ninguna figura, tabla, ecuación o sección tiene la etiqueta {name}.',
   'crossrefs.openHint': '⌘-clic para ir allí',
   'crossrefs.captioned': '{name}: {caption}',
+  'copy.rich': 'Copiado como texto enriquecido',
+  'copy.richFailed': 'No se pudo copiar como texto enriquecido',
 };

@@ -517,4 +517,6 @@ export const ja: Messages = {
   'crossrefs.missing': 'ラベル {name} の図・表・式・節はありません。',
   'crossrefs.openHint': '⌘-クリックで移動',
   'crossrefs.captioned': '{name} {caption}',
+  'copy.rich': 'リッチテキストとしてコピーしました',
+  'copy.richFailed': 'リッチテキストとしてコピーできませんでした',
 };

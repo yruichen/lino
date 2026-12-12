@@ -64,7 +64,7 @@ let editor: EditorProfile = new MarkdownEditor(
   '',
   notifyHost,
   changed => session?.changed(changed),
-  text => clipboard.write(text),
+  (text, html) => clipboard.write(text, html),
   assets,
   { nativeSearch, nativeAnalysis: true },
 );
@@ -373,6 +373,18 @@ const api = {
                 nativeSearch,
                 nativeAnalysis: true,
               });
+          : new MarkdownEditor(
+              holder,
+              opened.text,
+              notifyHost,
+              changed,
+              (text, html) => clipboard.write(text, html),
+              assets,
+              {
+                nativeSearch,
+                nativeAnalysis: true,
+              },
+            );
     if (viewportWidth !== undefined) next.setViewportWidth(viewportWidth);
     session?.destroy();
     editor.destroy();

@@ -538,4 +538,6 @@ export const fr: Messages = {
   'crossrefs.missing': 'Aucune figure, aucun tableau, aucune équation ni section ne porte l’étiquette {name}.',
   'crossrefs.openHint': '⌘-clic pour y aller',
   'crossrefs.captioned': '{name} : {caption}',
+  'copy.rich': 'Copié en texte enrichi',
+  'copy.richFailed': 'Impossible de copier en texte enrichi',
 };

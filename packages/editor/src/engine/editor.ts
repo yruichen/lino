@@ -139,6 +139,7 @@ import { suggesting } from '../features/review/suggest.ts';
 import { runSectionCommand, sectionFolding } from '../features/sections/fold.ts';
 import { runStructureCommand, sectionStructure, type StructureCommand } from '../features/sections/structure.ts';
 import { htmlHasText, htmlToMarkdown } from '../features/markdown/paste.ts';
+import { copyRichText, richCopyHint, setRichClipboard } from '../features/markdown/rich-copy.ts';
 import { guardTextBlocks } from '../features/markdown/selection.ts';
 import { componentMenus } from '../controls/components.ts';
 import { pointerPresentation } from '../controls/pointer.ts';
@@ -294,6 +295,7 @@ export class MarkdownEditor {
           wordGoalPanel,
           flashcardReview,
           clozeKeymap,
+          richCopyHint,
           tableControls,
           tableView,
           tableNavigation,
@@ -425,7 +427,10 @@ export class MarkdownEditor {
         ],
       }),
     });
-    if (writeClipboard) setCodeClipboard(this.view, writeClipboard);
+    if (writeClipboard) {
+      setCodeClipboard(this.view, writeClipboard);
+      setRichClipboard(this.view, (text, html) => writeClipboard(text, html));
+    }
     if (assets && writeClipboard) setMediaHost(this.view, { assets, copy: writeClipboard });
     this.publish();
   }
@@ -671,6 +676,7 @@ export class MarkdownEditor {
     if ((templateCommands as readonly string[]).includes(command))
       return runTemplateCommand(this.view, command as TemplateCommand);
     if (command === 'cloze-deletion') return insertCloze(this.view);
+    if (command === 'copy-rich-text') return copyRichText(this.view);
     if (command === 'link' || (referenceCommands as readonly string[]).includes(command))
       return runReferenceCommand(this.view, command as ReferenceCommand | 'link');
     if ((reviewCommands as readonly string[]).includes(command))

@@ -103,6 +103,12 @@ const everyCommand = (actions: CommandActions): Command[] => [
     shortcut: '⇧⌘F',
     run: () => findInFolder(),
   },
+  {
+    id: 'copy-rich-text',
+    title: t('menu.copyRichText', 'Copy as Rich Text'),
+    shortcut: '⌥⌘C',
+    run: editorCommand('copy-rich-text'),
+  },
   { id: 'undo', title: t('menu.undo', 'Undo'), shortcut: '⌘Z', run: editorCommand('undo') },
   { id: 'redo', title: t('menu.redo', 'Redo'), shortcut: '⇧⌘Z', run: editorCommand('redo') },
   { id: 'sort-lines', title: t('text.sortLines', 'Sort Lines'), run: editorCommand('sort-lines') },

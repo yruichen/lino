@@ -841,3 +841,4 @@
 "reading.quoteRefused" = "無法將引文加入 %@；它目前無法編輯。";
 "reading.noteElsewhere" = "%@ 已在另一個標籤頁中打開；請在那裡關閉，以便在 PDF 旁顯示。";
 "reading.noLibrary" = "請先選擇我的文獻庫（檔案 ▸ 我的文獻庫）。";
+"menu.copyRichText" = "拷貝為格式化文字";

@@ -841,3 +841,4 @@
 "reading.quoteRefused" = "Das Zitat konnte nicht zu %@ hinzugefügt werden; die Datei kann gerade nicht bearbeitet werden.";
 "reading.noteElsewhere" = "%@ ist in einem anderen Tab geöffnet; schließe es dort, um es neben dem PDF zu behalten.";
 "reading.noLibrary" = "Wähle zuerst Meine Bibliothek (Ablage ▸ Meine Bibliothek).";
+"menu.copyRichText" = "Als formatierten Text kopieren";

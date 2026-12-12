@@ -512,6 +512,8 @@ export const en = {
   'crossrefs.missing': 'No figure, table, equation or section has the label {name}.',
   'crossrefs.openHint': '⌘-click to go to it',
   'crossrefs.captioned': '{name}: {caption}',
+  'copy.rich': 'Copied as rich text',
+  'copy.richFailed': 'Couldn’t copy as rich text',
 } as const;
 export type MessageKey = keyof typeof en;
 /** Every other language provides exactly the English keys. */

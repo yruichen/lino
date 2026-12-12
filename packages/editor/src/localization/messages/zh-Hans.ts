@@ -501,4 +501,6 @@ export const zhHans: Messages = {
   'crossrefs.missing': '没有标签为 {name} 的图、表、公式或章节。',
   'crossrefs.openHint': '⌘-点按可跳转',
   'crossrefs.captioned': '{name} {caption}',
+  'copy.rich': '已拷贝为富文本',
+  'copy.richFailed': '无法拷贝为富文本',
 };

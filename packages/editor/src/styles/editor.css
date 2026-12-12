@@ -66,6 +66,19 @@ body,
 .cm-editor.cm-focused {
   outline: none;
 }
+/* "Copied as rich text": a quiet note over the cursor that goes away by itself. */
+.cm-editor .cm-tooltip.ot-copy-hint {
+  padding: 4px 9px;
+  border: 1px solid color-mix(in srgb, var(--ot-text) 12%, transparent);
+  border-radius: 7px;
+  background: var(--ot-background);
+  color: var(--ot-muted);
+  font:
+    12px/1.4 -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.08);
+}
 /* The formatting bar over a selection: a plain surface with a hairline and a soft
    shadow, line icons in the muted text colour, a neutral tint under the pointer. It is
    also a .cm-tooltip, whose base theme sets a grey border and fill: this outranks it. */

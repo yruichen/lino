@@ -841,3 +841,4 @@
 "reading.quoteRefused" = "La citation n’a pas pu être ajoutée à %@ ; ce fichier ne peut pas être modifié pour le moment.";
 "reading.noteElsewhere" = "%@ est ouvert dans un autre onglet ; fermez-le là-bas pour le garder à côté du PDF.";
 "reading.noLibrary" = "Choisissez d’abord Ma bibliothèque (Fichier ▸ Ma bibliothèque).";
+"menu.copyRichText" = "Copier en texte enrichi";

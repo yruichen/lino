@@ -511,4 +511,6 @@ export const ko: Messages = {
   'crossrefs.missing': '레이블이 {name}인 그림, 표, 수식, 절이 없습니다.',
   'crossrefs.openHint': '⌘-클릭으로 이동',
   'crossrefs.captioned': '{name}: {caption}',
+  'copy.rich': '서식 있는 텍스트로 복사했습니다',
+  'copy.richFailed': '서식 있는 텍스트로 복사하지 못했습니다',
 };

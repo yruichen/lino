@@ -841,3 +841,4 @@
 "reading.quoteRefused" = "无法将引文添加到 %@；它现在无法编辑。";
 "reading.noteElsewhere" = "%@ 已在另一个标签页中打开；请在那里关闭，以便在 PDF 旁显示。";
 "reading.noLibrary" = "请先选择我的文献库（文件 ▸ 我的文献库）。";
+"menu.copyRichText" = "拷贝为富文本";

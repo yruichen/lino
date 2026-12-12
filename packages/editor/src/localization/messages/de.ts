@@ -542,4 +542,6 @@ export const de: Messages = {
   'crossrefs.missing': 'Keine Abbildung, Tabelle, Gleichung und kein Abschnitt hat die Marke {name}.',
   'crossrefs.openHint': '⌘-Klick, um hinzugehen',
   'crossrefs.captioned': '{name}: {caption}',
+  'copy.rich': 'Als formatierter Text kopiert',
+  'copy.richFailed': 'Kopieren als formatierter Text fehlgeschlagen',
 };

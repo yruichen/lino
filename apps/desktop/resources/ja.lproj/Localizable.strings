@@ -841,3 +841,4 @@
 "reading.quoteRefused" = "%@ に引用を追加できませんでした。現在編集できません。";
 "reading.noteElsewhere" = "%@ は別のタブで開かれています。PDF の横に表示するには、そちらを閉じてください。";
 "reading.noLibrary" = "先にマイライブラリを選択してください（ファイル ▸ マイライブラリ）。";
+"menu.copyRichText" = "リッチテキストとしてコピー";
