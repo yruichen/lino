@@ -393,4 +393,8 @@ export const es: Messages = {
   'csv.unclosed': 'Hay unas comillas sin cerrar, así que el resto del archivo se lee como una sola celda.',
   'csv.editCell': 'Editar la celda {cell}',
   'csv.addRowHint': 'Escribe aquí para añadir una fila',
+  'csv.actions': 'Filas y columnas',
+  'csv.actionsHint': 'Insertar, eliminar y ordenar filas y columnas, o copiar la tabla',
+  'csv.alreadySorted': 'Ya está en ese orden',
+  'csv.copied': 'Se copiaron {rows} filas como tabla de Markdown',
 };

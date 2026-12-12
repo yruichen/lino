@@ -364,4 +364,8 @@ export const zhHans: Messages = {
   'csv.unclosed': '有一个引号没有闭合，因此文件的其余部分被读作一个单元格。',
   'csv.editCell': '编辑单元格 {cell}',
   'csv.addRowHint': '在此输入以添加一行',
+  'csv.actions': '行与列',
+  'csv.actionsHint': '插入、删除和排序行与列，或拷贝表格',
+  'csv.alreadySorted': '已经是这个顺序',
+  'csv.copied': '已将 {rows} 行拷贝为 Markdown 表格',
 };

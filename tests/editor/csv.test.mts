@@ -189,3 +189,7 @@ test('cells copied from a spreadsheet paste as a block, growing short rows and t
   // Values that are already there make no change.
   assert.deepEqual(pasteCells(parseCsv('a,b\n'), 0, 0, [['a', 'b']]), []);
 });
+
+test('a table without a header copies as Markdown under the names given', () => {
+  assert.equal(toMarkdown(parseCsv('1,2\n3\n'), ['A', 'B']), '| A | B |\n| --- | --- |\n| 1 | 2 |\n| 3 |  |');
+});

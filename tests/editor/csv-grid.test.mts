@@ -220,3 +220,102 @@ test('an empty file invites the first cell, a read-only one is not edited, and a
     open_quote.editor.destroy();
   }
 });
+
+test('rows and columns go in and out around the chosen cell, and a column sorts', async () => {
+  const mount = fixture.mount(),
+    events: EditorHostEvent[] = [],
+    copied: string[] = [];
+  const editor = new CsvEditor(
+    mount,
+    'name,score\nAda,91\nGrace,100\nAlan,\n',
+    'scores.csv',
+    event => events.push(event),
+    undefined,
+    text => copied.push(text),
+  );
+  await settleDOM();
+  try {
+    const choose = (row: number, column: number) =>
+      mount
+        .querySelector<HTMLElement>(`.ot-csv-cell[data-row="${row}"][data-column="${column}"]`)!
+        .dispatchEvent(new fixture.dom.window.MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    choose(1, 1);
+    assert.equal(editor.command('sort-descending'), true);
+    assert.equal(editor.read(), 'name,score\nGrace,100\nAda,91\nAlan,\n');
+    assert.equal(editor.command('sort-ascending'), true);
+    assert.equal(editor.read(), 'name,score\nAda,91\nGrace,100\nAlan,\n');
+    // Sorting again says so instead of doing nothing silently.
+    assert.equal(editor.command('sort-ascending'), true);
+    assert.equal(mount.querySelector('.ot-csv-summary')!.textContent, 'Already in that order');
+
+    // A row added above the header goes below it; one below the chosen row follows it.
+    choose(0, 0);
+    assert.equal(editor.command('add-row-above'), true);
+    assert.equal(editor.read(), 'name,score\n,\nAda,91\nGrace,100\nAlan,\n');
+    assert.equal(editor.command('delete-row'), true);
+    choose(2, 0);
+    assert.equal(editor.command('add-row'), true);
+    assert.equal(editor.read(), 'name,score\nAda,91\nGrace,100\n,\nAlan,\n');
+    await settleDOM();
+    assert(mount.querySelector('.ot-csv-cell.ot-csv-active[data-row="3"]'));
+    assert.equal(editor.command('delete-row'), true);
+
+    // A new column opens its header for a name.
+    choose(1, 0);
+    assert.equal(editor.command('add-column'), true);
+    assert.equal(editor.read(), 'name,,score\nAda,,91\nGrace,,100\nAlan,,\n');
+    const input = mount.querySelector<HTMLTextAreaElement>('.ot-csv-input')!;
+    assert.equal(input.parentElement!.dataset.row, '0');
+    input.value = 'born';
+    press(input, 'Enter');
+    assert.equal(editor.read(), 'name,born,score\nAda,,91\nGrace,,100\nAlan,,\n');
+    choose(1, 1);
+    assert.equal(editor.command('delete-column'), true);
+    assert.equal(editor.read(), 'name,score\nAda,91\nGrace,100\nAlan,\n');
+
+    // Copy as Markdown copies the rows the filter shows.
+    editor.command('find');
+    const filter = mount.querySelector<HTMLInputElement>('.ot-csv-filter')!;
+    filter.value = 'a';
+    filter.dispatchEvent(new Event('input'));
+    filter.value = 'Gra';
+    filter.dispatchEvent(new Event('input'));
+    assert.equal(editor.command('copy-as-markdown'), true);
+    assert.deepEqual(copied, ['| name | score |\n| --- | --- |\n| Grace | 100 |']);
+    assert.equal(mount.querySelector('.ot-csv-summary')!.textContent, 'Copied 1 rows as a Markdown table');
+
+    // Each action is its own step to undo.
+    assert.equal(editor.command('undo'), true);
+    assert.equal(editor.read(), 'name,born,score\nAda,,91\nGrace,,100\nAlan,,\n');
+  } finally {
+    editor.destroy();
+  }
+});
+
+test('a right-click or the toolbar opens the table actions, and actions from source act on the cursor cell', async () => {
+  const { mount, editor, events } = await open('a,b\n1,2\n3,4\n');
+  try {
+    const cell = mount.querySelector<HTMLElement>('.ot-csv-cell[data-row="2"][data-column="1"]')!;
+    cell.dispatchEvent(
+      new fixture.dom.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 60 }),
+    );
+    const menu = events.filter(event => event.kind === 'context-menu');
+    assert.deepEqual(menu.at(-1), { kind: 'context-menu', context: 'csv', x: 40, y: 60 });
+    await settleDOM();
+    assert(mount.querySelector('.ot-csv-cell.ot-csv-active[data-row="2"][data-column="1"]'));
+    (mount.querySelector('.ot-csv-actions') as HTMLButtonElement).click();
+    assert.equal(events.filter(event => event.kind === 'context-menu').length, 2);
+
+    editor.command('toggle-source');
+    editor.view.dispatch({ selection: { anchor: 'a,b\n'.length } });
+    assert.equal(editor.command('delete-row'), true);
+    assert.equal(editor.status().mode, 'visual');
+    assert.equal(editor.read(), 'a,b\n3,4\n');
+
+    editor.setDocumentReadOnly(true);
+    assert.equal(editor.command('delete-row'), false);
+    assert.equal(editor.read(), 'a,b\n3,4\n');
+  } finally {
+    editor.destroy();
+  }
+});

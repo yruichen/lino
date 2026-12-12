@@ -81,7 +81,9 @@ export const editorCommands = [
   'redo',
   'insert-table',
   'add-row',
+  'add-row-above',
   'add-column',
+  'add-column-left',
   'delete-row',
   'delete-column',
   'move-row-up',
@@ -93,6 +95,9 @@ export const editorCommands = [
   'align-column-right',
   'format-table',
   'delete-table',
+  'sort-ascending',
+  'sort-descending',
+  'copy-as-markdown',
   'find',
   'replace',
   'find-next',
@@ -143,7 +148,7 @@ export interface SearchProjection {
   wholeWord: boolean;
   regexp: boolean;
 }
-export type ComponentContext = 'image' | 'math' | 'diagram' | 'table' | 'code';
+export type ComponentContext = 'image' | 'math' | 'diagram' | 'table' | 'code' | 'csv';
 export interface EditorStatus {
   mode: 'visual' | 'source';
   composing: boolean;

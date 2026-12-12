@@ -11,6 +11,11 @@ import {
   pasteCells,
   setCell,
   insertRow,
+  deleteRow,
+  insertColumn,
+  deleteColumn,
+  sortRows,
+  toMarkdown,
   type CsvTable,
 } from './model.ts';
 
@@ -24,7 +29,34 @@ export interface GridHost {
   edit(changes: ChangeSpec | readonly ChangeSpec[]): void;
   /** Shows the source with the cursor at `position`. */
   showSource(position: number): void;
+  /** Opens the table's actions at a point on the page. */
+  showMenu(x: number, y: number): void;
+  /** Puts text on the clipboard. */
+  copy(text: string): void;
 }
+
+/** What the table's actions do, by the editor command that runs each. */
+export type TableAction =
+  | 'add-row-above'
+  | 'add-row'
+  | 'add-column-left'
+  | 'add-column'
+  | 'delete-row'
+  | 'delete-column'
+  | 'sort-ascending'
+  | 'sort-descending'
+  | 'copy-as-markdown';
+export const tableActions: readonly TableAction[] = [
+  'add-row-above',
+  'add-row',
+  'add-column-left',
+  'add-column',
+  'delete-row',
+  'delete-column',
+  'sort-ascending',
+  'sort-descending',
+  'copy-as-markdown',
+];
 
 /** A cell by its row in the file (the header is row 0 when there is one) and its column. */
 export interface CellAddress {
@@ -85,6 +117,7 @@ export class CsvGrid {
   private readonly filterInput: HTMLInputElement;
   private readonly headerToggle: HTMLButtonElement;
   private readonly sourceButton: HTMLButtonElement;
+  private readonly actionsButton: HTMLButtonElement;
   private readonly notice: HTMLElement;
   private readonly body: HTMLElement;
   private readonly sheet: HTMLElement;
@@ -107,6 +140,8 @@ export class CsvGrid {
   private editor: HTMLTextAreaElement | null = null;
   private editing: CellAddress | null = null;
   private frame = 0;
+  private flashing = '';
+  private flashTimer: ReturnType<typeof setTimeout> | undefined;
   private visible = true;
   private scale = 1;
   private reveal = false;
@@ -124,7 +159,10 @@ export class CsvGrid {
     this.headerToggle.type = 'button';
     this.sourceButton = element('button', 'ot-csv-source');
     this.sourceButton.type = 'button';
-    bar.append(this.summary, this.filterInput, this.headerToggle, this.sourceButton);
+    this.actionsButton = element('button', 'ot-csv-actions');
+    this.actionsButton.type = 'button';
+    this.actionsButton.setAttribute('aria-haspopup', 'menu');
+    bar.append(this.summary, this.filterInput, this.headerToggle, this.actionsButton, this.sourceButton);
     this.notice = element('div', 'ot-csv-notice');
     this.notice.hidden = true;
     this.body = element('div', 'ot-csv-body');
@@ -163,6 +201,19 @@ export class CsvGrid {
     });
     this.headerToggle.addEventListener('click', () => this.setHeader(!this.header));
     this.sourceButton.addEventListener('click', () => this.host.showSource(this.position(this.active)));
+    this.actionsButton.addEventListener('click', () => {
+      const box = this.actionsButton.getBoundingClientRect();
+      this.host.showMenu(box.left, box.bottom + 4);
+    });
+    this.body.addEventListener('contextmenu', event => {
+      const address = this.addressAt(event.target);
+      if (!address) return;
+      event.preventDefault();
+      if (this.editing) this.settle();
+      this.select(address);
+      this.body.focus({ preventScroll: true });
+      this.host.showMenu(event.clientX, event.clientY);
+    });
     this.notice.addEventListener('click', event => {
       if ((event.target as HTMLElement).closest('button')) this.host.showSource(this.unclosedAt());
     });
@@ -278,6 +329,7 @@ export class CsvGrid {
   }
   destroy(): void {
     cancelAnimationFrame(this.frame);
+    clearTimeout(this.flashTimer);
     this.resize?.disconnect();
     this.stopLocale();
     this.element.remove();
@@ -304,6 +356,8 @@ export class CsvGrid {
     this.headerToggle.title = t('csv.headerRowHint');
     this.sourceButton.textContent = t('csv.showSource');
     this.sourceButton.title = t('csv.showSourceHint');
+    this.actionsButton.textContent = t('csv.actions');
+    this.actionsButton.title = t('csv.actionsHint');
   }
   private setHeader(header: boolean): void {
     this.headerChosen = true;
@@ -416,9 +470,11 @@ export class CsvGrid {
       rows: formatNumber(locale, Math.max(0, rows)),
       columns: formatNumber(locale, this.table.columns),
     });
-    this.summary.textContent = this.filter
-      ? t('csv.filtered', { shown: formatNumber(locale, this.shown.length), count })
-      : count;
+    this.summary.textContent =
+      this.flashing ||
+      (this.filter ? t('csv.filtered', { shown: formatNumber(locale, this.shown.length), count }) : count);
+    this.summary.setAttribute('aria-live', 'polite');
+    this.actionsButton.disabled = this.host.readOnly() && !this.table.rows.length;
     this.headerToggle.setAttribute('aria-pressed', String(this.header));
     this.headerToggle.disabled = this.table.rows.length < 1;
   }
@@ -551,6 +607,10 @@ export class CsvGrid {
       else this.commit(this.active, '');
     } else if (event.key.length === 1 && !mod && !event.altKey && event.key !== ' ') {
       if (!this.startEdit(this.active, event.key)) handled = false;
+    } else if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
+      const cell = this.element.querySelector<HTMLElement>('.ot-csv-active');
+      const box = (cell ?? this.body).getBoundingClientRect();
+      this.host.showMenu(box.left, box.bottom);
     } else if (event.key === ' ' && !mod && !this.host.readOnly()) {
       this.startEdit(this.active, ' ');
     } else handled = false;
@@ -607,6 +667,80 @@ export class CsvGrid {
           : null
         : setCell(this.table, address.row, address.column, value);
     if (change) this.host.edit(change);
+  }
+  /** Runs one of the table's actions on the chosen cell's row or column. */
+  run(action: TableAction): boolean {
+    this.settle();
+    if (action === 'copy-as-markdown') return this.copyMarkdown();
+    if (this.host.readOnly()) return false;
+    const { row, column } = this.active;
+    const table = this.table;
+    const real = row < table.rows.length;
+    // The header stays first: a row added above it goes below it instead.
+    const first = this.header ? 1 : 0;
+    switch (action) {
+      case 'add-row-above':
+      case 'add-row': {
+        const at = Math.max(first, Math.min(table.rows.length, action === 'add-row' && real ? row + 1 : row));
+        this.host.edit(insertRow(table, at));
+        this.select({ row: at, column });
+        return true;
+      }
+      case 'delete-row': {
+        const change = real ? deleteRow(table, row) : null;
+        if (change) this.host.edit(change);
+        return change !== null;
+      }
+      case 'add-column-left':
+      case 'add-column': {
+        const at = action === 'add-column' ? column + 1 : column;
+        const changes = insertColumn(table, at);
+        if (!changes.length) return false;
+        this.host.edit(changes);
+        // A new column wants a name first: its header cell opens for typing.
+        if (this.header) this.startEdit({ row: 0, column: at }, '');
+        else this.select({ row, column: at });
+        return true;
+      }
+      case 'delete-column': {
+        const changes = deleteColumn(table, column);
+        if (changes.length) this.host.edit(changes);
+        return changes.length > 0;
+      }
+      case 'sort-ascending':
+      case 'sort-descending': {
+        const change = sortRows(table, column, action === 'sort-descending', this.header, currentLocale());
+        if (change) this.host.edit(change);
+        else this.flash(t('csv.alreadySorted'));
+        return true;
+      }
+    }
+    return false;
+  }
+  /** Copies the rows shown, under the header, as a Markdown table. */
+  private copyMarkdown(): boolean {
+    const rows = [
+      ...(this.header && this.table.rows[0] ? [this.table.rows[0]] : []),
+      ...this.shown.map(index => this.table.rows[index]),
+    ];
+    if (!rows.length) return false;
+    const view = { ...this.table, rows };
+    const names = this.header
+      ? undefined
+      : Array.from({ length: this.columnCount() }, (_, index) => columnLetter(index));
+    this.host.copy(toMarkdown(view, names));
+    this.flash(t('csv.copied', { rows: formatNumber(currentLocale(), this.shown.length) }));
+    return true;
+  }
+  /** Says what just happened in the summary's place for a moment. */
+  private flash(text: string): void {
+    clearTimeout(this.flashTimer);
+    this.flashing = text;
+    this.renderSummary();
+    this.flashTimer = setTimeout(() => {
+      this.flashing = '';
+      this.renderSummary();
+    }, 2000);
   }
   private copy(event: ClipboardEvent): void {
     if (event.target !== this.body || !event.clipboardData) return;

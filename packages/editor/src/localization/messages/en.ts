@@ -376,6 +376,10 @@ export const en = {
   'csv.unclosed': 'A quote is never closed, so the rest of the file reads as one cell.',
   'csv.editCell': 'Edit cell {cell}',
   'csv.addRowHint': 'Type here to add a row',
+  'csv.actions': 'Rows & Columns',
+  'csv.actionsHint': 'Insert, delete and sort rows and columns, or copy the table',
+  'csv.alreadySorted': 'Already in that order',
+  'csv.copied': 'Copied {rows} rows as a Markdown table',
 } as const;
 export type MessageKey = keyof typeof en;
 /** Every other language provides exactly the English keys. */

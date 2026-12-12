@@ -374,4 +374,8 @@ export const ko: Messages = {
   'csv.unclosed': '닫히지 않은 따옴표가 있어 파일의 나머지가 한 셀로 읽힙니다.',
   'csv.editCell': '셀 {cell} 편집',
   'csv.addRowHint': '여기에 입력하면 행이 추가됩니다',
+  'csv.actions': '행과 열',
+  'csv.actionsHint': '행과 열을 삽입, 삭제, 정렬하거나 표를 복사합니다',
+  'csv.alreadySorted': '이미 그 순서입니다',
+  'csv.copied': '{rows}개 행을 Markdown 표로 복사했습니다',
 };

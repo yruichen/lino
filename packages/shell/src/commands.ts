@@ -13,6 +13,7 @@ import {
 } from './preview.ts';
 import { lino, post } from './state.ts';
 import { t } from './i18n.ts';
+import { csvCommands } from './context.ts';
 import { highlightSelection, noteFocused, noteShown, readingCommand, readingShown, toggleBookmark } from './reading.ts';
 import { setPage, toggleSidebar } from './presentation.ts';
 
@@ -152,6 +153,12 @@ const everyCommand = (actions: CommandActions): Command[] => [
     mode: 'table',
     run: editorCommand('toggle-source'),
   },
+  ...csvCommands.map(([id, key, title]) => ({
+    id,
+    title: t(key, title),
+    mode: 'table' as const,
+    run: editorCommand(id),
+  })),
   {
     id: 'add-by-doi',
     title: t('bibliography.addByDoi', 'Add Entry by DOI or arXiv…'),

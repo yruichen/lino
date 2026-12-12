@@ -1,9 +1,22 @@
 import { lino } from './state.ts';
 import { t } from './i18n.ts';
 
-// Right-click menus for images, maths, diagrams, code and tables: the same commands per
+// Right-click menus for images, maths, diagrams, code, tables and CSV files' tables: the same commands per
 // component as the macOS host, run through the editor's own command handler.
-type Context = 'image' | 'math' | 'diagram' | 'code' | 'table';
+/** A CSV file's table: rows and columns around the chosen cell, sorting by its column,
+ * and copying. The palette offers the same. */
+export const csvCommands: [string, string, string][] = [
+  ['add-row-above', 'csv.rowAbove', 'Insert Row Above'],
+  ['add-row', 'csv.rowBelow', 'Insert Row Below'],
+  ['add-column-left', 'csv.columnLeft', 'Insert Column Left'],
+  ['add-column', 'csv.columnRight', 'Insert Column Right'],
+  ['delete-row', 'format.deleteRow', 'Delete Row'],
+  ['delete-column', 'format.deleteColumn', 'Delete Column'],
+  ['sort-ascending', 'csv.sortAscending', 'Sort Column Ascending'],
+  ['sort-descending', 'csv.sortDescending', 'Sort Column Descending'],
+  ['copy-as-markdown', 'csv.copyMarkdown', 'Copy as Markdown Table'],
+];
+type Context = 'image' | 'math' | 'diagram' | 'code' | 'table' | 'csv';
 const commands: Record<Context, [string, string, string][]> = {
   image: [
     ['image-properties', 'format.imageProperties', 'Image Properties…'],
@@ -50,6 +63,7 @@ const commands: Record<Context, [string, string, string][]> = {
     ['format-table', 'format.formatTable', 'Tidy Table'],
     ['delete-table', 'format.deleteTable', 'Delete Table'],
   ],
+  csv: csvCommands,
 };
 // Visual groups inside a menu, after these commands.
 const breaks = new Set([
@@ -63,6 +77,9 @@ const breaks = new Set([
   'move-column-right',
   'align-column-right',
 ]);
+
+// A CSV table's menu groups rows, columns, sorting and copying.
+const csvBreaks = new Set(['add-row', 'add-column', 'delete-column', 'sort-descending']);
 
 let open: HTMLElement | null = null;
 
@@ -86,7 +103,7 @@ export function showContextMenu(context: string, x: number, y: number, imageScal
   }
   for (const [command, key, label] of list) {
     menu.append(menuItem(t(key, label), () => void lino()?.command(command)));
-    if (breaks.has(command) && command !== list.at(-1)![0])
+    if ((context === 'csv' ? csvBreaks : breaks).has(command) && command !== list.at(-1)![0])
       menu.append(Object.assign(document.createElement('hr'), { className: 'menu-rule' }));
   }
   place(menu, x, y);

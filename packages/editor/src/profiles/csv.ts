@@ -2,7 +2,7 @@ import { isolateHistory } from '@codemirror/commands';
 import type { ChangeSpec } from '@codemirror/state';
 import { EditorView, type ViewUpdate } from '@codemirror/view';
 import type { EditorCommand, EditorHostEvent } from '@lino/protocol/editor-host';
-import { CsvGrid } from '../features/csv/grid.ts';
+import { CsvGrid, tableActions, type TableAction } from '../features/csv/grid.ts';
 import { TextEditor } from './text.ts';
 
 /** Files that open as a table: comma- and tab-separated values. The shell and the native
@@ -25,6 +25,7 @@ export class CsvEditor extends TextEditor {
     label: string | null,
     emit: (event: EditorHostEvent) => void,
     onChange: (docChanged: boolean) => void = () => {},
+    copy: (text: string) => void = text => void navigator.clipboard?.writeText(text),
   ) {
     const wrapper = document.createElement('div');
     wrapper.className = 'ot-csv-frame';
@@ -37,6 +38,8 @@ export class CsvEditor extends TextEditor {
       readOnly: () => this.view.state.readOnly,
       edit: changes => this.edit(changes),
       showSource: position => this.showSource(position),
+      showMenu: (x, y) => this.emit({ kind: 'context-menu', context: 'csv', x, y }),
+      copy,
     });
     this.setSource(false, false);
   }
@@ -96,6 +99,11 @@ export class CsvEditor extends TextEditor {
       const source = command === 'toggle-source' ? !this.showingSource : command === 'source';
       if (source !== this.showingSource) this.setSource(source);
       return true;
+    }
+    if ((tableActions as readonly string[]).includes(command)) {
+      // From the source, an action acts on the cell at the cursor, in the table.
+      if (this.showingSource) this.setSource(false);
+      return this.grid.run(command as TableAction);
     }
     if (!this.showingSource) {
       // Typing in a cell, undo and redo act on its text until it is committed.
