@@ -16,9 +16,16 @@ const hiddenMarks = new Set([
   'CodeMark',
   'HighlightMark',
   'ScriptMark',
+  'CriticMark',
 ]);
 const inlineStyles: Readonly<Record<string, string>> = {
   Highlight: 'ot-highlight',
+  CriticAddition: 'ot-critic-addition',
+  CriticDeletion: 'ot-critic-deletion',
+  CriticNew: 'ot-critic-addition',
+  CriticOld: 'ot-critic-deletion',
+  CriticHighlight: 'ot-critic-highlight',
+  CriticComment: 'ot-critic-comment',
   InlineCode: 'ot-inline-code',
   Superscript: 'ot-superscript',
   Subscript: 'ot-subscript',
@@ -53,6 +60,28 @@ class LiteralWidget extends WidgetType {
     span.className = 'ot-literal';
     span.textContent = this.text;
     return span;
+  }
+  override ignoreEvent(): boolean {
+    return false;
+  }
+}
+/** A review comment out of the cursor's way: a small marker whose title is the note. */
+class CommentWidget extends WidgetType {
+  readonly note: string;
+  constructor(note: string) {
+    super();
+    this.note = note;
+  }
+  override eq(other: CommentWidget): boolean {
+    return this.note === other.note;
+  }
+  override toDOM(): HTMLElement {
+    const marker = document.createElement('span');
+    marker.className = 'ot-critic-note';
+    marker.title = this.note;
+    marker.setAttribute('aria-label', this.note);
+    marker.setAttribute('role', 'note');
+    return marker;
   }
   override ignoreEvent(): boolean {
     return false;
@@ -261,6 +290,17 @@ function decorations(view: EditorView): DecorationSet {
           if (!active(node.from, node.to) && !view.state.sliceDoc(node.from, node.to).includes('\n'))
             ranges.push(Decoration.replace({}).range(node.from, node.to));
           return false;
+        }
+        // A review comment shows as a marker that reads its note on hover, and as its
+        // source once the cursor reaches it. One that spans lines stays as written.
+        if (node.name === 'CriticComment') {
+          const text = view.state.sliceDoc(node.from, node.to);
+          if (!active(node.from, node.to) && !text.includes('\n')) {
+            ranges.push(
+              Decoration.replace({ widget: new CommentWidget(text.slice(3, -3).trim()) }).range(node.from, node.to),
+            );
+            return false;
+          }
         }
         if (node.name === 'FencedCode' || node.name === 'CodeBlock') {
           // Code inside a quote keeps its `>` markers in the source; like the quote's own

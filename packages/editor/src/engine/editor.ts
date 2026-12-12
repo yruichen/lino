@@ -77,6 +77,7 @@ import { mediaPresentation } from '../features/media/view.ts';
 import { mediaControls, runMediaCommand } from '../features/media/controls.ts';
 import { settleImports, prepareImageDrop, commitImageDrop, cancelImageDrop } from '../features/media/commands.ts';
 import { referenceSyntax } from '../features/references/syntax.ts';
+import { reviewSyntax } from '../features/review/syntax.ts';
 import { referenceIndex } from '../features/references/model.ts';
 import { referenceControls } from '../features/references/state.ts';
 import { referencePanels, runReferenceCommand } from '../features/references/controls.ts';
@@ -217,7 +218,7 @@ export class MarkdownEditor {
             base: markdownLanguage,
             addKeymap: false,
             codeLanguages: codeLanguageForMarkdown,
-            extensions: [mathSyntax, referenceSyntax],
+            extensions: [mathSyntax, referenceSyntax, reviewSyntax],
           }),
           editorTheme(),
           // The caret and selection are drawn: WebKit's own caret is as tall as whatever
