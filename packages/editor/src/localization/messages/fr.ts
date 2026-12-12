@@ -540,4 +540,11 @@ export const fr: Messages = {
   'crossrefs.captioned': '{name} : {caption}',
   'copy.rich': 'Copié en texte enrichi',
   'copy.richFailed': 'Impossible de copier en texte enrichi',
+  'speech.reading': 'Lecture à voix haute',
+  'speech.paused': 'En pause',
+  'speech.pause': 'Pause',
+  'speech.resume': 'Reprendre',
+  'speech.stop': 'Arrêter',
+  'speech.stopHint': 'Arrêter la lecture (Échap)',
+  'speech.unavailable': 'La synthèse vocale n’est pas disponible sur cet ordinateur.',
 };

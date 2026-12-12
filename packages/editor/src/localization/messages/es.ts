@@ -531,4 +531,11 @@ export const es: Messages = {
   'crossrefs.captioned': '{name}: {caption}',
   'copy.rich': 'Copiado como texto enriquecido',
   'copy.richFailed': 'No se pudo copiar como texto enriquecido',
+  'speech.reading': 'Leyendo en voz alta',
+  'speech.paused': 'En pausa',
+  'speech.pause': 'Pausa',
+  'speech.resume': 'Reanudar',
+  'speech.stop': 'Detener',
+  'speech.stopHint': 'Dejar de leer (Esc)',
+  'speech.unavailable': 'La voz no está disponible en este ordenador.',
 };

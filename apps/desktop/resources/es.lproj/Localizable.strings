@@ -109,6 +109,9 @@
 "search.summary" = "%@ líneas en %@ archivos";
 "search.truncated" = "Solo se muestran las primeras coincidencias; acota la búsqueda para ver el resto.";
 "search.skipped" = "No se pudieron leer %@ archivos o son demasiado grandes.";
+"menu.speech" = "Voz";
+"menu.readAloud" = "Leer en voz alta";
+"menu.stopReading" = "Dejar de leer en voz alta";
 "menu.replace" = "Buscar y reemplazar…";
 "menu.findNext" = "Buscar siguiente";
 "menu.findPrevious" = "Buscar anterior";

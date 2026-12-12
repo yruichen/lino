@@ -503,4 +503,11 @@ export const zhHant: Messages = {
   'crossrefs.captioned': '{name} {caption}',
   'copy.rich': '已拷貝為格式化文字',
   'copy.richFailed': '無法拷貝為格式化文字',
+  'speech.reading': '正在朗讀',
+  'speech.paused': '已暫停',
+  'speech.pause': '暫停',
+  'speech.resume': '繼續',
+  'speech.stop': '停止',
+  'speech.stopHint': '停止朗讀（Esc）',
+  'speech.unavailable': '這部電腦無法使用朗讀功能。',
 };

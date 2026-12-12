@@ -513,4 +513,11 @@ export const ko: Messages = {
   'crossrefs.captioned': '{name}: {caption}',
   'copy.rich': '서식 있는 텍스트로 복사했습니다',
   'copy.richFailed': '서식 있는 텍스트로 복사하지 못했습니다',
+  'speech.reading': '소리 내어 읽는 중',
+  'speech.paused': '일시 정지됨',
+  'speech.pause': '일시 정지',
+  'speech.resume': '재개',
+  'speech.stop': '중지',
+  'speech.stopHint': '읽기 중지(Esc)',
+  'speech.unavailable': '이 컴퓨터에서는 음성 읽기를 사용할 수 없습니다.',
 };

@@ -183,6 +183,8 @@ export const editorCommands = [
   'zoom-in',
   'zoom-out',
   'zoom-reset',
+  'read-aloud',
+  'stop-reading',
 ] as const;
 export type EditorCommand = (typeof editorCommands)[number];
 export interface SearchProjection {

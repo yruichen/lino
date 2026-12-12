@@ -519,4 +519,11 @@ export const ja: Messages = {
   'crossrefs.captioned': '{name} {caption}',
   'copy.rich': 'リッチテキストとしてコピーしました',
   'copy.richFailed': 'リッチテキストとしてコピーできませんでした',
+  'speech.reading': '読み上げ中',
+  'speech.paused': '一時停止中',
+  'speech.pause': '一時停止',
+  'speech.resume': '再開',
+  'speech.stop': '停止',
+  'speech.stopHint': '読み上げを停止（Esc）',
+  'speech.unavailable': 'このコンピュータでは読み上げを利用できません。',
 };

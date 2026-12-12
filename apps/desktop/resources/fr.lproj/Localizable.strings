@@ -109,6 +109,9 @@
 "search.summary" = "%@ lignes dans %@ fichiers";
 "search.truncated" = "Seuls les premiers résultats sont affichés ; affinez la recherche pour voir la suite.";
 "search.skipped" = "%@ fichiers n’ont pas pu être lus ou sont trop volumineux.";
+"menu.speech" = "Parole";
+"menu.readAloud" = "Lire à voix haute";
+"menu.stopReading" = "Arrêter la lecture à voix haute";
 "menu.replace" = "Rechercher et remplacer…";
 "menu.findNext" = "Rechercher le suivant";
 "menu.findPrevious" = "Rechercher le précédent";

@@ -503,4 +503,11 @@ export const zhHans: Messages = {
   'crossrefs.captioned': '{name} {caption}',
   'copy.rich': '已拷贝为富文本',
   'copy.richFailed': '无法拷贝为富文本',
+  'speech.reading': '正在朗读',
+  'speech.paused': '已暂停',
+  'speech.pause': '暂停',
+  'speech.resume': '继续',
+  'speech.stop': '停止',
+  'speech.stopHint': '停止朗读（Esc）',
+  'speech.unavailable': '这台电脑无法使用朗读功能。',
 };

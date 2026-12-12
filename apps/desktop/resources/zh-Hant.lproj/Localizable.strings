@@ -109,6 +109,9 @@
 "search.summary" = "%@ 行，位於 %@ 個檔案中";
 "search.truncated" = "只顯示了前面的相符項目；縮小搜尋範圍以查看其餘部分。";
 "search.skipped" = "%@ 個檔案無法讀取或過大。";
+"menu.speech" = "語音";
+"menu.readAloud" = "朗讀";
+"menu.stopReading" = "停止朗讀";
 "menu.replace" = "尋找與取代…";
 "menu.findNext" = "尋找下一個";
 "menu.findPrevious" = "尋找上一個";

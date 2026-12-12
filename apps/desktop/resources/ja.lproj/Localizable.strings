@@ -109,6 +109,9 @@
 "search.summary" = "%@ 行（%@ ファイル）";
 "search.truncated" = "最初の一致のみ表示しています。残りを見るには検索を絞り込んでください。";
 "search.skipped" = "%@ 個のファイルは読み込めないか、大きすぎます。";
+"menu.speech" = "スピーチ";
+"menu.readAloud" = "読み上げ";
+"menu.stopReading" = "読み上げを停止";
 "menu.replace" = "検索と置換…";
 "menu.findNext" = "次を検索";
 "menu.findPrevious" = "前を検索";

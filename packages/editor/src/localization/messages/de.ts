@@ -544,4 +544,11 @@ export const de: Messages = {
   'crossrefs.captioned': '{name}: {caption}',
   'copy.rich': 'Als formatierter Text kopiert',
   'copy.richFailed': 'Kopieren als formatierter Text fehlgeschlagen',
+  'speech.reading': 'Wird vorgelesen',
+  'speech.paused': 'Angehalten',
+  'speech.pause': 'Pause',
+  'speech.resume': 'Fortsetzen',
+  'speech.stop': 'Stopp',
+  'speech.stopHint': 'Vorlesen beenden (Esc)',
+  'speech.unavailable': 'Sprachausgabe ist auf diesem Computer nicht verfügbar.',
 };

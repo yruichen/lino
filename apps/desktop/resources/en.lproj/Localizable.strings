@@ -109,6 +109,9 @@
 "search.summary" = "%@ lines in %@ files";
 "search.truncated" = "Showing the first matches only; narrow the search to see the rest.";
 "search.skipped" = "%@ files could not be read or are too large.";
+"menu.speech" = "Speech";
+"menu.readAloud" = "Read Aloud";
+"menu.stopReading" = "Stop Reading Aloud";
 "menu.replace" = "Find and Replace…";
 "menu.findNext" = "Find Next";
 "menu.findPrevious" = "Find Previous";

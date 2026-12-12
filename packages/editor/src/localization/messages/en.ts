@@ -514,6 +514,13 @@ export const en = {
   'crossrefs.captioned': '{name}: {caption}',
   'copy.rich': 'Copied as rich text',
   'copy.richFailed': 'Couldn’t copy as rich text',
+  'speech.reading': 'Reading aloud',
+  'speech.paused': 'Paused',
+  'speech.pause': 'Pause',
+  'speech.resume': 'Resume',
+  'speech.stop': 'Stop',
+  'speech.stopHint': 'Stop reading (Esc)',
+  'speech.unavailable': 'Speech isn’t available on this computer.',
 } as const;
 export type MessageKey = keyof typeof en;
 /** Every other language provides exactly the English keys. */

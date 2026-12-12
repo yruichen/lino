@@ -69,6 +69,7 @@ import { clozeKeymap, insertCloze } from '../features/flashcards/cloze.ts';
 import '../features/flashcards/flashcards.css';
 import { historyPanel, openVersionHistory } from '../features/compare/history.ts';
 import { multipleSelections, runSelectionCommand } from '../features/selection/cursors.ts';
+import { readAloud, stopReading, toggleReading } from '../features/speech/view.ts';
 import { editorLocalization } from '../localization/editor.ts';
 import { currentLocale, t } from '../localization/index.ts';
 import { runTextCommand } from '../features/text/transform.ts';
@@ -153,6 +154,7 @@ import '../features/media/media.css';
 import '../features/analysis/analysis.css';
 import '../features/code/code.css';
 import '../features/search/search.css';
+import '../features/speech/speech.css';
 import '../features/tables/tables.css';
 import '../features/navigation/navigation.css';
 import '../features/compare/history.css';
@@ -284,6 +286,7 @@ export class MarkdownEditor {
           drawSelection(),
           textSelection,
           multipleSelections,
+          readAloud,
           modeState,
           compositionState,
           pointerPresentation,
@@ -679,6 +682,12 @@ export class MarkdownEditor {
     if (command === 'copy-rich-text') return copyRichText(this.view);
     if ((selectionCommands as readonly string[]).includes(command))
       return runSelectionCommand(this.view, command as SelectionCommand);
+    if (command === 'stop-reading') return stopReading(this.view);
+    if (command === 'read-aloud') {
+      const result = toggleReading(this.view);
+      if (result === 'unavailable') this.emit({ kind: 'error', message: t('speech.unavailable') });
+      return result === 'started' || result === 'stopped';
+    }
     if (command === 'link' || (referenceCommands as readonly string[]).includes(command))
       return runReferenceCommand(this.view, command as ReferenceCommand | 'link');
     if ((reviewCommands as readonly string[]).includes(command))

@@ -109,6 +109,9 @@
 "search.summary" = "%@줄, 파일 %@개";
 "search.truncated" = "처음 일치 항목만 표시합니다. 나머지를 보려면 검색 범위를 좁히세요.";
 "search.skipped" = "파일 %@개를 읽을 수 없거나 너무 큽니다.";
+"menu.speech" = "말하기";
+"menu.readAloud" = "소리 내어 읽기";
+"menu.stopReading" = "소리 내어 읽기 중지";
 "menu.replace" = "찾기 및 바꾸기…";
 "menu.findNext" = "다음 찾기";
 "menu.findPrevious" = "이전 찾기";
