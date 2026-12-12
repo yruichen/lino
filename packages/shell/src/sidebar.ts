@@ -219,9 +219,21 @@ function readingRows(): Row[] {
           element.innerHTML =
             '<span class="swatch"></span><span class="label"></span><span class="page-number"></span>';
           const excerpt = mark.text.split(/\s+/).join(' ').trim();
-          element.querySelector('.label')!.textContent = excerpt;
+          const label = element.querySelector('.label')!;
+          label.textContent = excerpt;
+          // What the reader wrote leads the row, the passage follows it, muted.
+          if (mark.comment) {
+            const comment = document.createElement('span');
+            comment.className = 'highlight-comment';
+            comment.textContent = mark.comment.split(/\s+/).join(' ');
+            const passage = document.createElement('span');
+            passage.className = 'highlight-passage';
+            passage.textContent = excerpt;
+            label.replaceChildren(comment, ' ', passage);
+          }
+          element.classList.toggle('commented', !!mark.comment);
           element.querySelector('.page-number')!.textContent = String(mark.page);
-          element.title = excerpt;
+          element.title = mark.comment ? `${excerpt}\n\n${mark.comment}` : excerpt;
         },
         activate: () => goToHighlight(mark),
         menu: event => highlightMenu(mark, event.clientX, event.clientY),

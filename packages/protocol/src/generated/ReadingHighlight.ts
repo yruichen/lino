@@ -8,4 +8,8 @@ export type ReadingHighlight = { id: string,
 /**
  * From 1.
  */
-page: number, rects: Array<ReadingRect>, text: string, };
+page: number, rects: Array<ReadingRect>, text: string,
+/**
+ * The reader's own words on the highlight.
+ */
+comment?: string, };

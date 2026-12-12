@@ -326,6 +326,13 @@
 "reading.toRead" = "읽을 예정";
 "reading.finished" = "다 읽음";
 
+// The reader: comments on highlights.
+"reading.addComment" = "댓글 추가…";
+"reading.editComment" = "댓글 편집…";
+"reading.comment" = "댓글";
+"reading.commentPlaceholder" = "이 부분에 대한 생각을 적어 보세요";
+"reading.removeComment" = "제거";
+
 // Personal navigation and transient file search.
 "navigation.files" = "파일";
 "navigation.favorites" = "즐겨찾기";
