@@ -305,6 +305,7 @@ export const en = {
   'bibliography.cite': 'Cite',
   'bibliography.myLibrary': 'My Library',
   'latex.openHint': '⌘-click to open',
+  'latex.pastedTable': 'Pasted as a table. Undo keeps the tab-separated text.',
   'latex.labelAt': 'Defined in {file}, line {line}.',
   'latex.undefinedCitation': 'No entry “{key}” in the project’s .bib files.',
   'latex.inMyLibrary': 'It is in My Library: ⌘-click to add it to the project.',

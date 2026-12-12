@@ -330,6 +330,7 @@ export const fr: Messages = {
   'bibliography.cite': 'Citer',
   'bibliography.myLibrary': 'Ma bibliothèque',
   'latex.openHint': '⌘-clic pour ouvrir',
+  'latex.pastedTable': 'Collé sous forme de tableau. Annuler conserve le texte séparé par des tabulations.',
   'latex.labelAt': 'Définie dans {file}, ligne {line}.',
   'latex.undefinedCitation': 'Aucun fichier .bib du projet ne contient l’entrée « {key} ».',
   'latex.inMyLibrary': 'Elle est dans Ma bibliothèque : ⌘-clic pour l’ajouter au projet.',
