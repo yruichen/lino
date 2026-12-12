@@ -185,8 +185,10 @@ export function stopReading(): void {
   }
 }
 
-document.addEventListener('keydown', event => {
-  if (event.key !== 'Escape' || event.isComposing || !readingAloud()) return;
+// On the window, after the page's own listeners: an Escape that closed something else
+// (the find bar, a menu) leaves the reading going.
+window.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented || !readingAloud()) return;
   const element = event.target;
   if (element instanceof Element && element.closest('input, textarea, [contenteditable="true"], #overlay > *')) return;
   event.preventDefault();
