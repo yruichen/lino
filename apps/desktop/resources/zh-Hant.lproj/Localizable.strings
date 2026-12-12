@@ -39,6 +39,7 @@
 "menu.reload" = "重新載入檔案…";
 "menu.readOnly" = "唯讀";
 "export.html" = "輸出 HTML…";
+"export.slides" = "輸出投影片…";
 "export.pdf" = "輸出 PDF…";
 "export.print" = "列印…";
 "export.pageSetup" = "設定頁面…";

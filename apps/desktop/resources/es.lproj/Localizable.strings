@@ -39,6 +39,7 @@
 "menu.reload" = "Volver a cargar archivo…";
 "menu.readOnly" = "Solo lectura";
 "export.html" = "Exportar HTML…";
+"export.slides" = "Exportar diapositivas…";
 "export.pdf" = "Exportar PDF…";
 "export.print" = "Imprimir…";
 "export.pageSetup" = "Ajustar página…";

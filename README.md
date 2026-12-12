@@ -35,7 +35,7 @@ Lino combines visual Markdown editing with a LaTeX workspace in one window. Writ
 - **Light and dark themes** — Six paired themes, custom theme import and export, and background images.
 - **Window layout and density** — Choose a project or focus layout and a comfortable or compact interface in **Settings**.
 - **Local files** — Open and save ordinary `.md` and `.tex` files, with optional autosave, draft recovery and external-change detection.
-- **Export and print** — Standalone HTML, PDF export and printing.
+- **Export and print** — Standalone HTML, PDF export and printing. **File ▸ Export Slides…** turns a Markdown document into a web page of full-window slides: a line of `---` starts each slide (or each `#`/`##` heading does), the front matter's title makes the first one, the arrow keys move between them, and printing it gives one slide per page.
 
 The interface is available in **English, 简体中文, 繁體中文, 日本語, 한국어, Español, Français and Deutsch**.
 

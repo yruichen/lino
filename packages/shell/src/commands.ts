@@ -141,5 +141,6 @@ const markdownCommands = (): Command[] => [
   { id: 'focus-mode', title: t('writing.focus', 'Focus Mode'), run: editorCommand('focus-mode') },
   { id: 'typewriter-mode', title: t('writing.typewriter', 'Typewriter Mode'), run: editorCommand('typewriter-mode') },
   { id: 'export-html', title: t('export.html', 'Export HTML…'), run: hostCommand('export-html') },
+  { id: 'export-slides', title: t('export.slides', 'Export Slides…'), run: hostCommand('export-slides') },
   { id: 'export-pdf', title: t('export.pdf', 'Export PDF…'), run: hostCommand('export-pdf') },
 ];
