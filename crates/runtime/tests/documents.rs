@@ -116,6 +116,40 @@ fn open_edit_save_close_and_reopen_preserves_original_bytes_and_bom() {
     );
 }
 #[test]
+fn code_and_data_files_open_as_text_and_save_byte_for_byte() {
+    let directory = tempfile::tempdir().unwrap();
+    let runtime = DocumentRuntime::default();
+    for (name, initial) in [
+        ("script.py", "# 注释\nprint('hi')\r\n"),
+        ("table.CSV", "a,b\n1,2\n"),
+        ("settings.toml", "[editor]\nwrap = true\n"),
+    ] {
+        let path = directory.path().join(name);
+        fs::write(&path, initial).unwrap();
+        let doc = runtime.open_file(&path, None).unwrap();
+        assert_eq!(doc.status.document_kind, "text", "{name}");
+        assert_eq!(doc.text, initial, "{name}");
+        edit(&runtime, &doc, 1, 0, "x");
+        let ticket = prepare(&runtime, &doc, 1, None);
+        assert!(matches!(
+            commit(&runtime, &doc, ticket),
+            Response::Saved { .. }
+        ));
+        assert_eq!(fs::read_to_string(&path).unwrap(), format!("x{initial}"));
+    }
+    let binary = directory.path().join("program.exe");
+    fs::write(&binary, [0u8, 1, 2]).unwrap();
+    assert!(runtime.open_file(&binary, None).is_err());
+    // A known extension does not make binary bytes text.
+    let mislabeled = directory.path().join("data.json");
+    fs::write(&mislabeled, [0xffu8, 0xfe, 0x00, 0x9f]).unwrap();
+    assert!(runtime.open_file(&mislabeled, None).is_err());
+    let openable = lino_runtime::navigation::openable_extensions();
+    for extension in ["md", "tex", "bib", "py", "csv", "pdf"] {
+        assert!(openable.contains(&extension), "{extension}");
+    }
+}
+#[test]
 fn latex_open_edit_save_close_and_reopen_preserves_profile_and_text() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("paper.tex");

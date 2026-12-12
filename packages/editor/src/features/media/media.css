@@ -190,3 +190,15 @@
     transition: none;
   }
 }
+
+/* The formula a maths suggestion draws, beside the list. */
+.cm-tooltip .cm-completionInfo:has(> .ot-math-completion) {
+  padding: 8px 12px;
+}
+.ot-math-completion {
+  font-size: 1.15em;
+  text-align: center;
+}
+.ot-math-completion .katex-display {
+  margin: 0;
+}

@@ -12,7 +12,7 @@ This document exercises everything the editor renders. Click into any element to
 
 ## Inline formatting
 
-Plain text with **bold** (⌘B), *italic* (⌘I), ***bold italic***, ~~strikethrough~~ (⇧⌘X) and `inline code` (⌘E).
+Plain text with **bold** (⌘B), _italic_ (⌘I), **_bold italic_**, ~~strikethrough~~ (⇧⌘X) and `inline code` (⌘E).
 
 Extended syntax: ==highlighted text== (⇧⌘H), H~2~O for subscript (⌃⌘-) and x^2^ for superscript (⌃⌘=).
 
@@ -35,21 +35,19 @@ Use ⌘1 to ⌘6 for heading levels and ⌘0 to turn a heading back into a parag
 
 ###### Sixth level
 
-Setext heading, level one
-=========================
+# Setext heading, level one
 
-Setext heading, level two
--------------------------
+## Setext heading, level two
 
 ## Links and references
 
-- Inline link: [Lino on GitHub](https://github.com/yruichen/lino "Project home") (⌘K, edit with ⌥⌘K)
+- Inline link: [Lino on GitHub](https://github.com/yruichen/lino 'Project home') (⌘K, edit with ⌥⌘K)
 - Autolink: <https://commonmark.org>
 - Reference link: [the CommonMark spec][spec]
 - Collapsed reference: [GFM][]
 - Link to a heading in this document: [jump to Tables](#tables)
 
-[spec]: https://spec.commonmark.org/ "CommonMark Spec"
+[spec]: https://spec.commonmark.org/ 'CommonMark Spec'
 [GFM]: https://github.github.com/gfm/
 
 ## Lists
@@ -142,7 +140,7 @@ Insert a table with ⌥⌘T. Click a cell to edit it; Tab and Shift-Tab move bet
 | :--------- | :------: | :----- | --------: |
 | Bold       |    ⌘B    | Done   |    inline |
 | Table      |   ⌥⌘T    | Done   | GFM pipes |
-| `code`     |    ⌘E    | Done   |  monospace |
+| `code`     |    ⌘E    | Done   | monospace |
 | Escaped \| |    —     | Done   |   literal |
 | Math $a^2$ |   ⌃⌘M    | Done   |     KaTeX |
 
@@ -189,13 +187,14 @@ sequenceDiagram
 
 A remote image asks before loading. Drag a local image into the document, or press ⇧⌘I, to import one; right-click an image for zoom and properties.
 
-![A placeholder landscape](https://picsum.photos/seed/lino/800/400 "Remote image with a caption")
+![A placeholder landscape](https://picsum.photos/seed/lino/800/400 'Remote image with a caption')
 
 ## Footnotes
 
 Footnotes are muted references[^note] that jump to their definition (⌃⌘R), and you can insert one with ⌥⌘R.[^second]
 
 [^note]: This is the footnote text. Click the reference marker to jump here.
+
 [^second]: A second footnote, with `code` and **formatting**.
 
 ## HTML

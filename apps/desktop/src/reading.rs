@@ -6,7 +6,7 @@ use crate::{
     host::{script_string, Host, Initial, Placement, TabId},
     UserEvent,
 };
-use lino_protocol::{OpenedReading, ReadingState};
+use lino_protocol::{OpenedReading, ReadingState, ReadingStatus};
 use lino_runtime::reading;
 use serde_json::{json, Value};
 use std::{
@@ -174,6 +174,30 @@ impl Host {
                     "window.shell?.readingNotKept({})",
                     script_string(&error.message)
                 );
+                let _ = proxy.send_event(UserEvent::Eval(id, script));
+            }
+        });
+    }
+    /// Puts a paper from the Papers page on the reading list, marks it finished, or takes
+    /// it off. The page shows the change at once. The tab reading that PDF takes it, so its
+    /// next write keeps it; otherwise the file beside the PDF is changed here, in turn with
+    /// the readers' writes, and the page lists the folder again if that fails.
+    pub fn set_paper_status(&mut self, id: TabId, path: PathBuf, status: Option<ReadingStatus>) {
+        if let Some(reader) = self.reading_tab_of(&path) {
+            let value = serde_json::to_string(&status).unwrap_or_else(|_| "null".into());
+            return self.shell(reader, &format!("setReadingStatus({value})"));
+        }
+        let writes = self.reading_writes.clone();
+        let proxy = self.proxy.clone();
+        std::thread::spawn(move || {
+            let result = match writes.gate.lock() {
+                Ok(_gate) => reading::set_reading_status(&path, status),
+                Err(_) => return,
+            };
+            if let Err(error) = result {
+                let notice = json!({ "notice": error.message });
+                let script =
+                    format!("window.shell?.update({notice}); window.shell?.paperStatusFailed()");
                 let _ = proxy.send_event(UserEvent::Eval(id, script));
             }
         });
@@ -346,9 +370,11 @@ impl Host {
             }
             // A LaTeX build has nothing to do with a note.
             "compile" => true,
+            // ⌘D marks the page being read; the page tells it from the note's cursors.
+            "editor:select-next-occurrence" => false,
             _ if self.note_shown(id) => false,
-            "save" | "save-as" | "reload" | "export-html" | "export-pdf" | "print"
-            | "toggle-source" => true,
+            "save" | "save-as" | "reload" | "export-html" | "export-docx" | "export-epub"
+            | "export-pdf" | "export-latex" | "export-slides" | "print" | "toggle-source" => true,
             _ => menu.starts_with(crate::menus::EDITOR_PREFIX),
         }
     }

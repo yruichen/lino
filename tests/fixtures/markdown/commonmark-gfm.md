@@ -1,9 +1,8 @@
 # Release notes
 
-Setext heading
-==============
+# Setext heading
 
-A paragraph with **bold**, *italic*, ~~strike~~, `code`, a [link](https://example.com "title"),
+A paragraph with **bold**, _italic_, ~~strike~~, `code`, a [link](https://example.com 'title'),
 an autolink <https://example.com/path?a=1&b=2>, and a [reference link][ref].
 Line ending with two spaces  
 continues on a hard break. Escapes: \*not emphasis\*, 1\. not a list, file_name.txt.
@@ -11,6 +10,7 @@ continues on a hard break. Escapes: \*not emphasis\*, 1\. not a list, file_name.
 [ref]: https://example.com/reference
 
 > A quote with a list:
+>
 > - first
 > - second
 >
@@ -24,16 +24,16 @@ continues on a hard break. Escapes: \*not emphasis\*, 1\. not a list, file_name.
    - [ ] open task
 3. Three
 
-    indented code block
+   indented code block
 
-```python
+````python
 def greet(name: str) -> str:
     return f"Hello, {name}"  # comment with ``` backticks
-```
+````
 
-~~~
+````
 tilde fence with ``` inside
-~~~
+````
 
 Footnote reference[^1].
 
@@ -44,7 +44,8 @@ Footnote reference[^1].
 <details>
 <summary>HTML block</summary>
 
-Inner *Markdown* paragraph.
+Inner _Markdown_ paragraph.
+
 </details>
 
 Inline <kbd>Ctrl</kbd> + <kbd>C</kbd> HTML.

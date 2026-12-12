@@ -26,7 +26,7 @@ export interface LatexHeading {
 }
 
 /** Text before an unescaped `%`, which starts a comment. */
-function code(text: string): string {
+export function code(text: string): string {
   for (let index = 0; index < text.length; index++) {
     if (text[index] === '\\') index++;
     else if (text[index] === '%') return text.slice(0, index);

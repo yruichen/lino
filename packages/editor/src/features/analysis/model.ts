@@ -8,7 +8,15 @@ export interface Heading {
   level: number;
   title: string;
 }
-const titleMarks = new Set(['EmphasisMark', 'StrikethroughMark', 'CodeMark', 'HighlightMark', 'ScriptMark']);
+// A section's cross-reference label (`{#sec:id}`) is not part of its title either.
+const titleMarks = new Set([
+  'EmphasisMark',
+  'StrikethroughMark',
+  'CodeMark',
+  'HighlightMark',
+  'ScriptMark',
+  'CrossLabel',
+]);
 export function headings(state: EditorState): { complete: boolean; entries: Heading[] } {
   const entries: Heading[] = [];
   const tree = syntaxTree(state);
@@ -96,6 +104,45 @@ export function countDocument(doc: Text): Counts {
   countsCache.set(doc, counts);
   return counts;
 }
+// Words on each line, remembered by the line's text: after an edit only changed lines
+// are counted again. A line never splits a word, so a section's words are its lines'.
+const lineWords = new Map<string, number>();
+function wordsOnLine(text: string): number {
+  if (!text.trim()) return 0;
+  let words = lineWords.get(text);
+  if (words === undefined) {
+    if (lineWords.size > 20000) lineWords.clear();
+    words = countText(text).words;
+    lineWords.set(text, words);
+  }
+  return words;
+}
+/** The words under each heading, to the next heading at its level or above, counting its
+ * subsections and not its own title. `count` reads a section's text in another way, as
+ * LaTeX does; without it lines are counted and remembered. */
+export function sectionWords(
+  doc: Text,
+  entries: readonly { from: number; level: number }[],
+  count?: (text: string) => number,
+): number[] {
+  const starts = entries.map(entry => doc.lineAt(Math.min(entry.from, doc.length)));
+  let prefix: number[] | undefined;
+  if (!count && entries.length) {
+    prefix = new Array(doc.lines + 1);
+    prefix[0] = 0;
+    for (let number = 1; number <= doc.lines; number++)
+      prefix[number] = prefix[number - 1] + wordsOnLine(doc.line(number).text);
+  }
+  return entries.map((entry, index) => {
+    let next = index + 1;
+    while (next < entries.length && entries[next].level > entry.level) next++;
+    const first = starts[index].number + 1;
+    const last = next < entries.length ? starts[next].number - 1 : doc.lines;
+    if (last < first) return 0;
+    if (prefix) return prefix[last] - prefix[first - 1];
+    return count!(doc.sliceString(doc.line(first).from, doc.line(last).to));
+  });
+}
 export const statistics = StateField.define<{ total: Counts }>({
   create: state => ({ total: countDocument(state.doc) }),
   update: (value, tr) => (tr.docChanged ? { total: countDocument(tr.newDoc) } : value),
@@ -112,4 +159,23 @@ export function selectionCounts(state: EditorState): Counts | undefined {
     counts.lines += value.lines;
   }
   return counts;
+}
+
+/**
+ * The word goal a Markdown document sets for itself in its front matter, as
+ * `word-goal: 1500` (also `word_goal`, `wordgoal` or `goal`). Only the opening `---`
+ * block counts, and only a whole positive number up to ten million.
+ */
+export function wordGoal(doc: Text): number | null {
+  if (doc.lines < 2 || doc.line(1).text.trimEnd() !== '---') return null;
+  for (let number = 2; number <= Math.min(doc.lines, 200); number++) {
+    const text = doc.line(number).text;
+    if (/^(?:---|\.\.\.)\s*$/.test(text)) return null;
+    const match = /^(?:word[-_ ]?goal|goal)\s*:\s*["']?(\d{1,8})["']?\s*(?:#.*)?$/i.exec(text);
+    if (match) {
+      const goal = Number(match[1]);
+      return goal > 0 && goal <= 10_000_000 ? goal : null;
+    }
+  }
+  return null;
 }

@@ -33,11 +33,13 @@ const values = {
   spell_check: true,
   continue_lists: true,
   auto_pair: false,
+  smart_punctuation: false,
   code_wrap: false,
   code_numbers: true,
   open_mode: 'visual',
   focus_mode: false,
   typewriter_mode: false,
+  writing_check: false,
   show_word_count: true,
   highlight_current_line: true,
   keep_blank_lines: false,
@@ -52,6 +54,7 @@ const values = {
   latex_auto_compile_delay: 1500,
   latex_compile_on_save: true,
   library_path: '',
+  snippets: [],
 };
 test('host viewport changes preserve text, selection and history', () => {
   const mount = fixture.mount(),
@@ -474,5 +477,45 @@ test('page backdrop follows the active editor palette and appearance', async () 
   } finally {
     editor.destroy();
     mount.remove();
+  }
+});
+
+test('documents open with the writing check when the setting is on, and the toggle still works per document', async () => {
+  const mount = fixture.mount(),
+    editor = new MarkdownEditor(mount, 'The the end.', () => {});
+  try {
+    await editor.applyPreferences(values);
+    assert.equal(editor.status().writingCheck, false);
+    await editor.applyPreferences({ ...values, writing_check: true });
+    assert.equal(editor.status().writingCheck, true);
+    assert(editor.command('check-writing'));
+    assert.equal(editor.status().writingCheck, false);
+    // Another preference change leaves this document's toggle alone.
+    await editor.applyPreferences({ ...values, writing_check: true, spell_check: false });
+    assert.equal(editor.status().writingCheck, false);
+  } finally {
+    editor.destroy();
+  }
+});
+
+test('smart punctuation follows its setting', async () => {
+  const mount = fixture.mount(),
+    editor = new MarkdownEditor(mount, '', () => {});
+  const typeQuote = () => {
+    const { from, to } = editor.view.state.selection.main;
+    const insert = () => editor.view.state.update({ changes: { from, to, insert: '"' } });
+    if (!editor.view.state.facet(EditorView.inputHandler).some(handler => handler(editor.view, from, to, '"', insert)))
+      editor.view.dispatch(insert());
+  };
+  try {
+    await editor.applyPreferences(values);
+    typeQuote();
+    assert.equal(editor.view.state.doc.toString(), '"');
+    await editor.applyPreferences({ ...values, smart_punctuation: true });
+    editor.view.dispatch({ changes: { from: 0, to: 1, insert: '' } });
+    typeQuote();
+    assert.equal(editor.view.state.doc.toString(), '\u201c');
+  } finally {
+    editor.destroy();
   }
 });

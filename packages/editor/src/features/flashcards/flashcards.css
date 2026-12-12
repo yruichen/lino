@@ -1,0 +1,162 @@
+/* The review: one card at a time, over the editor it was written in. */
+.ot-review {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: color-mix(in srgb, var(--ot-background) 82%, transparent);
+  backdrop-filter: blur(6px);
+  outline: none;
+  font:
+    15px -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+}
+.ot-review-card {
+  position: relative;
+  box-sizing: border-box;
+  width: min(560px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 28px 32px 20px;
+  border: 1px solid var(--ot-border);
+  border-radius: var(--ot-radius-large);
+  background: var(--ot-panel);
+  color: var(--ot-text);
+  box-shadow: var(--ot-shadow-panel);
+}
+.ot-review-progress {
+  margin-bottom: 18px;
+  color: var(--ot-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.ot-review-front,
+.ot-review-back {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.ot-review-front {
+  font-size: 20px;
+  font-weight: 550;
+}
+.ot-review-back {
+  font-size: 17px;
+}
+.ot-review-cloze {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ot-focus) 16%, transparent);
+  color: var(--ot-focus);
+  font-weight: 600;
+}
+.ot-review-rule {
+  margin: 18px 0;
+  border: none;
+  border-top: 1px solid var(--ot-border);
+}
+.ot-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 24px;
+}
+.ot-review button {
+  font: inherit;
+  color: inherit;
+}
+.ot-review-show,
+.ot-review-rate {
+  display: inline-flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 96px;
+  padding: 8px 12px;
+  border: 1px solid var(--ot-border);
+  border-radius: var(--ot-radius-medium);
+  background: var(--ot-button);
+  cursor: pointer;
+}
+.ot-review-show:hover,
+.ot-review-rate:hover {
+  background: var(--ot-active);
+}
+.ot-review-show:focus-visible,
+.ot-review-rate:focus-visible,
+.ot-review-edit:focus-visible,
+.ot-review-close:focus-visible {
+  outline: none;
+  box-shadow: var(--ot-focus-ring);
+}
+.ot-review-rating {
+  font-weight: 550;
+}
+.ot-review-rate.again .ot-review-rating {
+  color: var(--ot-error);
+}
+.ot-review-rate.good .ot-review-rating {
+  color: var(--ot-string);
+}
+.ot-review-rate.easy .ot-review-rating {
+  color: var(--ot-link);
+}
+.ot-review-when,
+.ot-review kbd {
+  color: var(--ot-muted);
+  font-size: 12px;
+  font-family: inherit;
+}
+.ot-review-edit {
+  margin-top: 14px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ot-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.ot-review-edit:hover {
+  color: var(--ot-text);
+  text-decoration: underline;
+}
+.ot-review-close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--ot-radius-small);
+  background: none;
+  color: var(--ot-muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.ot-review-close:hover {
+  background: var(--ot-active);
+  color: var(--ot-text);
+}
+.ot-review-card.done {
+  text-align: center;
+}
+.ot-review-title {
+  font-size: 20px;
+  font-weight: 600;
+}
+.ot-review-note {
+  margin: 10px 0 0;
+  color: var(--ot-muted);
+}
+.ot-review-card.done .ot-review-actions {
+  justify-content: center;
+}
+.ot-review-card.done .ot-review-show {
+  flex: 0 0 auto;
+}

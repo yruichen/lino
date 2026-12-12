@@ -54,11 +54,13 @@ fn model(value: EditorPreferences) -> Preferences {
         spell_check: value.spell_check,
         continue_lists: value.continue_lists,
         auto_pair: value.auto_pair,
+        smart_punctuation: value.smart_punctuation,
         code_wrap: value.code_wrap,
         code_numbers: value.code_numbers,
         open_mode: value.open_mode,
         focus_mode: value.focus_mode,
         typewriter_mode: value.typewriter_mode,
+        writing_check: value.writing_check,
         show_word_count: value.show_word_count,
         highlight_current_line: value.highlight_current_line,
         keep_blank_lines: value.keep_blank_lines,
@@ -71,6 +73,16 @@ fn model(value: EditorPreferences) -> Preferences {
         latex_auto_compile_delay: value.latex_auto_compile_delay,
         latex_compile_on_save: value.latex_compile_on_save,
         library_path: value.library_path,
+        snippets: value
+            .snippets
+            .into_iter()
+            .map(|s| lino_application::preferences::Snippet {
+                name: s.name,
+                language: s.language,
+                body: s.body,
+                description: s.description,
+            })
+            .collect(),
     }
 }
 fn theme_model(value: lino_protocol::ThemeDefinition) -> lino_application::themes::ThemeDefinition {
@@ -141,11 +153,13 @@ fn snapshot(state: &PreferenceState) -> PreferenceSnapshot {
             spell_check: value.spell_check,
             continue_lists: value.continue_lists,
             auto_pair: value.auto_pair,
+            smart_punctuation: value.smart_punctuation,
             code_wrap: value.code_wrap,
             code_numbers: value.code_numbers,
             open_mode: value.open_mode.clone(),
             focus_mode: value.focus_mode,
             typewriter_mode: value.typewriter_mode,
+            writing_check: value.writing_check,
             show_word_count: value.show_word_count,
             highlight_current_line: value.highlight_current_line,
             keep_blank_lines: value.keep_blank_lines,
@@ -158,6 +172,16 @@ fn snapshot(state: &PreferenceState) -> PreferenceSnapshot {
             latex_auto_compile_delay: value.latex_auto_compile_delay,
             latex_compile_on_save: value.latex_compile_on_save,
             library_path: value.library_path.clone(),
+            snippets: value
+                .snippets
+                .iter()
+                .map(|s| lino_protocol::UserSnippet {
+                    name: s.name.clone(),
+                    language: s.language.clone(),
+                    body: s.body.clone(),
+                    description: s.description.clone(),
+                })
+                .collect(),
         },
     }
 }

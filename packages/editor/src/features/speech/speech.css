@@ -1,0 +1,46 @@
+/* The sentence being read, and the bar that pauses and stops the reading. */
+.cm-editor .ot-spoken {
+  background-color: color-mix(in srgb, var(--ot-focus) 18%, transparent);
+  border-radius: 2px;
+}
+.cm-panels-bottom {
+  border-top: 1px solid color-mix(in srgb, var(--ot-border) 75%, transparent);
+}
+.cm-panel.ot-speech-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 20px;
+  background-color: color-mix(in srgb, var(--ot-panel) 94%, transparent);
+  font:
+    13px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+  color: var(--ot-text);
+}
+.ot-speech-label {
+  color: var(--ot-muted);
+  margin-right: 4px;
+}
+.ot-speech-panel button {
+  height: 28px;
+  border: 1px solid var(--ot-border);
+  border-radius: 8px;
+  padding: 0 12px;
+  font: inherit;
+  color: var(--ot-text);
+  background-color: transparent;
+  cursor: pointer;
+}
+.ot-speech-panel button:hover {
+  background-color: var(--ot-active);
+}
+.ot-speech-panel button:focus-visible {
+  outline: 2px solid var(--ot-focus);
+  outline-offset: 1px;
+}
+.ot-speech-panel .ot-speech-stop {
+  font-weight: 600;
+  color: var(--ot-focus);
+}

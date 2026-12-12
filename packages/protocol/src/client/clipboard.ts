@@ -23,10 +23,11 @@ export class ClipboardClient {
   constructor(send: (event: EditorHostEvent) => void) {
     this.send = send;
   }
-  write(text: string): Promise<void> {
+  /** Writes `text`, with `html` beside it when given, for apps that paste formatting. */
+  write(text: string, html?: string): Promise<void> {
     if (this.disposed) return Promise.reject(new ClipboardError('closed', 'Clipboard client is closed.'));
     if (this.pending) return Promise.reject(new ClipboardError('busy', 'A clipboard write is already pending.'));
-    if (text.length > MAX_CLIPBOARD_CHARACTERS)
+    if (text.length + (html?.length ?? 0) > MAX_CLIPBOARD_CHARACTERS)
       return Promise.reject(new ClipboardError('limit', 'Clipboard text exceeds the 4 Mi-character message limit.'));
     const id = `clipboard-${++this.sequence}`;
     return new Promise((resolve, reject) => {
@@ -36,7 +37,11 @@ export class ClipboardClient {
       );
       this.pending = { id, resolve, reject, timer };
       try {
-        this.send({ kind: 'clipboard-write', requestId: id, text });
+        this.send(
+          html === undefined
+            ? { kind: 'clipboard-write', requestId: id, text }
+            : { kind: 'clipboard-write', requestId: id, text, html },
+        );
       } catch (error) {
         this.finish(id, new ClipboardError('transport', String(error)));
       }

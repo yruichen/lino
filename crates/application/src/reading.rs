@@ -13,6 +13,7 @@ pub const MAX_HIGHLIGHTS: usize = 5000;
 pub const MAX_HIGHLIGHT_RECTS: usize = 256;
 pub const MAX_HIGHLIGHT_CHARS: usize = 5000;
 pub const MAX_HIGHLIGHT_ID_CHARS: usize = 32;
+pub const MAX_COMMENT_CHARS: usize = 4000;
 /// The side file's format; a newer one is left untouched.
 pub const SCHEMA_VERSION: u32 = 1;
 
@@ -77,6 +78,16 @@ pub struct Highlight {
     pub rects: Vec<Rect>,
     /// The words marked, as the PDF gives them.
     pub text: String,
+    /// What the reader wrote about it; none when blank.
+    pub comment: Option<String>,
+}
+
+/// Where a paper stands on the reader's list: one to read, or one read to the end.
+/// A paper with neither is simply in the folder; one with a place is being read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReadingStatus {
+    ToRead,
+    Finished,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -86,12 +97,21 @@ pub struct ReadingState {
     pub bookmarks: Vec<Bookmark>,
     /// In the order they were made.
     pub highlights: Vec<Highlight>,
+    pub status: Option<ReadingStatus>,
 }
 
 impl ReadingState {
     /// The state as it is kept: bookmarks in page order with one per page (the later
     /// wins), labels trimmed to one line of bounded length.
     pub fn normalized(mut self) -> Self {
+        // A comment of only spaces is no comment; its own lines are kept.
+        for highlight in &mut self.highlights {
+            highlight.comment = highlight
+                .comment
+                .take()
+                .map(|comment| comment.trim().to_owned())
+                .filter(|comment| !comment.is_empty());
+        }
         for bookmark in &mut self.bookmarks {
             let line = bookmark
                 .label
@@ -157,6 +177,15 @@ impl ReadingState {
             if highlight.text.chars().count() > MAX_HIGHLIGHT_CHARS {
                 return Err("A highlight's text is too long".into());
             }
+            if highlight
+                .comment
+                .as_ref()
+                .is_some_and(|comment| comment.chars().count() > MAX_COMMENT_CHARS)
+            {
+                return Err(format!(
+                    "A comment is kept up to {MAX_COMMENT_CHARS} characters"
+                ));
+            }
         }
         Ok(())
     }
@@ -166,6 +195,7 @@ impl ReadingState {
     pub fn is_blank(&self) -> bool {
         self.bookmarks.is_empty()
             && self.highlights.is_empty()
+            && self.status.is_none()
             && self
                 .position
                 .is_none_or(|position| position.page == 1 && position.fraction < 0.01)
@@ -207,6 +237,7 @@ mod tests {
                 bookmark(5, &"x".repeat(300)),
             ],
             highlights: vec![],
+            status: None,
         }
         .normalized();
         assert_eq!(state.bookmarks[0], bookmark(2, "Method section"));
@@ -229,6 +260,7 @@ mod tests {
             position: None,
             bookmarks: vec![bookmark(4, ""), bookmark(4, "")],
             highlights: vec![],
+            status: None,
         };
         assert!(unordered.validate().is_err());
     }
@@ -240,6 +272,7 @@ mod tests {
             page: 2,
             rects: vec![rect],
             text: "words".into(),
+            comment: None,
         };
         let inside = Rect {
             x: 0.1,
@@ -261,6 +294,16 @@ mod tests {
         let past_edge = Rect { x: 0.8, ..inside };
         assert!(with(vec![mark("a1", past_edge)]).validate().is_err());
         assert!(!with(vec![mark("a1", inside)]).is_blank());
+        let commented = |comment: &str| Highlight {
+            comment: Some(comment.into()),
+            ..mark("a1", inside)
+        };
+        assert!(with(vec![commented("Why here?")]).validate().is_ok());
+        let long = "x".repeat(MAX_COMMENT_CHARS + 1);
+        assert!(with(vec![commented(&long)]).validate().is_err());
+        let kept = with(vec![commented("  two\nlines  "), commented("   ")]).normalized();
+        assert_eq!(kept.highlights[0].comment.as_deref(), Some("two\nlines"));
+        assert_eq!(kept.highlights[1].comment, None);
     }
 
     #[test]
@@ -273,6 +316,7 @@ mod tests {
             }),
             bookmarks: vec![],
             highlights: vec![],
+            status: None,
         };
         assert!(start.is_blank());
         let further = ReadingState {
@@ -285,8 +329,14 @@ mod tests {
         assert!(!further.is_blank());
         let marked = ReadingState {
             bookmarks: vec![bookmark(1, "")],
-            ..start
+            ..start.clone()
         };
         assert!(!marked.is_blank());
+        // A paper put on the list is kept even before it is opened.
+        let listed = ReadingState {
+            status: Some(ReadingStatus::ToRead),
+            ..start
+        };
+        assert!(!listed.is_blank());
     }
 }

@@ -7,6 +7,9 @@ import { compositionState, modeState } from '../source-mode/state.ts';
 import { revealsSource } from '../../controls/pointer.ts';
 import { codeBlockFromNode } from '../code/model.ts';
 import { HTMLWidget, inlineHTMLRange, type Alignment } from './html.ts';
+import { CalloutLabelWidget, calloutFromNode } from './callouts.ts';
+import { localeFacet } from '../../localization/editor.ts';
+import { tFor } from '../../localization/index.ts';
 
 const hiddenMarks = new Set([
   'HeaderMark',
@@ -16,9 +19,16 @@ const hiddenMarks = new Set([
   'CodeMark',
   'HighlightMark',
   'ScriptMark',
+  'CriticMark',
 ]);
 const inlineStyles: Readonly<Record<string, string>> = {
   Highlight: 'ot-highlight',
+  CriticAddition: 'ot-critic-addition',
+  CriticDeletion: 'ot-critic-deletion',
+  CriticNew: 'ot-critic-addition',
+  CriticOld: 'ot-critic-deletion',
+  CriticHighlight: 'ot-critic-highlight',
+  CriticComment: 'ot-critic-comment',
   InlineCode: 'ot-inline-code',
   Superscript: 'ot-superscript',
   Subscript: 'ot-subscript',
@@ -53,6 +63,28 @@ class LiteralWidget extends WidgetType {
     span.className = 'ot-literal';
     span.textContent = this.text;
     return span;
+  }
+  override ignoreEvent(): boolean {
+    return false;
+  }
+}
+/** A review comment out of the cursor's way: a small marker whose title is the note. */
+class CommentWidget extends WidgetType {
+  readonly note: string;
+  constructor(note: string) {
+    super();
+    this.note = note;
+  }
+  override eq(other: CommentWidget): boolean {
+    return this.note === other.note;
+  }
+  override toDOM(): HTMLElement {
+    const marker = document.createElement('span');
+    marker.className = 'ot-critic-note';
+    marker.title = this.note;
+    marker.setAttribute('aria-label', this.note);
+    marker.setAttribute('role', 'note');
+    return marker;
   }
   override ignoreEvent(): boolean {
     return false;
@@ -262,6 +294,17 @@ function decorations(view: EditorView): DecorationSet {
             ranges.push(Decoration.replace({}).range(node.from, node.to));
           return false;
         }
+        // A review comment shows as a marker that reads its note on hover, and as its
+        // source once the cursor reaches it. One that spans lines stays as written.
+        if (node.name === 'CriticComment') {
+          const text = view.state.sliceDoc(node.from, node.to);
+          if (!active(node.from, node.to) && !text.includes('\n')) {
+            ranges.push(
+              Decoration.replace({ widget: new CommentWidget(text.slice(3, -3).trim()) }).range(node.from, node.to),
+            );
+            return false;
+          }
+        }
         if (node.name === 'FencedCode' || node.name === 'CodeBlock') {
           // Code inside a quote keeps its `>` markers in the source; like the quote's own
           // lines, they hide unless the quote holds the cursor. The fences hide with the
@@ -284,7 +327,34 @@ function decorations(view: EditorView): DecorationSet {
         if (node.name === 'Blockquote') {
           const first = view.state.doc.lineAt(Math.max(node.from, visible.from)).number;
           const last = view.state.doc.lineAt(Math.min(node.to, visible.to)).number;
-          for (let line = first; line <= last; line++) styleLine(view.state.doc.line(line).from, 'ot-quote-line');
+          // A callout keeps its quote's lines and adds its kind, so the box and its colour
+          // stay while the cursor reveals the marker inside it.
+          const callout = calloutFromNode(view.state, node.node),
+            opening = view.state.doc.lineAt(node.from).number,
+            closing = view.state.doc.lineAt(node.to).number;
+          for (let line = first; line <= last; line++) {
+            const from = view.state.doc.line(line).from;
+            styleLine(from, 'ot-quote-line');
+            if (!callout) continue;
+            styleLine(from, `ot-callout ot-callout-${callout.kind}`);
+            if (line === opening) styleLine(from, 'ot-callout-title');
+            if (line === closing) styleLine(from, 'ot-callout-last');
+          }
+          // The marker sits in one visible range only, so it is replaced once.
+          if (
+            callout &&
+            !active(node.from, node.to) &&
+            callout.markerFrom >= visible.from &&
+            callout.markerFrom < visible.to
+          ) {
+            const label = callout.title ? '' : tFor(view.state.facet(localeFacet), `callout.${callout.kind}`);
+            ranges.push(
+              Decoration.replace({ widget: new CalloutLabelWidget(callout.kind, label) }).range(
+                callout.markerFrom,
+                callout.markerFrom + callout.length,
+              ),
+            );
+          }
         }
         if (node.name === 'TaskMarker' && /^\[[xX]\]$/.test(view.state.sliceDoc(node.from, node.to)))
           styleLine(node.from, 'ot-task-done');

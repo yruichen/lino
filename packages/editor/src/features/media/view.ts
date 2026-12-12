@@ -85,7 +85,8 @@ class PreviewWidget extends WidgetType {
       this.dark === other.dark &&
       this.locale === other.locale &&
       this.context === other.context &&
-      this.scale === other.scale
+      this.scale === other.scale &&
+      this.source.number === other.source.number
     );
   }
   override updateDOM(dom: HTMLElement): boolean {
@@ -99,6 +100,7 @@ class PreviewWidget extends WidgetType {
       this.source.block !== previous.source.block ||
       this.dark !== previous.dark ||
       this.locale !== previous.locale ||
+      this.source.number !== previous.source.number ||
       (this.source.kind === 'image' && this.context !== previous.context)
     )
       return false;
@@ -123,6 +125,11 @@ class PreviewWidget extends WidgetType {
     root.tabIndex = 0;
     const content = root.appendChild(document.createElement('span'));
     content.className = 'ot-preview-content';
+    if (source.kind === 'math' && source.block && source.number) {
+      const number = root.appendChild(document.createElement('span'));
+      number.className = 'ot-equation-number';
+      number.textContent = `(${source.number})`;
+    }
     const status = root.appendChild(document.createElement('output'));
     status.setAttribute('role', 'status');
     const say = (key: LabelKey) => tFor(this.locale, key);

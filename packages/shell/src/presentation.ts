@@ -2,6 +2,7 @@
 // beside it drags to change.
 import { changed, post, state, type SidebarPage } from './state.ts';
 import { relistPapers } from './papers.ts';
+import { focusFolderSearch } from './folder-search.ts';
 
 /** Remembers the sidebar's width, page and visibility for new windows and the next launch. */
 export function savePresentation(): void {
@@ -16,6 +17,11 @@ export function setPage(page: SidebarPage): void {
   state.collapsed = false;
   changed();
   savePresentation();
+}
+/** Find in Folder: shows its page with the keyboard in its field. */
+export function findInFolder(): void {
+  setPage('search');
+  focusFolderSearch();
 }
 export function toggleSidebar(): void {
   state.collapsed = !state.collapsed;

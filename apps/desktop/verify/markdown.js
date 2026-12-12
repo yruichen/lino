@@ -253,6 +253,9 @@
     shell({ kind: 'menu', id: 'export-html' });
     check('html-export-finishes', await wait(() => status().includes('Exported'), 10000));
     await wait(() => !status().includes('Exported'), 6000);
+    shell({ kind: 'menu', id: 'export-slides' });
+    check('slides-export-finishes', await wait(() => status().includes('Exported'), 10000));
+    await wait(() => !status().includes('Exported'), 6000);
     shell({ kind: 'menu', id: 'export-pdf' });
     check('pdf-export-finishes', await wait(() => status().includes('Exported'), 30000));
 

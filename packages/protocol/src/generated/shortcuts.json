@@ -274,5 +274,21 @@
       "option",
       "control"
     ]
+  },
+  {
+    "command": "add-comment",
+    "key": "c",
+    "modifiers": [
+      "command",
+      "shift"
+    ]
+  },
+  {
+    "command": "suggest-edits",
+    "key": "e",
+    "modifiers": [
+      "command",
+      "shift"
+    ]
   }
 ]

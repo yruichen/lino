@@ -10,6 +10,8 @@ import { EditorSelection, type EditorState, type Extension, type SelectionRange 
 import { keymap, type EditorView } from '@codemirror/view';
 import { t } from '../../localization/index.ts';
 import { environmentBalance, openEnvironment } from './structure.ts';
+import { MATH_SYMBOLS } from './math-commands.ts';
+import { latexLiteral, latexSnippetKeys, latexSnippets, snippetSource, snippetsFor } from '../snippets/snippets.ts';
 
 // Completion for LaTeX source: commands after `\`, environment names inside `\begin{}`,
 // the open environment inside `\end{}`, label keys inside reference commands and
@@ -101,69 +103,6 @@ const COMMANDS: [string, string?][] = [
   ['today', 'Today'],
   ['LaTeX', 'LaTeX logo'],
 ];
-const SYMBOLS = [
-  'alpha',
-  'beta',
-  'gamma',
-  'delta',
-  'epsilon',
-  'varepsilon',
-  'zeta',
-  'eta',
-  'theta',
-  'lambda',
-  'mu',
-  'nu',
-  'xi',
-  'pi',
-  'rho',
-  'sigma',
-  'tau',
-  'phi',
-  'varphi',
-  'chi',
-  'psi',
-  'omega',
-  'Gamma',
-  'Delta',
-  'Theta',
-  'Lambda',
-  'Pi',
-  'Sigma',
-  'Phi',
-  'Psi',
-  'Omega',
-  'infty',
-  'partial',
-  'nabla',
-  'cdot',
-  'cdots',
-  'ldots',
-  'times',
-  'leq',
-  'geq',
-  'neq',
-  'approx',
-  'equiv',
-  'sim',
-  'in',
-  'notin',
-  'subset',
-  'subseteq',
-  'cup',
-  'cap',
-  'forall',
-  'exists',
-  'to',
-  'rightarrow',
-  'leftarrow',
-  'Rightarrow',
-  'Leftrightarrow',
-  'mapsto',
-  'pm',
-  'quad',
-  'qquad',
-];
 const ENVIRONMENTS = [
   'equation',
   'equation*',
@@ -203,7 +142,7 @@ const commandOptions: Completion[] = [
   ...COMMANDS.map(([template, detail]) =>
     snippetCompletion(`\\${template}`, { label: `\\${template.split(/[{[ ]/)[0]}`, detail, type: 'function' }),
   ),
-  ...SYMBOLS.map(name => ({ label: `\\${name}`, type: 'constant' })),
+  ...MATH_SYMBOLS.map(([name, glyph]) => ({ label: `\\${name}`, detail: glyph, type: 'constant' })),
   snippetCompletion('\\begin{${environment}}\n\t${}\n\\end{${environment}}', {
     label: '\\begin',
     detail: 'Environment',
@@ -251,8 +190,16 @@ const unit = (state: EditorState) => indentString(state, getIndentUnit(state));
 
 export function latexCompletion(symbols: () => LatexSymbols, fromLibrary: (key: string) => void = () => {}): Extension {
   return [
-    autocompletion({ override: [latexCompletionSource(symbols, fromLibrary)], icons: false, activateOnTyping: true }),
+    autocompletion({
+      override: [
+        latexCompletionSource(symbols, fromLibrary),
+        snippetSource(snippetsFor('latex', latexSnippets), latexLiteral),
+      ],
+      icons: false,
+      activateOnTyping: true,
+    }),
     keymap.of([{ key: 'Enter', run: closeEnvironment }]),
+    latexSnippetKeys(),
   ];
 }
 

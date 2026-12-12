@@ -49,6 +49,11 @@ impl Host {
             }
             Some(document) if document.latex => menus::Tools::Latex,
             Some(document) if document.bibliography => menus::Tools::Bibliography,
+            // The editor shows these as a table, with a switch to their source.
+            Some(document) if document.text && is_table_file(document.label.as_deref()) => {
+                menus::Tools::Table
+            }
+            Some(document) if document.text => menus::Tools::Text,
             _ => menus::Tools::Markdown,
         };
         if tools == menus::Tools::Latex {
@@ -60,6 +65,19 @@ impl Host {
         crate::i18n::t(&locale(&self.preferences.values), key, fallback, arguments)
     }
 
+    /// Paste as Plain Text: the clipboard's text, read here because a page may only read
+    /// the clipboard inside a paste it was given, goes to the page as it is.
+    fn paste_plain(&self, id: TabId) {
+        match arboard::Clipboard::new().and_then(|mut clipboard| clipboard.get_text()) {
+            Ok(text) if !text.is_empty() => {
+                self.shell(id, &format!("pastePlain({})", script_string(&text)))
+            }
+            _ => self.notice(
+                id,
+                &self.text("paste.noText", "The clipboard holds no text to paste.", &[]),
+            ),
+        }
+    }
     pub fn menu(&mut self, origin: Option<TabId>, menu: &str) {
         let target = origin.or(self.active);
         match menu {
@@ -73,7 +91,7 @@ impl Host {
                 if let Some(path) = rfd::FileDialog::new()
                     .add_filter(
                         "Documents",
-                        &["md", "markdown", "mdown", "mkd", "txt", "tex", "bib", "pdf"],
+                        &lino_runtime::navigation::openable_extensions(),
                     )
                     .pick_file()
                 {
@@ -117,13 +135,18 @@ impl Host {
             "close" => self.close_tab(id),
             "reload" => self.reload(id),
             "export-html" => self.export(id, crate::export::Format::Html),
+            "export-docx" => self.export(id, crate::export::Format::Docx),
+            "export-latex" => self.export(id, crate::export::Format::Latex),
+            "export-slides" => self.export(id, crate::export::Format::Slides),
+            "export-epub" => self.export(id, crate::export::Format::Epub),
             // A LaTeX document's PDF is its compiled output.
             "export-pdf" if self.tabs[&id].document.latex => self.save_pdf(id),
             "export-pdf" => self.export(id, crate::export::Format::Pdf),
             "compile" => self.compile(id),
             "print" => self.export(id, crate::export::Format::Print),
             "quick-open" | "command-palette" | "settings" | "toggle-sidebar" | "show-files"
-            | "show-outline" | "show-papers" => {
+            | "show-outline" | "show-papers" | "find-in-folder" | "sprint-15" | "sprint-25"
+            | "sprint-45" | "sprint-stop" => {
                 self.shell(id, &format!("command({})", script_string(menu)));
             }
             "word-count" => {
@@ -141,11 +164,39 @@ impl Host {
                 .into();
                 self.set_preferences(id, values);
             }
+            "paste-plain" => self.paste_plain(id),
             "find" => self.command(id, "find"),
             "undo" | "redo" | "toggle-source" | "zoom-in" | "zoom-out" | "zoom-reset" => {
                 self.command(id, menu)
             }
             _ => {}
         }
+    }
+}
+
+/// Whether a text file opens as a table in the editor: CSV and TSV, by their names, as the
+/// editor's `isTableFile` reads them.
+fn is_table_file(label: Option<&str>) -> bool {
+    label
+        .and_then(|name| name.rsplit_once('.'))
+        .is_some_and(|(_, extension)| {
+            ["csv", "tsv", "tab"]
+                .iter()
+                .any(|known| extension.eq_ignore_ascii_case(known))
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_table_file;
+
+    #[test]
+    fn csv_and_tsv_files_take_the_table_tools() {
+        assert!(is_table_file(Some("scores.csv")));
+        assert!(is_table_file(Some("Genes.TSV")));
+        assert!(is_table_file(Some("export.tab")));
+        assert!(!is_table_file(Some("notes.txt")));
+        assert!(!is_table_file(Some("csv")));
+        assert!(!is_table_file(None));
     }
 }

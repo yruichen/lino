@@ -43,6 +43,7 @@ export const referenceCommands = [
   'goto-footnote',
   'insert-toc',
   'insert-frontmatter',
+  'insert-callout',
   'horizontal-rule',
 ] as const;
 export type ReferenceCommand = (typeof referenceCommands)[number];
@@ -56,6 +57,49 @@ export const structureCommands = [
   'outdent',
   'toggle-task',
 ] as const;
+/** Text tools every editable document has: line sorting and tidying, and letter case. */
+export const textCommands = [
+  'sort-lines',
+  'sort-lines-descending',
+  'reverse-lines',
+  'unique-lines',
+  'join-lines',
+  'trim-whitespace',
+  'uppercase',
+  'lowercase',
+  'title-case',
+] as const;
+export type TextCommand = (typeof textCommands)[number];
+export const reviewCommands = [
+  'add-comment',
+  'accept-change',
+  'reject-change',
+  'accept-all-changes',
+  'reject-all-changes',
+  'next-change',
+  'previous-change',
+  'suggest-edits',
+] as const;
+export type ReviewCommand = (typeof reviewCommands)[number];
+export const sectionCommands = [
+  'toggle-fold',
+  'fold-all',
+  'unfold-all',
+  'move-section-up',
+  'move-section-down',
+  'promote-section',
+  'demote-section',
+] as const;
+export type SectionCommand = (typeof sectionCommands)[number];
+/** Commands that select several places at once and type at all of them. */
+export const selectionCommands = [
+  'select-next-occurrence',
+  'select-all-occurrences',
+  'add-cursor-above',
+  'add-cursor-below',
+  'split-selection-lines',
+] as const;
+export type SelectionCommand = (typeof selectionCommands)[number];
 export const editorCommands = [
   'toggle-find',
   'close-find',
@@ -67,7 +111,9 @@ export const editorCommands = [
   'redo',
   'insert-table',
   'add-row',
+  'add-row-above',
   'add-column',
+  'add-column-left',
   'delete-row',
   'delete-column',
   'move-row-up',
@@ -79,11 +125,15 @@ export const editorCommands = [
   'align-column-right',
   'format-table',
   'delete-table',
+  'sort-ascending',
+  'sort-descending',
+  'copy-as-markdown',
   'find',
   'replace',
   'find-next',
   'find-previous',
   'goto-line',
+  'insert-snippet',
   'bold',
   'italic',
   'strikethrough',
@@ -104,13 +154,38 @@ export const editorCommands = [
   ...mediaCommands,
   ...referenceCommands,
   ...structureCommands,
+  ...textCommands,
+  ...reviewCommands,
+  ...sectionCommands,
+  ...selectionCommands,
   'toggle-outline',
   'toggle-statistics',
+  'set-word-goal',
+  'review-flashcards',
+  'cloze-deletion',
+  'copy-rich-text',
   'focus-mode',
   'typewriter-mode',
+  'check-writing',
+  'next-suggestion',
+  'previous-suggestion',
+  'show-changes',
+  'next-unsaved-change',
+  'previous-unsaved-change',
+  'template-essay',
+  'template-paper',
+  'template-reading',
+  'template-lecture',
+  'template-meeting',
+  'template-journal',
+  'latex-toggle-star',
+  'latex-select-environment',
+  'version-history',
   'zoom-in',
   'zoom-out',
   'zoom-reset',
+  'read-aloud',
+  'stop-reading',
 ] as const;
 export type EditorCommand = (typeof editorCommands)[number];
 export interface SearchProjection {
@@ -126,7 +201,7 @@ export interface SearchProjection {
   wholeWord: boolean;
   regexp: boolean;
 }
-export type ComponentContext = 'image' | 'math' | 'diagram' | 'table' | 'code';
+export type ComponentContext = 'image' | 'math' | 'diagram' | 'table' | 'code' | 'csv' | 'review';
 export interface EditorStatus {
   mode: 'visual' | 'source';
   composing: boolean;
@@ -143,10 +218,18 @@ export interface EditorStatus {
   statistics: boolean;
   focus: boolean;
   typewriter: boolean;
+  /** Whether the writing check is on, and how many suggestions it has found (null until counted). */
+  writingCheck: boolean;
+  suggestions: number | null;
+  /** Whether Show Changes is on, and how many changes since the last save (null until counted). */
+  showChanges: boolean;
+  changes: number | null;
   zoom: number;
   cursorLine: number;
   cursorColumn: number;
   selectionLength: number;
+  /** Typing and deleting write review marks instead of changing the text. */
+  suggesting: boolean;
   search: SearchProjection;
 }
 export type EditorHostEvent =
@@ -156,7 +239,8 @@ export type EditorHostEvent =
   | {
       kind: 'outline';
       token: string;
-      entries?: { id: string; from: number; to: number; level: number; title: string }[];
+      /** `words` counts the section under the heading, its subsections included. */
+      entries?: { id: string; from: number; to: number; level: number; title: string; words?: number }[];
       current: number | null;
       complete: boolean;
       truncated: boolean;
@@ -167,6 +251,12 @@ export type EditorHostEvent =
       counts: { words: number; characters: number; nonWhitespace: number; lines: number };
       selection: boolean;
       visible: boolean;
+      /** The word goal the document's front matter sets, if any. */
+      goal?: number | null;
+      /** A Markdown document's flashcards, and how many of them are due today. */
+      flashcards?: { total: number; due: number };
+      /** Suggestions and comments still open in a Markdown document. */
+      reviews?: number;
     }
   | { kind: 'rpc'; json: string }
   | {
@@ -196,7 +286,8 @@ export type EditorHostEvent =
   | { kind: 'look-up'; requestId: string; input: string }
   /** Show a line of another file of the LaTeX project, such as where a citation's entry is. */
   | { kind: 'open-project-file'; path: string; line: number }
-  | { kind: 'clipboard-write'; requestId: string; text: string }
+  /** `html`, when given, goes on the clipboard beside the text, for apps that paste formatting. */
+  | { kind: 'clipboard-write'; requestId: string; text: string; html?: string }
   | {
       kind: 'asset-operation';
       requestId: string;

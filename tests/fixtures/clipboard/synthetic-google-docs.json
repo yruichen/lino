@@ -2,10 +2,7 @@
   "source": "Synthetic: Google Docs style wrapper",
   "capturedAt": "2026-11-30",
   "synthetic": true,
-  "types": [
-    "public.html",
-    "public.utf8-plain-text"
-  ],
+  "types": ["public.html", "public.utf8-plain-text"],
   "html": "<meta charset=\"utf-8\"><b style=\"font-weight:normal;\" id=\"docs-internal-guid-0\"><p dir=\"ltr\"><span>Meeting notes 2026-11-30</span></p><ul><li dir=\"ltr\"><p dir=\"ltr\"><span>Ship v0.2</span></p></li><li dir=\"ltr\"><p dir=\"ltr\"><span>Review </span><span style=\"font-weight:700;\">tables</span></p><ul><li><p><span>large ones</span></p></li></ul></li></ul></b>",
   "text": "Meeting notes 2026-11-30\n\nShip v0.2\nReview tables\nlarge ones"
 }

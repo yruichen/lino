@@ -54,6 +54,18 @@ pub fn editable_file(name: &str) -> bool {
         lino_application::navigation::supported_document_extension(&extension.to_string_lossy())
     })
 }
+/// The extensions an Open dialog offers: every document the editor opens, then PDFs.
+pub fn openable_extensions() -> Vec<&'static str> {
+    use lino_application::document_types::DocumentKind;
+    [
+        DocumentKind::MARKDOWN_EXTENSIONS,
+        DocumentKind::LATEX_EXTENSIONS,
+        DocumentKind::BIBLIOGRAPHY_EXTENSIONS,
+        DocumentKind::TEXT_EXTENSIONS,
+        &["pdf"],
+    ]
+    .concat()
+}
 pub fn parse_navigation_values(json: &str) -> Result<NavigationPreferences, serde_json::Error> {
     let mut deserializer = serde_json::Deserializer::from_str(json);
     let value = NavigationPreferencesWire::deserialize(&mut deserializer)?;

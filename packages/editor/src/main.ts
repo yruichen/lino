@@ -13,6 +13,8 @@ import { PROTOCOL_VERSION, RESOURCE_VERSION } from '@lino/protocol/generated/ver
 import { MarkdownEditor } from './engine/editor.ts';
 import { LatexEditor } from './profiles/latex.ts';
 import { BibliographyEditor } from './profiles/bibliography.ts';
+import { CsvEditor, isTableFile } from './profiles/csv.ts';
+import { TextEditor } from './profiles/text.ts';
 import type { LatexSymbols } from './features/latex/completion.ts';
 import type { LineDiagnostic } from './features/latex/diagnostics.ts';
 import { DocumentSession } from './session/document.ts';
@@ -23,7 +25,7 @@ import { verifyNavigation } from './features/navigation/verification.ts';
 import { verifyTheme } from './themes/verification.ts';
 import { verifyMediaLayout } from './features/media/verification.ts';
 import { verifyTableInsertion } from './features/tables/verification.ts';
-import { currentLocale, setLocale, t } from './localization/index.ts';
+import { currentLocale, normalizeLocale, setLocale, t } from './localization/index.ts';
 import { formatError } from './localization/errors.ts';
 import { linePosition, navigateSourcePosition } from './features/navigation/line.ts';
 import { previewSources } from './features/media/model.ts';
@@ -31,8 +33,13 @@ import { openLink } from './features/references/commands.ts';
 import { imageSizes } from './features/media/state.ts';
 import { selectedTheme } from './themes/catalog.ts';
 import { ExportPlan, type ExportPresentation } from './export/html.ts';
+import { base64, htmlToDocx } from './export/docx.ts';
+import { markdownToLatex } from './export/latex.ts';
+import { citations, cites, loadCitations } from './features/citations/citations.ts';
+import { bookIdentifier, htmlToEpub, modifiedNow } from './export/epub.ts';
 import './styles/editor.css';
 import './styles/bibliography.css';
+import './styles/csv.css';
 
 setLocale(currentLocale());
 const root = document.getElementById('editor')!;
@@ -52,13 +59,13 @@ let viewportWidth = (window as Window & { __linoViewportWidth?: number }).__lino
 let viewportSequence = -1n;
 // The macOS host draws its own find field; a host that leaves it to the page uses the editor's panel.
 const nativeSearch = (window as Window & { __linoNativeSearch?: boolean }).__linoNativeSearch !== false;
-type EditorProfile = MarkdownEditor | LatexEditor | BibliographyEditor;
+type EditorProfile = MarkdownEditor | LatexEditor | BibliographyEditor | TextEditor;
 let editor: EditorProfile = new MarkdownEditor(
   root,
   '',
   notifyHost,
   changed => session?.changed(changed),
-  text => clipboard.write(text),
+  (text, html) => clipboard.write(text, html),
   assets,
   { nativeSearch, nativeAnalysis: true },
 );
@@ -91,6 +98,7 @@ function applyBackground(): void {
 }
 function publish(): void {
   assets.setDocument(session?.status.session_id ?? null, session?.status.file_ref ?? null);
+  if (editor instanceof MarkdownEditor) editor.setBaseline(session?.savedText ?? null);
   if (session)
     notifyHost({
       kind: 'document',
@@ -142,6 +150,8 @@ const api = {
   async exportIdentity() {
     await editor.settleResources();
     await editor.settleComposition();
+    // Citations render from the newest entries; a failed read leaves them as written.
+    if (editor instanceof MarkdownEditor && cites(editor.view.state)) await loadCitations(editor.view);
     await current().flush();
     const owner = current();
     try {
@@ -158,6 +168,8 @@ const api = {
           editor instanceof MarkdownEditor
             ? new Map([...editor.view.state.field(imageSizes)].map(([from, entry]) => [from, entry.scale]))
             : new Map(),
+        citations:
+          editor instanceof MarkdownEditor ? editor.view.state.field(citations, false)?.list.entries : undefined,
       };
       await capture;
       const { session_id, epoch, revision } = owner.status;
@@ -177,11 +189,11 @@ const api = {
     const owner = current();
     return { session_id: owner.status.session_id, epoch: owner.status.epoch, revision: owner.status.revision };
   },
-  prepareExport(json: string) {
+  prepareExport(json: string, slides = false) {
     const source = JSON.parse(json);
     source.preferences.theme = exportAppearance;
     exportPlan?.cancel();
-    exportPlan = new ExportPlan(source, undefined, exportPresentation);
+    exportPlan = new ExportPlan(source, undefined, { ...exportPresentation, slides });
     return {
       job_id: exportPlan.source.job_id,
       images: exportPlan.images,
@@ -196,6 +208,44 @@ const api = {
     exportPlan = undefined;
     return html;
   },
+  /** The same export as a Word document, as base64 for the host to write. */
+  async renderDocx(job: string, resources: string, mathCSS: string, widths = '{}'): Promise<string> {
+    const plan = exportPlan;
+    if (!plan || plan.source.job_id !== job) throw new Error(t('export.cancelled'));
+    const html = await plan.render(JSON.parse(resources), mathCSS, '', JSON.parse(widths));
+    if (plan !== exportPlan) throw new Error(t('export.cancelled'));
+    exportPlan = undefined;
+    const bytes = htmlToDocx(html, {
+      title: plan.source.label ?? t('document.untitled'),
+      language: normalizeLocale(plan.source.preferences.language),
+      diagramNote: t('export.diagramOmitted'),
+    });
+    return base64(bytes);
+  },
+  /** The captured document as LaTeX, with the citations read for it, for the host to write. */
+  renderLatex(json: string): string {
+    const source = JSON.parse(json) as { text: string; preferences: { language: string } };
+    return markdownToLatex(source.text.replace(/^\uFEFF/, ''), {
+      locale: normalizeLocale(source.preferences.language),
+      entries: exportPresentation.citations,
+    });
+  },
+  /** The same export as an EPUB e-book, as base64 for the host to write. */
+  async renderEpub(job: string, resources: string, widths = '{}'): Promise<string> {
+    const plan = exportPlan;
+    if (!plan || plan.source.job_id !== job) throw new Error(t('export.cancelled'));
+    const html = await plan.render(JSON.parse(resources), '', '', JSON.parse(widths));
+    if (plan !== exportPlan) throw new Error(t('export.cancelled'));
+    exportPlan = undefined;
+    const bytes = htmlToEpub(html, {
+      title: (plan.source.label ?? t('document.untitled')).replace(/\.(md|markdown|txt)$/i, ''),
+      language: normalizeLocale(plan.source.preferences.language),
+      identifier: bookIdentifier(),
+      modified: modifiedNow(),
+      contents: t('references.toc'),
+    });
+    return base64(bytes);
+  },
   cancelExport(): void {
     exportPlan?.cancel();
     exportPlan = undefined;
@@ -203,6 +253,10 @@ const api = {
   command(command: EditorCommand) {
     if (!editorCommands.includes(command)) throw new Error(t('editor.unknownCommand'));
     return editor.command(command);
+  },
+  /** Paste as Plain Text from the menu: the host reads the clipboard's text. */
+  pastePlain(text: string): boolean {
+    return editor.pastePlain(text);
   },
   searchInput(text: string, sequence: string, owner: string, generation: number): void {
     if (session?.status.session_id === owner && hostGeneration() === generation) editor.search(text, sequence);
@@ -252,8 +306,15 @@ const api = {
   cancelImageDrop: () => editor.cancelImageDrop(),
   commitImageDrop: (paths: string[]) => editor.commitImageDrop(paths),
   formatFailure: (error: unknown) => formatError(error),
+  /** The selected text and its editor, for Save Selection as Snippet. */
+  snippetSelection(): { language: 'markdown' | 'latex'; text: string } | null {
+    const language = editor instanceof LatexEditor ? 'latex' : editor instanceof MarkdownEditor ? 'markdown' : null;
+    if (!language) return null;
+    const { from, to } = editor.view.state.selection.main;
+    return { language, text: editor.view.state.sliceDoc(from, to) };
+  },
   focusEditor(): void {
-    if (editor instanceof BibliographyEditor) editor.focus();
+    if (editor instanceof BibliographyEditor || editor instanceof CsvEditor) editor.focus();
     else editor.view.focus();
   },
   async preparePresentation(): Promise<void> {
@@ -325,10 +386,26 @@ const api = {
         ? new LatexEditor(holder, opened.text, notifyHost, changed)
         : opened.status.document_kind === 'bibliography'
           ? new BibliographyEditor(holder, opened.text, notifyHost, changed)
-          : new MarkdownEditor(holder, opened.text, notifyHost, changed, text => clipboard.write(text), assets, {
-              nativeSearch,
-              nativeAnalysis: true,
-            });
+          : opened.status.document_kind === 'text'
+            ? isTableFile(opened.status.label)
+              ? new CsvEditor(
+                  holder,
+                  opened.text,
+                  opened.status.label,
+                  notifyHost,
+                  changed,
+                  text => void clipboard.write(text).catch(error => report(formatError(error))),
+                )
+              : new TextEditor(holder, opened.text, opened.status.label, notifyHost, changed)
+            : new MarkdownEditor(
+                holder,
+                opened.text,
+                notifyHost,
+                changed,
+                (text, html) => clipboard.write(text, html),
+                assets,
+                { nativeSearch, nativeAnalysis: true },
+              );
     if (viewportWidth !== undefined) next.setViewportWidth(viewportWidth);
     session?.destroy();
     editor.destroy();

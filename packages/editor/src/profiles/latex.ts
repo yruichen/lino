@@ -8,7 +8,12 @@ import { latexDiagnostics, setLatexDiagnostics, type LineDiagnostic } from '../f
 import { latexFolding, latexHeadings, type LatexHeading } from '../features/latex/structure.ts';
 import { latexMarkup, latexMarkupCommands } from '../features/latex/markup.ts';
 import { latexCounts } from '../features/latex/statistics.ts';
+import { latexTablePaste } from '../features/latex/paste-table.ts';
+import { sectionWords } from '../features/analysis/model.ts';
 import { latexReferences, symbolsChanged } from '../features/latex/references.ts';
+import { latexMathPreview } from '../features/latex/math.ts';
+import { environmentSync, selectEnvironment, toggleStarredEnvironment } from '../features/latex/environments.ts';
+import { notices } from '../features/notice/notice.ts';
 import { navigateSourcePosition } from '../features/navigation/line.ts';
 import { SourceEditor } from './source.ts';
 
@@ -25,6 +30,8 @@ export class LatexEditor extends SourceEditor {
   private outlineSequence = '0';
   private outlineVersion = 0;
   private headings: LatexHeading[] = [];
+  /** The words under each heading, counted while the outline is shown. */
+  private words: number[] = [];
   private outlineTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
@@ -57,7 +64,15 @@ export class LatexEditor extends SourceEditor {
       keys: [{ key: 'Mod-/', run: toggleComment }, ...foldKeymap],
       // TeX quotes are `` and ''; only brackets and braces close themselves.
       brackets: ['(', '[', '{'],
-      extensions: [StreamLanguage.define(stex), latexFolding, codeFolding()],
+      extensions: [
+        StreamLanguage.define(stex),
+        latexFolding,
+        codeFolding(),
+        latexMathPreview,
+        environmentSync,
+        notices,
+        latexTablePaste,
+      ],
       afterNumbers: [foldGutter(), bracketMatching(), latexDiagnostics],
     });
     this.symbols = symbols;
@@ -83,8 +98,18 @@ export class LatexEditor extends SourceEditor {
     );
     this.emit({ kind: 'statistics', counts, selection: ranges.length > 0, visible: false });
   }
+  /** Counts the words under each heading as the status bar counts LaTeX: the prose the
+   * PDF shows. True when a count changed. */
+  private countSections(): boolean {
+    if (!this.outlineVisible) return false;
+    const words = sectionWords(this.view.state.doc, this.headings, text => latexCounts(text).words);
+    const changed = words.length !== this.words.length || words.some((value, index) => value !== this.words[index]);
+    this.words = words;
+    return changed;
+  }
   setOutlineVisible(visible: boolean, sequence: string): void {
     this.outlineVisible = visible;
+    this.countSections();
     this.outlineSequence = sequence;
     this.outlineVersion++;
     this.publishOutline();
@@ -131,8 +156,9 @@ export class LatexEditor extends SourceEditor {
           );
         });
       this.headings = next;
+      const counted = this.countSections();
       if (!same) this.outlineVersion++;
-      this.publishOutline(!same);
+      this.publishOutline(!same || counted);
       this.publishStatistics();
     }, 150);
   }
@@ -147,7 +173,7 @@ export class LatexEditor extends SourceEditor {
       token,
       entries:
         force || token !== this.publishedToken
-          ? this.headings.map((heading, index) => ({ ...heading, id: `latex:${index}` }))
+          ? this.headings.map((heading, index) => ({ ...heading, id: `latex:${index}`, words: this.words[index] }))
           : undefined,
       current,
       complete: true,
@@ -160,6 +186,8 @@ export class LatexEditor extends SourceEditor {
     if (command === 'toggle-source' || command === 'source' || command === 'visual') return true;
     const shared = this.sharedCommand(command);
     if (shared !== undefined) return shared;
+    if (command === 'latex-toggle-star') return toggleStarredEnvironment(this.view);
+    if (command === 'latex-select-environment') return selectEnvironment(this.view);
     if (latexMarkupCommands.includes(command)) {
       if (this.view.state.readOnly) return false;
       this.view.focus();

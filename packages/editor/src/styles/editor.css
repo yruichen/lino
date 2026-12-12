@@ -66,6 +66,19 @@ body,
 .cm-editor.cm-focused {
   outline: none;
 }
+/* "Copied as rich text": a quiet note over the cursor that goes away by itself. */
+.cm-editor .cm-tooltip.ot-copy-hint {
+  padding: 4px 9px;
+  border: 1px solid color-mix(in srgb, var(--ot-text) 12%, transparent);
+  border-radius: 7px;
+  background: var(--ot-background);
+  color: var(--ot-muted);
+  font:
+    12px/1.4 -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.08);
+}
 /* The formatting bar over a selection: a plain surface with a hairline and a soft
    shadow, line icons in the muted text colour, a neutral tint under the pointer. It is
    also a .cm-tooltip, whose base theme sets a grey border and fill: this outranks it. */
@@ -104,11 +117,13 @@ body,
   background: color-mix(in srgb, var(--ot-text) 12%, transparent);
 }
 /* Clearing formatting is a different kind of action from applying it. */
-.ot-selection-toolbar .ot-format-clear-formatting {
+.ot-selection-toolbar .ot-format-clear-formatting,
+.ot-selection-toolbar .ot-review-add-comment {
   position: relative;
   margin-inline-start: 7px;
 }
-.ot-selection-toolbar .ot-format-clear-formatting::before {
+.ot-selection-toolbar .ot-format-clear-formatting::before,
+.ot-selection-toolbar .ot-review-add-comment::before {
   content: '';
   position: absolute;
   inset-inline-start: -4px;
@@ -340,6 +355,109 @@ body,
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
+/* Review marks (CriticMarkup): additions underlined in green, deletions struck through in
+   red, a highlight in amber with its comment as a marker that shows the note on hover. */
+.ot-critic-addition,
+.ot-critic-deletion,
+.ot-critic-highlight,
+.ot-critic-comment {
+  border-radius: 3px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.ot-critic-addition {
+  background: color-mix(in srgb, #2da44e 15%, transparent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, #2da44e 75%, transparent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+}
+.ot-critic-deletion {
+  background: color-mix(in srgb, #e5534b 13%, transparent);
+  color: color-mix(in srgb, var(--ot-text) 72%, transparent);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, #e5534b 85%, transparent);
+  text-decoration-thickness: 1.5px;
+}
+.ot-critic-highlight {
+  background: color-mix(in srgb, #d4a72c 28%, transparent);
+}
+.ot-critic-comment {
+  background: color-mix(in srgb, #d4a72c 14%, transparent);
+  color: color-mix(in srgb, var(--ot-text) 80%, transparent);
+  font-style: italic;
+}
+.ot-critic-note {
+  display: inline-block;
+  width: 0.95em;
+  height: 0.95em;
+  margin: 0 0.15em;
+  vertical-align: -0.1em;
+  background: color-mix(in srgb, #b08800 80%, var(--ot-text));
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 2.5A1.5 1.5 0 0 1 3.5 1h9A1.5 1.5 0 0 1 14 2.5v7a1.5 1.5 0 0 1-1.5 1.5H7l-3.2 2.8A.5.5 0 0 1 3 13.4V11h0A1.5 1.5 0 0 1 2 9.5z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 2.5A1.5 1.5 0 0 1 3.5 1h9A1.5 1.5 0 0 1 14 2.5v7a1.5 1.5 0 0 1-1.5 1.5H7l-3.2 2.8A.5.5 0 0 1 3 13.4V11h0A1.5 1.5 0 0 1 2 9.5z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  cursor: default;
+}
+/* Under Suggest Edits the caret takes the colour of a suggested insertion. */
+.ot-suggesting .cm-cursor {
+  border-left-color: #2e9b5c;
+}
+/* The card on the review mark under the caret: what it is, its note, and what to do with it. */
+.cm-editor .cm-tooltip.ot-review-card,
+.cm-editor .cm-tooltip.ot-review-notice {
+  max-width: min(360px, 80vw);
+  padding: 7px 9px;
+  border: 1px solid color-mix(in srgb, var(--ot-text) 12%, transparent);
+  border-radius: 8px;
+  background: var(--ot-background);
+  color: var(--ot-text);
+  font-size: 13px;
+  line-height: 1.45;
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.06),
+    0 4px 14px rgb(0 0 0 / 0.08);
+}
+.ot-review-kind {
+  color: color-mix(in srgb, var(--ot-text) 62%, transparent);
+  font-size: 12px;
+}
+.ot-review-note {
+  margin: 3px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ot-review-note.ot-review-empty {
+  color: color-mix(in srgb, var(--ot-text) 55%, transparent);
+  font-style: italic;
+}
+.ot-review-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 7px;
+}
+.ot-review-actions button {
+  padding: 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--ot-text) 16%, transparent);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ot-text);
+  font: inherit;
+  cursor: default;
+}
+.ot-review-actions .ot-review-accept {
+  border-color: transparent;
+  background: var(--ot-focus);
+  color: var(--ot-background);
+}
+.ot-review-actions button:hover {
+  filter: brightness(0.96);
+}
+.ot-review-actions button:focus-visible {
+  outline: 2px solid var(--ot-focus);
+  outline-offset: 1px;
+}
 .ot-inline-code {
   padding: 0.12em 0.32em;
   border-radius: 4px;
@@ -393,6 +511,64 @@ body,
 .cm-line.ot-task-done {
   color: var(--ot-muted);
 }
+/* A heading's fold toggle sits in the margin before it: shown on hover, and always while folded. */
+.cm-line:has(> .ot-fold-toggle) {
+  position: relative;
+}
+.ot-fold-toggle {
+  position: absolute;
+  inset-inline-start: -1.5em;
+  top: 0;
+  bottom: 0;
+  width: 1.2em;
+  padding: 0;
+  border: 0;
+  background: color-mix(in srgb, var(--ot-text) 55%, transparent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 0.8em no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 0.8em no-repeat;
+  opacity: 0;
+  cursor: default;
+  transition: opacity 0.12s;
+}
+.ot-fold-toggle.ot-folded {
+  transform: rotate(-90deg);
+}
+.cm-line:hover > .ot-fold-toggle,
+.ot-fold-toggle.ot-folded,
+.ot-fold-toggle:focus-visible {
+  opacity: 1;
+}
+/* What a folded section holds, in its place at the end of its heading. */
+.ot-fold-placeholder {
+  margin-inline-start: 0.6em;
+  padding: 0 0.55em;
+  border: 1px solid color-mix(in srgb, var(--ot-text) 14%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ot-text) 5%, transparent);
+  color: color-mix(in srgb, var(--ot-text) 62%, transparent);
+  font-family: system-ui, sans-serif;
+  font-size: max(0.55em, 12px);
+  font-weight: 500;
+  line-height: 1.7;
+  vertical-align: 0.25em;
+  cursor: default;
+}
+.ot-fold-placeholder:hover {
+  background: color-mix(in srgb, var(--ot-text) 9%, transparent);
+}
+.cm-tooltip.ot-section-notice,
+.ot-section-notice {
+  padding: 0.3em 0.7em;
+  border: 1px solid color-mix(in srgb, var(--ot-text) 14%, transparent);
+  border-radius: 6px;
+  background: var(--ot-background, Canvas);
+  color: var(--ot-text);
+  font-family: system-ui, sans-serif;
+  font-size: 12px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 12%);
+}
 .cm-line.ot-heading {
   font-weight: 650;
   line-height: 1.32;
@@ -431,6 +607,54 @@ body,
   border-inline-start: 3px solid color-mix(in srgb, var(--ot-focus) 38%, var(--ot-border));
   padding-inline-start: 18px;
   color: var(--ot-quote, var(--ot-muted));
+}
+/* Callouts: a quote that opens with a marker such as [!NOTE] becomes a tinted box. */
+.cm-line.ot-callout {
+  --ot-callout: light-dark(#0969da, #58a6ff);
+  border-inline-start-color: var(--ot-callout);
+  background: color-mix(in srgb, var(--ot-callout) 7%, transparent);
+  color: var(--ot-text);
+}
+.cm-line.ot-callout-tip {
+  --ot-callout: light-dark(#1a7f37, #3fb950);
+}
+.cm-line.ot-callout-important {
+  --ot-callout: light-dark(#8250df, #ab7df8);
+}
+.cm-line.ot-callout-warning {
+  --ot-callout: light-dark(#9a6700, #d29922);
+}
+.cm-line.ot-callout-caution {
+  --ot-callout: light-dark(#cf222e, #f85149);
+}
+.cm-line.ot-callout-title {
+  padding-top: 0.35em;
+  border-start-end-radius: var(--ot-radius-small);
+  color: var(--ot-callout);
+  font-weight: 600;
+}
+.cm-line.ot-callout-last {
+  padding-bottom: 0.35em;
+  border-end-end-radius: var(--ot-radius-small);
+}
+.ot-callout-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+}
+.ot-callout-icon {
+  width: 1em;
+  height: 1em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ot-callout-icon circle {
+  fill: currentColor;
+  stroke: none;
 }
 .ot-horizontal-rule {
   border: 0;
@@ -618,4 +842,166 @@ body,
     animation-duration: 1ms !important;
     transition-duration: 1ms !important;
   }
+}
+
+/* Writing check: suggestions are underlined in blue, a long sentence lightly dotted. */
+.ot-check {
+  text-decoration: underline wavy color-mix(in srgb, #2f7de1 75%, transparent);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 0.2em;
+}
+.ot-check-spaces,
+.ot-check-punctuation {
+  background: color-mix(in srgb, #2f7de1 14%, transparent);
+  text-decoration: none;
+}
+.ot-check-long {
+  text-decoration: underline dotted color-mix(in srgb, var(--ot-text) 35%, transparent);
+  text-underline-offset: 0.25em;
+}
+.ot-check-card,
+.ot-check-notice {
+  max-width: 22rem;
+  padding: 0.5em 0.7em;
+  border: 1px solid color-mix(in srgb, var(--ot-text) 14%, transparent);
+  border-radius: 8px;
+  background: var(--ot-background);
+  color: var(--ot-text);
+  font-family: system-ui, sans-serif;
+  font-size: 12.5px;
+  line-height: 1.4;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 14%);
+}
+.ot-check-card p {
+  margin: 0;
+}
+.ot-check-actions {
+  display: flex;
+  gap: 0.4em;
+  margin-top: 0.45em;
+}
+.ot-check-actions button {
+  padding: 0.15em 0.6em;
+  border: 1px solid color-mix(in srgb, var(--ot-text) 18%, transparent);
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.ot-check-actions .ot-check-fix {
+  border-color: transparent;
+  background: #2f7de1;
+  color: #fff;
+}
+
+/* Show Changes: added text is tinted green, removed text is struck through in red where
+   it was, and a removed paragraph sits as its own faint block. */
+.ot-change-added {
+  background: color-mix(in srgb, #2da44e 16%, transparent);
+  border-radius: 2px;
+}
+.ot-change-removed {
+  color: color-mix(in srgb, #cf222e 80%, var(--ot-text));
+  background: color-mix(in srgb, #cf222e 8%, transparent);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, #cf222e 60%, transparent);
+  border-radius: 2px;
+  white-space: pre-wrap;
+}
+.ot-change-removed-block {
+  display: block;
+  margin: 0.15em 0;
+  padding: 0.1em 0.4em;
+  border-inline-start: 3px solid color-mix(in srgb, #cf222e 45%, transparent);
+  opacity: 0.8;
+}
+.ot-change-card,
+.ot-notice {
+  max-width: 22rem;
+  padding: 0.5em 0.7em;
+  border: 1px solid color-mix(in srgb, var(--ot-text) 14%, transparent);
+  border-radius: 8px;
+  background: var(--ot-background);
+  color: var(--ot-text);
+  font-family: system-ui, sans-serif;
+  font-size: 12.5px;
+  line-height: 1.4;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 14%);
+}
+.ot-change-card p {
+  margin: 0;
+}
+.ot-change-was {
+  margin-top: 0.3em !important;
+  color: color-mix(in srgb, var(--ot-text) 70%, transparent);
+  white-space: pre-wrap;
+}
+.ot-change-revert {
+  margin-top: 0.45em;
+  padding: 0.15em 0.6em;
+  border: 1px solid color-mix(in srgb, var(--ot-text) 18%, transparent);
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Templates: an empty document offers them under the caret, quietly. */
+.ot-template-starter {
+  margin-top: 0.6em;
+  color: color-mix(in srgb, var(--ot-text) 55%, transparent);
+  font-family: system-ui, sans-serif;
+  font-size: 13px;
+  user-select: none;
+}
+.ot-template-starter p {
+  margin: 0 0 0.5em;
+}
+.ot-template-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em;
+}
+.ot-template-list button {
+  padding: 0.25em 0.75em;
+  border: 1px solid color-mix(in srgb, var(--ot-text) 16%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  color: color-mix(in srgb, var(--ot-text) 80%, transparent);
+  font: inherit;
+  cursor: pointer;
+}
+.ot-template-list button:hover,
+.ot-template-list button:focus-visible {
+  background: color-mix(in srgb, var(--ot-text) 7%, transparent);
+  color: var(--ot-text);
+  outline: none;
+}
+.ot-notice {
+  max-width: 22rem;
+  padding: 0.5em 0.7em;
+  border: 1px solid color-mix(in srgb, var(--ot-text) 14%, transparent);
+  border-radius: 8px;
+  background: var(--ot-background);
+  color: var(--ot-text);
+  font-family: system-ui, sans-serif;
+  font-size: 12.5px;
+  line-height: 1.4;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 14%);
+}
+
+/* A short note by the caret that says what a command did. */
+.ot-notice {
+  max-width: 22rem;
+  padding: 0.5em 0.7em;
+  border: 1px solid color-mix(in srgb, var(--ot-text) 14%, transparent);
+  border-radius: 8px;
+  background: var(--ot-background);
+  color: var(--ot-text);
+  font-family: system-ui, sans-serif;
+  font-size: 12.5px;
+  line-height: 1.4;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 14%);
 }

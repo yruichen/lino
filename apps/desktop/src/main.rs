@@ -47,6 +47,8 @@ pub enum UserEvent {
     Page(TabId, String),
     Menu(String),
     Eval(TabId, String),
+    /// A resource request that ran off the window thread: its id, payload and answer.
+    Asset(TabId, String, String, Result<Option<String>, String>),
     Opened(TabId, Result<String, String>, Option<PathBuf>),
     /// The window's folder changed on disk.
     FolderChanged(WindowId),
@@ -135,6 +137,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     runtime
         .configure_recovery(&data.join("Recovery"))
         .map_err(|error| error.message)?;
+    // Earlier saves of each document; without them Lino still works, so a failure is not fatal.
+    let _ = runtime.configure_history(&data.join("History"));
     runtime
         .configure_navigation(&data.join("navigation.json"), vec![])
         .map_err(|error| error.message)?;
@@ -292,6 +296,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 UserEvent::Page(id, body) => host.page_message(id, &body),
                 UserEvent::Menu(menu) => host.menu(None, &menu),
                 UserEvent::Eval(id, script) => host.eval(id, &script),
+                UserEvent::Asset(id, request, payload, result) => {
+                    host.answer_asset(id, &request, &payload, result)
+                }
                 UserEvent::Opened(id, opened, path) => host.attach(id, opened, path, true),
                 UserEvent::FolderChanged(frame) => host.folder_changed(frame),
                 UserEvent::EntryChanged(id, name, result) => host.entry_changed(id, &name, result),

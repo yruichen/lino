@@ -1,12 +1,14 @@
 //! Shared document service composition and protocol dispatch.
 
 mod assets;
+pub mod citations;
 mod compile;
 mod composition;
 mod dispatch;
 mod events;
 pub mod export;
 mod external;
+pub mod history;
 pub mod library;
 pub mod papers;
 mod preferences;

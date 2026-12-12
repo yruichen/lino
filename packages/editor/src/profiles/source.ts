@@ -14,14 +14,26 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import type { EditorPreferences } from '@lino/protocol/generated/EditorPreferences';
-import type { EditorCommand, EditorHostEvent, EditorStatus } from '@lino/protocol/editor-host';
+import {
+  selectionCommands,
+  textCommands,
+  type EditorCommand,
+  type EditorHostEvent,
+  type EditorStatus,
+  type SelectionCommand,
+  type TextCommand,
+} from '@lino/protocol/editor-host';
+import { runTextCommand } from '../features/text/transform.ts';
+import { currentLocale } from '../localization/index.ts';
 import { sourceDocument } from '../transactions/line-endings.ts';
 import { documentSearch } from '../features/search/panel.ts';
 import { replacementVisible, runSearchCommand } from '../features/search/commands.ts';
 import { nativeSearchUI, searchProjection } from '../features/search/state.ts';
 import { goToLine, lineNavigation } from '../features/navigation/line.ts';
+import { multipleSelections, runSelectionCommand } from '../features/selection/cursors.ts';
 import { editorLocalization } from '../localization/editor.ts';
 import { editorTheme, preferredAppearance, themePreferences } from '../themes/editor.ts';
+import { userSnippets } from '../features/snippets/snippets.ts';
 import { selectedTheme } from '../themes/catalog.ts';
 import { textSelection } from '../view/selection/text-selection.ts';
 import { t } from '../localization/index.ts';
@@ -89,6 +101,7 @@ export class SourceEditor {
           editorTheme(),
           drawSelection(),
           textSelection,
+          multipleSelections,
           editorLocalization(),
           ...profile.extensions,
           lineNumbers(),
@@ -123,6 +136,7 @@ export class SourceEditor {
       values?.auto_pair === false ? [] : [closeBrackets(), keymap.of(closeBracketsKeymap)],
       values?.highlight_current_line === false ? [] : highlightActiveLine(),
       indentUnit.of(unit === 'tab' ? '\t' : ' '.repeat(Number(unit))),
+      userSnippets.of(values?.snippets ?? []),
       EditorView.contentAttributes.of({ spellcheck: String(values?.spell_check ?? false) }),
       EditorView.theme({
         // Source fills its pane like a code editor: line numbers at the left edge, text
@@ -244,6 +258,13 @@ export class SourceEditor {
     const previous = getSearchQuery(this.view.state);
     this.view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ ...previous, search: text })) });
   }
+  /** Paste as Plain Text: in source, the same text an ordinary paste gives. */
+  pastePlain(text: string): boolean {
+    if (this.view.state.readOnly || this.view.composing || !text) return false;
+    this.view.dispatch(this.view.state.replaceSelection(text), { scrollIntoView: true, userEvent: 'input.paste' });
+    this.view.focus();
+    return true;
+  }
   /** Commands every source profile shares: search, lines, undo and zoom; none when the
    * command is not one of them. */
   protected sharedCommand(command: EditorCommand): boolean | undefined {
@@ -258,6 +279,10 @@ export class SourceEditor {
       return runSearchCommand(this.view, command);
     }
     if (command === 'goto-line') return goToLine(this.view);
+    if ((textCommands as readonly string[]).includes(command))
+      return runTextCommand(this.view, command as TextCommand, { locale: currentLocale() });
+    if ((selectionCommands as readonly string[]).includes(command))
+      return runSelectionCommand(this.view, command as SelectionCommand);
     if (command === 'undo' || command === 'redo') {
       if (this.view.state.readOnly) return false;
       return (command === 'undo' ? undo : redo)(this.view);
@@ -303,10 +328,15 @@ export class SourceEditor {
       statistics: false,
       focus: false,
       typewriter: false,
+      writingCheck: false,
+      suggestions: null,
+      showChanges: false,
+      changes: null,
       zoom: this.zoom,
       cursorLine: line.number,
       cursorColumn: selection.head - line.from + 1,
       selectionLength: selection.to - selection.from,
+      suggesting: false,
       search: searchProjection(this.view.state, this.view.state.field(replacementVisible), String(this.querySequence)),
     };
   }

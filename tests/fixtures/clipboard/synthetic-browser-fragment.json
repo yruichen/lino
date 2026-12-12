@@ -2,10 +2,7 @@
   "source": "Synthetic: browser copy of part of a paragraph",
   "capturedAt": "2026-11-30",
   "synthetic": true,
-  "types": [
-    "public.html",
-    "public.utf8-plain-text"
-  ],
+  "types": ["public.html", "public.utf8-plain-text"],
   "html": "<meta charset=\"utf-8\"><span style=\"font-size: 16px;\">Version 1.2-beta ships the </span><b style=\"font-size: 16px;\">new_parser</b><span style=\"font-size: 16px;\"> (see notes). Costs $5 and $6!</span>",
   "text": "Version 1.2-beta ships the new_parser (see notes). Costs $5 and $6!"
 }

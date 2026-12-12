@@ -1,6 +1,6 @@
 //! A folder's papers: what each PDF was found to be is remembered in the data folder
 //! until the PDF changes, and the list shows what is kept beside each.
-use lino_protocol::ReadingState;
+use lino_protocol::{ReadingState, ReadingStatus};
 use lino_runtime::{reading, workspace::WorkspaceRuntime, DocumentRuntime};
 use std::sync::atomic::AtomicBool;
 
@@ -30,6 +30,7 @@ fn identifications_are_remembered_until_the_pdf_changes() {
         ..Default::default()
     };
     reading::save_reading_state(&read, state).unwrap();
+    reading::set_reading_status(&later, Some(ReadingStatus::ToRead)).unwrap();
     runtime.keep_papers();
 
     // Another run reads what was remembered; the unread PDF is still to be read.
@@ -45,8 +46,12 @@ fn identifications_are_remembered_until_the_pdf_changes() {
     assert!(first.identified && first.note);
     assert_eq!(first.identifier.as_deref(), Some("10.1000/abc"));
     assert_eq!(first.page, Some(4));
+    assert_eq!(first.status, None);
     let second = row("later.pdf");
     assert!(!second.identified && !second.note);
+    // On the reading list before it was ever opened.
+    assert_eq!(second.status, Some(ReadingStatus::ToRead));
+    assert_eq!(second.page, None);
     assert_eq!(second.folder, "Later");
 
     // A changed PDF is read again.

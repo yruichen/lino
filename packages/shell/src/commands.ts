@@ -1,11 +1,35 @@
 // The window's commands, as Quick Open lists them and `--show` runs them by id: which the
 // shown document offers, and what each one does.
 import type { Command } from './palette.ts';
-import { compileLatex, isBibliography, isLatex, showInPdf, toggleLog, togglePreview } from './preview.ts';
+import {
+  compileLatex,
+  isBibliography,
+  isLatex,
+  showInPdf,
+  toggleLog,
+  togglePreview,
+  isTable,
+  isText,
+} from './preview.ts';
 import { lino, post } from './state.ts';
 import { t } from './i18n.ts';
-import { highlightSelection, noteFocused, noteShown, readingCommand, readingShown, toggleBookmark } from './reading.ts';
-import { setPage, toggleSidebar } from './presentation.ts';
+import { csvCommands } from './context.ts';
+import {
+  highlightSelection,
+  noteFocused,
+  noteShown,
+  readPaperAloud,
+  readingCommand,
+  readingShown,
+  readingStatus,
+  setReadingStatus,
+  toggleBookmark,
+} from './reading.ts';
+import { findInFolder, setPage, toggleSidebar } from './presentation.ts';
+import { SPRINT_LENGTHS } from './sprint.ts';
+import { sprintRunning, startSprint, stopSprint } from './sprint-view.ts';
+import { newSnippet } from './settings/snippets.ts';
+import { pauseReading, readingAloud, readingPaused, speechAvailable, stopReading } from './reading-speech.ts';
 
 /** What commands open over the page, which belong to the page that runs them. */
 export interface CommandActions {
@@ -20,12 +44,46 @@ export const zoomPane = (id: string) => (readingShown() && !noteFocused() ? read
 const zoomCommand = (id: string) => () => zoomPane(id);
 // A document's kind decides its tools: Markdown formats and previews in place; LaTeX stays
 // source and compiles to the PDF beside it; a bibliography is a library over its source;
-// a PDF is read, never edited, and its Markdown note beside it takes Markdown's tools.
+// a PDF is read, never edited, and its Markdown note beside it takes Markdown's tools; a
+// CSV or TSV file is a table over its source; any other text file is plain source with the
+// shared tools alone.
 // None offers another's commands.
 export const documentKind = () =>
-  readingShown() ? 'reading' : isLatex() ? 'latex' : isBibliography() ? 'bibliography' : 'markdown';
+  readingShown()
+    ? 'reading'
+    : isLatex()
+      ? 'latex'
+      : isBibliography()
+        ? 'bibliography'
+        : isTable()
+          ? 'table'
+          : isText()
+            ? 'text'
+            : 'markdown';
 /** Commands that act on an editor document, which a reading tab has only with its note. */
-const editing = new Set(['save', 'save-as', 'find', 'replace', 'undo', 'redo']);
+const editing = new Set([
+  'save',
+  'save-as',
+  'find',
+  'replace',
+  'undo',
+  'redo',
+  'sort-lines',
+  'sort-lines-descending',
+  'reverse-lines',
+  'unique-lines',
+  'join-lines',
+  'trim-whitespace',
+  'uppercase',
+  'lowercase',
+  'title-case',
+  'select-next-occurrence',
+  'select-all-occurrences',
+  'add-cursor-above',
+  'add-cursor-below',
+  'split-selection-lines',
+  'paste-plain',
+]);
 export const commands = (actions: CommandActions): Command[] =>
   everyCommand(actions).filter(command => {
     const kind = documentKind();
@@ -59,8 +117,73 @@ const everyCommand = (actions: CommandActions): Command[] => [
   // In a PDF's tab, Find searches the PDF unless the keyboard is in its note.
   { id: 'find', title: t('menu.find', 'Find'), shortcut: '⌘F', run: zoomCommand('find') },
   { id: 'replace', title: t('menu.replace', 'Find and Replace'), run: editorCommand('replace') },
+  {
+    id: 'find-in-folder',
+    title: t('search.findInFolder', 'Find in Folder…'),
+    shortcut: '⇧⌘F',
+    run: () => findInFolder(),
+  },
+  {
+    id: 'copy-rich-text',
+    title: t('menu.copyRichText', 'Copy as Rich Text'),
+    shortcut: '⌥⌘C',
+    mode: 'markdown',
+    run: editorCommand('copy-rich-text'),
+  },
+  {
+    id: 'select-next-occurrence',
+    title: t('menu.selectNextOccurrence', 'Select Next Occurrence'),
+    shortcut: '⌘D',
+    run: editorCommand('select-next-occurrence'),
+  },
+  {
+    id: 'select-all-occurrences',
+    title: t('menu.selectAllOccurrences', 'Select All Occurrences'),
+    shortcut: '⇧⌘D',
+    run: editorCommand('select-all-occurrences'),
+  },
+  {
+    id: 'add-cursor-above',
+    title: t('menu.addCursorAbove', 'Add Cursor Above'),
+    shortcut: '⌥⌘↑',
+    run: editorCommand('add-cursor-above'),
+  },
+  {
+    id: 'add-cursor-below',
+    title: t('menu.addCursorBelow', 'Add Cursor Below'),
+    shortcut: '⌥⌘↓',
+    run: editorCommand('add-cursor-below'),
+  },
+  {
+    id: 'split-selection-lines',
+    title: t('menu.splitSelectionLines', 'Split into Lines'),
+    run: editorCommand('split-selection-lines'),
+  },
+  {
+    id: 'paste-plain',
+    title: t('menu.pastePlain', 'Paste as Plain Text'),
+    shortcut: '⌥⇧⌘V',
+    run: hostCommand('paste-plain'),
+  },
   { id: 'undo', title: t('menu.undo', 'Undo'), shortcut: '⌘Z', run: editorCommand('undo') },
   { id: 'redo', title: t('menu.redo', 'Redo'), shortcut: '⇧⌘Z', run: editorCommand('redo') },
+  { id: 'sort-lines', title: t('text.sortLines', 'Sort Lines'), run: editorCommand('sort-lines') },
+  {
+    id: 'sort-lines-descending',
+    title: t('text.sortLinesDescending', 'Sort Lines Descending'),
+    run: editorCommand('sort-lines-descending'),
+  },
+  { id: 'reverse-lines', title: t('text.reverseLines', 'Reverse Lines'), run: editorCommand('reverse-lines') },
+  { id: 'unique-lines', title: t('text.uniqueLines', 'Remove Duplicate Lines'), run: editorCommand('unique-lines') },
+  { id: 'join-lines', title: t('text.joinLines', 'Join Lines'), run: editorCommand('join-lines') },
+  {
+    id: 'trim-whitespace',
+    title: t('text.trimWhitespace', 'Trim Trailing Whitespace'),
+    run: editorCommand('trim-whitespace'),
+  },
+  { id: 'uppercase', title: t('text.uppercase', 'Make Uppercase'), run: editorCommand('uppercase') },
+  { id: 'lowercase', title: t('text.lowercase', 'Make Lowercase'), run: editorCommand('lowercase') },
+  { id: 'title-case', title: t('text.titleCase', 'Capitalize Words'), run: editorCommand('title-case') },
   { id: 'zoom-in', title: t('writing.zoomIn', 'Zoom In'), shortcut: '⌘=', run: zoomCommand('zoom-in') },
   { id: 'zoom-out', title: t('writing.zoomOut', 'Zoom Out'), shortcut: '⌘-', run: zoomCommand('zoom-out') },
   { id: 'zoom-reset', title: t('writing.zoomReset', 'Actual Size'), shortcut: '⌘0', run: zoomCommand('zoom-reset') },
@@ -84,6 +207,8 @@ const everyCommand = (actions: CommandActions): Command[] => [
     mode: 'reading',
     run: () => post({ kind: 'open-note' }),
   },
+  ...readingListCommands(),
+  ...readAloudCommands(),
   ...latexCommands(actions),
   {
     id: 'toggle-library',
@@ -93,22 +218,109 @@ const everyCommand = (actions: CommandActions): Command[] => [
     run: editorCommand('toggle-source'),
   },
   {
+    id: 'toggle-table',
+    title: t('csv.toggle', 'Show Table or Source'),
+    shortcut: '⌘/',
+    mode: 'table',
+    run: editorCommand('toggle-source'),
+  },
+  ...csvCommands.map(([id, key, title]) => ({
+    id,
+    title: t(key, title),
+    mode: 'table' as const,
+    run: editorCommand(id),
+  })),
+  {
     id: 'add-by-doi',
     title: t('bibliography.addByDoi', 'Add Entry by DOI or arXiv…'),
     mode: 'bibliography',
     run: editorCommand('add-by-doi'),
   },
   ...markdownCommands().map(command => ({ ...command, mode: 'markdown' as const })),
+  ...(['markdown', 'latex'] as const).map(mode => ({
+    id: 'save-snippet',
+    title: t('settings.saveSnippet', 'Save Selection as Snippet…'),
+    mode,
+    run: () => {
+      newSnippet();
+      actions.settings('snippets');
+    },
+  })),
+  {
+    id: 'snippet-settings',
+    title: t('settings.editSnippets', 'Edit Snippets…'),
+    run: () => actions.settings('snippets'),
+  },
 ];
+/** The paper being read on the reading list: each offered only when it changes something. */
+const readingListCommands = (): Command[] => {
+  if (!readingShown()) return [];
+  const status = readingStatus();
+  const offered: Command[] = [];
+  if (status !== 'to-read')
+    offered.push({
+      id: 'reading-list-add',
+      title: t('reading.addToList', 'Add to Reading List'),
+      mode: 'reading',
+      run: () => setReadingStatus('to-read'),
+    });
+  if (status !== 'finished')
+    offered.push({
+      id: 'reading-finished',
+      title: t('reading.markFinished', 'Mark as Finished'),
+      mode: 'reading',
+      run: () => setReadingStatus('finished'),
+    });
+  if (status)
+    offered.push({
+      id: 'reading-list-remove',
+      title: t('reading.removeFromList', 'Remove from Reading List'),
+      mode: 'reading',
+      run: () => setReadingStatus(null),
+    });
+  return offered;
+};
 const latexCommands = (actions: CommandActions): Command[] => [
   { id: 'compile', title: t('latex.compile', 'Compile LaTeX'), shortcut: '⌘B', mode: 'latex', run: compileLatex },
-  { id: 'toggle-preview', title: 'Show or Hide PDF', mode: 'latex', run: togglePreview },
-  { id: 'show-in-pdf', title: 'Show Line in PDF', shortcut: '⌘J', mode: 'latex', run: showInPdf },
-  { id: 'compile-log', title: 'Show or Hide Compile Log', mode: 'latex', run: toggleLog },
-  { id: 'latex-settings', title: 'LaTeX Settings…', mode: 'latex', run: () => actions.settings('latex') },
-  { id: 'export-pdf', title: 'Save PDF…', mode: 'latex', run: hostCommand('export-pdf') },
+  { id: 'toggle-preview', title: t('latex.togglePreview', 'Show or Hide PDF'), mode: 'latex', run: togglePreview },
+  { id: 'show-in-pdf', title: t('latex.showInPdf', 'Show Line in PDF'), shortcut: '⌘J', mode: 'latex', run: showInPdf },
+  { id: 'compile-log', title: t('latex.toggleLog', 'Show or Hide Compile Log'), mode: 'latex', run: toggleLog },
+  {
+    id: 'latex-toggle-star',
+    title: t('latex.toggleStar', 'Toggle Starred Environment'),
+    mode: 'latex',
+    run: editorCommand('latex-toggle-star'),
+  },
+  {
+    id: 'latex-select-environment',
+    title: t('latex.selectEnvironment', 'Select Environment'),
+    mode: 'latex',
+    run: editorCommand('latex-select-environment'),
+  },
+  {
+    id: 'latex-settings',
+    title: t('latex.settingsCommand', 'LaTeX Settings…'),
+    mode: 'latex',
+    run: () => actions.settings('latex'),
+  },
+  { id: 'export-pdf', title: t('latex.savePdf', 'Save PDF…'), mode: 'latex', run: hostCommand('export-pdf') },
+  {
+    id: 'insert-snippet',
+    title: t('format.insertSnippet', 'Insert Snippet…'),
+    mode: 'latex',
+    run: editorCommand('insert-snippet'),
+  },
 ];
+// The system's voice reads Markdown prose; a web view without one offers neither command.
+const speech = (): Command[] =>
+  typeof speechSynthesis === 'undefined'
+    ? []
+    : [
+        { id: 'read-aloud', title: t('menu.readAloud', 'Read Aloud'), run: editorCommand('read-aloud') },
+        { id: 'stop-reading', title: t('menu.stopReading', 'Stop Reading Aloud'), run: editorCommand('stop-reading') },
+      ];
 const markdownCommands = (): Command[] => [
+  ...speech(),
   {
     id: 'toggle-source',
     title: t('menu.toggleSource', 'Toggle Source Mode'),
@@ -138,9 +350,223 @@ const markdownCommands = (): Command[] => [
   { id: 'horizontal-rule', title: t('format.rule', 'Horizontal Rule'), run: editorCommand('horizontal-rule') },
   { id: 'insert-footnote', title: t('format.footnote', 'Footnote'), run: editorCommand('insert-footnote') },
   { id: 'insert-toc', title: t('format.toc', 'Table of Contents'), run: editorCommand('insert-toc') },
+  { id: 'insert-callout', title: t('format.callout', 'Callout'), run: editorCommand('insert-callout') },
+  { id: 'insert-snippet', title: t('format.insertSnippet', 'Insert Snippet…'), run: editorCommand('insert-snippet') },
   { id: 'insert-frontmatter', title: t('format.metadata', 'Front Matter'), run: editorCommand('insert-frontmatter') },
+  { id: 'set-word-goal', title: t('writing.setWordGoal', 'Set Word Goal…'), run: editorCommand('set-word-goal') },
+  {
+    id: 'review-flashcards',
+    title: t('writing.reviewFlashcards', 'Review Flashcards'),
+    run: editorCommand('review-flashcards'),
+  },
+  // Review: suggestions and comments written as review marks.
+  {
+    id: 'add-comment',
+    title: t('review.addComment', 'Add Comment'),
+    shortcut: '⇧⌘C',
+    mode: 'markdown',
+    run: editorCommand('add-comment'),
+  },
+  {
+    id: 'accept-change',
+    title: t('review.acceptChange', 'Accept Change'),
+    mode: 'markdown',
+    run: editorCommand('accept-change'),
+  },
+  {
+    id: 'reject-change',
+    title: t('review.rejectChange', 'Reject Change'),
+    mode: 'markdown',
+    run: editorCommand('reject-change'),
+  },
+  {
+    id: 'next-change',
+    title: t('review.nextChange', 'Next Change'),
+    mode: 'markdown',
+    run: editorCommand('next-change'),
+  },
+  {
+    id: 'previous-change',
+    title: t('review.previousChange', 'Previous Change'),
+    mode: 'markdown',
+    run: editorCommand('previous-change'),
+  },
+  {
+    id: 'accept-all-changes',
+    title: t('review.acceptAll', 'Accept All Suggestions'),
+    mode: 'markdown',
+    run: editorCommand('accept-all-changes'),
+  },
+  {
+    id: 'reject-all-changes',
+    title: t('review.rejectAll', 'Reject All Suggestions'),
+    mode: 'markdown',
+    run: editorCommand('reject-all-changes'),
+  },
+  // Sections: fold a long draft down to its outline.
+  {
+    id: 'toggle-fold',
+    title: t('sections.toggleFold', 'Fold or Unfold Section'),
+    mode: 'markdown',
+    run: editorCommand('toggle-fold'),
+  },
+  {
+    id: 'fold-all',
+    title: t('sections.foldAll', 'Fold All Sections'),
+    mode: 'markdown',
+    run: editorCommand('fold-all'),
+  },
+  {
+    id: 'unfold-all',
+    title: t('sections.unfoldAll', 'Unfold All Sections'),
+    mode: 'markdown',
+    run: editorCommand('unfold-all'),
+  },
+  {
+    id: 'move-section-up',
+    title: t('sections.moveUp', 'Move Section Up'),
+    mode: 'markdown',
+    run: editorCommand('move-section-up'),
+  },
+  {
+    id: 'move-section-down',
+    title: t('sections.moveDown', 'Move Section Down'),
+    mode: 'markdown',
+    run: editorCommand('move-section-down'),
+  },
+  {
+    id: 'promote-section',
+    title: t('sections.promote', 'Promote Section'),
+    mode: 'markdown',
+    run: editorCommand('promote-section'),
+  },
+  {
+    id: 'demote-section',
+    title: t('sections.demote', 'Demote Section'),
+    mode: 'markdown',
+    run: editorCommand('demote-section'),
+  },
+  {
+    id: 'template-essay',
+    title: t('templates.palette', 'Start from Template: %@', t('templates.essay', 'Essay')),
+    run: editorCommand('template-essay'),
+  },
+  {
+    id: 'template-paper',
+    title: t('templates.palette', 'Start from Template: %@', t('templates.paper', 'Paper')),
+    run: editorCommand('template-paper'),
+  },
+  {
+    id: 'template-reading',
+    title: t('templates.palette', 'Start from Template: %@', t('templates.reading', 'Reading notes')),
+    run: editorCommand('template-reading'),
+  },
+  {
+    id: 'template-lecture',
+    title: t('templates.palette', 'Start from Template: %@', t('templates.lecture', 'Lecture notes')),
+    run: editorCommand('template-lecture'),
+  },
+  {
+    id: 'template-meeting',
+    title: t('templates.palette', 'Start from Template: %@', t('templates.meeting', 'Meeting notes')),
+    run: editorCommand('template-meeting'),
+  },
+  {
+    id: 'template-journal',
+    title: t('templates.palette', 'Start from Template: %@', t('templates.journal', 'Journal')),
+    run: editorCommand('template-journal'),
+  },
+  {
+    id: 'cloze-deletion',
+    title: t('writing.cloze', 'Cloze Deletion'),
+    shortcut: '⌥⌘B',
+    run: editorCommand('cloze-deletion'),
+  },
   { id: 'focus-mode', title: t('writing.focus', 'Focus Mode'), run: editorCommand('focus-mode') },
   { id: 'typewriter-mode', title: t('writing.typewriter', 'Typewriter Mode'), run: editorCommand('typewriter-mode') },
+  {
+    id: 'check-writing',
+    title: t('writing.check', 'Check Writing'),
+    mode: 'markdown',
+    run: editorCommand('check-writing'),
+  },
+  {
+    id: 'next-suggestion',
+    title: t('check.next', 'Next Writing Suggestion'),
+    mode: 'markdown',
+    run: editorCommand('next-suggestion'),
+  },
+  {
+    id: 'previous-suggestion',
+    title: t('check.previous', 'Previous Writing Suggestion'),
+    mode: 'markdown',
+    run: editorCommand('previous-suggestion'),
+  },
+  {
+    id: 'show-changes',
+    title: t('compare.show', 'Show Changes Since Saved'),
+    mode: 'markdown',
+    run: editorCommand('show-changes'),
+  },
+  {
+    id: 'next-unsaved-change',
+    title: t('compare.next', 'Next Change Since Saved'),
+    mode: 'markdown',
+    run: editorCommand('next-unsaved-change'),
+  },
+  {
+    id: 'previous-unsaved-change',
+    title: t('compare.previous', 'Previous Change Since Saved'),
+    mode: 'markdown',
+    run: editorCommand('previous-unsaved-change'),
+  },
+  {
+    id: 'version-history',
+    title: t('history.menu', 'Version History…'),
+    mode: 'markdown',
+    run: editorCommand('version-history'),
+  },
+  // A timed stretch of writing; the status bar counts down and counts the words added.
+  ...SPRINT_LENGTHS.map(minutes => ({
+    id: `sprint-${minutes}`,
+    title: t('sprint.start', 'Start Writing Sprint (%ld Minutes)', minutes),
+    run: () => startSprint(minutes),
+  })),
+  ...(sprintRunning() ? [{ id: 'sprint-stop', title: t('sprint.stop', 'Stop Writing Sprint'), run: stopSprint }] : []),
   { id: 'export-html', title: t('export.html', 'Export HTML…'), run: hostCommand('export-html') },
+  { id: 'export-docx', title: t('export.docx', 'Export Word Document…'), run: hostCommand('export-docx') },
+  { id: 'export-slides', title: t('export.slides', 'Export Slides…'), run: hostCommand('export-slides') },
+  { id: 'export-epub', title: t('export.epub', 'Export EPUB…'), run: hostCommand('export-epub') },
   { id: 'export-pdf', title: t('export.pdf', 'Export PDF…'), run: hostCommand('export-pdf') },
+  { id: 'export-latex', title: t('export.latex', 'Export LaTeX…'), run: hostCommand('export-latex') },
 ];
+
+/** Read Aloud in the PDF reader, where the system has a voice: each offered when it applies. */
+const readAloudCommands = (): Command[] => {
+  if (!readingShown() || !speechAvailable()) return [];
+  if (!readingAloud())
+    return [
+      {
+        id: 'pdf-read-aloud',
+        title: t('reading.readAloud', 'Read Aloud'),
+        mode: 'reading',
+        run: () => void readPaperAloud(),
+      },
+    ];
+  return [
+    {
+      id: 'pdf-pause-reading',
+      title: readingPaused()
+        ? t('reading.resumeReading', 'Resume Reading Aloud')
+        : t('reading.pauseReading', 'Pause Reading Aloud'),
+      mode: 'reading',
+      run: pauseReading,
+    },
+    {
+      id: 'pdf-stop-reading',
+      title: t('reading.stopReading', 'Stop Reading Aloud'),
+      mode: 'reading',
+      run: stopReading,
+    },
+  ];
+};

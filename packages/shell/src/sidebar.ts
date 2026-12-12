@@ -14,7 +14,9 @@ import {
   structureRows,
 } from './project.ts';
 import { t } from './i18n.ts';
+import { backlinkRows, requestBacklinks } from './links.ts';
 import { papersControls, papersDrawn, papersRows } from './papers.ts';
+import { folderSearchControls, folderSearchRows } from './folder-search.ts';
 import {
   goToHighlight,
   goToPage,
@@ -219,9 +221,21 @@ function readingRows(): Row[] {
           element.innerHTML =
             '<span class="swatch"></span><span class="label"></span><span class="page-number"></span>';
           const excerpt = mark.text.split(/\s+/).join(' ').trim();
-          element.querySelector('.label')!.textContent = excerpt;
+          const label = element.querySelector('.label')!;
+          label.textContent = excerpt;
+          // What the reader wrote leads the row, the passage follows it, muted.
+          if (mark.comment) {
+            const comment = document.createElement('span');
+            comment.className = 'highlight-comment';
+            comment.textContent = mark.comment.split(/\s+/).join(' ');
+            const passage = document.createElement('span');
+            passage.className = 'highlight-passage';
+            passage.textContent = excerpt;
+            label.replaceChildren(comment, ' ', passage);
+          }
+          element.classList.toggle('commented', !!mark.comment);
           element.querySelector('.page-number')!.textContent = String(mark.page);
-          element.title = excerpt;
+          element.title = mark.comment ? `${excerpt}\n\n${mark.comment}` : excerpt;
         },
         activate: () => goToHighlight(mark),
         menu: event => highlightMenu(mark, event.clientX, event.clientY),
@@ -246,12 +260,42 @@ function outlineRows(): Row[] {
       element.classList.toggle('heading-top', heading.level === top);
       element.style.paddingLeft = `calc(var(--edge) + ${(heading.level - top) * 14}px)`;
       element.innerHTML = '<span class="label"></span>';
-      element.querySelector('.label')!.textContent = heading.title || t('analysis.untitled', 'Untitled heading');
+      const title = heading.title || t('analysis.untitled', 'Untitled heading');
+      element.querySelector('.label')!.textContent = title;
       element.title = heading.title;
+      // Each section's length at a glance, for word limits on an abstract or a chapter.
+      if (heading.words !== undefined) {
+        const words = document.createElement('span');
+        words.className = 'section-words';
+        words.textContent = heading.words.toLocaleString();
+        element.append(words);
+        element.title = `${title}\n${t('navigation.words', '%ld words', heading.words.toLocaleString())}`;
+      }
     },
     activate() {
       lino()?.navigateHeading(heading.from, state.headingToken);
       lino()?.focusEditor();
+    },
+    // The section's own tools, run with the caret on its heading.
+    menu(event) {
+      const run = (command: string) => () => {
+        if (!lino()?.navigateHeading(heading.from, state.headingToken)) return;
+        void lino()?.command(command);
+        lino()?.focusEditor();
+      };
+      showMenu(
+        [
+          { label: t('sections.toggleFold', 'Fold or Unfold Section'), run: run('toggle-fold') },
+          { label: t('sections.moveUp', 'Move Section Up'), run: run('move-section-up'), rule: true },
+          { label: t('sections.moveDown', 'Move Section Down'), run: run('move-section-down') },
+          { label: t('sections.promote', 'Promote Section'), run: run('promote-section') },
+          { label: t('sections.demote', 'Demote Section'), run: run('demote-section') },
+          { label: t('sections.foldAll', 'Fold All Sections'), run: run('fold-all'), rule: true },
+          { label: t('sections.unfoldAll', 'Unfold All Sections'), run: run('unfold-all') },
+        ],
+        event.clientX,
+        event.clientY,
+      );
     },
   }));
 }
@@ -297,6 +341,17 @@ function note(text: string): HTMLElement {
   return element;
 }
 
+/** A note that says why the page is empty, with Open Folder… to fill it. */
+function openFolderNote(text: string): HTMLElement {
+  const empty = note(text);
+  const open = document.createElement('button');
+  open.className = 'pill';
+  open.textContent = t('workspace.openFolder', 'Open Folder…');
+  open.addEventListener('click', () => post({ kind: 'choose-folder' }));
+  empty.append(open);
+  return empty;
+}
+
 let actions: SidebarActions;
 const element = document.getElementById('sidebar')!;
 
@@ -314,7 +369,7 @@ export function renderSidebar(next: SidebarActions): void {
   header.dataset.drag = '';
   const toggle = document.createElement('button');
   toggle.className = 'icon-button';
-  toggle.title = 'Hide sidebar (⌘\\)';
+  toggle.title = t('sidebar.hide', 'Hide sidebar (%@)', '⌘\\');
   toggle.innerHTML = icon('sidebar', 17);
   toggle.addEventListener('click', () => {
     state.collapsed = true;
@@ -347,6 +402,12 @@ export function renderSidebar(next: SidebarActions): void {
     nav.append(
       action('library', t('reading.papers', 'Papers'), '', state.page === 'papers', () => actions.setPage('papers')),
     );
+  // Find in Folder searches a LaTeX project's folder too.
+  nav.append(
+    action('findText', t('search.inFiles', 'Find in Folder'), '⇧⌘F', state.page === 'search', () =>
+      actions.setPage('search'),
+    ),
+  );
   const section = document.createElement('div');
   section.className = 'section';
   section.textContent = latex
@@ -355,12 +416,20 @@ export function renderSidebar(next: SidebarActions): void {
       ? t('navigation.onThisPage', 'On this page')
       : state.page === 'papers' && state.root
         ? t('reading.papersIn', 'PDFs in %@', baseName(state.root))
-        : state.root
-          ? baseName(state.root)
-          : '';
+        : state.page === 'search' && state.root
+          ? t('search.in', 'Search in %@', baseName(state.root))
+          : state.root
+            ? baseName(state.root)
+            : '';
   const body: HTMLElement[] = [header, nav, section];
   const again = () => renderSidebar(actions);
-  if (latex && state.page === 'outline') {
+  if (state.page === 'search') {
+    body.push(...folderSearchControls(again));
+    const { rows, notes, empty } = folderSearchRows();
+    body.push(...notes.map(text => note(text)));
+    list.set(rows, rowHeight());
+    body.push(rows.length ? list.element : state.root ? note(empty) : openFolderNote(empty));
+  } else if (latex && state.page === 'outline') {
     body.push(structureFilter(again));
     const { rows, current } = structureRows();
     list.set(rows, rowHeight());
@@ -390,25 +459,23 @@ export function renderSidebar(next: SidebarActions): void {
     list.set(rows, rowHeight());
     body.push(rows.length ? list.element : note(empty));
   } else if (state.page === 'outline') {
-    list.set(outlineRows(), rowHeight());
-    body.push(state.headings.length ? list.element : note(t('analysis.empty', 'No headings in this document.')));
+    // The note's headings, then the notes that link to it.
+    requestBacklinks();
+    const links = backlinkRows();
+    list.set([...outlineRows(), ...links], rowHeight());
+    if (!state.headings.length) body.push(note(t('analysis.empty', 'No headings in this document.')));
+    if (state.headings.length || links.length) body.push(list.element);
   } else if (state.root) {
     request('');
     list.set(fileRows(), rowHeight());
     body.push(list.element);
   } else {
-    const empty = note(t('navigation.empty', 'Open a folder to see its documents here.'));
-    const open = document.createElement('button');
-    open.className = 'pill';
-    open.textContent = t('workspace.openFolder', 'Open Folder…');
-    open.addEventListener('click', () => post({ kind: 'choose-folder' }));
-    empty.append(open);
-    body.push(empty);
+    body.push(openFolderNote(t('navigation.empty', 'Open a folder to see its documents here.')));
   }
   const footer = document.createElement('footer');
   const folder = document.createElement('button');
   folder.className = 'folder';
-  const title = state.root ? baseName(state.root) : 'No folder';
+  const title = state.root ? baseName(state.root) : t('sidebar.noFolder', 'No folder');
   folder.innerHTML = `<span class="badge"></span><span class="label"></span>${icon('chevronDown', 12)}`;
   folder.querySelector('.badge')!.textContent = title.slice(0, 1).toUpperCase();
   folder.querySelector('.label')!.textContent = title;
@@ -473,5 +540,6 @@ export const sidebarHost = {
     folders.clear();
     requested.clear();
     for (const path of ['', ...expanded]) request(path);
+    if (state.page === 'outline' && !state.collapsed) requestBacklinks(true);
   },
 };

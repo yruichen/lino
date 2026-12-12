@@ -14,8 +14,9 @@ export function renderSync(input: RenderInput): RenderResult {
     maxExpand: 1000,
     maxSize: 20,
   };
-  const html = katex.renderToString(input.text, { ...options, macros: {}, output: 'htmlAndMathml' });
-  const markup = katex.renderToString(input.text, { ...options, macros: {}, output: 'mathml' });
+  // KaTeX writes \gdef definitions into the object it is given, so each call gets a copy.
+  const html = katex.renderToString(input.text, { ...options, macros: { ...input.macros }, output: 'htmlAndMathml' });
+  const markup = katex.renderToString(input.text, { ...options, macros: { ...input.macros }, output: 'mathml' });
   const mathml = /<math[\s\S]*<\/math>/.exec(markup)?.[0];
   if (!mathml) throw new Error('MathML output is missing');
   return { html, mathml };

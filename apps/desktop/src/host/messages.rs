@@ -164,8 +164,13 @@ impl Host {
             "clipboard-write" => {
                 let request = message["requestId"].as_str().unwrap_or_default();
                 let text = message["text"].as_str().unwrap_or_default();
+                // Formatted copies carry HTML too; the text goes beside it for plain-text apps.
+                let html = message["html"].as_str();
                 let failure = arboard::Clipboard::new()
-                    .and_then(|mut clipboard| clipboard.set_text(text))
+                    .and_then(|mut clipboard| match html {
+                        Some(html) => clipboard.set_html(html, Some(text)),
+                        None => clipboard.set_text(text),
+                    })
                     .err()
                     .map(|error| error.to_string());
                 self.eval(
@@ -288,6 +293,17 @@ impl Host {
             }
             "open-entry" => self.open_entry(id, message["path"].as_str().unwrap_or_default()),
             "list" => self.list(id, message["path"].as_str().unwrap_or_default()),
+            "backlinks" => self.backlinks(id),
+            "open-at" => {
+                if let (Some(path), Some(line)) = (
+                    message["path"].as_str(),
+                    message["line"]
+                        .as_u64()
+                        .and_then(|line| u32::try_from(line).ok()),
+                ) {
+                    self.open_at(id, PathBuf::from(path), line);
+                }
+            }
             kind if kind.starts_with("entry-") => self.entry_message(id, kind, message),
             "welcome" => self.welcome_message(id, message),
             "search" => self.search(
@@ -295,6 +311,20 @@ impl Host {
                 message["id"].as_u64().unwrap_or_default(),
                 message["query"].as_str().unwrap_or_default(),
             ),
+            "find-in-folder" => self.find_in_folder(id, message),
+            "find-in-folder-cancel" => {
+                self.cancel_find_in_folder(id, message["id"].as_u64().unwrap_or_default())
+            }
+            "open-hit" => {
+                if let (Some(path), Some(line)) = (
+                    message["path"].as_str(),
+                    message["line"]
+                        .as_u64()
+                        .and_then(|line| u32::try_from(line).ok()),
+                ) {
+                    self.open_hit(id, path, line);
+                }
+            }
             "choose-folder" => self.choose_folder(id),
             "switch-folder" => {
                 if let Some(root) = message["root"].as_str() {

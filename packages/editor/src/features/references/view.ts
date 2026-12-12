@@ -5,7 +5,7 @@ import { tFor, type Locale } from '../../localization/index.ts';
 import { compositionState, modeState } from '../source-mode/state.ts';
 import { navigateSourcePosition } from '../navigation/line.ts';
 import { referenceIndex, linkAt, type ReferenceIndex } from './model.ts';
-import { openLink } from './commands.ts';
+import { openDocumentLink } from './commands.ts';
 import { referenceReport } from './controls.ts';
 import { presentationSelectionChanged, revealsSource } from '../../controls/pointer.ts';
 
@@ -138,6 +138,13 @@ export const referencePresentation = StateField.define<DecorationSet>({
   provide: field => EditorView.decorations.from(field),
 });
 export const referenceInteraction = EditorView.domEventHandlers({
+  // ⌘-click adds a cursor elsewhere; on a link it opens the link (on click, below) and
+  // leaves the cursors as they were.
+  mousedown(event, view) {
+    if (!(event.metaKey || event.ctrlKey) || event.button !== 0 || view.composing) return false;
+    const position = view.posAtCoords({ x: event.clientX, y: event.clientY });
+    return position !== null && !!linkAt(view.state, position);
+  },
   click(event, view) {
     if (!(event.metaKey || event.ctrlKey) || view.composing || view.state.field(compositionState)) return false;
     const position = view.posAtCoords({ x: event.clientX, y: event.clientY });
@@ -146,7 +153,7 @@ export const referenceInteraction = EditorView.domEventHandlers({
     if (!link) return false;
     event.preventDefault();
     try {
-      return openLink(view, link.url, error => referenceReport(view, error));
+      return openDocumentLink(view, link, error => referenceReport(view, error));
     } catch (error) {
       referenceReport(view, error);
       return true;
