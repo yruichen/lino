@@ -490,6 +490,35 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             ),
         ],
     )?;
+    // Review: suggestions and comments written as review marks, in the order a reviewer
+    // works through them.
+    let review = Submenu::with_items(
+        l("review.menu", "Review"),
+        true,
+        &[
+            &format_item("add-comment", "review.addComment", "Add Comment"),
+            &separator(),
+            &format_item("accept-change", "review.acceptChange", "Accept Change"),
+            &format_item("reject-change", "review.rejectChange", "Reject Change"),
+            &format_item("next-change", "review.nextChange", "Next Change"),
+            &format_item(
+                "previous-change",
+                "review.previousChange",
+                "Previous Change",
+            ),
+            &separator(),
+            &format_item(
+                "accept-all-changes",
+                "review.acceptAll",
+                "Accept All Suggestions",
+            ),
+            &format_item(
+                "reject-all-changes",
+                "review.rejectAll",
+                "Reject All Suggestions",
+            ),
+        ],
+    )?;
     let bold = format_item("bold", "format.bold", "Bold");
     let format = Submenu::with_items(
         l("format.title", "Format"),
@@ -521,6 +550,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             &format_item("outdent", "format.outdent", "Decrease Indent"),
             &separator(),
             &insert,
+            &review,
         ],
     )?;
     bar.append(&format)?;

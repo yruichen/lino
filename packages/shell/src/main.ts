@@ -121,6 +121,7 @@ window.addEventListener(hostEventName, event => {
       state.selection = detail.selection;
       state.wordGoal = detail.goal ?? null;
       state.cardsDue = detail.flashcards?.due ?? 0;
+      state.reviews = detail.reviews ?? 0;
       renderStatus();
       break;
     case 'status': {

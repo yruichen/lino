@@ -718,3 +718,13 @@
 "bibliography.entryRefused" = "%@ を %@ に追加できませんでした。このファイルは現在編集できません。";
 "bibliography.noBib" = "この書類は .bib ファイルを読み込んでいないため、コンパイル時に %@ は未定義になります。\\bibliography{…} または \\addbibresource{…} で指定してください。";
 "library.detail" = "参考文献をまとめた .bib ファイルで、どの LaTeX 書類からも引用できます。Lino が記憶するのは場所だけで、ファイルはあなたのものとしてバックアップ、同期、ほかのアプリでの使用ができます。";
+"review.menu" = "校閲";
+"review.addComment" = "コメントを追加";
+"review.acceptChange" = "変更を承認";
+"review.rejectChange" = "変更を却下";
+"review.nextChange" = "次の変更";
+"review.previousChange" = "前の変更";
+"review.acceptAll" = "すべての提案を承認";
+"review.rejectAll" = "すべての提案を却下";
+"review.count" = "校閲マーク %ld 件";
+"review.countHint" = "次の提案またはコメントへ移動";

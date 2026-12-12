@@ -6,6 +6,7 @@ import { compositionState } from '../source-mode/state.ts';
 import { nativeAnalysisUI, analysisEmitter } from './capabilities.ts';
 import { writingOptions } from '../writing/state.ts';
 import { flashcardSummary } from '../flashcards/review.ts';
+import { mayHaveReviewMarks, reviewChanges } from '../review/commands.ts';
 let nextInstance = 0;
 export const nativeAnalysisView = ViewPlugin.fromClass(
   class {
@@ -22,6 +23,7 @@ export const nativeAnalysisView = ViewPlugin.fromClass(
     private lastDoc?: import('@codemirror/state').Text;
     private lastTree?: ReturnType<typeof syntaxTree>;
     private result?: ReturnType<typeof headings>;
+    private reviews?: { doc: import('@codemirror/state').Text; tree: ReturnType<typeof syntaxTree>; count: number };
     private identities: (import('./model.ts').Heading & { id: string })[] = [];
     private nextHeading = 0;
     private disposed = false;
@@ -88,6 +90,16 @@ export const nativeAnalysisView = ViewPlugin.fromClass(
       });
       if (!state.field(writingOptions).outline) return;
       const tree = syntaxTree(state);
+      if (this.reviews?.doc !== state.doc || this.reviews.tree !== tree)
+        this.reviews = { doc: state.doc, tree, count: mayHaveReviewMarks(state) ? reviewChanges(state).length : 0 };
+      emit?.({
+        kind: 'statistics',
+        counts,
+        selection: !!selected,
+        visible: state.field(writingOptions).statistics,
+        reviews: this.reviews.count,
+      });
+      if (!state.field(writingOptions).outline) return;
       if (!this.result || this.lastDoc !== state.doc || this.lastTree !== tree) {
         this.result = headings(state);
         this.lastDoc = state.doc;

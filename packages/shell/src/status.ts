@@ -2,6 +2,8 @@
 // state and the document's kind; for a PDF being read, its page and zoom instead.
 import { isBibliography, isLatex, isText } from './preview.ts';
 import { post, state, values, type DocumentInfo } from './state.ts';
+import { isBibliography, isLatex } from './preview.ts';
+import { lino, post, state, values, type DocumentInfo } from './state.ts';
 import { t } from './i18n.ts';
 import { readingPage, readingPages, readingProblem, readingShown, readingZoom } from './reading.ts';
 import { documentKind, editorCommand } from './commands.ts';
@@ -57,6 +59,15 @@ export function renderStatus(): void {
     review.title = t('writing.reviewFlashcards', 'Review Flashcards');
     review.addEventListener('click', editorCommand('review-flashcards'));
     items.push(review);
+  }
+  // Open suggestions and comments, which a reviewer works through one by one.
+  if (state.reviews > 0 && documentKind() === 'markdown') {
+    const reviews = document.createElement('button');
+    reviews.className = 'status-action';
+    reviews.textContent = t('review.count', `${state.reviews} review marks`, state.reviews.toLocaleString());
+    reviews.title = t('review.countHint', 'Go to the next suggestion or comment');
+    reviews.addEventListener('click', () => void lino()?.command('next-change'));
+    items.push(reviews);
   }
   if (state.document) {
     const saved = saveState(state.document);

@@ -70,6 +70,16 @@ export const textCommands = [
   'title-case',
 ] as const;
 export type TextCommand = (typeof textCommands)[number];
+export const reviewCommands = [
+  'add-comment',
+  'accept-change',
+  'reject-change',
+  'accept-all-changes',
+  'reject-all-changes',
+  'next-change',
+  'previous-change',
+] as const;
+export type ReviewCommand = (typeof reviewCommands)[number];
 export const editorCommands = [
   'toggle-find',
   'close-find',
@@ -124,6 +134,7 @@ export const editorCommands = [
   ...referenceCommands,
   ...structureCommands,
   ...textCommands,
+  ...reviewCommands,
   'toggle-outline',
   'toggle-statistics',
   'set-word-goal',
@@ -148,7 +159,7 @@ export interface SearchProjection {
   wholeWord: boolean;
   regexp: boolean;
 }
-export type ComponentContext = 'image' | 'math' | 'diagram' | 'table' | 'code' | 'csv';
+export type ComponentContext = 'image' | 'math' | 'diagram' | 'table' | 'code' | 'csv' | 'review';
 export interface EditorStatus {
   mode: 'visual' | 'source';
   composing: boolean;
@@ -193,6 +204,8 @@ export type EditorHostEvent =
       goal?: number | null;
       /** A Markdown document's flashcards, and how many of them are due today. */
       flashcards?: { total: number; due: number };
+      /** Suggestions and comments still open in a Markdown document. */
+      reviews?: number;
     }
   | { kind: 'rpc'; json: string }
   | {

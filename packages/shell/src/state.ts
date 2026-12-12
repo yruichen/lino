@@ -94,6 +94,8 @@ export interface State {
   wordGoal: number | null;
   /** Flashcards due today in the open Markdown document. */
   cardsDue: number;
+  /** Suggestions and comments still open in the Markdown document. */
+  reviews: number;
   selection: boolean;
   mode: 'visual' | 'source';
   cursor: { line: number; column: number } | null;
@@ -135,6 +137,7 @@ export const state: State = {
   words: null,
   wordGoal: null,
   cardsDue: 0,
+  reviews: 0,
   selection: false,
   mode: 'visual',
   cursor: null,

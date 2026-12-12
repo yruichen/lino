@@ -718,3 +718,13 @@
 "bibliography.entryRefused" = "%@ could not be added to %@; that file can't be edited right now.";
 "bibliography.noBib" = "This document reads no .bib file, so %@ will be undefined when it compiles. Name one with \\bibliography{…} or \\addbibresource{…}.";
 "library.detail" = "A .bib file of your references that you cite from in any LaTeX document. Lino remembers only where it is; the file stays yours to back up, sync and open in other apps.";
+"review.menu" = "Review";
+"review.addComment" = "Add Comment";
+"review.acceptChange" = "Accept Change";
+"review.rejectChange" = "Reject Change";
+"review.nextChange" = "Next Change";
+"review.previousChange" = "Previous Change";
+"review.acceptAll" = "Accept All Suggestions";
+"review.rejectAll" = "Reject All Suggestions";
+"review.count" = "%ld review marks";
+"review.countHint" = "Go to the next suggestion or comment";

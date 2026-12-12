@@ -95,3 +95,162 @@ test('export shows review marks as tracked changes with the comment escaped', as
   assert.equal(doc.querySelector('article b'), null);
   assert.equal(doc.body.textContent?.includes('{++'), false);
 });
+
+const { reviewChanges, resolved, changeAt, adjacentChange } = await import(
+  '../../packages/editor/src/features/review/commands.ts'
+);
+
+function open(raw: string, caret: number) {
+  const mount = fixture.mount(),
+    events: unknown[] = [],
+    editor = new MarkdownEditor(mount, raw, () => {});
+  assert(forceParsing(editor.view, editor.view.state.doc.length, 50));
+  editor.select(caret);
+  return { mount, editor, events, text: () => editor.view.state.doc.toString() };
+}
+
+test('accepting or rejecting each kind of mark leaves the text it suggests', () => {
+  const raw = 'A {++new ++}word {--gone--}x {~~old~>new~~} {==this==}{>>why?<<} {>>solo<<}.';
+  const state = EditorState.create({
+    doc: raw,
+    extensions: markdown({ base: markdownLanguage, extensions: [reviewSyntax] }),
+  });
+  ensureSyntaxTree(state, state.doc.length, 1000);
+  const changes = reviewChanges(state);
+  assert.deepEqual(
+    changes.map(change => change.kind),
+    ['CriticAddition', 'CriticDeletion', 'CriticSubstitution', 'CriticComment', 'CriticComment'],
+  );
+  assert.deepEqual(
+    changes.map(change => resolved(state, change, true)),
+    ['new ', '', 'new', 'this', ''],
+  );
+  assert.deepEqual(
+    changes.map(change => resolved(state, change, false)),
+    ['', 'gone', 'old', 'this', ''],
+  );
+  // The highlighted text and its comment are one mark, wherever the caret is in it.
+  assert.equal(changeAt(state, raw.indexOf('this'))?.to, raw.indexOf(' {>>solo'));
+  assert.equal(changeAt(state, raw.indexOf('why'))?.from, raw.indexOf('{==this'));
+  assert.equal(changeAt(state, raw.indexOf('word') + 2), null);
+});
+
+test('settling a mark that leaves nothing behind does not leave two spaces or a space before punctuation', () => {
+  const raw = 'Keep {--this--} word and {--that--}. Next {++one++}.';
+  const { editor, text, mount } = open(raw, 0);
+  try {
+    assert(editor.command('accept-all-changes'));
+    assert.equal(text(), 'Keep word and. Next one.');
+    assert(editor.command('undo'));
+    assert(editor.command('reject-all-changes'));
+    assert.equal(text(), 'Keep this word and that. Next.');
+  } finally {
+    mount.remove();
+  }
+});
+
+test('review commands settle the mark at the caret, the selection, or every suggestion, each as one undo step', async () => {
+  const raw = 'One {++two ++}three {--four --}five {~~six~>seven~~} {==eight==}{>>check<<}.';
+  const { editor, text, mount } = open(raw, raw.indexOf('two'));
+  try {
+    assert(editor.command('accept-change'));
+    assert.equal(text(), 'One two three {--four --}five {~~six~>seven~~} {==eight==}{>>check<<}.');
+    assert(editor.command('undo'));
+    assert.equal(text(), raw);
+    editor.select(raw.indexOf('three') + 2);
+    assert(editor.command('reject-change'));
+    assert.equal(text(), raw);
+    await settleDOM();
+    assert.match(mount.querySelector('.ot-review-notice')?.textContent ?? '', /caret in a suggestion/);
+    // A selection settles every mark it touches.
+    editor.select(raw.indexOf('two'), raw.indexOf('six'));
+    assert(editor.command('reject-change'));
+    assert.equal(text(), 'One three four five six {==eight==}{>>check<<}.');
+    assert(editor.command('undo'));
+    // Accept All settles suggested edits and leaves comments to be resolved one by one.
+    assert(editor.command('accept-all-changes'));
+    assert.equal(text(), 'One two three five seven {==eight==}{>>check<<}.');
+    await settleDOM();
+    assert.equal(mount.querySelector('.ot-review-notice')?.textContent, 'Suggestions accepted: 3');
+    assert(editor.command('undo'));
+    assert.equal(text(), raw);
+    assert(editor.command('reject-all-changes'));
+    assert.equal(text(), 'One three four five six {==eight==}{>>check<<}.');
+  } finally {
+    editor.destroy();
+  }
+});
+
+test('next and previous change move round the document and say when there is nothing to review', async () => {
+  const raw = 'Start {++a++} middle {>>b<<} end {--c--}.';
+  const { editor, mount } = open(raw, 0);
+  try {
+    const at = () => {
+      const change = changeAt(editor.view.state, editor.view.state.selection.main.head);
+      return change && raw.slice(change.from, change.to);
+    };
+    editor.command('next-change');
+    assert.equal(at(), '{++a++}');
+    editor.command('next-change');
+    assert.equal(at(), '{>>b<<}');
+    editor.command('next-change');
+    assert.equal(at(), '{--c--}');
+    editor.command('next-change');
+    assert.equal(at(), '{++a++}');
+    editor.command('previous-change');
+    assert.equal(at(), '{--c--}');
+    assert.equal(adjacentChange(editor.view.state, false)?.from, raw.indexOf('{>>b'));
+  } finally {
+    editor.destroy();
+  }
+  const empty = open('Nothing to review.', 0);
+  try {
+    assert(empty.editor.command('next-change'));
+    await settleDOM();
+    assert.equal(
+      empty.mount.querySelector('.ot-review-notice')?.textContent,
+      'This document has no suggestions or comments.',
+    );
+    assert(empty.editor.command('accept-all-changes'));
+    assert.equal(empty.text(), 'Nothing to review.');
+  } finally {
+    empty.editor.destroy();
+  }
+});
+
+test('the card on a mark accepts, rejects or resolves it, and Add Comment wraps the selection', async () => {
+  const raw = 'Keep {~~colour~>color~~} and {==this==}{>>Is it right?<<}.';
+  const { editor, mount, text } = open(raw, raw.indexOf('colour') + 2);
+  try {
+    await settleDOM();
+    let card = mount.querySelector<HTMLElement>('.ot-review-card');
+    assert.equal(card?.querySelector('.ot-review-kind')?.textContent, 'Suggested replacement');
+    card!.querySelector<HTMLButtonElement>('.ot-review-reject')!.click();
+    assert.equal(text(), 'Keep colour and {==this==}{>>Is it right?<<}.');
+    editor.select(text().indexOf('Is it'));
+    await settleDOM();
+    card = mount.querySelector<HTMLElement>('.ot-review-card');
+    assert.equal(card?.querySelector('.ot-review-note')?.textContent, 'Is it right?');
+    assert.equal(card?.querySelector('.ot-review-reject'), null);
+    card!.querySelector<HTMLButtonElement>('.ot-review-accept')!.click();
+    assert.equal(text(), 'Keep colour and this.');
+    // No card while typing next to a mark, only inside one.
+    editor.select(text().length);
+    await settleDOM();
+    assert.equal(mount.querySelector('.ot-review-card'), null);
+
+    editor.select(text().indexOf('colour'), text().indexOf('colour') + 6);
+    assert(editor.command('add-comment'));
+    assert.equal(text(), 'Keep {==colour==}{>><<} and this.');
+    assert.equal(editor.view.state.selection.main.head, text().indexOf('<<}'));
+    editor.view.dispatch(editor.view.state.replaceSelection('British spelling'));
+    assert.equal(text(), 'Keep {==colour==}{>>British spelling<<} and this.');
+    // Across paragraphs a comment goes at the end of the selection, with no highlight.
+    editor.view.dispatch({ changes: { from: text().length, insert: '\n\nNext.' } });
+    editor.select(text().indexOf('this'), text().length);
+    editor.command('add-comment');
+    assert(text().endsWith('Next.{>><<}'));
+  } finally {
+    editor.destroy();
+  }
+});

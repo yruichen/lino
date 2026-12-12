@@ -2,6 +2,7 @@ import { lino } from './state.ts';
 import { t } from './i18n.ts';
 
 // Right-click menus for images, maths, diagrams, code, tables and CSV files' tables: the same commands per
+// Right-click menus for images, maths, diagrams, code, tables and review marks: the same commands per
 // component as the macOS host, run through the editor's own command handler.
 /** A CSV file's table: rows and columns around the chosen cell, sorting by its column,
  * and copying. The palette offers the same. */
@@ -17,6 +18,7 @@ export const csvCommands: [string, string, string][] = [
   ['copy-as-markdown', 'csv.copyMarkdown', 'Copy as Markdown Table'],
 ];
 type Context = 'image' | 'math' | 'diagram' | 'code' | 'table' | 'csv';
+type Context = 'image' | 'math' | 'diagram' | 'code' | 'table' | 'review';
 const commands: Record<Context, [string, string, string][]> = {
   image: [
     ['image-properties', 'format.imageProperties', 'Image Properties…'],
@@ -64,6 +66,12 @@ const commands: Record<Context, [string, string, string][]> = {
     ['delete-table', 'format.deleteTable', 'Delete Table'],
   ],
   csv: csvCommands,
+  review: [
+    ['accept-change', 'review.acceptChange', 'Accept Change'],
+    ['reject-change', 'review.rejectChange', 'Reject Change'],
+    ['next-change', 'review.nextChange', 'Next Change'],
+    ['previous-change', 'review.previousChange', 'Previous Change'],
+  ],
 };
 // Visual groups inside a menu, after these commands.
 const breaks = new Set([
@@ -76,6 +84,7 @@ const breaks = new Set([
   'delete-column',
   'move-column-right',
   'align-column-right',
+  'reject-change',
 ]);
 
 // A CSV table's menu groups rows, columns, sorting and copying.

@@ -380,6 +380,23 @@ export const en = {
   'csv.actionsHint': 'Insert, delete and sort rows and columns, or copy the table',
   'csv.alreadySorted': 'Already in that order',
   'csv.copied': 'Copied {rows} rows as a Markdown table',
+  'review.card': 'Review mark',
+  'review.insertion': 'Suggested insertion',
+  'review.deletion': 'Suggested deletion',
+  'review.replacement': 'Suggested replacement',
+  'review.highlight': 'Highlight',
+  'review.comment': 'Comment',
+  'review.emptyComment': 'No note yet. Type it between the arrows.',
+  'review.accept': 'Accept',
+  'review.reject': 'Reject',
+  'review.resolve': 'Resolve',
+  'review.removeHighlight': 'Remove Highlight',
+  'review.addComment': 'Add Comment',
+  'review.noneHere': 'Place the caret in a suggestion or comment first.',
+  'review.noMarks': 'This document has no suggestions or comments.',
+  'review.noEdits': 'This document has no suggested edits.',
+  'review.accepted': 'Suggestions accepted: {count}',
+  'review.rejected': 'Suggestions rejected: {count}',
 } as const;
 export type MessageKey = keyof typeof en;
 /** Every other language provides exactly the English keys. */

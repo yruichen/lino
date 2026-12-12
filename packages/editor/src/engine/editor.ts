@@ -24,6 +24,8 @@ import {
   mediaCommands,
   referenceCommands,
   textCommands,
+  reviewCommands,
+  type ReviewCommand,
   markdownShortcuts,
   type TextCommand,
   type ReferenceCommand,
@@ -93,6 +95,7 @@ import { taskPresentation, toggleTasks } from '../features/markdown/tasks.ts';
 import { localImageSources } from '../features/media/resources.ts';
 import { contextualViewport } from '../controls/contextual.ts';
 import { selectionToolbar } from '../controls/selection-toolbar.ts';
+import { reviewControls, runReviewCommand } from '../features/review/controls.ts';
 import { htmlHasText, htmlToMarkdown } from '../features/markdown/paste.ts';
 import { guardTextBlocks } from '../features/markdown/selection.ts';
 import { componentMenus } from '../controls/components.ts';
@@ -264,6 +267,7 @@ export class MarkdownEditor {
           referenceIndex,
           referenceControls,
           referencePanels,
+          reviewControls,
           referencePresentation,
           referenceInteraction,
           taskPresentation,
@@ -572,6 +576,8 @@ export class MarkdownEditor {
     if (command === 'review-flashcards') return reviewFlashcards(this.view);
     if (command === 'link' || (referenceCommands as readonly string[]).includes(command))
       return runReferenceCommand(this.view, command as ReferenceCommand | 'link');
+    if ((reviewCommands as readonly string[]).includes(command))
+      return runReviewCommand(this.view, command as ReviewCommand);
     if ((mediaCommands as readonly string[]).includes(command))
       return runMediaCommand(this.view, command as MediaCommand);
     if ((codeCommands as readonly string[]).includes(command)) return runCodeCommand(this.view, command as CodeCommand);

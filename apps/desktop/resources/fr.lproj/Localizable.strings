@@ -718,3 +718,13 @@
 "bibliography.entryRefused" = "Impossible d’ajouter %@ à %@ ; ce fichier ne peut pas être modifié pour l’instant.";
 "bibliography.noBib" = "Ce document ne lit aucun fichier .bib : %@ sera indéfini à la compilation. Indiquez-en un avec \\bibliography{…} ou \\addbibresource{…}.";
 "library.detail" = "Un fichier .bib de vos références, à citer dans n’importe quel document LaTeX. Lino ne retient que son emplacement ; le fichier reste le vôtre, à sauvegarder, synchroniser et ouvrir dans d’autres apps.";
+"review.menu" = "Révision";
+"review.addComment" = "Ajouter un commentaire";
+"review.acceptChange" = "Accepter la modification";
+"review.rejectChange" = "Refuser la modification";
+"review.nextChange" = "Modification suivante";
+"review.previousChange" = "Modification précédente";
+"review.acceptAll" = "Accepter toutes les suggestions";
+"review.rejectAll" = "Refuser toutes les suggestions";
+"review.count" = "%ld marques de révision";
+"review.countHint" = "Aller à la suggestion ou au commentaire suivant";

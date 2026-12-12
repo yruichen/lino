@@ -718,3 +718,13 @@
 "bibliography.entryRefused" = "無法將 %@ 加入 %@；該檔案目前無法編輯。";
 "bibliography.noBib" = "此文件沒有讀取任何 .bib 檔案，編譯時 %@ 會顯示為未定義。請用 \\bibliography{…} 或 \\addbibresource{…} 指定一個。";
 "library.detail" = "一個存放參考文獻的 .bib 檔案，可在任何 LaTeX 文件中引用。Lino 只記住它的位置；檔案歸你所有，可以備份、同步，也可以用其他 App 打開。";
+"review.menu" = "審閱";
+"review.addComment" = "加入註解";
+"review.acceptChange" = "接受修改";
+"review.rejectChange" = "拒絕修改";
+"review.nextChange" = "下一處修改";
+"review.previousChange" = "上一處修改";
+"review.acceptAll" = "接受所有建議";
+"review.rejectAll" = "拒絕所有建議";
+"review.count" = "%ld 處審閱標記";
+"review.countHint" = "前往下一則建議或註解";

@@ -188,6 +188,11 @@ pub const MARKDOWN_SHORTCUTS: &[EditorShortcut] = &[
         key: "f",
         modifiers: &["command", "option", "control"],
     },
+    EditorShortcut {
+        command: "add-comment",
+        key: "c",
+        modifiers: &["command", "shift"],
+    },
 ];
 
 /// The Format menu's commands a LaTeX document carries out, as TeX markup; the menus
