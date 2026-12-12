@@ -23,7 +23,9 @@ import {
   codeCommands,
   mediaCommands,
   referenceCommands,
+  textCommands,
   markdownShortcuts,
+  type TextCommand,
   type ReferenceCommand,
   type MediaCommand,
   type CodeCommand,
@@ -57,7 +59,8 @@ import { SearchQuery, getSearchQuery, setSearchQuery } from '@codemirror/search'
 import { goToLine, lineNavigation } from '../features/navigation/line.ts';
 import { setWordGoal, wordGoalPanel } from '../features/analysis/goal.ts';
 import { editorLocalization } from '../localization/editor.ts';
-import { t } from '../localization/index.ts';
+import { currentLocale, t } from '../localization/index.ts';
+import { runTextCommand } from '../features/text/transform.ts';
 import { editorTheme, preferredAppearance, themePreferences } from '../themes/editor.ts';
 import { bodyFont, selectedTheme } from '../themes/catalog.ts';
 import { codeLanguageForMarkdown } from '../features/code/languages.ts';
@@ -560,6 +563,8 @@ export class MarkdownEditor {
     if (writingCommand(this.view, command)) return true;
     if (command === 'goto-line') return goToLine(this.view);
     if (command === 'set-word-goal') return setWordGoal(this.view);
+    if ((textCommands as readonly string[]).includes(command))
+      return runTextCommand(this.view, command as TextCommand, { locale: currentLocale(), markdown: true });
     if (command === 'link' || (referenceCommands as readonly string[]).includes(command))
       return runReferenceCommand(this.view, command as ReferenceCommand | 'link');
     if ((mediaCommands as readonly string[]).includes(command))

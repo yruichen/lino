@@ -9,6 +9,17 @@
 "format.gotoFootnote" = "脚注／参照へ移動";
 "format.toc" = "目次を挿入";
 "format.callout" = "コールアウトを挿入";
+"text.lines" = "行";
+"text.case" = "大文字と小文字";
+"text.sortLines" = "行を並べ替え";
+"text.sortLinesDescending" = "行を降順に並べ替え";
+"text.reverseLines" = "行の順序を反転";
+"text.uniqueLines" = "重複する行を削除";
+"text.joinLines" = "行を結合";
+"text.trimWhitespace" = "行末の空白を削除";
+"text.uppercase" = "大文字に変換";
+"text.lowercase" = "小文字に変換";
+"text.titleCase" = "単語の先頭を大文字に";
 "format.metadata" = "書類情報を挿入";
 "format.rule" = "区切り線を挿入";
 "format.highlight" = "ハイライト";

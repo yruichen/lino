@@ -9,6 +9,17 @@
 "format.gotoFootnote" = "跳转到脚注 / 引用";
 "format.toc" = "插入文内目录";
 "format.callout" = "插入标注框";
+"text.lines" = "行";
+"text.case" = "更改大小写";
+"text.sortLines" = "排序行";
+"text.sortLinesDescending" = "降序排序行";
+"text.reverseLines" = "反转行顺序";
+"text.uniqueLines" = "删除重复行";
+"text.joinLines" = "合并行";
+"text.trimWhitespace" = "删除行尾空白";
+"text.uppercase" = "转为大写";
+"text.lowercase" = "转为小写";
+"text.titleCase" = "单词首字母大写";
 "format.metadata" = "插入文档信息";
 "format.rule" = "插入分隔线";
 "format.highlight" = "高亮";

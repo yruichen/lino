@@ -26,7 +26,23 @@ const zoomCommand = (id: string) => () => zoomPane(id);
 export const documentKind = () =>
   readingShown() ? 'reading' : isLatex() ? 'latex' : isBibliography() ? 'bibliography' : isText() ? 'text' : 'markdown';
 /** Commands that act on an editor document, which a reading tab has only with its note. */
-const editing = new Set(['save', 'save-as', 'find', 'replace', 'undo', 'redo']);
+const editing = new Set([
+  'save',
+  'save-as',
+  'find',
+  'replace',
+  'undo',
+  'redo',
+  'sort-lines',
+  'sort-lines-descending',
+  'reverse-lines',
+  'unique-lines',
+  'join-lines',
+  'trim-whitespace',
+  'uppercase',
+  'lowercase',
+  'title-case',
+]);
 export const commands = (actions: CommandActions): Command[] =>
   everyCommand(actions).filter(command => {
     const kind = documentKind();
@@ -61,6 +77,23 @@ const everyCommand = (actions: CommandActions): Command[] => [
   { id: 'replace', title: t('menu.replace', 'Find and Replace'), run: editorCommand('replace') },
   { id: 'undo', title: t('menu.undo', 'Undo'), shortcut: '⌘Z', run: editorCommand('undo') },
   { id: 'redo', title: t('menu.redo', 'Redo'), shortcut: '⇧⌘Z', run: editorCommand('redo') },
+  { id: 'sort-lines', title: t('text.sortLines', 'Sort Lines'), run: editorCommand('sort-lines') },
+  {
+    id: 'sort-lines-descending',
+    title: t('text.sortLinesDescending', 'Sort Lines Descending'),
+    run: editorCommand('sort-lines-descending'),
+  },
+  { id: 'reverse-lines', title: t('text.reverseLines', 'Reverse Lines'), run: editorCommand('reverse-lines') },
+  { id: 'unique-lines', title: t('text.uniqueLines', 'Remove Duplicate Lines'), run: editorCommand('unique-lines') },
+  { id: 'join-lines', title: t('text.joinLines', 'Join Lines'), run: editorCommand('join-lines') },
+  {
+    id: 'trim-whitespace',
+    title: t('text.trimWhitespace', 'Trim Trailing Whitespace'),
+    run: editorCommand('trim-whitespace'),
+  },
+  { id: 'uppercase', title: t('text.uppercase', 'Make Uppercase'), run: editorCommand('uppercase') },
+  { id: 'lowercase', title: t('text.lowercase', 'Make Lowercase'), run: editorCommand('lowercase') },
+  { id: 'title-case', title: t('text.titleCase', 'Capitalize Words'), run: editorCommand('title-case') },
   { id: 'zoom-in', title: t('writing.zoomIn', 'Zoom In'), shortcut: '⌘=', run: zoomCommand('zoom-in') },
   { id: 'zoom-out', title: t('writing.zoomOut', 'Zoom Out'), shortcut: '⌘-', run: zoomCommand('zoom-out') },
   { id: 'zoom-reset', title: t('writing.zoomReset', 'Actual Size'), shortcut: '⌘0', run: zoomCommand('zoom-reset') },

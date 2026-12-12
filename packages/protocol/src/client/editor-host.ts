@@ -57,6 +57,19 @@ export const structureCommands = [
   'outdent',
   'toggle-task',
 ] as const;
+/** Text tools every editable document has: line sorting and tidying, and letter case. */
+export const textCommands = [
+  'sort-lines',
+  'sort-lines-descending',
+  'reverse-lines',
+  'unique-lines',
+  'join-lines',
+  'trim-whitespace',
+  'uppercase',
+  'lowercase',
+  'title-case',
+] as const;
+export type TextCommand = (typeof textCommands)[number];
 export const editorCommands = [
   'toggle-find',
   'close-find',
@@ -105,6 +118,7 @@ export const editorCommands = [
   ...mediaCommands,
   ...referenceCommands,
   ...structureCommands,
+  ...textCommands,
   'toggle-outline',
   'toggle-statistics',
   'set-word-goal',
