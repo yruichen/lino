@@ -229,6 +229,11 @@
 "writing.focus" = "Modo concentración";
 "writing.typewriter" = "Modo máquina de escribir";
 "compare.show" = "Mostrar cambios desde el último guardado";
+"compare.changes" = "%ld cambios";
+"compare.noChanges" = "Sin cambios";
+"compare.nextHint" = "Ir al siguiente cambio desde la última vez que guardaste";
+"compare.next" = "Cambio siguiente desde el guardado";
+"compare.previous" = "Cambio anterior desde el guardado";
 "writing.zoomIn" = "Ampliar";
 "writing.zoomOut" = "Reducir";
 "writing.zoomReset" = "Tamaño real";

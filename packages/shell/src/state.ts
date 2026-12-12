@@ -94,6 +94,8 @@ export interface State {
   mode: 'visual' | 'source';
   cursor: { line: number; column: number } | null;
   zoom: number;
+  /** Changes since the last save while Show Changes is on; null when it's off. */
+  changes: number | null;
   /** The document's file as other apps left it: `unchanged`, `changed` or `deleted`. */
   external: string;
   /** A short message about an export or print, shown for a moment in the status line. */
@@ -133,6 +135,7 @@ export const state: State = {
   mode: 'visual',
   cursor: null,
   zoom: 1,
+  changes: null,
   external: 'unchanged',
   notice: '',
   presentation: null,

@@ -109,6 +109,8 @@ export const editorCommands = [
   'focus-mode',
   'typewriter-mode',
   'show-changes',
+  'next-unsaved-change',
+  'previous-unsaved-change',
   'zoom-in',
   'zoom-out',
   'zoom-reset',
@@ -144,6 +146,9 @@ export interface EditorStatus {
   statistics: boolean;
   focus: boolean;
   typewriter: boolean;
+  /** Whether Show Changes is on, and how many changes since the last save (null until counted). */
+  showChanges: boolean;
+  changes: number | null;
   zoom: number;
   cursorLine: number;
   cursorColumn: number;

@@ -146,6 +146,18 @@ const markdownCommands = (): Command[] => [
     mode: 'markdown',
     run: editorCommand('show-changes'),
   },
+  {
+    id: 'next-unsaved-change',
+    title: t('compare.next', 'Next Change Since Saved'),
+    mode: 'markdown',
+    run: editorCommand('next-unsaved-change'),
+  },
+  {
+    id: 'previous-unsaved-change',
+    title: t('compare.previous', 'Previous Change Since Saved'),
+    mode: 'markdown',
+    run: editorCommand('previous-unsaved-change'),
+  },
   { id: 'export-html', title: t('export.html', 'Export HTML…'), run: hostCommand('export-html') },
   { id: 'export-pdf', title: t('export.pdf', 'Export PDF…'), run: hostCommand('export-pdf') },
 ];

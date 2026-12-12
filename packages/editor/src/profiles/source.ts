@@ -303,6 +303,8 @@ export class SourceEditor {
       statistics: false,
       focus: false,
       typewriter: false,
+      showChanges: false,
+      changes: null,
       zoom: this.zoom,
       cursorLine: line.number,
       cursorColumn: selection.head - line.from + 1,
