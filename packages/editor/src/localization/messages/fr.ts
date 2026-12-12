@@ -427,4 +427,7 @@ export const fr: Messages = {
   'review.suggestingOff': 'Suggérer des modifications est désactivé.',
   'review.acrossLines': 'Suggérez les suppressions un paragraphe à la fois.',
   'review.insideMark': 'Acceptez ou refusez la marque ici avant de la modifier.',
+  'sections.fold': 'Replier la section',
+  'sections.unfold': 'Déplier la section',
+  'sections.hidden': '{count} mots',
 };

@@ -731,3 +731,6 @@
 "review.suggest" = "Sugerir cambios";
 "review.suggesting" = "Sugiriendo";
 "review.suggestingHint" = "Sugerir cambios está activado. Haz clic para desactivarlo.";
+"sections.toggleFold" = "Contraer o expandir sección";
+"sections.foldAll" = "Contraer todas las secciones";
+"sections.unfoldAll" = "Expandir todas las secciones";

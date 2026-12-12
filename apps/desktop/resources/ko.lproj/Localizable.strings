@@ -731,3 +731,6 @@
 "review.suggest" = "수정 제안";
 "review.suggesting" = "제안 중";
 "review.suggestingHint" = "수정 제안이 켜져 있습니다. 클릭하면 꺼집니다.";
+"sections.toggleFold" = "섹션 접기/펼치기";
+"sections.foldAll" = "모든 섹션 접기";
+"sections.unfoldAll" = "모든 섹션 펼치기";

@@ -418,4 +418,7 @@ export const es: Messages = {
   'review.suggestingOff': 'Sugerir cambios está desactivado.',
   'review.acrossLines': 'Sugiere eliminaciones dentro de un solo párrafo cada vez.',
   'review.insideMark': 'Acepta o rechaza la marca de aquí antes de cambiarla.',
+  'sections.fold': 'Contraer sección',
+  'sections.unfold': 'Expandir sección',
+  'sections.hidden': '{count} palabras',
 };

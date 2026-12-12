@@ -405,4 +405,7 @@ export const ja: Messages = {
   'review.suggestingOff': '変更を提案モードがオフです。',
   'review.acrossLines': '削除の提案は一度にひとつの段落内で行ってください。',
   'review.insideMark': '変更する前に、ここのマークを承認または却下してください。',
+  'sections.fold': 'セクションを折りたたむ',
+  'sections.unfold': 'セクションを展開',
+  'sections.hidden': '{count} 語',
 };

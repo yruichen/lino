@@ -731,3 +731,6 @@
 "review.suggest" = "建议修改";
 "review.suggesting" = "建议模式";
 "review.suggestingHint" = "建议修改已打开，点按可关闭。";
+"sections.toggleFold" = "折叠或展开此节";
+"sections.foldAll" = "折叠所有章节";
+"sections.unfoldAll" = "展开所有章节";

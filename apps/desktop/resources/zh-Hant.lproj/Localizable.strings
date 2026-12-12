@@ -731,3 +731,6 @@
 "review.suggest" = "建議修改";
 "review.suggesting" = "建議模式";
 "review.suggestingHint" = "建議修改已開啟，按一下即可關閉。";
+"sections.toggleFold" = "收合或展開此節";
+"sections.foldAll" = "收合所有章節";
+"sections.unfoldAll" = "展開所有章節";

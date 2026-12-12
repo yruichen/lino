@@ -731,3 +731,6 @@
 "review.suggest" = "Suggest Edits";
 "review.suggesting" = "Suggesting";
 "review.suggestingHint" = "Suggest Edits is on. Click to turn it off.";
+"sections.toggleFold" = "Fold or Unfold Section";
+"sections.foldAll" = "Fold All Sections";
+"sections.unfoldAll" = "Unfold All Sections";

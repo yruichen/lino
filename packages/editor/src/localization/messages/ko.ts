@@ -399,4 +399,7 @@ export const ko: Messages = {
   'review.suggestingOff': '수정 제안이 꺼졌습니다.',
   'review.acrossLines': '삭제는 한 번에 한 단락 안에서 제안하세요.',
   'review.insideMark': '바꾸기 전에 여기 있는 표시를 수락하거나 거부하세요.',
+  'sections.fold': '섹션 접기',
+  'sections.unfold': '섹션 펼치기',
+  'sections.hidden': '{count}단어',
 };

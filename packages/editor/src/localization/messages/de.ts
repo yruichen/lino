@@ -431,4 +431,7 @@ export const de: Messages = {
   'review.suggestingOff': 'Änderungen vorschlagen ist aus.',
   'review.acrossLines': 'Schlagen Sie Löschungen jeweils innerhalb eines Absatzes vor.',
   'review.insideMark': 'Nehmen Sie die Markierung hier an oder lehnen Sie sie ab, bevor Sie sie ändern.',
+  'sections.fold': 'Abschnitt einklappen',
+  'sections.unfold': 'Abschnitt ausklappen',
+  'sections.hidden': '{count} Wörter',
 };

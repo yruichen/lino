@@ -26,6 +26,8 @@ import {
   textCommands,
   reviewCommands,
   type ReviewCommand,
+  sectionCommands,
+  type SectionCommand,
   markdownShortcuts,
   type TextCommand,
   type ReferenceCommand,
@@ -97,6 +99,7 @@ import { contextualViewport } from '../controls/contextual.ts';
 import { selectionToolbar } from '../controls/selection-toolbar.ts';
 import { reviewControls, runReviewCommand } from '../features/review/controls.ts';
 import { suggesting } from '../features/review/suggest.ts';
+import { runSectionCommand, sectionFolding } from '../features/sections/fold.ts';
 import { htmlHasText, htmlToMarkdown } from '../features/markdown/paste.ts';
 import { guardTextBlocks } from '../features/markdown/selection.ts';
 import { componentMenus } from '../controls/components.ts';
@@ -269,6 +272,7 @@ export class MarkdownEditor {
           referenceControls,
           referencePanels,
           reviewControls,
+          sectionFolding,
           referencePresentation,
           referenceInteraction,
           taskPresentation,
@@ -580,6 +584,8 @@ export class MarkdownEditor {
       return runReferenceCommand(this.view, command as ReferenceCommand | 'link');
     if ((reviewCommands as readonly string[]).includes(command))
       return runReviewCommand(this.view, command as ReviewCommand);
+    if ((sectionCommands as readonly string[]).includes(command))
+      return runSectionCommand(this.view, command as SectionCommand);
     if ((mediaCommands as readonly string[]).includes(command))
       return runMediaCommand(this.view, command as MediaCommand);
     if ((codeCommands as readonly string[]).includes(command)) return runCodeCommand(this.view, command as CodeCommand);

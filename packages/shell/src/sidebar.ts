@@ -253,6 +253,23 @@ function outlineRows(): Row[] {
       lino()?.navigateHeading(heading.from, state.headingToken);
       lino()?.focusEditor();
     },
+    // The section's own tools, run with the caret on its heading.
+    menu(event) {
+      const run = (command: string) => () => {
+        if (!lino()?.navigateHeading(heading.from, state.headingToken)) return;
+        void lino()?.command(command);
+        lino()?.focusEditor();
+      };
+      showMenu(
+        [
+          { label: t('sections.toggleFold', 'Fold or Unfold Section'), run: run('toggle-fold') },
+          { label: t('sections.foldAll', 'Fold All Sections'), run: run('fold-all'), rule: true },
+          { label: t('sections.unfoldAll', 'Unfold All Sections'), run: run('unfold-all') },
+        ],
+        event.clientX,
+        event.clientY,
+      );
+    },
   }));
 }
 

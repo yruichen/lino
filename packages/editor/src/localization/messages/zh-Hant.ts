@@ -389,4 +389,7 @@ export const zhHant: Messages = {
   'review.suggestingOff': '建議修改已關閉。',
   'review.acrossLines': '請一次只在一個段落內建議刪除。',
   'review.insideMark': '請先接受或拒絕此處的標記，再修改它。',
+  'sections.fold': '收合此節',
+  'sections.unfold': '展開此節',
+  'sections.hidden': '{count} 字詞',
 };

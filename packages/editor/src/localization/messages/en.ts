@@ -401,6 +401,9 @@ export const en = {
   'review.suggestingOff': 'Suggest Edits is off.',
   'review.acrossLines': 'Suggest deletions within one paragraph at a time.',
   'review.insideMark': 'Accept or reject the mark here before changing it.',
+  'sections.fold': 'Fold Section',
+  'sections.unfold': 'Unfold Section',
+  'sections.hidden': '{count} words',
 } as const;
 export type MessageKey = keyof typeof en;
 /** Every other language provides exactly the English keys. */

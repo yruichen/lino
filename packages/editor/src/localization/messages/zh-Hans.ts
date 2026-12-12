@@ -389,4 +389,7 @@ export const zhHans: Messages = {
   'review.suggestingOff': '建议修改已关闭。',
   'review.acrossLines': '请一次只在一个段落内建议删除。',
   'review.insideMark': '请先接受或拒绝此处的标记，再修改它。',
+  'sections.fold': '折叠此节',
+  'sections.unfold': '展开此节',
+  'sections.hidden': '{count} 字词',
 };

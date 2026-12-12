@@ -731,3 +731,6 @@
 "review.suggest" = "Änderungen vorschlagen";
 "review.suggesting" = "Vorschlagsmodus";
 "review.suggestingHint" = "Änderungen vorschlagen ist an. Zum Ausschalten klicken.";
+"sections.toggleFold" = "Abschnitt ein- oder ausklappen";
+"sections.foldAll" = "Alle Abschnitte einklappen";
+"sections.unfoldAll" = "Alle Abschnitte ausklappen";

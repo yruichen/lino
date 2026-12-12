@@ -731,3 +731,6 @@
 "review.suggest" = "Suggérer des modifications";
 "review.suggesting" = "Mode suggestion";
 "review.suggestingHint" = "Suggérer des modifications est activé. Cliquez pour le désactiver.";
+"sections.toggleFold" = "Replier ou déplier la section";
+"sections.foldAll" = "Replier toutes les sections";
+"sections.unfoldAll" = "Déplier toutes les sections";

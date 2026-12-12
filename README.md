@@ -38,6 +38,7 @@ Lino combines visual Markdown editing with a LaTeX workspace in one window. Writ
 - **Writing tools** — Focus and typewriter modes, word and selection counts, a word goal with a progress bar (click the word count, or View ▸ Set Word Goal…; it is kept in the front matter as `word-goal: 1500`), adjustable fonts, line spacing and page width.
 - **Writing tools** — Focus and typewriter modes, word and selection counts, adjustable fonts, line spacing and page width.
 - **Flashcards** — Turn a line of your notes into a card with `Term :: definition` (`:::` makes it work both ways), or put a line holding only `?` between a question and its answer. **View ▸ Review Flashcards**, or the count of due cards in the status bar, shows them one at a time; rate each Again, Hard, Good or Easy and Lino schedules its next review. The schedule is kept in a hidden comment after the card, so it travels with the note.
+- **Writing tools** — Focus and typewriter modes, word and selection counts, adjustable fonts, line spacing and page width. Fold a section from the arrow beside its heading, or fold every section at once from **View** to see a long draft as its outline.
 - **Light and dark themes** — Six paired themes, custom theme import and export, and background images.
 - **Window layout and density** — Choose a project or focus layout and a comfortable or compact interface in **Settings**.
 - **Local files** — Open and save ordinary `.md` and `.tex` files, with optional autosave, draft recovery and external-change detection.
@@ -47,7 +48,6 @@ Lino combines visual Markdown editing with a LaTeX workspace in one window. Writ
 The interface is available in **English, 简体中文, 繁體中文, 日本語, 한국어, Español, Français and Deutsch**.
 
 ![Lino’s dark appearance, showing syntax-highlighted Rust code and rendered equations](assets/screenshots/code-and-math.png)
-
 
 ## Download
 
@@ -75,15 +75,15 @@ Lino is under active development. Markdown compatibility, accessibility and prin
 
 Open a Markdown file with **⌘O**, or create one with **⌘N**. The [showcase document](examples/showcase/Lino-Showcase.md) includes writing, images, code, tables, equations and a diagram; keep its image folder alongside it.
 
-| Action | Shortcut |
-| --- | --- |
-| Quick Open | ⌘P |
-| Commands | ⇧⌘P |
-| Save / Save As | ⌘S / ⇧⌘S |
-| Find / Find next | ⌘F / ⌘G |
-| Switch visual / source mode | ⌘/ |
-| Compile LaTeX | ⌘B |
-| Settings | ⌘, |
+| Action                      | Shortcut |
+| --------------------------- | -------- |
+| Quick Open                  | ⌘P       |
+| Commands                    | ⇧⌘P      |
+| Save / Save As              | ⌘S / ⇧⌘S |
+| Find / Find next            | ⌘F / ⌘G  |
+| Switch visual / source mode | ⌘/       |
+| Compile LaTeX               | ⌘B       |
+| Settings                    | ⌘,       |
 
 Change the interface language in **Settings → Language**.
 
