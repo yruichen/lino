@@ -339,4 +339,11 @@ export const ja: Messages = {
   'bibliography.keyInvalid': 'キーには 1 文字以上が必要で、空白、カンマ、波括弧、引用符は使えません。',
   'bibliography.keyTaken': 'このキーはほかのエントリで使われています。',
   'bibliography.unbalanced': 'この値の波括弧が対になっていません。',
+  'speech.reading': '読み上げ中',
+  'speech.paused': '一時停止中',
+  'speech.pause': '一時停止',
+  'speech.resume': '再開',
+  'speech.stop': '停止',
+  'speech.stopHint': '読み上げを停止（Esc）',
+  'speech.unavailable': 'このコンピュータでは読み上げを利用できません。',
 };

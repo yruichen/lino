@@ -361,6 +361,19 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
     #[cfg(not(target_os = "macos"))]
     file.append_items(&[&separator(), &settings, &separator(), &quit])?;
     bar.append(&file)?;
+    // Read Aloud speaks Markdown prose; the items join Markdown's below.
+    let read_aloud = item("editor:read-aloud", "menu.readAloud", "Read Aloud", None);
+    let stop_reading = item(
+        "editor:stop-reading",
+        "menu.stopReading",
+        "Stop Reading Aloud",
+        None,
+    );
+    let speech = Submenu::with_items(
+        l("menu.speech", "Speech"),
+        true,
+        &[&read_aloud, &stop_reading],
+    )?;
     bar.append(&Submenu::with_items(
         l("menu.edit", "Edit"),
         true,
@@ -376,6 +389,8 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             &PredefinedMenuItem::select_all(Some(&l("menu.selectAll", "Select All"))),
             &separator(),
             &item("find", "menu.find", "Find…", key(false, Code::KeyF)),
+            &separator(),
+            &speech,
         ],
     )?)?;
     let compact = CheckMenuItem::with_id(
@@ -393,7 +408,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
         None,
     );
     // Format: every Markdown command with the shortcut the editor binds for it.
-    let markdown = RefCell::new(vec![]);
+    let markdown = RefCell::new(vec![read_aloud, stop_reading]);
     let editor_item = |command: &str, label: String| {
         // ⌘0 stays Actual Size in View; the editor binds it for Paragraph too.
         let accelerator = (command != "paragraph")

@@ -55,6 +55,7 @@ import { replacementVisible } from '../features/search/commands.ts';
 import { nativeSearchUI, searchProjection } from '../features/search/state.ts';
 import { SearchQuery, getSearchQuery, setSearchQuery } from '@codemirror/search';
 import { goToLine, lineNavigation } from '../features/navigation/line.ts';
+import { readAloud, stopReading, toggleReading } from '../features/speech/view.ts';
 import { editorLocalization } from '../localization/editor.ts';
 import { t } from '../localization/index.ts';
 import { editorTheme, preferredAppearance, themePreferences } from '../themes/editor.ts';
@@ -98,6 +99,7 @@ import '../features/media/media.css';
 import '../features/analysis/analysis.css';
 import '../features/code/code.css';
 import '../features/search/search.css';
+import '../features/speech/speech.css';
 import '../features/tables/tables.css';
 import '../features/navigation/navigation.css';
 
@@ -224,6 +226,7 @@ export class MarkdownEditor {
           // line box it sits in, and its selection paints a box per inline piece.
           drawSelection(),
           textSelection,
+          readAloud,
           modeState,
           compositionState,
           pointerPresentation,
@@ -557,6 +560,12 @@ export class MarkdownEditor {
       return runSearchCommand(this.view, command);
     if (writingCommand(this.view, command)) return true;
     if (command === 'goto-line') return goToLine(this.view);
+    if (command === 'stop-reading') return stopReading(this.view);
+    if (command === 'read-aloud') {
+      const result = toggleReading(this.view);
+      if (result === 'unavailable') this.emit({ kind: 'error', message: t('speech.unavailable') });
+      return result === 'started' || result === 'stopped';
+    }
     if (command === 'link' || (referenceCommands as readonly string[]).includes(command))
       return runReferenceCommand(this.view, command as ReferenceCommand | 'link');
     if ((mediaCommands as readonly string[]).includes(command))

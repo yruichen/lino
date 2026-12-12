@@ -334,6 +334,13 @@ export const en = {
   'bibliography.keyInvalid': 'A key needs at least one character, without spaces, commas, braces or quotes.',
   'bibliography.keyTaken': 'Another entry already has this key.',
   'bibliography.unbalanced': 'The braces in this value do not pair up.',
+  'speech.reading': 'Reading aloud',
+  'speech.paused': 'Paused',
+  'speech.pause': 'Pause',
+  'speech.resume': 'Resume',
+  'speech.stop': 'Stop',
+  'speech.stopHint': 'Stop reading (Esc)',
+  'speech.unavailable': 'Speech isn’t available on this computer.',
 } as const;
 export type MessageKey = keyof typeof en;
 /** Every other language provides exactly the English keys. */

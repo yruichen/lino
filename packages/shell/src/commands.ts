@@ -107,7 +107,16 @@ const latexCommands = (actions: CommandActions): Command[] => [
   { id: 'latex-settings', title: 'LaTeX Settings…', mode: 'latex', run: () => actions.settings('latex') },
   { id: 'export-pdf', title: 'Save PDF…', mode: 'latex', run: hostCommand('export-pdf') },
 ];
+// The system's voice reads Markdown prose; a web view without one offers neither command.
+const speech = (): Command[] =>
+  typeof speechSynthesis === 'undefined'
+    ? []
+    : [
+        { id: 'read-aloud', title: t('menu.readAloud', 'Read Aloud'), run: editorCommand('read-aloud') },
+        { id: 'stop-reading', title: t('menu.stopReading', 'Stop Reading Aloud'), run: editorCommand('stop-reading') },
+      ];
 const markdownCommands = (): Command[] => [
+  ...speech(),
   {
     id: 'toggle-source',
     title: t('menu.toggleSource', 'Toggle Source Mode'),

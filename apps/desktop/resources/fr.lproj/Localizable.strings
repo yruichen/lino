@@ -71,6 +71,9 @@
 "menu.paste" = "Coller";
 "menu.selectAll" = "Tout sélectionner";
 "menu.find" = "Rechercher…";
+"menu.speech" = "Parole";
+"menu.readAloud" = "Lire à voix haute";
+"menu.stopReading" = "Arrêter la lecture à voix haute";
 "menu.replace" = "Rechercher et remplacer…";
 "menu.findNext" = "Rechercher le suivant";
 "menu.findPrevious" = "Rechercher le précédent";

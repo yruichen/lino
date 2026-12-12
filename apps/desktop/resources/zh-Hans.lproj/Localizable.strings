@@ -71,6 +71,9 @@
 "menu.paste" = "粘贴";
 "menu.selectAll" = "全选";
 "menu.find" = "查找…";
+"menu.speech" = "语音";
+"menu.readAloud" = "朗读";
+"menu.stopReading" = "停止朗读";
 "menu.replace" = "查找并替换…";
 "menu.findNext" = "查找下一个";
 "menu.findPrevious" = "查找上一个";

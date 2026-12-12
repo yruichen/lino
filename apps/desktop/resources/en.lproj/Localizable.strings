@@ -71,6 +71,9 @@
 "menu.paste" = "Paste";
 "menu.selectAll" = "Select All";
 "menu.find" = "Find…";
+"menu.speech" = "Speech";
+"menu.readAloud" = "Read Aloud";
+"menu.stopReading" = "Stop Reading Aloud";
 "menu.replace" = "Find and Replace…";
 "menu.findNext" = "Find Next";
 "menu.findPrevious" = "Find Previous";

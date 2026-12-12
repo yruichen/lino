@@ -323,4 +323,11 @@ export const zhHant: Messages = {
   'bibliography.keyInvalid': '鍵至少需要一個字元，且不能包含空格、逗號、大括號或引號。',
   'bibliography.keyTaken': '另一個條目已使用此鍵。',
   'bibliography.unbalanced': '此值中的大括號沒有配對。',
+  'speech.reading': '正在朗讀',
+  'speech.paused': '已暫停',
+  'speech.pause': '暫停',
+  'speech.resume': '繼續',
+  'speech.stop': '停止',
+  'speech.stopHint': '停止朗讀（Esc）',
+  'speech.unavailable': '這部電腦無法使用朗讀功能。',
 };

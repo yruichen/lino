@@ -71,6 +71,9 @@
 "menu.paste" = "ペースト";
 "menu.selectAll" = "すべてを選択";
 "menu.find" = "検索…";
+"menu.speech" = "スピーチ";
+"menu.readAloud" = "読み上げ";
+"menu.stopReading" = "読み上げを停止";
 "menu.replace" = "検索と置換…";
 "menu.findNext" = "次を検索";
 "menu.findPrevious" = "前を検索";

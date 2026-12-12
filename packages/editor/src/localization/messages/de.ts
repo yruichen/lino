@@ -363,4 +363,11 @@ export const de: Messages = {
     'Ein Schlüssel braucht mindestens ein Zeichen, ohne Leerzeichen, Kommas, geschweifte Klammern oder Anführungszeichen.',
   'bibliography.keyTaken': 'Ein anderer Eintrag hat bereits diesen Schlüssel.',
   'bibliography.unbalanced': 'Die geschweiften Klammern in diesem Wert sind nicht paarig.',
+  'speech.reading': 'Wird vorgelesen',
+  'speech.paused': 'Angehalten',
+  'speech.pause': 'Pause',
+  'speech.resume': 'Fortsetzen',
+  'speech.stop': 'Stopp',
+  'speech.stopHint': 'Vorlesen beenden (Esc)',
+  'speech.unavailable': 'Sprachausgabe ist auf diesem Computer nicht verfügbar.',
 };

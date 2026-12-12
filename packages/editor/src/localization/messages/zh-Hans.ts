@@ -323,4 +323,11 @@ export const zhHans: Messages = {
   'bibliography.keyInvalid': '键至少需要一个字符，且不能包含空格、逗号、花括号或引号。',
   'bibliography.keyTaken': '另一个条目已使用此键。',
   'bibliography.unbalanced': '此值中的花括号没有配对。',
+  'speech.reading': '正在朗读',
+  'speech.paused': '已暂停',
+  'speech.pause': '暂停',
+  'speech.resume': '继续',
+  'speech.stop': '停止',
+  'speech.stopHint': '停止朗读（Esc）',
+  'speech.unavailable': '这台电脑无法使用朗读功能。',
 };

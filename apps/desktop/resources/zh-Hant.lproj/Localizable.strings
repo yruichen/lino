@@ -71,6 +71,9 @@
 "menu.paste" = "貼上";
 "menu.selectAll" = "全選";
 "menu.find" = "尋找…";
+"menu.speech" = "語音";
+"menu.readAloud" = "朗讀";
+"menu.stopReading" = "停止朗讀";
 "menu.replace" = "尋找與取代…";
 "menu.findNext" = "尋找下一個";
 "menu.findPrevious" = "尋找上一個";

@@ -351,4 +351,11 @@ export const es: Messages = {
   'bibliography.keyInvalid': 'Una clave necesita al menos un carácter, sin espacios, comas, llaves ni comillas.',
   'bibliography.keyTaken': 'Otra entrada ya tiene esta clave.',
   'bibliography.unbalanced': 'Las llaves de este valor no están emparejadas.',
+  'speech.reading': 'Leyendo en voz alta',
+  'speech.paused': 'En pausa',
+  'speech.pause': 'Pausa',
+  'speech.resume': 'Reanudar',
+  'speech.stop': 'Detener',
+  'speech.stopHint': 'Dejar de leer (Esc)',
+  'speech.unavailable': 'La voz no está disponible en este ordenador.',
 };

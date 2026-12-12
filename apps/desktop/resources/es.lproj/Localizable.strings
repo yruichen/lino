@@ -71,6 +71,9 @@
 "menu.paste" = "Pegar";
 "menu.selectAll" = "Seleccionar todo";
 "menu.find" = "Buscar…";
+"menu.speech" = "Voz";
+"menu.readAloud" = "Leer en voz alta";
+"menu.stopReading" = "Dejar de leer en voz alta";
 "menu.replace" = "Buscar y reemplazar…";
 "menu.findNext" = "Buscar siguiente";
 "menu.findPrevious" = "Buscar anterior";
