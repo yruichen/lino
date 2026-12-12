@@ -367,4 +367,5 @@ export const de: Messages = {
   'citations.unknown': '{key} steht in keiner Bibliografie, die Lino lesen konnte.',
   'citations.library': 'Aus Meine Bibliothek',
   'citations.inFile': '{file}, Zeile {line}',
+  'citations.references': 'Literatur',
 };

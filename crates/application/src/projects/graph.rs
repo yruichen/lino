@@ -262,6 +262,11 @@ pub struct BibEntry {
     /// when there are no authors.
     pub author: Option<String>,
     pub year: Option<String>,
+    /// Everyone who wrote it, as a reference list names them: `Lamport, Leslie`, or
+    /// `Knuth, Donald E., and Kurt Gödel`; the editors when there are no authors.
+    pub names: Option<String>,
+    /// Where it appeared: the journal, the book or proceedings, else the publisher.
+    pub source: Option<String>,
     /// Where the entry starts, from 1.
     pub line: u32,
 }
@@ -276,12 +281,24 @@ pub fn bib_entries(text: &str) -> Vec<BibEntry> {
             line += text[counted..block.span.start].matches('\n').count() as u32;
             counted = block.span.start;
             let date = field(fields, "year").or_else(|| field(fields, "date"));
+            let people = field(fields, "author").or_else(|| field(fields, "editor"));
             Some(BibEntry {
                 key: key.to_owned(),
                 title: field(fields, "title").map(|title| plain(&title)),
-                author: field(fields, "author")
-                    .or_else(|| field(fields, "editor"))
-                    .and_then(|names| short_names(&names)),
+                author: people.as_deref().and_then(short_names),
+                names: people.as_deref().and_then(full_names),
+                source: [
+                    "journal",
+                    "journaltitle",
+                    "booktitle",
+                    "publisher",
+                    "school",
+                    "institution",
+                ]
+                .iter()
+                .find_map(|name| field(fields, name))
+                .map(|source| plain(&source))
+                .filter(|source| !source.is_empty()),
                 year: date.and_then(|date| {
                     let digits: String = plain(&date)
                         .chars()
@@ -311,6 +328,66 @@ fn short_names(names: &str) -> Option<String> {
         ([first, second], false) => Some(format!("{first} & {second}")),
         ([first, ..], _) => Some(format!("{first} et al.")),
     }
+}
+
+/// Ten names at most are listed before `et al.`, as many style guides ask.
+const MAX_NAMES: usize = 10;
+
+/// A BibTeX name list as a reference list writes it: the first name family first, the
+/// others as written, `and` before the last: `Knuth, Donald E., and Kurt Gödel`.
+fn full_names(names: &str) -> Option<String> {
+    let all = split_top(names, " and ");
+    let mut people: Vec<String> = Vec::new();
+    let mut more = false;
+    for name in &all {
+        let name = name.trim();
+        if name.eq_ignore_ascii_case("others") || people.len() == MAX_NAMES {
+            more = true;
+            continue;
+        }
+        let parts = split_top(name, ",");
+        let words = split_top(name, " ");
+        let formatted = if people.is_empty() {
+            // Family name first.
+            match (parts.as_slice(), words.as_slice()) {
+                ([family, rest @ ..], _) if name.contains(',') && !rest.is_empty() => {
+                    format!("{}, {}", plain(family.trim()), plain(rest.join(",").trim()))
+                }
+                (_, [given @ .., family]) if !given.is_empty() => {
+                    format!(
+                        "{}, {}",
+                        plain(family.trim()),
+                        plain(given.join(" ").trim())
+                    )
+                }
+                _ => plain(name),
+            }
+        } else {
+            match parts.as_slice() {
+                [family, rest @ ..] if name.contains(',') && !rest.is_empty() => {
+                    format!("{} {}", plain(rest.join(",").trim()), plain(family.trim()))
+                }
+                _ => plain(name),
+            }
+        };
+        let formatted = formatted.trim().to_owned();
+        if !formatted.is_empty() {
+            people.push(formatted);
+        }
+    }
+    let list = match people.as_slice() {
+        [] => return None,
+        [only] => only.clone(),
+        [first, second] if !more && first.contains(',') => format!("{first}, and {second}"),
+        [first, second] if !more => format!("{first} and {second}"),
+        [init @ .., last] if !more => format!("{}, and {last}", init.join(", ")),
+        _ => people.join(", "),
+    };
+    Some(if more {
+        format!("{list}, et al.")
+    } else {
+        list
+    })
 }
 
 /// A name's family part: before the comma in `Last, First`, else its last word; a name
@@ -567,6 +644,8 @@ mod tests {
                     title: Some("The TeXbook".into()),
                     author: Some("Knuth".into()),
                     year: None,
+                    names: Some("Knuth".into()),
+                    source: None,
                     line: 2,
                 },
                 BibEntry {
@@ -574,6 +653,8 @@ mod tests {
                     title: Some("A LaTeX guide".into()),
                     author: None,
                     year: None,
+                    names: None,
+                    source: Some("Not it".into()),
                     line: 6,
                 },
             ]
@@ -602,6 +683,35 @@ mod tests {
                 (Some("World Health Organization et al."), None, 4),
                 (Some("Zola"), None, 5),
             ]
+        );
+        let names: Vec<_> = entries.iter().map(|entry| entry.names.as_deref()).collect();
+        assert_eq!(
+            names,
+            vec![
+                Some("Lamport, Leslie"),
+                Some("Knuth, Donald E., and Kurt Go\u{308}del"),
+                Some("One, A., B. Two, and C. Three"),
+                Some("World Health Organization, et al."),
+                Some("Zola, Émile"),
+            ]
+        );
+    }
+
+    #[test]
+    fn bib_entries_find_where_the_work_appeared() {
+        let entries = bib_entries(concat!(
+            "@article{a, journal = {J. {ACM}}, publisher = {ACM}}\n",
+            "@inproceedings{b, booktitle = {Proc. of X}}\n",
+            "@book{c, publisher = {MIT Press}}\n",
+            "@misc{d, title = {Nothing}}\n",
+        ));
+        let sources: Vec<_> = entries
+            .iter()
+            .map(|entry| entry.source.as_deref())
+            .collect();
+        assert_eq!(
+            sources,
+            vec![Some("J. ACM"), Some("Proc. of X"), Some("MIT Press"), None]
         );
     }
 
