@@ -86,6 +86,8 @@
 "menu.cut" = "Ausschneiden";
 "menu.copy" = "Kopieren";
 "menu.paste" = "Einsetzen";
+"menu.pastePlain" = "Als reinen Text einsetzen";
+"paste.noText" = "Die Zwischenablage enthält keinen Text zum Einsetzen.";
 "menu.selectAll" = "Alles auswählen";
 "menu.selection" = "Auswahl";
 "menu.selectNextOccurrence" = "Nächstes Vorkommen auswählen";

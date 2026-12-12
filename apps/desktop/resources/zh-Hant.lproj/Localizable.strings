@@ -86,6 +86,8 @@
 "menu.cut" = "剪下";
 "menu.copy" = "拷貝";
 "menu.paste" = "貼上";
+"menu.pastePlain" = "貼上為純文字";
+"paste.noText" = "剪貼板中沒有可貼上的文字。";
 "menu.selectAll" = "全選";
 "menu.selection" = "選取";
 "menu.selectNextOccurrence" = "選取下一個相符項目";

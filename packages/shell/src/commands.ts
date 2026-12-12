@@ -70,6 +70,7 @@ const editing = new Set([
   'add-cursor-above',
   'add-cursor-below',
   'split-selection-lines',
+  'paste-plain',
 ]);
 export const commands = (actions: CommandActions): Command[] =>
   everyCommand(actions).filter(command => {
@@ -145,6 +146,12 @@ const everyCommand = (actions: CommandActions): Command[] => [
     id: 'split-selection-lines',
     title: t('menu.splitSelectionLines', 'Split into Lines'),
     run: editorCommand('split-selection-lines'),
+  },
+  {
+    id: 'paste-plain',
+    title: t('menu.pastePlain', 'Paste as Plain Text'),
+    shortcut: '⌥⇧⌘V',
+    run: hostCommand('paste-plain'),
   },
   { id: 'undo', title: t('menu.undo', 'Undo'), shortcut: '⌘Z', run: editorCommand('undo') },
   { id: 'redo', title: t('menu.redo', 'Redo'), shortcut: '⇧⌘Z', run: editorCommand('redo') },

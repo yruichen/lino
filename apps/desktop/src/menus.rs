@@ -493,6 +493,16 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             &PredefinedMenuItem::copy(Some(&l("menu.copy", "Copy"))),
             &copy_rich_text,
             &PredefinedMenuItem::paste(Some(&l("menu.paste", "Paste"))),
+            // The page's own paste turns copied web text into Markdown; this keeps it plain.
+            &item(
+                "paste-plain",
+                "menu.pastePlain",
+                "Paste as Plain Text",
+                Some(Accelerator::new(
+                    primary() | Modifiers::ALT | Modifiers::SHIFT,
+                    Code::KeyV,
+                )),
+            ),
             &PredefinedMenuItem::select_all(Some(&l("menu.selectAll", "Select All"))),
             &selection,
             &separator(),
@@ -548,8 +558,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
         None,
     ))?;
     // Format: every Markdown command with the shortcut the editor binds for it.
-    let markdown = RefCell::new(vec![version_history.clone()]);
-    let markdown = RefCell::new(vec![read_aloud, stop_reading]);
+    let markdown = RefCell::new(vec![version_history.clone(), read_aloud, stop_reading]);
     let editor_item = |command: &str, label: String| {
         // ⌘0 stays Actual Size in View; the editor binds it for Paragraph too.
         let accelerator = (command != "paragraph")

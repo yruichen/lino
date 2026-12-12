@@ -121,6 +121,7 @@ Open a Markdown file with **⌘O**, or create one with **⌘N**. The [showcase d
 | Find / Find next | ⌘F / ⌘G |
 | Next match / all matches as extra cursors | ⌘D / ⇧⌘D |
 | Add a cursor above / below (Option-drag for a column) | ⌥⌘↑ / ⌥⌘↓ |
+| Paste as plain text | ⌥⇧⌘V |
 | Switch visual / source mode | ⌘/ |
 | Compile LaTeX | ⌘B |
 | Settings | ⌘, |

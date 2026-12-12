@@ -86,6 +86,8 @@
 "menu.cut" = "Cut";
 "menu.copy" = "Copy";
 "menu.paste" = "Paste";
+"menu.pastePlain" = "Paste as Plain Text";
+"paste.noText" = "The clipboard holds no text to paste.";
 "menu.selectAll" = "Select All";
 "menu.selection" = "Selection";
 "menu.selectNextOccurrence" = "Select Next Occurrence";

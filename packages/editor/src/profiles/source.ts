@@ -256,6 +256,13 @@ export class SourceEditor {
     const previous = getSearchQuery(this.view.state);
     this.view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ ...previous, search: text })) });
   }
+  /** Paste as Plain Text: in source, the same text an ordinary paste gives. */
+  pastePlain(text: string): boolean {
+    if (this.view.state.readOnly || this.view.composing || !text) return false;
+    this.view.dispatch(this.view.state.replaceSelection(text), { scrollIntoView: true, userEvent: 'input.paste' });
+    this.view.focus();
+    return true;
+  }
   /** Commands every source profile shares: search, lines, undo and zoom; none when the
    * command is not one of them. */
   protected sharedCommand(command: EditorCommand): boolean | undefined {

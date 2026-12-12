@@ -207,6 +207,7 @@ export interface Lino {
   setOutlineVisible(visible: boolean, sequence: string, owner: string, generation: number): void;
   setViewportWidth(width: number, sequence: string, generation: number): void;
   focusEditor(): void;
+  pastePlain?(text: string): boolean;
 }
 export const lino = (): Lino | undefined => (window as Window & { lino?: Lino }).lino;
 export const generation = (): number =>

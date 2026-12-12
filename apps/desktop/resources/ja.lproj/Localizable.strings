@@ -86,6 +86,8 @@
 "menu.cut" = "カット";
 "menu.copy" = "コピー";
 "menu.paste" = "ペースト";
+"menu.pastePlain" = "プレーンテキストとしてペースト";
+"paste.noText" = "クリップボードにペーストできるテキストがありません。";
 "menu.selectAll" = "すべてを選択";
 "menu.selection" = "選択範囲";
 "menu.selectNextOccurrence" = "次の一致を選択";
