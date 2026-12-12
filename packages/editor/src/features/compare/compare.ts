@@ -25,6 +25,22 @@ export const baseline = StateField.define<Text | null>({
   update: (value, tr) => tr.effects.reduce((next, effect) => (effect.is(setBaseline) ? effect.value : next), value),
 });
 
+/** An earlier saved version chosen in Version History, compared instead of the last save. */
+export interface ComparedVersion {
+  saved: number;
+  text: Text;
+}
+export const setCompared = StateEffect.define<ComparedVersion | null>();
+export const compared = StateField.define<ComparedVersion | null>({
+  create: () => null,
+  update: (value, tr) => tr.effects.reduce((next, effect) => (effect.is(setCompared) ? effect.value : next), value),
+});
+
+/** What the document is compared with: the chosen earlier version, else the last save. */
+export function compareBase(state: EditorState): Text | null {
+  return state.field(compared, false)?.text ?? state.field(baseline);
+}
+
 export const setShowChanges = StateEffect.define<boolean>();
 export const showChanges = StateField.define<boolean>({
   create: () => false,
@@ -35,7 +51,7 @@ let cache: { saved: Text; doc: Text; changes: Change[] } | undefined;
 
 /** The changes from the saved version to the document, or [] when there is no saved version. */
 export function savedChanges(state: EditorState): Change[] {
-  const saved = state.field(baseline);
+  const saved = compareBase(state);
   if (!saved) return [];
   if (cache && cache.saved === saved && cache.doc === state.doc) return cache.changes;
   const changes = saved.eq(state.doc) ? [] : diffText(saved.toString(), state.doc.toString());
@@ -76,7 +92,7 @@ const added = Decoration.mark({ class: 'ot-change-added' });
 
 function decorate(state: EditorState): DecorationSet {
   if (!state.field(showChanges)) return Decoration.none;
-  const saved = state.field(baseline);
+  const saved = compareBase(state);
   if (!saved) return Decoration.none;
   const locale = state.facet(localeFacet);
   const ranges = [];
@@ -107,7 +123,7 @@ const changeDecorations = StateField.define<DecorationSet>({
   update(value, tr) {
     if (
       tr.docChanged ||
-      tr.startState.field(baseline) !== tr.state.field(baseline) ||
+      compareBase(tr.startState) !== compareBase(tr.state) ||
       tr.startState.field(showChanges) !== tr.state.field(showChanges)
     )
       return decorate(tr.state);
@@ -132,7 +148,7 @@ export function changeAt(state: EditorState, pos: number, side: -1 | 1 = 1): Cha
 
 /** Puts the saved text of one change back, as one undo step. */
 export function revertChange(view: EditorView, change: Change): boolean {
-  const saved = view.state.field(baseline);
+  const saved = compareBase(view.state);
   if (!saved || view.state.readOnly) return false;
   const insert = saved.sliceString(change.fromA, change.toA);
   view.dispatch({
@@ -147,15 +163,13 @@ export function revertChange(view: EditorView, change: Change): boolean {
 /** The hover card of a change: what it was, and Revert. */
 export function changeCard(view: EditorView, change: Change): HTMLElement {
   const locale = view.state.facet(localeFacet);
-  const saved = view.state.field(baseline);
+  const saved = compareBase(view.state);
   const before = saved?.sliceString(change.fromA, change.toA) ?? '';
   const dom = document.createElement('div');
   dom.className = 'ot-change-card';
   const title = document.createElement('p');
-  title.textContent = tFor(
-    locale,
-    change.fromA === change.toA ? 'compare.added' : change.fromB === change.toB ? 'compare.removed' : 'compare.changed',
-  );
+  const kind = change.fromA === change.toA ? 'added' : change.fromB === change.toB ? 'removed' : 'changed';
+  title.textContent = tFor(locale, view.state.field(compared, false) ? `history.${kind}` : `compare.${kind}`);
   dom.append(title);
   if (before && change.fromB !== change.toB) {
     const was = document.createElement('p');
@@ -189,7 +203,7 @@ const hover = hoverTooltip((view, pos, side) => {
 /** Turns Show Changes on or off, and says what there is to see. */
 export function toggleShowChanges(view: EditorView, on = !view.state.field(showChanges)): boolean {
   const locale = view.state.facet(localeFacet);
-  if (on && !view.state.field(baseline)) {
+  if (on && !compareBase(view.state)) {
     showNotice(view, tFor(locale, 'compare.unsaved'));
     return false;
   }
@@ -213,7 +227,7 @@ export const changeCount = StateField.define<number | null>({
   create: () => null,
   update(value, tr) {
     for (const effect of tr.effects) if (effect.is(setCount)) value = effect.value;
-    return tr.state.field(showChanges) && tr.state.field(baseline) ? value : null;
+    return tr.state.field(showChanges) && compareBase(tr.state) ? value : null;
   },
 });
 
@@ -228,7 +242,7 @@ const counter = ViewPlugin.fromClass(
     update(update: ViewUpdate) {
       const before = update.startState,
         after = update.state;
-      if (before.field(showChanges) !== after.field(showChanges) || before.field(baseline) !== after.field(baseline))
+      if (before.field(showChanges) !== after.field(showChanges) || compareBase(before) !== compareBase(after))
         this.schedule(0);
       else if (update.docChanged) this.schedule(300);
     }
@@ -237,7 +251,7 @@ const counter = ViewPlugin.fromClass(
       if (!this.view.state.field(showChanges)) return;
       this.timer = setTimeout(() => {
         const state = this.view.state;
-        if (!this.view.dom.isConnected || !state.field(showChanges) || !state.field(baseline)) return;
+        if (!this.view.dom.isConnected || !state.field(showChanges) || !compareBase(state)) return;
         const count = savedChanges(state).length;
         if (count !== state.field(changeCount)) this.view.dispatch({ effects: setCount.of(count) });
       }, delay);
@@ -290,6 +304,7 @@ export function stepChange(view: EditorView, forward: boolean): boolean {
 
 export const compareExtension: Extension = [
   baseline,
+  compared,
   showChanges,
   changeDecorations,
   hover,

@@ -313,6 +313,13 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
         key(false, Code::Slash),
     );
     let recent_menu = Submenu::new(l("menu.openRecent", "Open Recent"), true);
+    // Markdown only, like the Format menu: it is enabled with the other editor items below.
+    let version_history = MenuItem::with_id(
+        format!("{EDITOR_PREFIX}version-history"),
+        l("history.menu", "Version History…"),
+        true,
+        None,
+    );
     let file = Submenu::with_items(
         l("menu.file", "File"),
         true,
@@ -343,6 +350,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             &item("save", "menu.save", "Save", key(false, Code::KeyS)),
             &item("save-as", "menu.saveAs", "Save As…", key(true, Code::KeyS)),
             &item("reload", "menu.reload", "Reload File…", None),
+            &version_history,
             &item(
                 "restore-draft",
                 "menu.recovery",
@@ -393,7 +401,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
         None,
     );
     // Format: every Markdown command with the shortcut the editor binds for it.
-    let markdown = RefCell::new(vec![]);
+    let markdown = RefCell::new(vec![version_history.clone()]);
     let editor_item = |command: &str, label: String| {
         // ⌘0 stays Actual Size in View; the editor binds it for Paragraph too.
         let accelerator = (command != "paragraph")

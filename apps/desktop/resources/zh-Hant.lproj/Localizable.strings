@@ -234,6 +234,7 @@
 "compare.nextHint" = "跳到自上次儲存後的下一處變更";
 "compare.next" = "上次儲存後的下一處變更";
 "compare.previous" = "上次儲存後的上一處變更";
+"history.menu" = "版本記錄…";
 "writing.zoomIn" = "放大";
 "writing.zoomOut" = "縮小";
 "writing.zoomReset" = "實際大小";

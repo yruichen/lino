@@ -55,6 +55,7 @@ import { replacementVisible } from '../features/search/commands.ts';
 import { nativeSearchUI, searchProjection } from '../features/search/state.ts';
 import { SearchQuery, getSearchQuery, setSearchQuery } from '@codemirror/search';
 import { goToLine, lineNavigation } from '../features/navigation/line.ts';
+import { historyPanel, openVersionHistory } from '../features/compare/history.ts';
 import { editorLocalization } from '../localization/editor.ts';
 import {
   changeCount,
@@ -109,6 +110,7 @@ import '../features/code/code.css';
 import '../features/search/search.css';
 import '../features/tables/tables.css';
 import '../features/navigation/navigation.css';
+import '../features/compare/history.css';
 
 // Enter on an empty continued item exits its list level. The library default
 // instead expands a two-item tight list by inserting an extra blank line.
@@ -269,6 +271,7 @@ export class MarkdownEditor {
           referenceInteraction,
           taskPresentation,
           compareExtension,
+          historyPanel,
           notices,
           componentMenus.of((context, x, y, imageScale) =>
             this.emit({ kind: 'context-menu', context, x, y, imageScale }),
@@ -583,6 +586,7 @@ export class MarkdownEditor {
     if (command === 'show-changes') return toggleShowChanges(this.view);
     if (command === 'next-unsaved-change' || command === 'previous-unsaved-change')
       return stepChange(this.view, command === 'next-unsaved-change');
+    if (command === 'version-history') return openVersionHistory(this.view);
     if (command === 'goto-line') return goToLine(this.view);
     if (command === 'link' || (referenceCommands as readonly string[]).includes(command))
       return runReferenceCommand(this.view, command as ReferenceCommand | 'link');
