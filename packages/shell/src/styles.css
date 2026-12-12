@@ -2039,3 +2039,56 @@ body.resizing * {
   margin: 0;
   padding: 0;
 }
+
+/* Find in Folder: each file, then its matching lines with the matches marked. */
+.row.search-file {
+  padding-left: var(--edge);
+}
+.row.search-file svg {
+  flex: none;
+  color: var(--muted);
+}
+.row.search-file .label {
+  flex: 0 1 auto;
+  min-width: 3em;
+  font-weight: 500;
+}
+.row.search-file .search-folder {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.row.search-file .search-count {
+  flex: none;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--hover);
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.row.search-hit {
+  padding-left: calc(var(--edge) + 18px);
+}
+.row.search-hit .search-line {
+  flex: none;
+  min-width: 2.5em;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.row.search-hit .label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.row.search-hit mark {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  color: inherit;
+}

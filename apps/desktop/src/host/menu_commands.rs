@@ -123,7 +123,7 @@ impl Host {
             "compile" => self.compile(id),
             "print" => self.export(id, crate::export::Format::Print),
             "quick-open" | "command-palette" | "settings" | "toggle-sidebar" | "show-files"
-            | "show-outline" | "show-papers" => {
+            | "show-outline" | "show-papers" | "find-in-folder" => {
                 self.shell(id, &format!("command({})", script_string(menu)));
             }
             "word-count" => {

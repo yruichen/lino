@@ -15,6 +15,7 @@ import {
 } from './project.ts';
 import { t } from './i18n.ts';
 import { papersControls, papersDrawn, papersRows } from './papers.ts';
+import { folderSearchControls, folderSearchRows } from './folder-search.ts';
 import {
   goToHighlight,
   goToPage,
@@ -297,6 +298,17 @@ function note(text: string): HTMLElement {
   return element;
 }
 
+/** A note that says why the page is empty, with Open Folder… to fill it. */
+function openFolderNote(text: string): HTMLElement {
+  const empty = note(text);
+  const open = document.createElement('button');
+  open.className = 'pill';
+  open.textContent = t('workspace.openFolder', 'Open Folder…');
+  open.addEventListener('click', () => post({ kind: 'choose-folder' }));
+  empty.append(open);
+  return empty;
+}
+
 let actions: SidebarActions;
 const element = document.getElementById('sidebar')!;
 
@@ -347,6 +359,12 @@ export function renderSidebar(next: SidebarActions): void {
     nav.append(
       action('library', t('reading.papers', 'Papers'), '', state.page === 'papers', () => actions.setPage('papers')),
     );
+  // Find in Folder searches a LaTeX project's folder too.
+  nav.append(
+    action('findText', t('search.inFiles', 'Find in Folder'), '⇧⌘F', state.page === 'search', () =>
+      actions.setPage('search'),
+    ),
+  );
   const section = document.createElement('div');
   section.className = 'section';
   section.textContent = latex
@@ -355,12 +373,20 @@ export function renderSidebar(next: SidebarActions): void {
       ? t('navigation.onThisPage', 'On this page')
       : state.page === 'papers' && state.root
         ? t('reading.papersIn', 'PDFs in %@', baseName(state.root))
-        : state.root
-          ? baseName(state.root)
-          : '';
+        : state.page === 'search' && state.root
+          ? t('search.in', 'Search in %@', baseName(state.root))
+          : state.root
+            ? baseName(state.root)
+            : '';
   const body: HTMLElement[] = [header, nav, section];
   const again = () => renderSidebar(actions);
-  if (latex && state.page === 'outline') {
+  if (state.page === 'search') {
+    body.push(...folderSearchControls(again));
+    const { rows, notes, empty } = folderSearchRows();
+    body.push(...notes.map(text => note(text)));
+    list.set(rows, rowHeight());
+    body.push(rows.length ? list.element : state.root ? note(empty) : openFolderNote(empty));
+  } else if (latex && state.page === 'outline') {
     body.push(structureFilter(again));
     const { rows, current } = structureRows();
     list.set(rows, rowHeight());
@@ -397,13 +423,7 @@ export function renderSidebar(next: SidebarActions): void {
     list.set(fileRows(), rowHeight());
     body.push(list.element);
   } else {
-    const empty = note(t('navigation.empty', 'Open a folder to see its documents here.'));
-    const open = document.createElement('button');
-    open.className = 'pill';
-    open.textContent = t('workspace.openFolder', 'Open Folder…');
-    open.addEventListener('click', () => post({ kind: 'choose-folder' }));
-    empty.append(open);
-    body.push(empty);
+    body.push(openFolderNote(t('navigation.empty', 'Open a folder to see its documents here.')));
   }
   const footer = document.createElement('footer');
   const folder = document.createElement('button');

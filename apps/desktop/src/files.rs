@@ -5,7 +5,7 @@ use crate::{
 };
 use lino_runtime::{
     navigation::{browsable_file, editable_file, parse_navigation_values},
-    workspace::{Mutation, WorkspaceRuntime},
+    workspace::{Mutation, SearchOptions, WorkspaceRuntime},
 };
 use serde_json::{json, Value};
 use std::{
@@ -459,6 +459,57 @@ impl Host {
                 };
                 self.report(id, &message);
             }
+        }
+    }
+    /// Find in Folder: the lines of the folder's files that match, answered with
+    /// `shell.folderResults(request, result)` from a worker thread. A newer search
+    /// cancels this one, and a cancelled search is not answered.
+    pub fn find_in_folder(&mut self, id: TabId, message: &Value) {
+        let request = message["id"].as_u64().unwrap_or_default();
+        let answer = move |value: Value| format!("window.shell?.folderResults({request}, {value})");
+        let Some(folder) = self.folder(id) else {
+            return self.eval(id, &answer(json!({ "error": "no-folder" })));
+        };
+        let options = SearchOptions {
+            text: message["text"].as_str().unwrap_or_default().to_owned(),
+            content: true,
+            case_sensitive: message["caseSensitive"].as_bool().unwrap_or(false),
+            regex: message["regex"].as_bool().unwrap_or(false),
+            whole_word: message["wholeWord"].as_bool().unwrap_or(false),
+            include_hidden: false,
+        };
+        let proxy = self.proxy.clone();
+        std::thread::spawn(move || {
+            let value = match folder.search(request, options) {
+                Ok(result) if result.cancelled => return,
+                Ok(result) => json!({
+                    "hits": result
+                        .hits
+                        .into_iter()
+                        .map(|hit| json!({ "path": hit.path, "line": hit.line, "preview": hit.preview }))
+                        .collect::<Vec<_>>(),
+                    "truncated": result.truncated,
+                    "skipped": result.skipped,
+                }),
+                Err(error) => json!({ "error": error.message }),
+            };
+            let _ = proxy.send_event(UserEvent::Eval(id, answer(value)));
+        });
+    }
+    /// Stops a Find in Folder search that is still running.
+    pub fn cancel_find_in_folder(&mut self, id: TabId, request: u64) {
+        if let Some(folder) = self.folder(id) {
+            folder.cancel(request);
+        }
+    }
+    /// Opens a Find in Folder result: the file, relative to the folder, at its line.
+    pub fn open_hit(&mut self, id: TabId, path: &str, line: u32) {
+        let Some(folder) = self.folder(id) else {
+            return;
+        };
+        match folder.path(path) {
+            Ok(path) => self.open_at(id, PathBuf::from(path), line),
+            Err(error) => self.report(id, &error.message),
         }
     }
     pub fn search(&mut self, id: TabId, request: u64, query: &str) {

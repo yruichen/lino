@@ -5,7 +5,7 @@ import { compileLatex, isBibliography, isLatex, showInPdf, toggleLog, togglePrev
 import { lino, post } from './state.ts';
 import { t } from './i18n.ts';
 import { highlightSelection, noteFocused, noteShown, readingCommand, readingShown, toggleBookmark } from './reading.ts';
-import { setPage, toggleSidebar } from './presentation.ts';
+import { findInFolder, setPage, toggleSidebar } from './presentation.ts';
 
 /** What commands open over the page, which belong to the page that runs them. */
 export interface CommandActions {
@@ -58,6 +58,12 @@ const everyCommand = (actions: CommandActions): Command[] => [
   { id: 'show-papers', title: t('reading.showPapers', 'Show Papers'), run: () => setPage('papers') },
   { id: 'find', title: t('menu.find', 'Find'), shortcut: '⌘F', run: editorCommand('find') },
   { id: 'replace', title: t('menu.replace', 'Find and Replace'), run: editorCommand('replace') },
+  {
+    id: 'find-in-folder',
+    title: t('search.findInFolder', 'Find in Folder…'),
+    shortcut: '⇧⌘F',
+    run: () => findInFolder(),
+  },
   { id: 'undo', title: t('menu.undo', 'Undo'), shortcut: '⌘Z', run: editorCommand('undo') },
   { id: 'redo', title: t('menu.redo', 'Redo'), shortcut: '⇧⌘Z', run: editorCommand('redo') },
   { id: 'zoom-in', title: t('writing.zoomIn', 'Zoom In'), shortcut: '⌘=', run: zoomCommand('zoom-in') },

@@ -376,6 +376,12 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             &PredefinedMenuItem::select_all(Some(&l("menu.selectAll", "Select All"))),
             &separator(),
             &item("find", "menu.find", "Find…", key(false, Code::KeyF)),
+            &item(
+                "find-in-folder",
+                "search.findInFolder",
+                "Find in Folder…",
+                key(true, Code::KeyF),
+            ),
         ],
     )?)?;
     let compact = CheckMenuItem::with_id(
