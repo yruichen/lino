@@ -21,6 +21,8 @@ export interface Heading {
   from: number;
   level: number;
   title: string;
+  /** Words in the section, its subsections included. */
+  words?: number;
 }
 export interface QuickFile {
   path: string;

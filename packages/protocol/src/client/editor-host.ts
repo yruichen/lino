@@ -156,7 +156,8 @@ export type EditorHostEvent =
   | {
       kind: 'outline';
       token: string;
-      entries?: { id: string; from: number; to: number; level: number; title: string }[];
+      /** `words` counts the section under the heading, its subsections included. */
+      entries?: { id: string; from: number; to: number; level: number; title: string; words?: number }[];
       current: number | null;
       complete: boolean;
       truncated: boolean;

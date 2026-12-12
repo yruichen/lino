@@ -246,8 +246,17 @@ function outlineRows(): Row[] {
       element.classList.toggle('heading-top', heading.level === top);
       element.style.paddingLeft = `calc(var(--edge) + ${(heading.level - top) * 14}px)`;
       element.innerHTML = '<span class="label"></span>';
-      element.querySelector('.label')!.textContent = heading.title || t('analysis.untitled', 'Untitled heading');
+      const title = heading.title || t('analysis.untitled', 'Untitled heading');
+      element.querySelector('.label')!.textContent = title;
       element.title = heading.title;
+      // Each section's length at a glance, for word limits on an abstract or a chapter.
+      if (heading.words !== undefined) {
+        const words = document.createElement('span');
+        words.className = 'section-words';
+        words.textContent = heading.words.toLocaleString();
+        element.append(words);
+        element.title = `${title}\n${t('navigation.words', '%ld words', heading.words.toLocaleString())}`;
+      }
     },
     activate() {
       lino()?.navigateHeading(heading.from, state.headingToken);
