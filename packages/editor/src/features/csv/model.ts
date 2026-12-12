@@ -1,6 +1,5 @@
 // CSV and TSV files read as tables: the cells with their place in the source, and the
 // edits that change a cell, a row or a column while leaving every other byte as written.
-// See docs/design/csv-tables.md.
 import type { ChangeSpec } from '@codemirror/state';
 
 export interface Cell {
