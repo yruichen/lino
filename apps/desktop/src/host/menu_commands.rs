@@ -49,6 +49,7 @@ impl Host {
             }
             Some(document) if document.latex => menus::Tools::Latex,
             Some(document) if document.bibliography => menus::Tools::Bibliography,
+            Some(document) if document.text => menus::Tools::Text,
             _ => menus::Tools::Markdown,
         };
         if tools == menus::Tools::Latex {

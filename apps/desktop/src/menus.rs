@@ -52,6 +52,8 @@ pub enum Tools {
     Markdown,
     Latex,
     Bibliography,
+    /// A plain text or code file: no Markdown or TeX markup to apply and nothing to export.
+    Text,
     /// A PDF read in its own tab: nothing to format, compile or export.
     Reading,
 }
@@ -68,11 +70,13 @@ impl Menus {
                 Tools::Markdown => true,
                 Tools::Latex => latex_markup(item),
                 Tools::Bibliography => item.id().0 == "toggle-source",
-                Tools::Reading => false,
+                Tools::Text | Tools::Reading => false,
             });
         }
-        self.export_pdf
-            .set_enabled(!matches!(tools, Tools::Bibliography | Tools::Reading));
+        self.export_pdf.set_enabled(!matches!(
+            tools,
+            Tools::Bibliography | Tools::Text | Tools::Reading
+        ));
         if self.latex_bold_shown.replace(latex) != latex {
             let (shown, hidden) = if latex {
                 (&self.bold_latex, &self.bold)
