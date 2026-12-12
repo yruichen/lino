@@ -227,6 +227,7 @@
 "error.clipboard" = "Impossible d’écrire dans le presse-papiers.";
 "writing.outline" = "Plan";
 "writing.statistics" = "Nombre de mots";
+"writing.setWordGoal" = "Définir un objectif de mots…";
 "writing.focus" = "Mode concentration";
 "writing.typewriter" = "Mode machine à écrire";
 "writing.zoomIn" = "Zoom avant";
@@ -373,6 +374,8 @@
 "navigation.position" = "Ln %ld, col %ld";
 "navigation.positionAccessibility" = "Position du curseur";
 "navigation.selectionWords" = "%ld mots sélectionnés";
+"navigation.wordGoal" = "%ld mots sur %ld";
+"navigation.wordGoalHint" = "Objectif de mots défini dans le front matter : %ld";
 "navigation.countDetails" = "%ld mots · %ld caractères · %ld lignes";
 "analysis.untitled" = "Titre sans nom";
 "analysis.parsing" = "Chargement de titres supplémentaires…";

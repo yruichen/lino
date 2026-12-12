@@ -227,6 +227,7 @@
 "error.clipboard" = "클립보드에 쓸 수 없습니다.";
 "writing.outline" = "개요";
 "writing.statistics" = "단어 수";
+"writing.setWordGoal" = "목표 단어 수 설정…";
 "writing.focus" = "집중 모드";
 "writing.typewriter" = "타자기 모드";
 "writing.zoomIn" = "확대";
@@ -373,6 +374,8 @@
 "navigation.position" = "%ld행, %ld열";
 "navigation.positionAccessibility" = "커서 위치";
 "navigation.selectionWords" = "%ld단어 선택됨";
+"navigation.wordGoal" = "%ld / %ld단어";
+"navigation.wordGoalHint" = "프런트 매터의 목표 단어 수: %ld";
 "navigation.countDetails" = "%ld단어 · %ld자 · %ld행";
 "analysis.untitled" = "제목 없는 헤딩";
 "analysis.parsing" = "헤딩을 더 불러오는 중…";

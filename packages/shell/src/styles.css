@@ -1744,6 +1744,32 @@ body.resizing * {
   color: var(--muted);
   background: var(--hover);
 }
+.status-words {
+  margin: -1px -5px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  color: inherit;
+  font: inherit;
+}
+.status-words:hover {
+  background: var(--hover);
+}
+.status-goal {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.status-goal-bar {
+  width: 48px;
+  height: 4px;
+  border-radius: 2px;
+  background:
+    linear-gradient(var(--accent), var(--accent)) left / var(--share, 0%) 100% no-repeat,
+    var(--hover);
+}
+.status-goal.met {
+  color: var(--accent);
+}
 .status-mode.latex,
 .status-mode.bibliography {
   color: var(--accent);

@@ -227,6 +227,7 @@
 "error.clipboard" = "Es konnte nicht in die Zwischenablage geschrieben werden.";
 "writing.outline" = "Gliederung";
 "writing.statistics" = "Wortanzahl";
+"writing.setWordGoal" = "Wortziel festlegen …";
 "writing.focus" = "Fokusmodus";
 "writing.typewriter" = "Schreibmaschinenmodus";
 "writing.zoomIn" = "Vergrößern";
@@ -373,6 +374,8 @@
 "navigation.position" = "Z. %ld, Sp. %ld";
 "navigation.positionAccessibility" = "Cursorposition";
 "navigation.selectionWords" = "%ld Wörter ausgewählt";
+"navigation.wordGoal" = "%ld von %ld Wörtern";
+"navigation.wordGoalHint" = "Wortziel aus dem Front Matter: %ld";
 "navigation.countDetails" = "%ld Wörter · %ld Zeichen · %ld Zeilen";
 "analysis.untitled" = "Überschrift ohne Titel";
 "analysis.parsing" = "Weitere Überschriften werden geladen …";

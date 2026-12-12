@@ -227,6 +227,7 @@
 "error.clipboard" = "No se pudo escribir en el portapapeles.";
 "writing.outline" = "Esquema";
 "writing.statistics" = "Recuento de palabras";
+"writing.setWordGoal" = "Fijar objetivo de palabras…";
 "writing.focus" = "Modo concentración";
 "writing.typewriter" = "Modo máquina de escribir";
 "writing.zoomIn" = "Ampliar";
@@ -373,6 +374,8 @@
 "navigation.position" = "Lín. %ld, col. %ld";
 "navigation.positionAccessibility" = "Posición del cursor";
 "navigation.selectionWords" = "%ld palabras seleccionadas";
+"navigation.wordGoal" = "%ld de %ld palabras";
+"navigation.wordGoalHint" = "Objetivo de palabras del front matter: %ld";
 "navigation.countDetails" = "%ld palabras · %ld caracteres · %ld líneas";
 "analysis.untitled" = "Encabezado sin título";
 "analysis.parsing" = "Cargando más encabezados…";

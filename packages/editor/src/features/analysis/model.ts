@@ -113,3 +113,22 @@ export function selectionCounts(state: EditorState): Counts | undefined {
   }
   return counts;
 }
+
+/**
+ * The word goal a Markdown document sets for itself in its front matter, as
+ * `word-goal: 1500` (also `word_goal`, `wordgoal` or `goal`). Only the opening `---`
+ * block counts, and only a whole positive number up to ten million.
+ */
+export function wordGoal(doc: Text): number | null {
+  if (doc.lines < 2 || doc.line(1).text.trimEnd() !== '---') return null;
+  for (let number = 2; number <= Math.min(doc.lines, 200); number++) {
+    const text = doc.line(number).text;
+    if (/^(?:---|\.\.\.)\s*$/.test(text)) return null;
+    const match = /^(?:word[-_ ]?goal|goal)\s*:\s*["']?(\d{1,8})["']?\s*(?:#.*)?$/i.exec(text);
+    if (match) {
+      const goal = Number(match[1]);
+      return goal > 0 && goal <= 10_000_000 ? goal : null;
+    }
+  }
+  return null;
+}

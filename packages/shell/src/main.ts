@@ -119,6 +119,7 @@ window.addEventListener(hostEventName, event => {
     case 'statistics':
       state.words = detail.counts.words;
       state.selection = detail.selection;
+      state.wordGoal = detail.goal ?? null;
       renderStatus();
       break;
     case 'status': {

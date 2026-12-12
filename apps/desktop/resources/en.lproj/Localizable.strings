@@ -227,6 +227,7 @@
 "error.clipboard" = "Could not write to the clipboard.";
 "writing.outline" = "Outline";
 "writing.statistics" = "Word Count";
+"writing.setWordGoal" = "Set Word Goal…";
 "writing.focus" = "Focus Mode";
 "writing.typewriter" = "Typewriter Mode";
 "writing.zoomIn" = "Zoom In";
@@ -373,6 +374,8 @@
 "navigation.position" = "Ln %ld, Col %ld";
 "navigation.positionAccessibility" = "Cursor position";
 "navigation.selectionWords" = "%ld words selected";
+"navigation.wordGoal" = "%ld of %ld words";
+"navigation.wordGoalHint" = "Word goal from the front matter: %ld";
 "navigation.countDetails" = "%ld words · %ld characters · %ld lines";
 "analysis.untitled" = "Untitled heading";
 "analysis.parsing" = "Loading more headings…";

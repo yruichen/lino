@@ -227,6 +227,7 @@
 "error.clipboard" = "无法写入剪贴板。";
 "writing.outline" = "大纲";
 "writing.statistics" = "字数统计";
+"writing.setWordGoal" = "设置字数目标…";
 "writing.focus" = "专注模式";
 "writing.typewriter" = "打字机模式";
 "writing.zoomIn" = "放大";
@@ -373,6 +374,8 @@
 "navigation.position" = "第 %ld 行，第 %ld 列";
 "navigation.positionAccessibility" = "光标位置";
 "navigation.selectionWords" = "已选 %ld 字词";
+"navigation.wordGoal" = "%ld / %ld 字词";
+"navigation.wordGoalHint" = "文首信息中的字数目标：%ld";
 "navigation.countDetails" = "%ld 字词 · %ld 字符 · %ld 行";
 "analysis.untitled" = "无标题内容";
 "analysis.parsing" = "正在加载更多标题…";

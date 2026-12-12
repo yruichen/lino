@@ -510,6 +510,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
                 None,
             ),
             &word_count,
+            &format_item("set-word-goal", "writing.setWordGoal", "Set Word Goal…"),
             &separator(),
             &item(
                 "zoom-in",
