@@ -14,6 +14,7 @@ import {
   structureRows,
 } from './project.ts';
 import { t } from './i18n.ts';
+import { backlinkRows, requestBacklinks } from './links.ts';
 import { papersControls, papersDrawn, papersRows } from './papers.ts';
 import {
   goToHighlight,
@@ -411,8 +412,12 @@ export function renderSidebar(next: SidebarActions): void {
     list.set(rows, rowHeight());
     body.push(rows.length ? list.element : note(empty));
   } else if (state.page === 'outline') {
-    list.set(outlineRows(), rowHeight());
-    body.push(state.headings.length ? list.element : note(t('analysis.empty', 'No headings in this document.')));
+    // The note's headings, then the notes that link to it.
+    requestBacklinks();
+    const links = backlinkRows();
+    list.set([...outlineRows(), ...links], rowHeight());
+    if (!state.headings.length) body.push(note(t('analysis.empty', 'No headings in this document.')));
+    if (state.headings.length || links.length) body.push(list.element);
   } else if (state.root) {
     request('');
     list.set(fileRows(), rowHeight());
@@ -494,5 +499,6 @@ export const sidebarHost = {
     folders.clear();
     requested.clear();
     for (const path of ['', ...expanded]) request(path);
+    if (state.page === 'outline' && !state.collapsed) requestBacklinks(true);
   },
 };

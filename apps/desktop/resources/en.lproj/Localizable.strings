@@ -569,6 +569,7 @@
 "workspace.newNote" = "New note";
 "workspace.quickSearch" = "Search";
 "navigation.onThisPage" = "On this page";
+"navigation.linkedFrom" = "Linked from";
 
 /* Built-in theme names */
 "theme.paper.light" = "Paper White";

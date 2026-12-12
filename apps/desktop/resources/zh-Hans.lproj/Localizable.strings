@@ -569,6 +569,7 @@
 "workspace.newNote" = "新建笔记";
 "workspace.quickSearch" = "搜索";
 "navigation.onThisPage" = "本页";
+"navigation.linkedFrom" = "链接到此处的笔记";
 
 /* Built-in theme names */
 "theme.paper.light" = "原纸";

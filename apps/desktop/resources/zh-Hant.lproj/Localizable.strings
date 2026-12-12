@@ -569,6 +569,7 @@
 "workspace.newNote" = "新增筆記";
 "workspace.quickSearch" = "搜尋";
 "navigation.onThisPage" = "本頁";
+"navigation.linkedFrom" = "連結到此處的筆記";
 
 /* Built-in theme names */
 "theme.paper.light" = "原紙";

@@ -569,6 +569,7 @@
 "workspace.newNote" = "新規ノート";
 "workspace.quickSearch" = "検索";
 "navigation.onThisPage" = "このページ";
+"navigation.linkedFrom" = "リンク元";
 
 /* Built-in theme names */
 "theme.paper.light" = "ペーパーホワイト";

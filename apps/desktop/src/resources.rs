@@ -81,7 +81,7 @@ impl Host {
     }
 
     /// Where note links look: the window's folder, or else the saved document's own folder.
-    fn notes_folder(
+    pub(crate) fn notes_folder(
         &self,
         id: TabId,
         session: &str,

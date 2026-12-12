@@ -569,6 +569,7 @@
 "workspace.newNote" = "새로운 노트";
 "workspace.quickSearch" = "검색";
 "navigation.onThisPage" = "이 페이지";
+"navigation.linkedFrom" = "링크한 노트";
 
 /* Built-in theme names */
 "theme.paper.light" = "페이퍼 화이트";

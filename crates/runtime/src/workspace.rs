@@ -4,7 +4,8 @@ use crate::{
 };
 use lino_adapters::workspace::{FileWorkspace, Matcher};
 pub use lino_application::workspace::{
-    note_key, note_stem, Entry, Listing, Mutation, SearchOptions, SearchResult, NOTE_EXTENSIONS,
+    note_key, note_stem, Backlink, Entry, Listing, Mutation, SearchOptions, SearchResult,
+    NOTE_EXTENSIONS,
 };
 use lino_application::{ports::StorageError, workspace::Workspace};
 use lino_protocol::{ErrorCode, WireError};
@@ -82,6 +83,42 @@ impl WorkspaceRuntime {
         self.workspace
             .notes(&AtomicBool::new(false))
             .map_err(storage_error)
+    }
+    /// The notes in the folder that link to the note at `document` (an absolute path),
+    /// with absolute paths (see `Workspace::backlinks`), and whether some were left out.
+    /// Nothing when the document is outside the folder.
+    pub fn backlinks(
+        &self,
+        document: &Path,
+        cancelled: &AtomicBool,
+    ) -> Result<(Vec<Backlink>, bool), WireError> {
+        let root = self.files.root();
+        let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+        let document = document
+            .canonicalize()
+            .unwrap_or_else(|_| document.to_path_buf());
+        let Ok(relative) = document.strip_prefix(&root) else {
+            return Ok((Vec::new(), false));
+        };
+        let relative = relative
+            .components()
+            .map(|part| part.as_os_str().to_string_lossy())
+            .collect::<Vec<_>>()
+            .join("/");
+        let (links, truncated) = self
+            .workspace
+            .backlinks(&relative, cancelled)
+            .map_err(storage_error)?;
+        let links = links
+            .into_iter()
+            .filter_map(|link| {
+                Some(Backlink {
+                    path: self.path(&link.path).ok()?,
+                    ..link
+                })
+            })
+            .collect();
+        Ok((links, truncated))
     }
     pub fn path(&self, relative: &str) -> Result<String, WireError> {
         Ok(self
