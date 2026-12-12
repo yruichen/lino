@@ -107,6 +107,7 @@ export const editorCommands = [
   'toggle-outline',
   'toggle-statistics',
   'review-flashcards',
+  'cloze-deletion',
   'focus-mode',
   'typewriter-mode',
   'zoom-in',

@@ -33,6 +33,11 @@ export interface Flashcard {
   memo: { from: number; to: number };
   /** Every direction's schedule of this card's source, to rewrite the comment whole. */
   schedules: readonly (Schedule | null)[];
+  /**
+   * For a cloze card, where its blank sits in `front` and where the answer sits in
+   * `back`, as `[from, to)` offsets into those strings, to show them marked.
+   */
+  cloze?: { front: readonly (readonly [number, number])[]; back: readonly (readonly [number, number])[] };
 }
 
 const MEMO = /\s*<!--SR:((?:![^!]*)+)-->\s*$/;
@@ -135,6 +140,10 @@ export function scheduleChange(card: Flashcard, schedule: Schedule, today: strin
 }
 
 const SEPARATOR = /(?<=\S)\s+(:::?)\s+(?=\S)/g;
+// A cloze deletion as Anki writes it: `{{c1::answer}}`, or `{{c1::answer::hint}}`.
+const CLOZE = /\{\{c(\d{1,3})::((?:(?!\{\{c\d)[^])*?)(?:::((?:(?!\{\{c\d)[^])*?))?\}\}/g;
+/** What a blank shows when its cloze gives no hint. */
+export const CLOZE_BLANK = '[…]';
 // Nodes whose text is never a card: code, math, raw HTML, quotes and front matter.
 const OPAQUE = /^(?:FencedCode|CodeBlock|HTMLBlock|CommentBlock|Blockquote|FrontMatter|MathBlock|Table)$/;
 const INLINE_OPAQUE = /^(?:InlineCode|InlineMath|URL|Autolink|Comment)$/;
@@ -163,7 +172,7 @@ function clean(text: string): string {
 /** Every card in a Markdown document, in document order, each direction separately. */
 export function flashcards(state: EditorState): Flashcard[] {
   // Most documents have no cards: a plain text check spares walking their syntax tree.
-  if (!/\s:::?\s|^[ \t]*\?\??[ \t]*$/m.test(state.doc.toString())) return [];
+  if (!/\s:::?\s|^[ \t]*\?\??[ \t]*$|\{\{c\d/m.test(state.doc.toString())) return [];
   const tree = ensureSyntaxTree(state, state.doc.length, 200) ?? syntaxTree(state);
   const cards: Flashcard[] = [];
   const push = (
@@ -192,24 +201,34 @@ export function flashcards(state: EditorState): Flashcard[] {
       if (node.name !== 'Paragraph') return;
       const first = state.doc.lineAt(node.from).number,
         last = state.doc.lineAt(node.to).number;
-      const lines = [];
+      const lines: { from: number; to: number; text: string }[] = [];
       for (let number = first; number <= last; number++) {
         const line = state.doc.line(number);
         const from = number === first ? node.from : line.from;
         lines.push({ from, to: line.to, text: state.sliceDoc(from, line.to) });
       }
+      // The schedule of a card made from the whole paragraph goes at the end of its last line,
+      // where visual mode hides it. A comment on the line after, as other apps write it,
+      // belongs to the card too; rewriting it moves it up onto that line.
+      const ending = () => {
+        const end = lines[lines.length - 1];
+        const trailing = MEMO.exec(end.text);
+        const text = trailing ? end.text.slice(0, trailing.index) : end.text;
+        const below = last < state.doc.lines ? state.doc.line(last + 1) : null;
+        const after = !trailing && below && /^\s*<!--SR:/.test(below.text) && MEMO.exec(below.text) ? below : null;
+        const to = end.from + text.trimEnd().length;
+        return {
+          text,
+          to,
+          memo: trailing ? { from: end.from + trailing.index, to: end.to } : { from: to, to: after ? after.to : to },
+          schedules: parseMemo(trailing ? trailing[0] : (after?.text ?? '')) ?? [],
+        };
+      };
       const ask = lines.findIndex(line => /^\s*\?\??\s*$/.test(line.text));
       if (ask > 0 && ask < lines.length - 1) {
         // A paragraph split by a `?` line: the lines above ask, the lines below answer.
-        // The schedule goes at the end of the last answer line, where visual mode hides it.
-        // A comment on the line after, as other apps write it, belongs to the card too.
         const answer = lines.slice(ask + 1);
-        const end = answer[answer.length - 1];
-        const trailing = MEMO.exec(end.text);
-        const lastText = trailing ? end.text.slice(0, trailing.index) : end.text;
-        const below = last < state.doc.lines ? state.doc.line(last + 1) : null;
-        const after = !trailing && below && /^\s*<!--SR:/.test(below.text) && MEMO.exec(below.text) ? below : null;
-        const answerEnd = end.from + lastText.trimEnd().length;
+        const end = ending();
         push(
           {
             front: clean(
@@ -218,19 +237,17 @@ export function flashcards(state: EditorState): Flashcard[] {
                 .map(line => line.text)
                 .join('\n'),
             ),
-            back: clean([...answer.slice(0, -1).map(line => line.text), lastText].join('\n')),
+            back: clean([...answer.slice(0, -1).map(line => line.text), end.text].join('\n')),
             from: lines[0].from,
-            to: answerEnd,
+            to: end.to,
             sides: lines[ask].text.trim() === '??' ? 2 : 1,
           },
-          trailing
-            ? { from: end.from + trailing.index, to: end.to }
-            : // Rewriting a comment on its own line moves it up onto the answer.
-              { from: answerEnd, to: after ? after.to : answerEnd },
-          parseMemo(trailing ? trailing[0] : (after?.text ?? '')) ?? [],
+          end.memo,
+          end.schedules,
         );
         return false;
       }
+      if (clozeCards(state, lines, ending, cards)) return false;
       for (const line of lines) {
         const memoMatch = MEMO.exec(line.text);
         const body = memoMatch ? line.text.slice(0, memoMatch.index) : line.text;
@@ -259,4 +276,80 @@ export function flashcards(state: EditorState): Flashcard[] {
     },
   });
   return cards;
+}
+
+/**
+ * The cards of a paragraph holding cloze deletions, one per cloze number: its front is the
+ * paragraph with that number's clozes blanked, its back the paragraph whole. Clozes in
+ * code or math stay as written. False when the paragraph holds none.
+ */
+function clozeCards(
+  state: EditorState,
+  lines: readonly { from: number; to: number; text: string }[],
+  ending: () => { text: string; to: number; memo: Flashcard['memo']; schedules: (Schedule | null)[] },
+  cards: Flashcard[],
+): boolean {
+  if (!lines.some(line => line.text.includes('{{c'))) return false;
+  const end = ending();
+  // The paragraph's text with each line trimmed, and where each line starts in it and in the document.
+  let text = '';
+  const starts: { at: number; from: number }[] = [];
+  lines.forEach((line, index) => {
+    const raw = index === lines.length - 1 ? end.text : line.text;
+    const lead = raw.length - raw.trimStart().length;
+    if (index) text += '\n';
+    starts.push({ at: text.length, from: line.from + lead });
+    text += raw.trim();
+  });
+  const position = (at: number) => {
+    let start = starts[0];
+    for (const entry of starts) if (entry.at <= at) start = entry;
+    return start.from + at - start.at;
+  };
+  const clozes: { from: number; to: number; group: number; answer: string; hint: string }[] = [];
+  CLOZE.lastIndex = 0;
+  for (let match: RegExpExecArray | null; (match = CLOZE.exec(text)); ) {
+    const answer = match[2].trim();
+    if (!answer || insideInline(state, position(match.index))) continue;
+    clozes.push({
+      from: match.index,
+      to: match.index + match[0].length,
+      group: Number(match[1]),
+      answer,
+      hint: match[3]?.trim() ?? '',
+    });
+  }
+  if (!clozes.length) return false;
+  const groups = [...new Set(clozes.map(cloze => cloze.group))].sort((a, b) => a - b);
+  const schedules = groups.map((_, side) => end.schedules[side] ?? null);
+  const render = (group: number, blank: boolean) => {
+    let out = '',
+      at = 0;
+    const marks: [number, number][] = [];
+    for (const cloze of clozes) {
+      out += text.slice(at, cloze.from);
+      const shown = cloze.group === group && blank ? (cloze.hint ? `[${cloze.hint}]` : CLOZE_BLANK) : cloze.answer;
+      if (cloze.group === group) marks.push([out.length, out.length + shown.length]);
+      out += shown;
+      at = cloze.to;
+    }
+    return { text: out + text.slice(at), marks };
+  };
+  groups.forEach((group, side) => {
+    const front = render(group, true),
+      back = render(group, false);
+    cards.push({
+      front: front.text,
+      back: back.text,
+      from: lines[0].from,
+      to: end.to,
+      side,
+      sides: groups.length,
+      schedule: schedules[side],
+      memo: end.memo,
+      schedules,
+      cloze: { front: front.marks, back: back.marks },
+    });
+  });
+  return true;
 }

@@ -244,3 +244,126 @@ test('a read-only note says why its due cards cannot be reviewed', async () => {
     fixture.dom.window.close();
   }
 });
+
+const clozes = (doc: string) =>
+  flashcards(state(doc)).map(card => ({
+    front: card.front,
+    back: card.back,
+    side: card.side,
+    sides: card.sides,
+    blank: card.cloze!.front.map(([from, to]) => card.front.slice(from, to)),
+    answer: card.cloze!.back.map(([from, to]) => card.back.slice(from, to)),
+  }));
+
+test('a cloze paragraph makes one card per number, blanking only that number', () => {
+  assert.deepEqual(clozes('The {{c1::mitochondria}} is the {{c2::powerhouse::what?}} of the cell.'), [
+    {
+      front: 'The […] is the powerhouse of the cell.',
+      back: 'The mitochondria is the powerhouse of the cell.',
+      side: 0,
+      sides: 2,
+      blank: ['[…]'],
+      answer: ['mitochondria'],
+    },
+    {
+      front: 'The mitochondria is the [what?] of the cell.',
+      back: 'The mitochondria is the powerhouse of the cell.',
+      side: 1,
+      sides: 2,
+      blank: ['[what?]'],
+      answer: ['powerhouse'],
+    },
+  ]);
+  // One number across lines blanks every place it appears; cards follow the numbers' order.
+  assert.deepEqual(
+    clozes('- {{c2::Paris}} is the capital of\n  {{c2::France}}, and {{c1::Rome}} of Italy.').map(card => [
+      card.front,
+      card.blank,
+    ]),
+    [
+      ['Paris is the capital of\nFrance, and […] of Italy.', ['[…]']],
+      ['[…] is the capital of\n[…], and Rome of Italy.', ['[…]', '[…]']],
+    ],
+  );
+  // Clozes in code or math, and empty ones, stay as written.
+  for (const text of ['Use `{{c1::x}}` in a template.', 'Math $\\{{c1::y}}$ here.', 'Empty {{c1::}} one.'])
+    assert.deepEqual(cards(text), [], text);
+  assert.deepEqual(cards('Keep `{{c1::code}}` but blank {{c1::this}}.'), [
+    ['Keep `{{c1::code}}` but blank […].', 'Keep `{{c1::code}}` but blank this.'],
+  ]);
+  // An unclosed cloze doesn't swallow the next one.
+  assert.deepEqual(cards('A {{c1::open and {{c2::b}} end'), [['A {{c1::open and […] end', 'A {{c1::open and b end']]);
+});
+
+test('a cloze card keeps one schedule per number at the end of its paragraph', () => {
+  const doc = 'Water boils at {{c1::100}} °C and freezes at {{c2::0}} °C. <!--SR:!2026-12-20,3,250-->';
+  const [first, second] = flashcards(state(doc));
+  assert.deepEqual(first.schedule, { due: '2026-12-20', interval: 3, ease: 250 });
+  assert.equal(second.schedule, null);
+  assert.equal(first.back.includes('SR:'), false);
+  const change = scheduleChange(second, { due: '2026-12-13', interval: 1, ease: 250 }, '2026-12-12') as {
+    from: number;
+    to: number;
+    insert: string;
+  };
+  assert.equal(
+    doc.slice(0, change.from) + change.insert + doc.slice(change.to),
+    'Water boils at {{c1::100}} °C and freezes at {{c2::0}} °C. <!--SR:!2026-12-20,3,250!2026-12-13,1,250-->',
+  );
+});
+
+test('a cloze review shows the blank, then the sentence filled in with the answer marked', async () => {
+  const { setupDOM } = await import('./dom.mts');
+  const fixture = setupDOM();
+  const { MarkdownEditor } = await import('../../packages/editor/src/engine/editor.ts');
+  const { reviewFlashcards } = await import('../../packages/editor/src/features/flashcards/review.ts');
+  const mount = fixture.mount(),
+    editor = new MarkdownEditor(mount, 'Light travels at {{c1::300,000 km/s}}.\n', () => {});
+  const overlay = () => mount.querySelector<HTMLElement>('.ot-review')!;
+  try {
+    reviewFlashcards(editor.view, '2026-12-12');
+    assert.equal(overlay().querySelector('.ot-review-front')!.textContent, 'Light travels at […].');
+    assert.equal(overlay().querySelector('.ot-review-cloze')!.textContent, '[…]');
+    overlay().dispatchEvent(new fixture.dom.window.KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    assert.equal(overlay().querySelector('.ot-review-front')!.textContent, 'Light travels at 300,000 km/s.');
+    assert.equal(overlay().querySelector('.ot-review-cloze')!.textContent, '300,000 km/s');
+    // The filled sentence is the answer: no second copy below a rule.
+    assert.equal(overlay().querySelector('.ot-review-back'), null);
+    assert.equal(overlay().querySelector('.ot-review-rule'), null);
+  } finally {
+    editor.destroy();
+    mount.remove();
+    fixture.dom.window.close();
+  }
+});
+
+test('the cloze command wraps the selection with the paragraph’s next number', async () => {
+  const { setupDOM } = await import('./dom.mts');
+  const fixture = setupDOM();
+  const { EditorView } = await import('@codemirror/view');
+  const { EditorSelection } = await import('@codemirror/state');
+  const { insertCloze } = await import('../../packages/editor/src/features/flashcards/cloze.ts');
+  const view = new EditorView({
+    parent: fixture.mount(),
+    state: EditorState.create({ doc: 'The {{c1::heart}} pumps blood \n\nNext {{c4::x}}' }),
+  });
+  try {
+    const at = (text: string) => view.state.doc.toString().indexOf(text);
+    // Spaces around the selection stay outside; the other paragraph's numbers don't count.
+    view.dispatch({ selection: EditorSelection.range(at(' pumps'), at(' blood') + 7) });
+    assert(insertCloze(view));
+    assert.equal(view.state.doc.line(1).text, 'The {{c1::heart}} {{c2::pumps blood}} ');
+    assert.equal(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to), 'pumps blood');
+    // The same number, so both blanks belong to one card; an empty cloze puts the cursor inside.
+    view.dispatch({ selection: EditorSelection.cursor(at('The ') + 4) });
+    assert(insertCloze(view, true));
+    assert.equal(view.state.doc.line(1).text, 'The {{c2::}}{{c1::heart}} {{c2::pumps blood}} ');
+    assert.equal(view.state.selection.main.head, at('{{c2::}}') + 6);
+    view.dispatch({ selection: EditorSelection.cursor(view.state.doc.length) });
+    assert(insertCloze(view));
+    assert.match(view.state.doc.toString(), /\{\{c4::x\}\}\{\{c5::\}\}$/);
+  } finally {
+    view.destroy();
+    fixture.dom.window.close();
+  }
+});

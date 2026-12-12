@@ -227,6 +227,7 @@
 "writing.outline" = "Plan";
 "writing.statistics" = "Nombre de mots";
 "writing.reviewFlashcards" = "Réviser les cartes";
+"writing.cloze" = "Texte à trous";
 "writing.focus" = "Mode concentration";
 "writing.typewriter" = "Mode machine à écrire";
 "writing.zoomIn" = "Zoom avant";

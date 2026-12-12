@@ -240,7 +240,7 @@ export const es: Messages = {
   'review.count': 'Tarjetas repasadas: {count}',
   'review.next': 'Próximo repaso {when}.',
   'review.emptyHint':
-    'Escribe una tarjeta en tus notas como Término :: definición, o pon una línea con solo ? entre una pregunta y su respuesta.',
+    'Escribe una tarjeta en tus notas como Término :: definición, pon una línea con solo ? entre una pregunta y su respuesta, o selecciona palabras y pulsa Mayús-Comando-C para ocultarlas.',
   'review.readOnly': 'Esta nota no se puede modificar',
   'review.readOnlyHint': 'Tus valoraciones se guardan en la nota, así que el repaso necesita una nota editable.',
   'table.cell': 'Fila {row}, columna {column} de la tabla',

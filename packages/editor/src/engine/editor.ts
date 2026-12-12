@@ -56,6 +56,7 @@ import { nativeSearchUI, searchProjection } from '../features/search/state.ts';
 import { SearchQuery, getSearchQuery, setSearchQuery } from '@codemirror/search';
 import { goToLine, lineNavigation } from '../features/navigation/line.ts';
 import { flashcardReview, reviewFlashcards } from '../features/flashcards/review.ts';
+import { clozeKeymap, insertCloze } from '../features/flashcards/cloze.ts';
 import '../features/flashcards/flashcards.css';
 import { editorLocalization } from '../localization/editor.ts';
 import { t } from '../localization/index.ts';
@@ -235,6 +236,7 @@ export class MarkdownEditor {
           documentSearch,
           lineNavigation,
           flashcardReview,
+          clozeKeymap,
           tableControls,
           tableView,
           tableNavigation,
@@ -561,6 +563,7 @@ export class MarkdownEditor {
     if (writingCommand(this.view, command)) return true;
     if (command === 'goto-line') return goToLine(this.view);
     if (command === 'review-flashcards') return reviewFlashcards(this.view);
+    if (command === 'cloze-deletion') return insertCloze(this.view);
     if (command === 'link' || (referenceCommands as readonly string[]).includes(command))
       return runReferenceCommand(this.view, command as ReferenceCommand | 'link');
     if ((mediaCommands as readonly string[]).includes(command))

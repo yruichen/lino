@@ -133,6 +133,18 @@ function element<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+/** A card's text with the given ranges marked: a cloze card's blank, or its answer. */
+function cardText(className: string, text: string, marks: readonly (readonly [number, number])[] = []): HTMLElement {
+  const node = element('div', className);
+  let at = 0;
+  for (const [from, to] of marks) {
+    node.append(text.slice(at, from), element('mark', 'ot-review-cloze', text.slice(from, to)));
+    at = to;
+  }
+  node.append(text.slice(at));
+  return node;
+}
+
 function button(className: string, text: string, run: () => void): HTMLButtonElement {
   const node = element('button', className, text);
   node.type = 'button';
@@ -197,7 +209,10 @@ class ReviewOverlay {
         'ot-review-progress',
         tFor(locale, 'review.progress', { current: review.index + 1, total: review.queue.length }),
       ),
-      element('div', 'ot-review-front', card.front),
+      // A cloze card's answer is its question filled in, so it takes the question's place.
+      card.cloze && review.revealed
+        ? cardText('ot-review-front', card.back, card.cloze.back)
+        : cardText('ot-review-front', card.front, card.cloze?.front),
     );
     const actions = element('div', 'ot-review-actions');
     if (!review.revealed) {
@@ -206,7 +221,7 @@ class ReviewOverlay {
       show.append(element('kbd', '', tFor(locale, 'review.space')));
       actions.append(show);
     } else {
-      panel.append(element('hr', 'ot-review-rule'), element('div', 'ot-review-back', card.back));
+      if (!card.cloze) panel.append(element('hr', 'ot-review-rule'), element('div', 'ot-review-back', card.back));
       ratings.forEach((rating, index) => {
         const next = rate(card.schedule, rating, review.today);
         const choice = button(`ot-review-rate ${rating}`, '', () => rateCard(view, rating));

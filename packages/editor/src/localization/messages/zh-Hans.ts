@@ -214,7 +214,8 @@ export const zhHans: Messages = {
   'review.empty': '还没有闪卡',
   'review.count': '已复习：{count} 张',
   'review.next': '下次复习：{when}。',
-  'review.emptyHint': '在笔记中写成“术语 :: 解释”，或在问题和答案之间放一行只有 ? 的内容，即可生成卡片。',
+  'review.emptyHint':
+    '在笔记中写成“术语 :: 解释”，在问题和答案之间放一行只有 ? 的内容，或选中文字后按 Shift-Command-C 将其挖空，即可生成卡片。',
   'review.readOnly': '此笔记无法修改',
   'review.readOnlyHint': '评分会保存在笔记中，因此复习需要可编辑的笔记。',
   'table.cell': '表格第 {row} 行第 {column} 列',

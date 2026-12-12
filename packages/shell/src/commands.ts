@@ -143,6 +143,12 @@ const markdownCommands = (): Command[] => [
     title: t('writing.reviewFlashcards', 'Review Flashcards'),
     run: editorCommand('review-flashcards'),
   },
+  {
+    id: 'cloze-deletion',
+    title: t('writing.cloze', 'Cloze Deletion'),
+    shortcut: '⇧⌘C',
+    run: editorCommand('cloze-deletion'),
+  },
   { id: 'focus-mode', title: t('writing.focus', 'Focus Mode'), run: editorCommand('focus-mode') },
   { id: 'typewriter-mode', title: t('writing.typewriter', 'Typewriter Mode'), run: editorCommand('typewriter-mode') },
   { id: 'export-html', title: t('export.html', 'Export HTML…'), run: hostCommand('export-html') },
