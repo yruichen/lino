@@ -244,7 +244,7 @@ export const zhHant: Messages = {
   'review.count': '已複習：{count} 張',
   'review.next': '下次複習：{when}。',
   'review.emptyHint':
-    '在筆記中寫成「術語 :: 解釋」，在問題和答案之間放一行只有 ? 的內容，或選取文字後按 Shift-Command-C 將其挖空，即可產生卡片。',
+    '在筆記中寫成「術語 :: 解釋」，在問題和答案之間放一行只有 ? 的內容，或選取文字後按 Option-Command-B 將其挖空，即可產生卡片。',
   'review.readOnly': '此筆記無法修改',
   'review.readOnlyHint': '評分會儲存在筆記中，因此複習需要可編輯的筆記。',
   'table.cell': '表格第 {row} 列第 {column} 欄',

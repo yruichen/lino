@@ -254,7 +254,7 @@ export const en = {
   'review.count': 'Cards reviewed: {count}',
   'review.next': 'Next review {when}.',
   'review.emptyHint':
-    'Write a card in your notes as Term :: definition, put a line holding only ? between a question and its answer, or select words and press Shift-Command-C to blank them out.',
+    'Write a card in your notes as Term :: definition, put a line holding only ? between a question and its answer, or select words and press Option-Command-B to blank them out.',
   'review.readOnly': 'This note can’t be changed',
   'review.readOnlyHint': 'Your ratings are saved in the note, so reviewing needs a note you can edit.',
   'table.cell': 'Table row {row}, column {column}',

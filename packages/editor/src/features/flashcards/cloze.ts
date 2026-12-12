@@ -49,6 +49,6 @@ export function insertCloze(view: EditorView, same = false): boolean {
 }
 
 export const clozeKeymap = keymap.of([
-  { key: 'Mod-Shift-c', run: view => insertCloze(view), preventDefault: true },
-  { key: 'Mod-Shift-Alt-c', run: view => insertCloze(view, true), preventDefault: true },
+  { key: 'Mod-Alt-b', run: view => insertCloze(view), preventDefault: true },
+  { key: 'Mod-Shift-Alt-b', run: view => insertCloze(view, true), preventDefault: true },
 ]);
