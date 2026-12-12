@@ -74,3 +74,12 @@ test('every editor translation keeps the English {placeholders} and CodeMirror $
     }
   }
 });
+
+test('the editor offers every interface language the app ships, so none falls back to English', () => {
+  const resourceRoot = new URL('../../apps/desktop/resources/', import.meta.url);
+  const shipped = readdirSync(resourceRoot)
+    .filter(name => name.endsWith('.lproj'))
+    .map(name => name.slice(0, -'.lproj'.length))
+    .sort();
+  assert.deepEqual([...locales].sort(), shipped);
+});
