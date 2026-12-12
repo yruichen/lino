@@ -82,6 +82,7 @@ import { referenceControls } from '../features/references/state.ts';
 import { referencePanels, runReferenceCommand } from '../features/references/controls.ts';
 import { openLink } from '../features/references/commands.ts';
 import { referencePresentation, referenceInteraction } from '../features/references/view.ts';
+import { noteCompletion } from '../features/references/notes.ts';
 import { taskPresentation, toggleTasks } from '../features/markdown/tasks.ts';
 import { localImageSources } from '../features/media/resources.ts';
 import { contextualViewport } from '../controls/contextual.ts';
@@ -257,6 +258,7 @@ export class MarkdownEditor {
           referencePanels,
           referencePresentation,
           referenceInteraction,
+          noteCompletion,
           taskPresentation,
           componentMenus.of((context, x, y, imageScale) =>
             this.emit({ kind: 'context-menu', context, x, y, imageScale }),

@@ -100,3 +100,67 @@ test('export shows a note link as its text and keeps a heading link', async () =
   assert.match(article, /See the \*plan\*, Plan and <a href="#[^"]+">goals<\/a>\./);
   assert(!article.includes('[['));
 });
+
+test('typing [[ suggests notes by name, using a path only where names repeat, and closes the link', async () => {
+  const { noteOptions, noteCompletionSource } = await import('../../packages/editor/src/features/references/notes.ts');
+  const { CompletionContext } = await import('@codemirror/autocomplete');
+  const options = noteOptions(['Course/Week 1', 'Plan', 'Projects/Plan', 'Reading list']);
+  assert.deepEqual(
+    options.map(option => [option.label, option.displayLabel, option.detail]),
+    [
+      ['Course/Week 1', 'Week 1', 'Course'],
+      ['Plan', 'Plan', undefined],
+      ['Projects/Plan', 'Plan', 'Projects'],
+      ['Reading list', 'Reading list', undefined],
+    ],
+  );
+  let asked = 0;
+  const raw = 'See [[Wee and `[[code` here';
+  const mount = fixture.mount(),
+    editor = new MarkdownEditor(
+      mount,
+      raw,
+      () => {},
+      () => {},
+      async () => {},
+      {
+        imageURL: source => source,
+        request: async operation => {
+          assert.equal(operation, 'list-notes');
+          asked++;
+          return JSON.stringify(['Course/Week 1', 'Plan', 'Projects/Plan']);
+        },
+      },
+    );
+  try {
+    assert(forceParsing(editor.view, editor.view.state.doc.length, 50));
+    const at = raw.indexOf('[[Wee') + 5;
+    // Offered as language data, so other Markdown sources keep working beside it.
+    assert(editor.view.state.languageDataAt('autocomplete', at).includes(noteCompletionSource));
+    const result = await noteCompletionSource(new CompletionContext(editor.view.state, at, false, editor.view));
+    assert.equal(result?.from, raw.indexOf('[[Wee') + 2);
+    const inCode = await noteCompletionSource(
+      new CompletionContext(editor.view.state, raw.indexOf('[[code') + 6, false, editor.view),
+    );
+    assert.equal(inCode, null, 'code keeps its brackets');
+    const week = result!.options.find(option => option.label === 'Course/Week 1')!;
+    (week.apply as (view: unknown, completion: unknown, from: number, to: number) => void)(
+      editor.view,
+      week,
+      result!.from,
+      at,
+    );
+    assert.equal(editor.read(), 'See [[Week 1]] and `[[code` here');
+    assert.equal(editor.view.state.selection.main.head, 'See [[Week 1]]'.length);
+    const plan = result!.options.find(option => option.label === 'Projects/Plan')!;
+    editor.view.dispatch({ changes: { from: editor.view.state.doc.length, insert: ' [[]]' } });
+    const end = editor.view.state.doc.length - 2;
+    (plan.apply as (view: unknown, completion: unknown, from: number, to: number) => void)(editor.view, plan, end, end);
+    assert.equal(editor.read(), 'See [[Week 1]] and `[[code` here [[Projects/Plan]]');
+    assert.equal(editor.view.state.selection.main.head, editor.view.state.doc.length);
+    await noteCompletionSource(new CompletionContext(editor.view.state, 6, true, editor.view));
+    assert.equal(asked, 1, 'the list is asked for once while fresh');
+  } finally {
+    editor.destroy();
+  }
+});
