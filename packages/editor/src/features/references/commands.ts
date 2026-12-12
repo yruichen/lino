@@ -58,7 +58,7 @@ export function navigateFootnote(view: EditorView): boolean {
 }
 export function referenceInsertion(
   view: EditorView,
-  command: 'insert-footnote' | 'insert-toc' | 'insert-frontmatter' | 'horizontal-rule',
+  command: 'insert-footnote' | 'insert-toc' | 'insert-frontmatter' | 'insert-callout' | 'horizontal-rule',
 ): boolean {
   if (view.state.readOnly || view.composing || view.state.field(compositionState, false)) return false;
   guardTextBlocks(view.state);
@@ -84,6 +84,30 @@ export function referenceInsertion(
     ]);
     const anchor = changes.mapPos(state.doc.length, 1);
     view.dispatch({ ...referenceEdit(state, 0, 0, ''), changes, selection: { anchor }, userEvent: 'input.reference' });
+    view.focus();
+    return true;
+  }
+  if (command === 'insert-callout') {
+    // A selection becomes the callout's body, whole lines at a time; otherwise an empty
+    // callout opens at the cursor. Blank lines keep it apart from the text around it.
+    const from = range.empty ? range.from : state.doc.lineAt(range.from).from,
+      to = range.empty ? range.to : state.doc.lineAt(range.to).to;
+    const body = range.empty
+      ? '> '
+      : state
+          .sliceDoc(from, to)
+          .split('\n')
+          .map(line => (line.trim() ? `> ${line}` : '>'))
+          .join('\n');
+    const preceding = state.sliceDoc(Math.max(0, from - 2), from),
+      following = state.sliceDoc(to, to + 2);
+    const before = !from || preceding === '\n\n' ? '' : preceding.endsWith('\n') ? '\n' : '\n\n';
+    const after = to === state.doc.length || following === '\n\n' ? '' : following.startsWith('\n') ? '\n' : '\n\n';
+    const insert = `${before}> [!NOTE]\n${body}${after}`;
+    view.dispatch({
+      ...referenceEdit(state, from, to, insert),
+      selection: { anchor: from + insert.length - after.length },
+    });
     view.focus();
     return true;
   }

@@ -138,6 +138,7 @@ const markdownCommands = (): Command[] => [
   { id: 'horizontal-rule', title: t('format.rule', 'Horizontal Rule'), run: editorCommand('horizontal-rule') },
   { id: 'insert-footnote', title: t('format.footnote', 'Footnote'), run: editorCommand('insert-footnote') },
   { id: 'insert-toc', title: t('format.toc', 'Table of Contents'), run: editorCommand('insert-toc') },
+  { id: 'insert-callout', title: t('format.callout', 'Callout'), run: editorCommand('insert-callout') },
   { id: 'insert-frontmatter', title: t('format.metadata', 'Front Matter'), run: editorCommand('insert-frontmatter') },
   { id: 'focus-mode', title: t('writing.focus', 'Focus Mode'), run: editorCommand('focus-mode') },
   { id: 'typewriter-mode', title: t('writing.typewriter', 'Typewriter Mode'), run: editorCommand('typewriter-mode') },

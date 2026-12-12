@@ -8,6 +8,7 @@
 "format.footnote" = "각주 삽입";
 "format.gotoFootnote" = "각주/참조로 이동";
 "format.toc" = "목차 삽입";
+"format.callout" = "콜아웃 삽입";
 "format.metadata" = "문서 정보 삽입";
 "format.rule" = "구분선 삽입";
 "format.highlight" = "강조 표시";

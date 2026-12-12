@@ -43,6 +43,7 @@ export const referenceCommands = [
   'goto-footnote',
   'insert-toc',
   'insert-frontmatter',
+  'insert-callout',
   'horizontal-rule',
 ] as const;
 export type ReferenceCommand = (typeof referenceCommands)[number];
