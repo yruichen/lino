@@ -242,6 +242,7 @@
 "writing.reviewFlashcards" = "Review Flashcards";
 "writing.focus" = "Focus Mode";
 "writing.typewriter" = "Typewriter Mode";
+"compare.show" = "Show Changes Since Saved";
 "writing.zoomIn" = "Zoom In";
 "writing.zoomOut" = "Zoom Out";
 "writing.zoomReset" = "Actual Size";

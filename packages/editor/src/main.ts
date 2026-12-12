@@ -94,6 +94,7 @@ function applyBackground(): void {
 }
 function publish(): void {
   assets.setDocument(session?.status.session_id ?? null, session?.status.file_ref ?? null);
+  if (editor instanceof MarkdownEditor) editor.setBaseline(session?.savedText ?? null);
   if (session)
     notifyHost({
       kind: 'document',

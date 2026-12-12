@@ -242,6 +242,7 @@
 "writing.reviewFlashcards" = "Karteikarten wiederholen";
 "writing.focus" = "Fokusmodus";
 "writing.typewriter" = "Schreibmaschinenmodus";
+"compare.show" = "Änderungen seit dem Sichern zeigen";
 "writing.zoomIn" = "Vergrößern";
 "writing.zoomOut" = "Verkleinern";
 "writing.zoomReset" = "Originalgröße";

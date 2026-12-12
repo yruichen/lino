@@ -320,6 +320,12 @@ const markdownCommands = (): Command[] => [
     mode: 'markdown',
     run: editorCommand('previous-suggestion'),
   },
+  {
+    id: 'show-changes',
+    title: t('compare.show', 'Show Changes Since Saved'),
+    mode: 'markdown',
+    run: editorCommand('show-changes'),
+  },
   { id: 'export-html', title: t('export.html', 'Export HTML…'), run: hostCommand('export-html') },
   { id: 'export-pdf', title: t('export.pdf', 'Export PDF…'), run: hostCommand('export-pdf') },
 ];

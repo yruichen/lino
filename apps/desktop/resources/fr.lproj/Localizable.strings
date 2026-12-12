@@ -242,6 +242,7 @@
 "writing.reviewFlashcards" = "Réviser les cartes";
 "writing.focus" = "Mode concentration";
 "writing.typewriter" = "Mode machine à écrire";
+"compare.show" = "Afficher les modifications depuis l’enregistrement";
 "writing.zoomIn" = "Zoom avant";
 "writing.zoomOut" = "Zoom arrière";
 "writing.zoomReset" = "Taille réelle";

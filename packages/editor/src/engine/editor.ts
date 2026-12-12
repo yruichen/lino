@@ -1,4 +1,4 @@
-import { Compartment, EditorSelection, EditorState, Prec } from '@codemirror/state';
+import { Compartment, EditorSelection, EditorState, Prec, Text } from '@codemirror/state';
 import {
   defaultKeymap,
   history,
@@ -67,6 +67,9 @@ import '../features/flashcards/flashcards.css';
 import { editorLocalization } from '../localization/editor.ts';
 import { currentLocale, t } from '../localization/index.ts';
 import { runTextCommand } from '../features/text/transform.ts';
+import { compareExtension, setBaseline, toggleShowChanges } from '../features/compare/compare.ts';
+import { notices } from '../features/notice/notice.ts';
+import { t } from '../localization/index.ts';
 import { editorTheme, preferredAppearance, themePreferences } from '../themes/editor.ts';
 import { bodyFont, selectedTheme } from '../themes/catalog.ts';
 import { codeLanguageForMarkdown } from '../features/code/languages.ts';
@@ -164,6 +167,8 @@ export class MarkdownEditor {
   private readonly preferences = new Compartment();
   private preferenceGeneration = 0;
   private openingView: Pick<EditorPreferences, 'focus_mode' | 'typewriter_mode' | 'writing_check'> | undefined;
+  private baselineText: string | null | undefined;
+  private openingView: Pick<EditorPreferences, 'focus_mode' | 'typewriter_mode'> | undefined;
   private nativeOutlineSequence = 0n;
   private nativeQuerySequence = 0n;
   private readonly emit: (event: EditorHostEvent) => void;
@@ -287,6 +292,8 @@ export class MarkdownEditor {
           referenceInteraction,
           taskPresentation,
           writingCheckExtension,
+          compareExtension,
+          notices,
           componentMenus.of((context, x, y, imageScale) =>
             this.emit({ kind: 'context-menu', context, x, y, imageScale }),
           ),
@@ -507,6 +514,16 @@ export class MarkdownEditor {
     this.view.dom.style.marginInline = 'auto';
     this.view.requestMeasure();
   }
+  /** The document as last saved, which Show Changes compares with; null when there is none. */
+  setBaseline(text: string | null): void {
+    if (text === this.baselineText) return;
+    this.baselineText = text;
+    // Never dispatch from inside another update: the session may publish during one.
+    queueMicrotask(() => {
+      if (!this.disposed && this.baselineText === text)
+        this.view.dispatch({ effects: setBaseline.of(text === null ? null : Text.of(text.split(/\r\n|\r|\n/))) });
+    });
+  }
   setReadOnly(value: boolean): void {
     this.frozen = value;
     this.updateReadOnly();
@@ -597,6 +614,7 @@ export class MarkdownEditor {
     if (command === 'check-writing') return toggleWritingCheck(this.view);
     if (command === 'next-suggestion' || command === 'previous-suggestion')
       return stepSuggestion(this.view, command === 'next-suggestion');
+    if (command === 'show-changes') return toggleShowChanges(this.view);
     if (command === 'goto-line') return goToLine(this.view);
     if (command === 'set-word-goal') return setWordGoal(this.view);
     if ((textCommands as readonly string[]).includes(command))

@@ -242,6 +242,7 @@
 "writing.reviewFlashcards" = "플래시카드 복습";
 "writing.focus" = "집중 모드";
 "writing.typewriter" = "타자기 모드";
+"compare.show" = "저장 이후 변경 사항 보기";
 "writing.zoomIn" = "확대";
 "writing.zoomOut" = "축소";
 "writing.zoomReset" = "실제 크기";

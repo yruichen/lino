@@ -593,6 +593,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
                 None,
             ),
             &format_item("check-writing", "writing.check", "Check Writing"),
+            &format_item("show-changes", "compare.show", "Show Changes Since Saved"),
             &word_count,
             &format_item("set-word-goal", "writing.setWordGoal", "Set Word Goal…"),
             &format_item(

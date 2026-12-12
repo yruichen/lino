@@ -157,6 +157,7 @@ export const editorCommands = [
   'check-writing',
   'next-suggestion',
   'previous-suggestion',
+  'show-changes',
   'zoom-in',
   'zoom-out',
   'zoom-reset',

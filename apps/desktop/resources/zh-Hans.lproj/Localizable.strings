@@ -242,6 +242,7 @@
 "writing.reviewFlashcards" = "复习闪卡";
 "writing.focus" = "专注模式";
 "writing.typewriter" = "打字机模式";
+"compare.show" = "显示自上次保存后的改动";
 "writing.zoomIn" = "放大";
 "writing.zoomOut" = "缩小";
 "writing.zoomReset" = "实际大小";
