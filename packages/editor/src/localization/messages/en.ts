@@ -19,6 +19,8 @@ export const en = {
   'export.missingImage': 'Could not embed image: {source}',
   'export.invalid': 'The export could not be prepared. Try again.',
   'export.diagramOmitted': '[Diagram: see the PDF or HTML export]',
+  'export.slide': 'Slide {number} of {total}',
+  'export.slideRole': 'slide',
   'format.selectTask': 'Select a task-list item first.',
   'format.toggleTask': 'Toggle task completion',
   'format.selectionToolbar': 'Text formatting',

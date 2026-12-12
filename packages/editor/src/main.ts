@@ -188,11 +188,11 @@ const api = {
     const owner = current();
     return { session_id: owner.status.session_id, epoch: owner.status.epoch, revision: owner.status.revision };
   },
-  prepareExport(json: string) {
+  prepareExport(json: string, slides = false) {
     const source = JSON.parse(json);
     source.preferences.theme = exportAppearance;
     exportPlan?.cancel();
-    exportPlan = new ExportPlan(source, undefined, exportPresentation);
+    exportPlan = new ExportPlan(source, undefined, { ...exportPresentation, slides });
     return {
       job_id: exportPlan.source.job_id,
       images: exportPlan.images,

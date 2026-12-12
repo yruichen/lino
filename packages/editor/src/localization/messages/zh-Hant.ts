@@ -16,6 +16,8 @@ export const zhHant: Messages = {
   'export.missingImage': '無法嵌入影像：{source}',
   'export.invalid': '無法準備輸出內容，請再試一次。',
   'export.diagramOmitted': '［圖表：請查看 PDF 或 HTML 匯出］',
+  'export.slide': '第 {number} 張投影片，共 {total} 張',
+  'export.slideRole': '投影片',
   'format.selectTask': '請先選取工作列表項目。',
   'format.toggleTask': '切換工作完成狀態',
   'format.selectionToolbar': '文字格式',

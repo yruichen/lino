@@ -19,6 +19,8 @@ export const es: Messages = {
   'export.missingImage': 'No se pudo incrustar la imagen: {source}',
   'export.invalid': 'No se pudo preparar la exportación. Inténtalo de nuevo.',
   'export.diagramOmitted': '[Diagrama: consulte la exportación PDF o HTML]',
+  'export.slide': 'Diapositiva {number} de {total}',
+  'export.slideRole': 'diapositiva',
   'format.selectTask': 'Selecciona primero un elemento de la lista de tareas.',
   'format.toggleTask': 'Alternar tarea completada',
   'format.selectionToolbar': 'Formato de texto',

@@ -30,6 +30,7 @@ import { languageForCode, loadCodeLanguage } from '../features/code/languages.ts
 import { previewRenderer, type PreviewRenderer, type RenderInput } from '../renderers/previews.ts';
 import { t, tFor, normalizeLocale } from '../localization/index.ts';
 import { exportStyle } from './style.ts';
+import { arrangeSlides, slidesStyle, titleFields } from './slides.ts';
 import { underlineReading } from '../features/markdown/reading.ts';
 import { inlineHTML } from '../features/markdown/inline-reading.ts';
 import { replaceParsedHTML } from '../features/markdown/html.ts';
@@ -42,6 +43,8 @@ export interface ExportPresentation {
   imageScales?: ReadonlyMap<number, number>;
   /** The entries the document can cite, as the editor last listed them. */
   citations?: readonly CitationEntry[];
+  /** Cut the page into full-window slides (see `slides.ts`). */
+  slides?: boolean;
 }
 interface Slot {
   image?: PreviewSource;
@@ -509,13 +512,15 @@ export class ExportPlan {
       table.replaceWith(scroll);
       scroll.append(table);
     }
-    const title = this.source.label ?? t('document.untitled');
+    const front = this.presentation.slides ? titleFields(this.source.text) : {};
+    if (this.presentation.slides) arrangeSlides(container, front);
+    const title = front.title ?? this.source.label ?? t('document.untitled');
     const mathStyle =
       [...this.slots.values()].some(slot => slot.input?.kind === 'math') ||
       container.querySelector('math,.katex,.katex-error')
         ? mathCSS
         : '';
-    const html = `<!doctype html><html lang="${normalizeLocale(this.source.preferences.language)}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:"><title>${escape(title)}</title><style>${exportStyle(this.source.preferences, this.presentation, background).replace(/<\/style/gi, '<\\/style')}\n${mathStyle.replace(/<\/style/gi, '<\\/style')}</style></head><body><div class="export-paper" aria-hidden="true"></div><div class="export-backdrop" aria-hidden="true">${background ? `<img src="${background}" alt="">` : ''}</div>${container.outerHTML}</body></html>`;
+    const html = `<!doctype html><html lang="${normalizeLocale(this.source.preferences.language)}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:"><title>${escape(title)}</title><style>${exportStyle(this.source.preferences, this.presentation, background).replace(/<\/style/gi, '<\\/style')}${this.presentation.slides ? slidesStyle(this.source.preferences) : ''}\n${mathStyle.replace(/<\/style/gi, '<\\/style')}</style></head><body><div class="export-paper" aria-hidden="true"></div><div class="export-backdrop" aria-hidden="true">${background ? `<img src="${background}" alt="">` : ''}</div>${container.outerHTML}</body></html>`;
     if (html.length > 32 * 1024 * 1024) throw new Error(t('export.limit'));
     return html;
   }

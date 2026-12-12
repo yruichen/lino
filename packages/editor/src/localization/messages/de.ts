@@ -20,6 +20,8 @@ export const de: Messages = {
   'export.missingImage': 'Bild konnte nicht eingebettet werden: {source}',
   'export.invalid': 'Der Export konnte nicht vorbereitet werden. Versuche es erneut.',
   'export.diagramOmitted': '[Diagramm: siehe PDF- oder HTML-Export]',
+  'export.slide': 'Folie {number} von {total}',
+  'export.slideRole': 'Folie',
   'format.selectTask': 'Wähle zuerst ein Element der Aufgabenliste aus.',
   'format.toggleTask': 'Aufgabe als erledigt markieren/zurücksetzen',
   'format.selectionToolbar': 'Textformatierung',
