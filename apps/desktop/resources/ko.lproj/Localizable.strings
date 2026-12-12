@@ -696,3 +696,7 @@
 "sections.toggleFold" = "섹션 접기/펼치기";
 "sections.foldAll" = "모든 섹션 접기";
 "sections.unfoldAll" = "모든 섹션 펼치기";
+"sections.moveUp" = "섹션 위로 이동";
+"sections.moveDown" = "섹션 아래로 이동";
+"sections.promote" = "섹션 수준 올리기";
+"sections.demote" = "섹션 수준 내리기";

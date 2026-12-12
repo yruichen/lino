@@ -362,4 +362,9 @@ export const fr: Messages = {
   'sections.fold': 'Replier la section',
   'sections.unfold': 'Déplier la section',
   'sections.hidden': '{count} mots',
+  'sections.noSection': 'Placez d’abord le curseur dans une section',
+  'sections.firstSection': 'C’est déjà la première section de ce niveau',
+  'sections.lastSection': 'C’est déjà la dernière section de ce niveau',
+  'sections.topLevel': 'Un titre de cette section est déjà au niveau 1',
+  'sections.bottomLevel': 'Un titre de cette section est déjà au niveau 6',
 };

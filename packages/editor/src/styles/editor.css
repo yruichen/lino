@@ -440,6 +440,17 @@ body,
 .ot-fold-placeholder:hover {
   background: color-mix(in srgb, var(--ot-text) 9%, transparent);
 }
+.cm-tooltip.ot-section-notice,
+.ot-section-notice {
+  padding: 0.3em 0.7em;
+  border: 1px solid color-mix(in srgb, var(--ot-text) 14%, transparent);
+  border-radius: 6px;
+  background: var(--ot-background, Canvas);
+  color: var(--ot-text);
+  font-family: system-ui, sans-serif;
+  font-size: 12px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 12%);
+}
 .cm-line.ot-heading {
   font-weight: 650;
   line-height: 1.32;

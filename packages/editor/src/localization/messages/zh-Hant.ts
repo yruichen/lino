@@ -326,4 +326,9 @@ export const zhHant: Messages = {
   'sections.fold': '收合此節',
   'sections.unfold': '展開此節',
   'sections.hidden': '{count} 字詞',
+  'sections.noSection': '請先把游標放在某一節中',
+  'sections.firstSection': '這已是同級的第一節',
+  'sections.lastSection': '這已是同級的最後一節',
+  'sections.topLevel': '本節中已有一級標題，無法再提升',
+  'sections.bottomLevel': '本節中已有六級標題，無法再降低',
 };

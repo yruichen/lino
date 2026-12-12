@@ -696,3 +696,7 @@
 "sections.toggleFold" = "Replier ou déplier la section";
 "sections.foldAll" = "Replier toutes les sections";
 "sections.unfoldAll" = "Déplier toutes les sections";
+"sections.moveUp" = "Monter la section";
+"sections.moveDown" = "Descendre la section";
+"sections.promote" = "Remonter le niveau de la section";
+"sections.demote" = "Abaisser le niveau de la section";
