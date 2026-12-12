@@ -337,6 +337,11 @@ export const en = {
   'sections.fold': 'Fold Section',
   'sections.unfold': 'Unfold Section',
   'sections.hidden': '{count} words',
+  'sections.noSection': 'Put the caret in a section first',
+  'sections.firstSection': 'This is already the first section at its level',
+  'sections.lastSection': 'This is already the last section at its level',
+  'sections.topLevel': 'A heading in this section is already at level 1',
+  'sections.bottomLevel': 'A heading in this section is already at level 6',
 } as const;
 export type MessageKey = keyof typeof en;
 /** Every other language provides exactly the English keys. */
