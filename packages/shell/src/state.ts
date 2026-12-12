@@ -90,6 +90,8 @@ export interface State {
   currentHeading: number | null;
   document: DocumentInfo | null;
   words: number | null;
+  /** Suggestions and comments still open in the Markdown document. */
+  reviews: number;
   selection: boolean;
   mode: 'visual' | 'source';
   cursor: { line: number; column: number } | null;
@@ -129,6 +131,7 @@ export const state: State = {
   currentHeading: null,
   document: null,
   words: null,
+  reviews: 0,
   selection: false,
   mode: 'visual',
   cursor: null,

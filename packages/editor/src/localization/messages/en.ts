@@ -334,6 +334,23 @@ export const en = {
   'bibliography.keyInvalid': 'A key needs at least one character, without spaces, commas, braces or quotes.',
   'bibliography.keyTaken': 'Another entry already has this key.',
   'bibliography.unbalanced': 'The braces in this value do not pair up.',
+  'review.card': 'Review mark',
+  'review.insertion': 'Suggested insertion',
+  'review.deletion': 'Suggested deletion',
+  'review.replacement': 'Suggested replacement',
+  'review.highlight': 'Highlight',
+  'review.comment': 'Comment',
+  'review.emptyComment': 'No note yet. Type it between the arrows.',
+  'review.accept': 'Accept',
+  'review.reject': 'Reject',
+  'review.resolve': 'Resolve',
+  'review.removeHighlight': 'Remove Highlight',
+  'review.addComment': 'Add Comment',
+  'review.noneHere': 'Place the caret in a suggestion or comment first.',
+  'review.none': 'This document has no suggestions or comments.',
+  'review.noEdits': 'This document has no suggested edits.',
+  'review.accepted': 'Suggestions accepted: {count}',
+  'review.rejected': 'Suggestions rejected: {count}',
 } as const;
 export type MessageKey = keyof typeof en;
 /** Every other language provides exactly the English keys. */

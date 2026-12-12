@@ -1,9 +1,9 @@
 import { lino } from './state.ts';
 import { t } from './i18n.ts';
 
-// Right-click menus for images, maths, diagrams, code and tables: the same commands per
+// Right-click menus for images, maths, diagrams, code, tables and review marks: the same commands per
 // component as the macOS host, run through the editor's own command handler.
-type Context = 'image' | 'math' | 'diagram' | 'code' | 'table';
+type Context = 'image' | 'math' | 'diagram' | 'code' | 'table' | 'review';
 const commands: Record<Context, [string, string, string][]> = {
   image: [
     ['image-properties', 'format.imageProperties', 'Image Properties…'],
@@ -50,6 +50,12 @@ const commands: Record<Context, [string, string, string][]> = {
     ['format-table', 'format.formatTable', 'Tidy Table'],
     ['delete-table', 'format.deleteTable', 'Delete Table'],
   ],
+  review: [
+    ['accept-change', 'review.acceptChange', 'Accept Change'],
+    ['reject-change', 'review.rejectChange', 'Reject Change'],
+    ['next-change', 'review.nextChange', 'Next Change'],
+    ['previous-change', 'review.previousChange', 'Previous Change'],
+  ],
 };
 // Visual groups inside a menu, after these commands.
 const breaks = new Set([
@@ -62,6 +68,7 @@ const breaks = new Set([
   'delete-column',
   'move-column-right',
   'align-column-right',
+  'reject-change',
 ]);
 
 let open: HTMLElement | null = null;

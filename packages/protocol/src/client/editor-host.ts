@@ -56,6 +56,16 @@ export const structureCommands = [
   'outdent',
   'toggle-task',
 ] as const;
+export const reviewCommands = [
+  'add-comment',
+  'accept-change',
+  'reject-change',
+  'accept-all-changes',
+  'reject-all-changes',
+  'next-change',
+  'previous-change',
+] as const;
+export type ReviewCommand = (typeof reviewCommands)[number];
 export const editorCommands = [
   'toggle-find',
   'close-find',
@@ -104,6 +114,7 @@ export const editorCommands = [
   ...mediaCommands,
   ...referenceCommands,
   ...structureCommands,
+  ...reviewCommands,
   'toggle-outline',
   'toggle-statistics',
   'focus-mode',
@@ -126,7 +137,7 @@ export interface SearchProjection {
   wholeWord: boolean;
   regexp: boolean;
 }
-export type ComponentContext = 'image' | 'math' | 'diagram' | 'table' | 'code';
+export type ComponentContext = 'image' | 'math' | 'diagram' | 'table' | 'code' | 'review';
 export interface EditorStatus {
   mode: 'visual' | 'source';
   composing: boolean;
@@ -167,6 +178,8 @@ export type EditorHostEvent =
       counts: { words: number; characters: number; nonWhitespace: number; lines: number };
       selection: boolean;
       visible: boolean;
+      /** Suggestions and comments still open in a Markdown document. */
+      reviews?: number;
     }
   | { kind: 'rpc'; json: string }
   | {

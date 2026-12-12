@@ -1,7 +1,7 @@
 // The status line: notices, a file changed elsewhere, the cursor, zoom, word count, save
 // state and the document's kind; for a PDF being read, its page and zoom instead.
 import { isBibliography, isLatex } from './preview.ts';
-import { post, state, values, type DocumentInfo } from './state.ts';
+import { lino, post, state, values, type DocumentInfo } from './state.ts';
 import { t } from './i18n.ts';
 import { readingPage, readingPages, readingProblem, readingShown, readingZoom } from './reading.ts';
 import { documentKind } from './commands.ts';
@@ -39,6 +39,15 @@ export function renderStatus(): void {
         ? t('navigation.selectionWords', '%ld words selected', state.words.toLocaleString())
         : t('navigation.words', '%ld words', state.words.toLocaleString()),
     );
+  // Open suggestions and comments, which a reviewer works through one by one.
+  if (state.reviews > 0 && documentKind() === 'markdown') {
+    const reviews = document.createElement('button');
+    reviews.className = 'status-action';
+    reviews.textContent = t('review.count', `${state.reviews} review marks`, state.reviews.toLocaleString());
+    reviews.title = t('review.countHint', 'Go to the next suggestion or comment');
+    reviews.addEventListener('click', () => void lino()?.command('next-change'));
+    items.push(reviews);
+  }
   if (state.document) {
     const saved = saveState(state.document);
     if (saved) items.push(saved);
