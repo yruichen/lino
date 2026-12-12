@@ -227,6 +227,7 @@
 "writing.outline" = "개요";
 "writing.statistics" = "단어 수";
 "writing.reviewFlashcards" = "플래시카드 복습";
+"writing.cloze" = "빈칸 채우기";
 "writing.focus" = "집중 모드";
 "writing.typewriter" = "타자기 모드";
 "writing.zoomIn" = "확대";

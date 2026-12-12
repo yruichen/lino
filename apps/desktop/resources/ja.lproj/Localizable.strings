@@ -227,6 +227,7 @@
 "writing.outline" = "アウトライン";
 "writing.statistics" = "単語数";
 "writing.reviewFlashcards" = "フラッシュカードを復習";
+"writing.cloze" = "穴埋め";
 "writing.focus" = "フォーカスモード";
 "writing.typewriter" = "タイプライターモード";
 "writing.zoomIn" = "拡大";

@@ -227,6 +227,7 @@
 "writing.outline" = "Outline";
 "writing.statistics" = "Word Count";
 "writing.reviewFlashcards" = "Review Flashcards";
+"writing.cloze" = "Cloze Deletion";
 "writing.focus" = "Focus Mode";
 "writing.typewriter" = "Typewriter Mode";
 "writing.zoomIn" = "Zoom In";

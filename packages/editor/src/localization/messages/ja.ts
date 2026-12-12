@@ -229,7 +229,8 @@ export const ja: Messages = {
   'review.empty': 'フラッシュカードはまだありません',
   'review.count': '復習したカード: {count}',
   'review.next': '次の復習は{when}。',
-  'review.emptyHint': 'ノートに「用語 :: 説明」と書くか、質問と答えの間に ? だけの行を入れるとカードになります。',
+  'review.emptyHint':
+    'ノートに「用語 :: 説明」と書くか、質問と答えの間に ? だけの行を入れるか、語句を選んで Option-Command-B を押して穴埋めにするとカードになります。',
   'review.readOnly': 'このノートは変更できません',
   'review.readOnlyHint': '評価はノートに保存されるため、復習には編集できるノートが必要です。',
   'table.cell': '表の {row} 行目、{column} 列目',

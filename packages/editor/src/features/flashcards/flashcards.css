@@ -47,6 +47,13 @@
 .ot-review-back {
   font-size: 17px;
 }
+.ot-review-cloze {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ot-focus) 16%, transparent);
+  color: var(--ot-focus);
+  font-weight: 600;
+}
 .ot-review-rule {
   margin: 18px 0;
   border: none;

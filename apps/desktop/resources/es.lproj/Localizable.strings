@@ -227,6 +227,7 @@
 "writing.outline" = "Esquema";
 "writing.statistics" = "Recuento de palabras";
 "writing.reviewFlashcards" = "Repasar tarjetas";
+"writing.cloze" = "Hueco para rellenar";
 "writing.focus" = "Modo concentración";
 "writing.typewriter" = "Modo máquina de escribir";
 "writing.zoomIn" = "Ampliar";
