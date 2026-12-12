@@ -372,6 +372,8 @@
 "navigation.position" = "Ln %ld, col %ld";
 "navigation.positionAccessibility" = "Position du curseur";
 "navigation.selectionWords" = "%ld mots sélectionnés";
+"navigation.wordGoal" = "%ld mots sur %ld";
+"navigation.wordGoalHint" = "Objectif de mots défini dans le front matter : %ld";
 "navigation.countDetails" = "%ld mots · %ld caractères · %ld lignes";
 "analysis.untitled" = "Titre sans nom";
 "analysis.parsing" = "Chargement de titres supplémentaires…";

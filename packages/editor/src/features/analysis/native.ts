@@ -1,6 +1,6 @@
 import { ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { forceParsing, syntaxTree } from '@codemirror/language';
-import { headings, selectionCounts, statistics } from './model.ts';
+import { headings, selectionCounts, statistics, wordGoal } from './model.ts';
 import { compositionState } from '../source-mode/state.ts';
 // Capability lives separately from writing state to avoid a circular ownership path.
 import { nativeAnalysisUI, analysisEmitter } from './capabilities.ts';
@@ -71,7 +71,13 @@ export const nativeAnalysisView = ViewPlugin.fromClass(
         state = this.view.state;
       const selected = selectionCounts(state),
         counts = selected ?? state.field(statistics).total;
-      emit?.({ kind: 'statistics', counts, selection: !!selected, visible: state.field(writingOptions).statistics });
+      emit?.({
+        kind: 'statistics',
+        counts,
+        selection: !!selected,
+        visible: state.field(writingOptions).statistics,
+        goal: wordGoal(state.doc),
+      });
       if (!state.field(writingOptions).outline) return;
       const tree = syntaxTree(state);
       if (!this.result || this.lastDoc !== state.doc || this.lastTree !== tree) {

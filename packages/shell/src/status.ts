@@ -5,6 +5,7 @@ import { post, state, values, type DocumentInfo } from './state.ts';
 import { t } from './i18n.ts';
 import { readingPage, readingPages, readingProblem, readingShown, readingZoom } from './reading.ts';
 import { documentKind } from './commands.ts';
+import { wordGoalItem } from './word-goal.ts';
 
 const status = document.getElementById('status')!;
 
@@ -37,7 +38,9 @@ export function renderStatus(): void {
     items.push(
       state.selection
         ? t('navigation.selectionWords', '%ld words selected', state.words.toLocaleString())
-        : t('navigation.words', '%ld words', state.words.toLocaleString()),
+        : state.wordGoal
+          ? wordGoalItem(state.words, state.wordGoal)
+          : t('navigation.words', '%ld words', state.words.toLocaleString()),
     );
   if (state.document) {
     const saved = saveState(state.document);

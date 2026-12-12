@@ -372,6 +372,8 @@
 "navigation.position" = "Lín. %ld, col. %ld";
 "navigation.positionAccessibility" = "Posición del cursor";
 "navigation.selectionWords" = "%ld palabras seleccionadas";
+"navigation.wordGoal" = "%ld de %ld palabras";
+"navigation.wordGoalHint" = "Objetivo de palabras del front matter: %ld";
 "navigation.countDetails" = "%ld palabras · %ld caracteres · %ld líneas";
 "analysis.untitled" = "Encabezado sin título";
 "analysis.parsing" = "Cargando más encabezados…";

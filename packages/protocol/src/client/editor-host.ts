@@ -167,6 +167,8 @@ export type EditorHostEvent =
       counts: { words: number; characters: number; nonWhitespace: number; lines: number };
       selection: boolean;
       visible: boolean;
+      /** The word goal the document's front matter sets, if any. */
+      goal?: number | null;
     }
   | { kind: 'rpc'; json: string }
   | {
