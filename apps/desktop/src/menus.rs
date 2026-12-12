@@ -428,6 +428,45 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             &text_item("title-case", "text.titleCase", "Capitalize Words"),
         ],
     )?;
+    // Several cursors, in every kind of text document; in a PDF being read ⌘D marks the
+    // page instead (the page decides, see `menuCommand`).
+    let selection = Submenu::with_items(
+        l("menu.selection", "Selection"),
+        true,
+        &[
+            &item(
+                "editor:select-next-occurrence",
+                "menu.selectNextOccurrence",
+                "Select Next Occurrence",
+                key(false, Code::KeyD),
+            ),
+            &item(
+                "editor:select-all-occurrences",
+                "menu.selectAllOccurrences",
+                "Select All Occurrences",
+                key(true, Code::KeyD),
+            ),
+            &separator(),
+            &item(
+                "editor:add-cursor-above",
+                "menu.addCursorAbove",
+                "Add Cursor Above",
+                alt_key(Code::ArrowUp),
+            ),
+            &item(
+                "editor:add-cursor-below",
+                "menu.addCursorBelow",
+                "Add Cursor Below",
+                alt_key(Code::ArrowDown),
+            ),
+            &item(
+                "editor:split-selection-lines",
+                "menu.splitSelectionLines",
+                "Split into Lines",
+                None,
+            ),
+        ],
+    )?;
     bar.append(&Submenu::with_items(
         l("menu.edit", "Edit"),
         true,
@@ -442,6 +481,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             &copy_rich_text,
             &PredefinedMenuItem::paste(Some(&l("menu.paste", "Paste"))),
             &PredefinedMenuItem::select_all(Some(&l("menu.selectAll", "Select All"))),
+            &selection,
             &separator(),
             &item("find", "menu.find", "Find…", key(false, Code::KeyF)),
             &separator(),

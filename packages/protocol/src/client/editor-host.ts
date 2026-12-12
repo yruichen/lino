@@ -91,6 +91,15 @@ export const sectionCommands = [
   'demote-section',
 ] as const;
 export type SectionCommand = (typeof sectionCommands)[number];
+/** Commands that select several places at once and type at all of them. */
+export const selectionCommands = [
+  'select-next-occurrence',
+  'select-all-occurrences',
+  'add-cursor-above',
+  'add-cursor-below',
+  'split-selection-lines',
+] as const;
+export type SelectionCommand = (typeof selectionCommands)[number];
 export const editorCommands = [
   'toggle-find',
   'close-find',
@@ -147,6 +156,7 @@ export const editorCommands = [
   ...textCommands,
   ...reviewCommands,
   ...sectionCommands,
+  ...selectionCommands,
   'toggle-outline',
   'toggle-statistics',
   'set-word-goal',

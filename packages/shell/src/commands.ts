@@ -65,6 +65,11 @@ const editing = new Set([
   'uppercase',
   'lowercase',
   'title-case',
+  'select-next-occurrence',
+  'select-all-occurrences',
+  'add-cursor-above',
+  'add-cursor-below',
+  'split-selection-lines',
 ]);
 export const commands = (actions: CommandActions): Command[] =>
   everyCommand(actions).filter(command => {
@@ -111,6 +116,35 @@ const everyCommand = (actions: CommandActions): Command[] => [
     shortcut: '⌥⌘C',
     mode: 'markdown',
     run: editorCommand('copy-rich-text'),
+  },
+  {
+    id: 'select-next-occurrence',
+    title: t('menu.selectNextOccurrence', 'Select Next Occurrence'),
+    shortcut: '⌘D',
+    run: editorCommand('select-next-occurrence'),
+  },
+  {
+    id: 'select-all-occurrences',
+    title: t('menu.selectAllOccurrences', 'Select All Occurrences'),
+    shortcut: '⇧⌘D',
+    run: editorCommand('select-all-occurrences'),
+  },
+  {
+    id: 'add-cursor-above',
+    title: t('menu.addCursorAbove', 'Add Cursor Above'),
+    shortcut: '⌥⌘↑',
+    run: editorCommand('add-cursor-above'),
+  },
+  {
+    id: 'add-cursor-below',
+    title: t('menu.addCursorBelow', 'Add Cursor Below'),
+    shortcut: '⌥⌘↓',
+    run: editorCommand('add-cursor-below'),
+  },
+  {
+    id: 'split-selection-lines',
+    title: t('menu.splitSelectionLines', 'Split into Lines'),
+    run: editorCommand('split-selection-lines'),
   },
   { id: 'undo', title: t('menu.undo', 'Undo'), shortcut: '⌘Z', run: editorCommand('undo') },
   { id: 'redo', title: t('menu.redo', 'Redo'), shortcut: '⇧⌘Z', run: editorCommand('redo') },

@@ -87,6 +87,12 @@
 "menu.copy" = "Copiar";
 "menu.paste" = "Pegar";
 "menu.selectAll" = "Seleccionar todo";
+"menu.selection" = "Selección";
+"menu.selectNextOccurrence" = "Seleccionar la siguiente coincidencia";
+"menu.selectAllOccurrences" = "Seleccionar todas las coincidencias";
+"menu.addCursorAbove" = "Añadir cursor arriba";
+"menu.addCursorBelow" = "Añadir cursor abajo";
+"menu.splitSelectionLines" = "Dividir en líneas";
 "menu.find" = "Buscar…";
 "search.findInFolder" = "Buscar en la carpeta…";
 "search.inFiles" = "Buscar en la carpeta";

@@ -112,6 +112,17 @@ Open a Markdown file with **⌘O**, or create one with **⌘N**. The [showcase d
 | Switch visual / source mode | ⌘/       |
 | Compile LaTeX               | ⌘B       |
 | Settings                    | ⌘,       |
+| Action | Shortcut |
+| --- | --- |
+| Quick Open | ⌘P |
+| Commands | ⇧⌘P |
+| Save / Save As | ⌘S / ⇧⌘S |
+| Find / Find next | ⌘F / ⌘G |
+| Next match / all matches as extra cursors | ⌘D / ⇧⌘D |
+| Add a cursor above / below (Option-drag for a column) | ⌥⌘↑ / ⌥⌘↓ |
+| Switch visual / source mode | ⌘/ |
+| Compile LaTeX | ⌘B |
+| Settings | ⌘, |
 
 Change the interface language in **Settings → Language**.
 

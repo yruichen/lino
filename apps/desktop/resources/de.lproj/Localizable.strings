@@ -87,6 +87,12 @@
 "menu.copy" = "Kopieren";
 "menu.paste" = "Einsetzen";
 "menu.selectAll" = "Alles auswählen";
+"menu.selection" = "Auswahl";
+"menu.selectNextOccurrence" = "Nächstes Vorkommen auswählen";
+"menu.selectAllOccurrences" = "Alle Vorkommen auswählen";
+"menu.addCursorAbove" = "Cursor darüber hinzufügen";
+"menu.addCursorBelow" = "Cursor darunter hinzufügen";
+"menu.splitSelectionLines" = "In Zeilen aufteilen";
 "menu.find" = "Suchen …";
 "search.findInFolder" = "Im Ordner suchen…";
 "search.inFiles" = "Im Ordner suchen";

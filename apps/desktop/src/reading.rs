@@ -346,6 +346,8 @@ impl Host {
             }
             // A LaTeX build has nothing to do with a note.
             "compile" => true,
+            // ⌘D marks the page being read; the page tells it from the note's cursors.
+            "editor:select-next-occurrence" => false,
             _ if self.note_shown(id) => false,
             "save" | "save-as" | "reload" | "export-html" | "export-docx" | "export-pdf"
             | "export-latex" | "export-slides" | "print" | "toggle-source" => true,

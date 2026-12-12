@@ -87,6 +87,12 @@
 "menu.copy" = "コピー";
 "menu.paste" = "ペースト";
 "menu.selectAll" = "すべてを選択";
+"menu.selection" = "選択範囲";
+"menu.selectNextOccurrence" = "次の一致を選択";
+"menu.selectAllOccurrences" = "すべての一致を選択";
+"menu.addCursorAbove" = "上にカーソルを追加";
+"menu.addCursorBelow" = "下にカーソルを追加";
+"menu.splitSelectionLines" = "行ごとに分割";
 "menu.find" = "検索…";
 "search.findInFolder" = "フォルダ内を検索…";
 "search.inFiles" = "フォルダ内を検索";

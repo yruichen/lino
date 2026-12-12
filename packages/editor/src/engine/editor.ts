@@ -28,11 +28,13 @@ import {
   type ReviewCommand,
   sectionCommands,
   type SectionCommand,
+  selectionCommands,
   markdownShortcuts,
   type TextCommand,
   type ReferenceCommand,
   type MediaCommand,
   type CodeCommand,
+  type SelectionCommand,
   type EditorCommand,
   type EditorHostEvent,
   type EditorStatus,
@@ -66,6 +68,7 @@ import { flashcardReview, reviewFlashcards } from '../features/flashcards/review
 import { clozeKeymap, insertCloze } from '../features/flashcards/cloze.ts';
 import '../features/flashcards/flashcards.css';
 import { historyPanel, openVersionHistory } from '../features/compare/history.ts';
+import { multipleSelections, runSelectionCommand } from '../features/selection/cursors.ts';
 import { editorLocalization } from '../localization/editor.ts';
 import { currentLocale, t } from '../localization/index.ts';
 import { runTextCommand } from '../features/text/transform.ts';
@@ -280,6 +283,7 @@ export class MarkdownEditor {
           // line box it sits in, and its selection paints a box per inline piece.
           drawSelection(),
           textSelection,
+          multipleSelections,
           modeState,
           compositionState,
           pointerPresentation,
@@ -673,6 +677,8 @@ export class MarkdownEditor {
       return runTemplateCommand(this.view, command as TemplateCommand);
     if (command === 'cloze-deletion') return insertCloze(this.view);
     if (command === 'copy-rich-text') return copyRichText(this.view);
+    if ((selectionCommands as readonly string[]).includes(command))
+      return runSelectionCommand(this.view, command as SelectionCommand);
     if (command === 'link' || (referenceCommands as readonly string[]).includes(command))
       return runReferenceCommand(this.view, command as ReferenceCommand | 'link');
     if ((reviewCommands as readonly string[]).includes(command))
