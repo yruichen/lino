@@ -90,6 +90,8 @@ export interface State {
   currentHeading: number | null;
   document: DocumentInfo | null;
   words: number | null;
+  /** Flashcards due today in the open Markdown document. */
+  cardsDue: number;
   selection: boolean;
   mode: 'visual' | 'source';
   cursor: { line: number; column: number } | null;
@@ -129,6 +131,7 @@ export const state: State = {
   currentHeading: null,
   document: null,
   words: null,
+  cardsDue: 0,
   selection: false,
   mode: 'visual',
   cursor: null,

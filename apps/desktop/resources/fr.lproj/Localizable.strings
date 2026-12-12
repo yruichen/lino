@@ -226,6 +226,7 @@
 "error.clipboard" = "Impossible d’écrire dans le presse-papiers.";
 "writing.outline" = "Plan";
 "writing.statistics" = "Nombre de mots";
+"writing.reviewFlashcards" = "Réviser les cartes";
 "writing.focus" = "Mode concentration";
 "writing.typewriter" = "Mode machine à écrire";
 "writing.zoomIn" = "Zoom avant";
@@ -369,6 +370,7 @@
 "navigation.copied" = "Copie créée";
 "navigation.moved" = "Fichier déplacé";
 "navigation.words" = "%ld mots";
+"navigation.cardsDue" = "Cartes : %ld à réviser";
 "navigation.position" = "Ln %ld, col %ld";
 "navigation.positionAccessibility" = "Position du curseur";
 "navigation.selectionWords" = "%ld mots sélectionnés";

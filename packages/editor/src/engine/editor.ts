@@ -55,6 +55,8 @@ import { replacementVisible } from '../features/search/commands.ts';
 import { nativeSearchUI, searchProjection } from '../features/search/state.ts';
 import { SearchQuery, getSearchQuery, setSearchQuery } from '@codemirror/search';
 import { goToLine, lineNavigation } from '../features/navigation/line.ts';
+import { flashcardReview, reviewFlashcards } from '../features/flashcards/review.ts';
+import '../features/flashcards/flashcards.css';
 import { editorLocalization } from '../localization/editor.ts';
 import { t } from '../localization/index.ts';
 import { editorTheme, preferredAppearance, themePreferences } from '../themes/editor.ts';
@@ -232,6 +234,7 @@ export class MarkdownEditor {
           selectionToolbar,
           documentSearch,
           lineNavigation,
+          flashcardReview,
           tableControls,
           tableView,
           tableNavigation,
@@ -557,6 +560,7 @@ export class MarkdownEditor {
       return runSearchCommand(this.view, command);
     if (writingCommand(this.view, command)) return true;
     if (command === 'goto-line') return goToLine(this.view);
+    if (command === 'review-flashcards') return reviewFlashcards(this.view);
     if (command === 'link' || (referenceCommands as readonly string[]).includes(command))
       return runReferenceCommand(this.view, command as ReferenceCommand | 'link');
     if ((mediaCommands as readonly string[]).includes(command))

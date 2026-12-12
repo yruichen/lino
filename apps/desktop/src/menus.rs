@@ -505,6 +505,11 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
                 None,
             ),
             &word_count,
+            &format_item(
+                "review-flashcards",
+                "writing.reviewFlashcards",
+                "Review Flashcards",
+            ),
             &separator(),
             &item(
                 "zoom-in",

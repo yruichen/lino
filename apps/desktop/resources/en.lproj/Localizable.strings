@@ -226,6 +226,7 @@
 "error.clipboard" = "Could not write to the clipboard.";
 "writing.outline" = "Outline";
 "writing.statistics" = "Word Count";
+"writing.reviewFlashcards" = "Review Flashcards";
 "writing.focus" = "Focus Mode";
 "writing.typewriter" = "Typewriter Mode";
 "writing.zoomIn" = "Zoom In";
@@ -369,6 +370,7 @@
 "navigation.copied" = "Copy created";
 "navigation.moved" = "File moved";
 "navigation.words" = "%ld words";
+"navigation.cardsDue" = "Flashcards: %ld due";
 "navigation.position" = "Ln %ld, Col %ld";
 "navigation.positionAccessibility" = "Cursor position";
 "navigation.selectionWords" = "%ld words selected";

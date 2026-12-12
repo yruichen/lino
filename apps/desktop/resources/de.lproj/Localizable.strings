@@ -226,6 +226,7 @@
 "error.clipboard" = "Es konnte nicht in die Zwischenablage geschrieben werden.";
 "writing.outline" = "Gliederung";
 "writing.statistics" = "Wortanzahl";
+"writing.reviewFlashcards" = "Karteikarten wiederholen";
 "writing.focus" = "Fokusmodus";
 "writing.typewriter" = "Schreibmaschinenmodus";
 "writing.zoomIn" = "Vergrößern";
@@ -369,6 +370,7 @@
 "navigation.copied" = "Kopie erstellt";
 "navigation.moved" = "Datei bewegt";
 "navigation.words" = "%ld Wörter";
+"navigation.cardsDue" = "Karteikarten: %ld fällig";
 "navigation.position" = "Z. %ld, Sp. %ld";
 "navigation.positionAccessibility" = "Cursorposition";
 "navigation.selectionWords" = "%ld Wörter ausgewählt";

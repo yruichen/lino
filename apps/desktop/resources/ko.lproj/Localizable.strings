@@ -226,6 +226,7 @@
 "error.clipboard" = "클립보드에 쓸 수 없습니다.";
 "writing.outline" = "개요";
 "writing.statistics" = "단어 수";
+"writing.reviewFlashcards" = "플래시카드 복습";
 "writing.focus" = "집중 모드";
 "writing.typewriter" = "타자기 모드";
 "writing.zoomIn" = "확대";
@@ -369,6 +370,7 @@
 "navigation.copied" = "사본이 생성되었습니다";
 "navigation.moved" = "파일이 이동되었습니다";
 "navigation.words" = "%ld단어";
+"navigation.cardsDue" = "플래시카드: %ld개 복습 예정";
 "navigation.position" = "%ld행, %ld열";
 "navigation.positionAccessibility" = "커서 위치";
 "navigation.selectionWords" = "%ld단어 선택됨";

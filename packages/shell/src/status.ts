@@ -4,7 +4,7 @@ import { isBibliography, isLatex } from './preview.ts';
 import { post, state, values, type DocumentInfo } from './state.ts';
 import { t } from './i18n.ts';
 import { readingPage, readingPages, readingProblem, readingShown, readingZoom } from './reading.ts';
-import { documentKind } from './commands.ts';
+import { documentKind, editorCommand } from './commands.ts';
 
 const status = document.getElementById('status')!;
 
@@ -39,6 +39,15 @@ export function renderStatus(): void {
         ? t('navigation.selectionWords', '%ld words selected', state.words.toLocaleString())
         : t('navigation.words', '%ld words', state.words.toLocaleString()),
     );
+  // Flashcards due in this note: a click starts the review.
+  if (state.cardsDue > 0 && documentKind() === 'markdown') {
+    const review = document.createElement('button');
+    review.className = 'status-action';
+    review.textContent = t('navigation.cardsDue', 'Flashcards: %ld due', state.cardsDue.toLocaleString());
+    review.title = t('writing.reviewFlashcards', 'Review Flashcards');
+    review.addEventListener('click', editorCommand('review-flashcards'));
+    items.push(review);
+  }
   if (state.document) {
     const saved = saveState(state.document);
     if (saved) items.push(saved);

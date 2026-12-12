@@ -106,6 +106,7 @@ export const editorCommands = [
   ...structureCommands,
   'toggle-outline',
   'toggle-statistics',
+  'review-flashcards',
   'focus-mode',
   'typewriter-mode',
   'zoom-in',
@@ -167,6 +168,8 @@ export type EditorHostEvent =
       counts: { words: number; characters: number; nonWhitespace: number; lines: number };
       selection: boolean;
       visible: boolean;
+      /** A Markdown document's flashcards, and how many of them are due today. */
+      flashcards?: { total: number; due: number };
     }
   | { kind: 'rpc'; json: string }
   | {
