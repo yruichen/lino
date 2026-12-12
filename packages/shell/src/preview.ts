@@ -55,6 +55,9 @@ const ENGINES: Record<string, string> = {
 export const isLatex = () => state.document?.documentKind === 'latex';
 export const isBibliography = () => state.document?.documentKind === 'bibliography';
 export const isText = () => state.document?.documentKind === 'text';
+/** A CSV or TSV file, which the editor shows as a table; the editor's `isTableFile` reads
+ * the same names. */
+export const isTable = () => isText() && /\.(?:csv|tsv|tab)$/i.test(state.document?.label ?? '');
 export const previewHidden = () => hidden;
 
 export function togglePreview(): void {

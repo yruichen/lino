@@ -13,6 +13,7 @@ import { PROTOCOL_VERSION, RESOURCE_VERSION } from '@lino/protocol/generated/ver
 import { MarkdownEditor } from './engine/editor.ts';
 import { LatexEditor } from './profiles/latex.ts';
 import { BibliographyEditor } from './profiles/bibliography.ts';
+import { CsvEditor, isTableFile } from './profiles/csv.ts';
 import { TextEditor } from './profiles/text.ts';
 import type { LatexSymbols } from './features/latex/completion.ts';
 import type { LineDiagnostic } from './features/latex/diagnostics.ts';
@@ -34,6 +35,7 @@ import { selectedTheme } from './themes/catalog.ts';
 import { ExportPlan, type ExportPresentation } from './export/html.ts';
 import './styles/editor.css';
 import './styles/bibliography.css';
+import './styles/csv.css';
 
 setLocale(currentLocale());
 const root = document.getElementById('editor')!;
@@ -254,7 +256,7 @@ const api = {
   commitImageDrop: (paths: string[]) => editor.commitImageDrop(paths),
   formatFailure: (error: unknown) => formatError(error),
   focusEditor(): void {
-    if (editor instanceof BibliographyEditor) editor.focus();
+    if (editor instanceof BibliographyEditor || editor instanceof CsvEditor) editor.focus();
     else editor.view.focus();
   },
   async preparePresentation(): Promise<void> {
@@ -327,7 +329,13 @@ const api = {
         : opened.status.document_kind === 'bibliography'
           ? new BibliographyEditor(holder, opened.text, notifyHost, changed)
           : opened.status.document_kind === 'text'
-            ? new TextEditor(holder, opened.text, opened.status.label, notifyHost, changed)
+            ? new (isTableFile(opened.status.label) ? CsvEditor : TextEditor)(
+                holder,
+                opened.text,
+                opened.status.label,
+                notifyHost,
+                changed,
+              )
             : new MarkdownEditor(holder, opened.text, notifyHost, changed, text => clipboard.write(text), assets, {
                 nativeSearch,
                 nativeAnalysis: true,

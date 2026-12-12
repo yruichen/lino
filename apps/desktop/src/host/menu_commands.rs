@@ -49,6 +49,10 @@ impl Host {
             }
             Some(document) if document.latex => menus::Tools::Latex,
             Some(document) if document.bibliography => menus::Tools::Bibliography,
+            // The editor shows these as a table, with a switch to their source.
+            Some(document) if document.text && is_table_file(document.label.as_deref()) => {
+                menus::Tools::Table
+            }
             Some(document) if document.text => menus::Tools::Text,
             _ => menus::Tools::Markdown,
         };
@@ -148,5 +152,32 @@ impl Host {
             }
             _ => {}
         }
+    }
+}
+
+/// Whether a text file opens as a table in the editor: CSV and TSV, by their names, as the
+/// editor's `isTableFile` reads them.
+fn is_table_file(label: Option<&str>) -> bool {
+    label
+        .and_then(|name| name.rsplit_once('.'))
+        .is_some_and(|(_, extension)| {
+            ["csv", "tsv", "tab"]
+                .iter()
+                .any(|known| extension.eq_ignore_ascii_case(known))
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_table_file;
+
+    #[test]
+    fn csv_and_tsv_files_take_the_table_tools() {
+        assert!(is_table_file(Some("scores.csv")));
+        assert!(is_table_file(Some("Genes.TSV")));
+        assert!(is_table_file(Some("export.tab")));
+        assert!(!is_table_file(Some("notes.txt")));
+        assert!(!is_table_file(Some("csv")));
+        assert!(!is_table_file(None));
     }
 }

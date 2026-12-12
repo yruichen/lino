@@ -1,6 +1,5 @@
 // CSV and TSV files read as tables: the cells with their place in the source, and the
 // edits that change a cell, a row or a column while leaving every other byte as written.
-// See docs/design/csv-tables.md.
 import type { ChangeSpec } from '@codemirror/state';
 
 export interface Cell {
@@ -275,4 +274,58 @@ export function toMarkdown(table: CsvTable): string {
     `| ${Array.from({ length: width }, (_, index) => (values[index] ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ')).join(' | ')} |`;
   const [head, ...body] = table.rows.map(row => row.cells.map(cell => cell.value));
   return [line(head), `| ${Array.from({ length: width }, () => '---').join(' | ')} |`, ...body.map(line)].join('\n');
+}
+
+/** Reads text copied from a spreadsheet or table: rows on lines, cells split by tabs. A
+ * value without a tab or a line break is one cell. */
+export function clipboardCells(text: string): string[][] {
+  const trimmed = text.replace(/\r\n?/g, '\n').replace(/\n$/, '');
+  if (!/[\t\n]/.test(trimmed)) return [[trimmed]];
+  return parseCsv(trimmed, '\t').rows.map(row => row.cells.map(cell => cell.value));
+}
+
+/**
+ * The edits that write a block of values with its top-left at `row`, `column`: cells that
+ * exist change in place, short rows grow, and rows past the end are added after it.
+ */
+export function pasteCells(table: CsvTable, row: number, column: number, values: readonly string[][]): ChangeSpec[] {
+  const changes: ChangeSpec[] = [];
+  const added: string[] = [];
+  values.forEach((line, offset) => {
+    const target = table.rows[row + offset];
+    if (!target) {
+      added.push(
+        rowText(
+          Array.from({ length: Math.max(table.columns, column + line.length) }, (_, index) =>
+            index >= column ? (line[index - column] ?? '') : '',
+          ),
+          table.delimiter,
+        ),
+      );
+      return;
+    }
+    // Cells past a short row's end: the gap before them stays empty.
+    const extra: string[] = [];
+    line.forEach((value, index) => {
+      const at = column + index;
+      const cell = target.cells[at];
+      if (cell) {
+        if (cell.value !== value)
+          changes.push({ from: cell.from, to: cell.to, insert: formatCell(value, table.delimiter) });
+      } else extra[at - target.cells.length] = value;
+    });
+    if (extra.length) {
+      const text = Array.from(extra, value => formatCell(value ?? '', table.delimiter)).join(table.delimiter);
+      changes.push({ from: target.to, insert: (target.cells.length ? table.delimiter : '') + text });
+    }
+  });
+  if (added.length) {
+    const text = added.join('\n');
+    if (!table.rows.length) changes.push({ from: 0, insert: `${text}\n` });
+    else
+      changes.push(
+        table.finalNewline ? { from: table.length, insert: `${text}\n` } : { from: table.length, insert: `\n${text}` },
+      );
+  }
+  return changes;
 }

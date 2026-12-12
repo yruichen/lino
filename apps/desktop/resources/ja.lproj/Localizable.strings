@@ -640,6 +640,7 @@
 "latex.noStructure" = "セクション、ラベル、引用はまだありません。";
 "latex.noMatch" = "一致する項目はありません。";
 "bibliography.toggle" = "ライブラリまたはソースを表示";
+"csv.toggle" = "表またはソースを表示";
 "bibliography.addByDoi" = "DOI または arXiv でエントリを追加…";
 "bibliography.library" = "ライブラリ";
 "bibliography.source" = "ソース";

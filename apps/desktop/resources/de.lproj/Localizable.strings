@@ -640,6 +640,7 @@
 "latex.noStructure" = "Noch keine Abschnitte, Labels oder Zitate.";
 "latex.noMatch" = "Keine Treffer.";
 "bibliography.toggle" = "Bibliothek oder Quelltext zeigen";
+"csv.toggle" = "Tabelle oder Quelltext zeigen";
 "bibliography.addByDoi" = "Eintrag per DOI oder arXiv hinzufügen…";
 "bibliography.library" = "Bibliothek";
 "bibliography.source" = "Quelltext";

@@ -1,0 +1,218 @@
+/* A CSV file's table over its source, drawn like the bibliography's library: hairline rules,
+   the theme's ink at lighter strengths, and no colour of its own beyond the focus ring. */
+.ot-csv-frame {
+  position: relative;
+  height: 100%;
+}
+/* The source stays laid out behind the table, so it is measured and ready on a switch. */
+.ot-csv-frame[data-view='table'] > .cm-editor {
+  visibility: hidden;
+}
+.ot-csv {
+  --csv-muted: color-mix(in srgb, var(--ot-text) 60%, transparent);
+  --csv-faint: color-mix(in srgb, var(--ot-text) 38%, transparent);
+  --csv-line: color-mix(in srgb, var(--ot-text) 10%, transparent);
+  --csv-head: color-mix(in srgb, var(--ot-text) 4%, var(--ot-background));
+  --csv-hover: color-mix(in srgb, var(--ot-text) 4%, transparent);
+  --csv-current: color-mix(in srgb, var(--ot-text) 3%, transparent);
+  --csv-size: calc(13px * var(--ot-csv-scale, 1));
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  background: var(--ot-background);
+  color: var(--ot-text);
+  font:
+    var(--csv-size) / 1.4 -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    system-ui,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.ot-csv[hidden] {
+  display: none;
+}
+.ot-csv :where(button, input, textarea) {
+  font: inherit;
+  color: inherit;
+}
+.ot-csv-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--csv-line);
+}
+.ot-csv-summary {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--csv-muted);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ot-csv-filter {
+  flex: 0 1 220px;
+  min-width: 120px;
+  padding: 4px 8px;
+  border: 1px solid var(--csv-line);
+  border-radius: var(--ot-radius-small, 5px);
+  background: transparent;
+}
+.ot-csv-filter:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ot-focus-ring, color-mix(in srgb, var(--ot-text) 30%, transparent));
+}
+.ot-csv-filter::placeholder {
+  color: var(--csv-faint);
+}
+.ot-csv-bar button {
+  flex: none;
+  padding: 4px 10px;
+  border: 1px solid var(--csv-line);
+  border-radius: var(--ot-radius-small, 5px);
+  background: transparent;
+  cursor: default;
+}
+.ot-csv-bar button:hover {
+  background: var(--csv-hover);
+}
+.ot-csv-bar button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--ot-text) 9%, transparent);
+}
+.ot-csv-bar button:disabled {
+  opacity: 0.5;
+}
+.ot-csv-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--csv-line);
+  color: var(--ot-error, var(--ot-text));
+}
+.ot-csv-notice[hidden] {
+  display: none;
+}
+.ot-csv-notice button {
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: var(--ot-radius-small, 5px);
+  background: transparent;
+}
+.ot-csv-body {
+  position: relative;
+  overflow: auto;
+  outline: none;
+}
+.ot-csv-sheet {
+  position: relative;
+  width: max-content;
+  min-width: 100%;
+}
+.ot-csv-row {
+  display: grid;
+  grid-template-columns: var(--ot-csv-columns);
+  height: var(--ot-csv-row, 30px);
+}
+.ot-csv-rows {
+  position: relative;
+}
+.ot-csv-rows > .ot-csv-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+.ot-csv-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--csv-head);
+  font-weight: 600;
+}
+.ot-csv-head.ot-csv-letters {
+  color: var(--csv-muted);
+  font-weight: 500;
+  text-align: center;
+}
+.ot-csv-current {
+  background: var(--csv-current);
+}
+.ot-csv-cell,
+.ot-csv-number {
+  position: relative;
+  overflow: hidden;
+  padding: 0 10px;
+  border-right: 1px solid var(--csv-line);
+  border-bottom: 1px solid var(--csv-line);
+  line-height: var(--ot-csv-row, 30px);
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.ot-csv-number {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  padding: 0 8px;
+  background: var(--ot-background);
+  color: var(--csv-faint);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.ot-csv-head .ot-csv-number {
+  background: var(--csv-head);
+}
+.ot-csv-blank .ot-csv-number {
+  text-align: center;
+}
+.ot-csv-blank .ot-csv-cell {
+  border-bottom-style: dashed;
+}
+.ot-csv-missing {
+  background: color-mix(in srgb, var(--ot-text) 2.5%, transparent);
+}
+.ot-csv-active {
+  box-shadow: inset 0 0 0 2px var(--ot-focus-ring, color-mix(in srgb, var(--ot-text) 45%, transparent));
+}
+.ot-csv-body:not(:focus-within) .ot-csv-active {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ot-text) 30%, transparent);
+}
+.ot-csv-editing {
+  overflow: visible;
+  z-index: 3;
+}
+.ot-csv-input {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  min-width: 100%;
+  width: max(100%, 240px);
+  min-height: 100%;
+  margin: 0;
+  padding: 5px 9px;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: var(--ot-background);
+  box-shadow:
+    inset 0 0 0 2px var(--ot-focus-ring, color-mix(in srgb, var(--ot-text) 45%, transparent)),
+    var(--ot-shadow-panel, 0 4px 16px rgba(0, 0, 0, 0.12));
+  line-height: 1.4;
+  white-space: pre-wrap;
+  resize: none;
+}
+.ot-csv-empty {
+  position: sticky;
+  left: 0;
+  padding: 32px 16px;
+  color: var(--csv-muted);
+  text-align: center;
+}
+.ot-csv-empty[hidden] {
+  display: none;
+}

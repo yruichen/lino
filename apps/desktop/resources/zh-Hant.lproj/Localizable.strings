@@ -640,6 +640,7 @@
 "latex.noStructure" = "還沒有章節、標籤或引用。";
 "latex.noMatch" = "沒有符合的項目。";
 "bibliography.toggle" = "顯示文獻庫或原始碼";
+"csv.toggle" = "顯示表格或原始文字";
 "bibliography.addByDoi" = "依 DOI 或 arXiv 加入條目…";
 "bibliography.library" = "文獻庫";
 "bibliography.source" = "原始碼";

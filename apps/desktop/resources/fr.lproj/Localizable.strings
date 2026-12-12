@@ -640,6 +640,7 @@
 "latex.noStructure" = "Pas encore de sections, d’étiquettes ni de citations.";
 "latex.noMatch" = "Aucun résultat.";
 "bibliography.toggle" = "Afficher la bibliothèque ou la source";
+"csv.toggle" = "Afficher le tableau ou la source";
 "bibliography.addByDoi" = "Ajouter une entrée par DOI ou arXiv…";
 "bibliography.library" = "Bibliothèque";
 "bibliography.source" = "Source";
