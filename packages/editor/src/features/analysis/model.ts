@@ -104,6 +104,45 @@ export function countDocument(doc: Text): Counts {
   countsCache.set(doc, counts);
   return counts;
 }
+// Words on each line, remembered by the line's text: after an edit only changed lines
+// are counted again. A line never splits a word, so a section's words are its lines'.
+const lineWords = new Map<string, number>();
+function wordsOnLine(text: string): number {
+  if (!text.trim()) return 0;
+  let words = lineWords.get(text);
+  if (words === undefined) {
+    if (lineWords.size > 20000) lineWords.clear();
+    words = countText(text).words;
+    lineWords.set(text, words);
+  }
+  return words;
+}
+/** The words under each heading, to the next heading at its level or above, counting its
+ * subsections and not its own title. `count` reads a section's text in another way, as
+ * LaTeX does; without it lines are counted and remembered. */
+export function sectionWords(
+  doc: Text,
+  entries: readonly { from: number; level: number }[],
+  count?: (text: string) => number,
+): number[] {
+  const starts = entries.map(entry => doc.lineAt(Math.min(entry.from, doc.length)));
+  let prefix: number[] | undefined;
+  if (!count && entries.length) {
+    prefix = new Array(doc.lines + 1);
+    prefix[0] = 0;
+    for (let number = 1; number <= doc.lines; number++)
+      prefix[number] = prefix[number - 1] + wordsOnLine(doc.line(number).text);
+  }
+  return entries.map((entry, index) => {
+    let next = index + 1;
+    while (next < entries.length && entries[next].level > entry.level) next++;
+    const first = starts[index].number + 1;
+    const last = next < entries.length ? starts[next].number - 1 : doc.lines;
+    if (last < first) return 0;
+    if (prefix) return prefix[last] - prefix[first - 1];
+    return count!(doc.sliceString(doc.line(first).from, doc.line(last).to));
+  });
+}
 export const statistics = StateField.define<{ total: Counts }>({
   create: state => ({ total: countDocument(state.doc) }),
   update: (value, tr) => (tr.docChanged ? { total: countDocument(tr.newDoc) } : value),

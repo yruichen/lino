@@ -246,6 +246,15 @@ body.collapsed #sidebar {
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
+/* An outline row ends with its section's words. */
+.row .section-words {
+  flex: none;
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
 .row.missing .label {
   color: var(--muted);
   font-style: italic;

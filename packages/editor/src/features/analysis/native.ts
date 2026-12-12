@@ -1,6 +1,6 @@
 import { ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { forceParsing, syntaxTree } from '@codemirror/language';
-import { headings, selectionCounts, statistics, wordGoal } from './model.ts';
+import { headings, sectionWords, selectionCounts, statistics, wordGoal } from './model.ts';
 import { compositionState } from '../source-mode/state.ts';
 // Capability lives separately from writing state to avoid a circular ownership path.
 import { nativeAnalysisUI, analysisEmitter } from './capabilities.ts';
@@ -24,6 +24,7 @@ export const nativeAnalysisView = ViewPlugin.fromClass(
     private lastTree?: ReturnType<typeof syntaxTree>;
     private result?: ReturnType<typeof headings>;
     private reviews?: { doc: import('@codemirror/state').Text; tree: ReturnType<typeof syntaxTree>; count: number };
+    private words: number[] = [];
     private identities: (import('./model.ts').Heading & { id: string })[] = [];
     private nextHeading = 0;
     private disposed = false;
@@ -90,6 +91,8 @@ export const nativeAnalysisView = ViewPlugin.fromClass(
       if (!state.field(writingOptions).outline) return;
       if (!this.result || this.lastDoc !== state.doc || this.lastTree !== tree) {
         this.result = headings(state);
+        // Each section's words, read again only when the text or its headings change.
+        this.words = sectionWords(state.doc, this.result.entries.slice(0, 1000));
         this.lastDoc = state.doc;
         this.lastTree = tree;
       }
@@ -98,9 +101,11 @@ export const nativeAnalysisView = ViewPlugin.fromClass(
       const byLine = new Map(
         this.identities.map(entry => [state.doc.lineAt(Math.min(entry.from, state.doc.length)).from, entry.id]),
       );
-      const entries = result.entries.slice(0, 1000).map(entry => ({
+      const words = this.words;
+      const entries = result.entries.slice(0, 1000).map((entry, index) => ({
         ...entry,
         id: byLine.get(state.doc.lineAt(entry.from).from) ?? `${this.instance}:h${++this.nextHeading}`,
+        words: words[index],
       }));
       this.identities = result.complete
         ? entries
