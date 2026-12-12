@@ -304,6 +304,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
     // ⌘B compiles in the page, where Markdown keeps it for bold.
     let compile = item("compile", "latex.compile", "Compile LaTeX", None);
     let export_html = item("export-html", "export.html", "Export HTML…", None);
+    let export_docx = item("export-docx", "export.docx", "Export Word Document…", None);
     let export_pdf_labels = [l("export.pdf", "Export PDF…"), "Save PDF…".to_owned()];
     let export_pdf = item("export-pdf", "export.pdf", "Export PDF…", None);
     let toggle_source = item(
@@ -352,6 +353,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             &separator(),
             &compile,
             &export_html,
+            &export_docx,
             &export_pdf,
             &item("print", "export.print", "Print…", alt_key(Code::KeyP)),
             &separator(),
@@ -574,7 +576,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
         dock::install(dock.ns_menu());
     }
     let mut markdown = markdown.into_inner();
-    markdown.extend([export_html, toggle_source]);
+    markdown.extend([export_html, export_docx, toggle_source]);
     let menus = Menus {
         bar,
         compact,
