@@ -138,6 +138,25 @@ const markdownCommands = (): Command[] => [
   { id: 'insert-footnote', title: t('format.footnote', 'Footnote'), run: editorCommand('insert-footnote') },
   { id: 'insert-toc', title: t('format.toc', 'Table of Contents'), run: editorCommand('insert-toc') },
   { id: 'insert-frontmatter', title: t('format.metadata', 'Front Matter'), run: editorCommand('insert-frontmatter') },
+  // Sections: fold a long draft down to its outline.
+  {
+    id: 'toggle-fold',
+    title: t('sections.toggleFold', 'Fold or Unfold Section'),
+    mode: 'markdown',
+    run: editorCommand('toggle-fold'),
+  },
+  {
+    id: 'fold-all',
+    title: t('sections.foldAll', 'Fold All Sections'),
+    mode: 'markdown',
+    run: editorCommand('fold-all'),
+  },
+  {
+    id: 'unfold-all',
+    title: t('sections.unfoldAll', 'Unfold All Sections'),
+    mode: 'markdown',
+    run: editorCommand('unfold-all'),
+  },
   { id: 'focus-mode', title: t('writing.focus', 'Focus Mode'), run: editorCommand('focus-mode') },
   { id: 'typewriter-mode', title: t('writing.typewriter', 'Typewriter Mode'), run: editorCommand('typewriter-mode') },
   { id: 'export-html', title: t('export.html', 'Export HTML…'), run: hostCommand('export-html') },

@@ -693,3 +693,6 @@
 "bibliography.entryRefused" = "No se pudo añadir %@ a %@; ese archivo no se puede editar ahora.";
 "bibliography.noBib" = "Este documento no lee ningún archivo .bib, así que %@ quedará sin definir al compilar. Indica uno con \\bibliography{…} o \\addbibresource{…}.";
 "library.detail" = "Un archivo .bib con tus referencias para citarlas en cualquier documento LaTeX. Lino solo recuerda dónde está; el archivo sigue siendo tuyo para hacer copias, sincronizarlo y abrirlo en otras apps.";
+"sections.toggleFold" = "Contraer o expandir sección";
+"sections.foldAll" = "Contraer todas las secciones";
+"sections.unfoldAll" = "Expandir todas las secciones";

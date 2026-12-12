@@ -56,6 +56,8 @@ export const structureCommands = [
   'outdent',
   'toggle-task',
 ] as const;
+export const sectionCommands = ['toggle-fold', 'fold-all', 'unfold-all'] as const;
+export type SectionCommand = (typeof sectionCommands)[number];
 export const editorCommands = [
   'toggle-find',
   'close-find',
@@ -104,6 +106,7 @@ export const editorCommands = [
   ...mediaCommands,
   ...referenceCommands,
   ...structureCommands,
+  ...sectionCommands,
   'toggle-outline',
   'toggle-statistics',
   'focus-mode',

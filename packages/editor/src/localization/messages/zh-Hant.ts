@@ -323,4 +323,7 @@ export const zhHant: Messages = {
   'bibliography.keyInvalid': '鍵至少需要一個字元，且不能包含空格、逗號、大括號或引號。',
   'bibliography.keyTaken': '另一個條目已使用此鍵。',
   'bibliography.unbalanced': '此值中的大括號沒有配對。',
+  'sections.fold': '收合此節',
+  'sections.unfold': '展開此節',
+  'sections.hidden': '{count} 字詞',
 };

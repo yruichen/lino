@@ -393,6 +393,53 @@ body,
 .cm-line.ot-task-done {
   color: var(--ot-muted);
 }
+/* A heading's fold toggle sits in the margin before it: shown on hover, and always while folded. */
+.cm-line:has(> .ot-fold-toggle) {
+  position: relative;
+}
+.ot-fold-toggle {
+  position: absolute;
+  inset-inline-start: -1.5em;
+  top: 0;
+  bottom: 0;
+  width: 1.2em;
+  padding: 0;
+  border: 0;
+  background: color-mix(in srgb, var(--ot-text) 55%, transparent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 0.8em no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 0.8em no-repeat;
+  opacity: 0;
+  cursor: default;
+  transition: opacity 0.12s;
+}
+.ot-fold-toggle.ot-folded {
+  transform: rotate(-90deg);
+}
+.cm-line:hover > .ot-fold-toggle,
+.ot-fold-toggle.ot-folded,
+.ot-fold-toggle:focus-visible {
+  opacity: 1;
+}
+/* What a folded section holds, in its place at the end of its heading. */
+.ot-fold-placeholder {
+  margin-inline-start: 0.6em;
+  padding: 0 0.55em;
+  border: 1px solid color-mix(in srgb, var(--ot-text) 14%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ot-text) 5%, transparent);
+  color: color-mix(in srgb, var(--ot-text) 62%, transparent);
+  font-family: system-ui, sans-serif;
+  font-size: max(0.55em, 12px);
+  font-weight: 500;
+  line-height: 1.7;
+  vertical-align: 0.25em;
+  cursor: default;
+}
+.ot-fold-placeholder:hover {
+  background: color-mix(in srgb, var(--ot-text) 9%, transparent);
+}
 .cm-line.ot-heading {
   font-weight: 650;
   line-height: 1.32;

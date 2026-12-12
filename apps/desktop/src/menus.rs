@@ -506,6 +506,14 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             ),
             &word_count,
             &separator(),
+            &format_item(
+                "toggle-fold",
+                "sections.toggleFold",
+                "Fold or Unfold Section",
+            ),
+            &format_item("fold-all", "sections.foldAll", "Fold All Sections"),
+            &format_item("unfold-all", "sections.unfoldAll", "Unfold All Sections"),
+            &separator(),
             &item(
                 "zoom-in",
                 "writing.zoomIn",

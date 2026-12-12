@@ -359,4 +359,7 @@ export const fr: Messages = {
   'bibliography.keyInvalid': 'Une clé doit compter au moins un caractère, sans espace, virgule, accolade ni guillemet.',
   'bibliography.keyTaken': 'Une autre entrée a déjà cette clé.',
   'bibliography.unbalanced': 'Les accolades de cette valeur ne vont pas par paires.',
+  'sections.fold': 'Replier la section',
+  'sections.unfold': 'Déplier la section',
+  'sections.hidden': '{count} mots',
 };

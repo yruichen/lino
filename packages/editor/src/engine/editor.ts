@@ -23,6 +23,8 @@ import {
   codeCommands,
   mediaCommands,
   referenceCommands,
+  sectionCommands,
+  type SectionCommand,
   markdownShortcuts,
   type ReferenceCommand,
   type MediaCommand,
@@ -86,6 +88,7 @@ import { taskPresentation, toggleTasks } from '../features/markdown/tasks.ts';
 import { localImageSources } from '../features/media/resources.ts';
 import { contextualViewport } from '../controls/contextual.ts';
 import { selectionToolbar } from '../controls/selection-toolbar.ts';
+import { runSectionCommand, sectionFolding } from '../features/sections/fold.ts';
 import { htmlHasText, htmlToMarkdown } from '../features/markdown/paste.ts';
 import { guardTextBlocks } from '../features/markdown/selection.ts';
 import { componentMenus } from '../controls/components.ts';
@@ -255,6 +258,7 @@ export class MarkdownEditor {
           referenceIndex,
           referenceControls,
           referencePanels,
+          sectionFolding,
           referencePresentation,
           referenceInteraction,
           taskPresentation,
@@ -559,6 +563,8 @@ export class MarkdownEditor {
     if (command === 'goto-line') return goToLine(this.view);
     if (command === 'link' || (referenceCommands as readonly string[]).includes(command))
       return runReferenceCommand(this.view, command as ReferenceCommand | 'link');
+    if ((sectionCommands as readonly string[]).includes(command))
+      return runSectionCommand(this.view, command as SectionCommand);
     if ((mediaCommands as readonly string[]).includes(command))
       return runMediaCommand(this.view, command as MediaCommand);
     if ((codeCommands as readonly string[]).includes(command)) return runCodeCommand(this.view, command as CodeCommand);

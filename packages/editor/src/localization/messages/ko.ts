@@ -333,4 +333,7 @@ export const ko: Messages = {
   'bibliography.keyInvalid': '키에는 한 글자 이상이 필요하며 공백, 쉼표, 중괄호, 따옴표는 쓸 수 없습니다.',
   'bibliography.keyTaken': '다른 항목이 이미 이 키를 쓰고 있습니다.',
   'bibliography.unbalanced': '이 값의 중괄호 짝이 맞지 않습니다.',
+  'sections.fold': '섹션 접기',
+  'sections.unfold': '섹션 펼치기',
+  'sections.hidden': '{count}단어',
 };

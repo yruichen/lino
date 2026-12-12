@@ -693,3 +693,6 @@
 "bibliography.entryRefused" = "Impossible d’ajouter %@ à %@ ; ce fichier ne peut pas être modifié pour l’instant.";
 "bibliography.noBib" = "Ce document ne lit aucun fichier .bib : %@ sera indéfini à la compilation. Indiquez-en un avec \\bibliography{…} ou \\addbibresource{…}.";
 "library.detail" = "Un fichier .bib de vos références, à citer dans n’importe quel document LaTeX. Lino ne retient que son emplacement ; le fichier reste le vôtre, à sauvegarder, synchroniser et ouvrir dans d’autres apps.";
+"sections.toggleFold" = "Replier ou déplier la section";
+"sections.foldAll" = "Replier toutes les sections";
+"sections.unfoldAll" = "Déplier toutes les sections";
