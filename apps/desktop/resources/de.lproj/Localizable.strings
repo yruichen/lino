@@ -228,6 +228,7 @@
 "writing.statistics" = "Wortanzahl";
 "writing.focus" = "Fokusmodus";
 "writing.typewriter" = "Schreibmaschinenmodus";
+"compare.show" = "Änderungen seit dem Sichern zeigen";
 "writing.zoomIn" = "Vergrößern";
 "writing.zoomOut" = "Verkleinern";
 "writing.zoomReset" = "Originalgröße";

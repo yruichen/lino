@@ -1,4 +1,4 @@
-import { Compartment, EditorSelection, EditorState, Prec } from '@codemirror/state';
+import { Compartment, EditorSelection, EditorState, Prec, Text } from '@codemirror/state';
 import {
   defaultKeymap,
   history,
@@ -56,6 +56,8 @@ import { nativeSearchUI, searchProjection } from '../features/search/state.ts';
 import { SearchQuery, getSearchQuery, setSearchQuery } from '@codemirror/search';
 import { goToLine, lineNavigation } from '../features/navigation/line.ts';
 import { editorLocalization } from '../localization/editor.ts';
+import { compareExtension, setBaseline, toggleShowChanges } from '../features/compare/compare.ts';
+import { notices } from '../features/notice/notice.ts';
 import { t } from '../localization/index.ts';
 import { editorTheme, preferredAppearance, themePreferences } from '../themes/editor.ts';
 import { bodyFont, selectedTheme } from '../themes/catalog.ts';
@@ -140,6 +142,7 @@ export class MarkdownEditor {
   private documentReadOnly = false;
   private readonly preferences = new Compartment();
   private preferenceGeneration = 0;
+  private baselineText: string | null | undefined;
   private openingView: Pick<EditorPreferences, 'focus_mode' | 'typewriter_mode'> | undefined;
   private nativeOutlineSequence = 0n;
   private nativeQuerySequence = 0n;
@@ -258,6 +261,8 @@ export class MarkdownEditor {
           referencePresentation,
           referenceInteraction,
           taskPresentation,
+          compareExtension,
+          notices,
           componentMenus.of((context, x, y, imageScale) =>
             this.emit({ kind: 'context-menu', context, x, y, imageScale }),
           ),
@@ -472,6 +477,16 @@ export class MarkdownEditor {
     this.view.dom.style.marginInline = 'auto';
     this.view.requestMeasure();
   }
+  /** The document as last saved, which Show Changes compares with; null when there is none. */
+  setBaseline(text: string | null): void {
+    if (text === this.baselineText) return;
+    this.baselineText = text;
+    // Never dispatch from inside another update: the session may publish during one.
+    queueMicrotask(() => {
+      if (!this.disposed && this.baselineText === text)
+        this.view.dispatch({ effects: setBaseline.of(text === null ? null : Text.of(text.split(/\r\n|\r|\n/))) });
+    });
+  }
   setReadOnly(value: boolean): void {
     this.frozen = value;
     this.updateReadOnly();
@@ -556,6 +571,7 @@ export class MarkdownEditor {
     )
       return runSearchCommand(this.view, command);
     if (writingCommand(this.view, command)) return true;
+    if (command === 'show-changes') return toggleShowChanges(this.view);
     if (command === 'goto-line') return goToLine(this.view);
     if (command === 'link' || (referenceCommands as readonly string[]).includes(command))
       return runReferenceCommand(this.view, command as ReferenceCommand | 'link');

@@ -334,6 +334,16 @@ export const en = {
   'bibliography.keyInvalid': 'A key needs at least one character, without spaces, commas, braces or quotes.',
   'bibliography.keyTaken': 'Another entry already has this key.',
   'bibliography.unbalanced': 'The braces in this value do not pair up.',
+  'compare.added': 'Added since you last saved',
+  'compare.removed': 'Removed since you last saved',
+  'compare.changed': 'Changed since you last saved',
+  'compare.was': 'Was: {text}',
+  'compare.removedLabel': 'Removed: {text}',
+  'compare.revert': 'Revert',
+  'compare.count': 'Changes since you last saved: {count}',
+  'compare.none': 'No changes since you last saved',
+  'compare.unsaved': 'There is no saved version to compare with yet',
+  'compare.hidden': 'Changes hidden',
 } as const;
 export type MessageKey = keyof typeof en;
 /** Every other language provides exactly the English keys. */

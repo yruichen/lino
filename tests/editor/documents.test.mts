@@ -220,6 +220,7 @@ test('save fixes R while R+1 input remains dirty after out-of-order save reply',
   const h = harness();
   try {
     h.setText('R');
+    assert.equal(h.session.savedText, null);
     const saving = h.session.save({ file_ref: '9', expected_version: null, label: 'test.md' });
     const apply = await h.request();
     h.reply(apply, applied('1', '1'));
@@ -240,6 +241,8 @@ test('save fixes R while R+1 input remains dirty after out-of-order save reply',
     assert.equal(h.session.status.revision, '2');
     assert.equal(h.session.status.saved_revision, '1');
     assert(h.session.dirty);
+    // Show Changes compares with what reached the file, not with the later typing.
+    assert.equal(h.session.savedText, 'R');
   } finally {
     h.dispose();
   }

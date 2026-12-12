@@ -108,6 +108,7 @@ export const editorCommands = [
   'toggle-statistics',
   'focus-mode',
   'typewriter-mode',
+  'show-changes',
   'zoom-in',
   'zoom-out',
   'zoom-reset',

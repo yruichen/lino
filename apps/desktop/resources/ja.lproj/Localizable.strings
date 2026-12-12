@@ -228,6 +228,7 @@
 "writing.statistics" = "単語数";
 "writing.focus" = "フォーカスモード";
 "writing.typewriter" = "タイプライターモード";
+"compare.show" = "保存以降の変更を表示";
 "writing.zoomIn" = "拡大";
 "writing.zoomOut" = "縮小";
 "writing.zoomReset" = "実際のサイズ";

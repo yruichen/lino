@@ -228,6 +228,7 @@
 "writing.statistics" = "Recuento de palabras";
 "writing.focus" = "Modo concentración";
 "writing.typewriter" = "Modo máquina de escribir";
+"compare.show" = "Mostrar cambios desde el último guardado";
 "writing.zoomIn" = "Ampliar";
 "writing.zoomOut" = "Reducir";
 "writing.zoomReset" = "Tamaño real";

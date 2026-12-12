@@ -619,3 +619,56 @@ body,
     transition-duration: 1ms !important;
   }
 }
+
+/* Show Changes: added text is tinted green, removed text is struck through in red where
+   it was, and a removed paragraph sits as its own faint block. */
+.ot-change-added {
+  background: color-mix(in srgb, #2da44e 16%, transparent);
+  border-radius: 2px;
+}
+.ot-change-removed {
+  color: color-mix(in srgb, #cf222e 80%, var(--ot-text));
+  background: color-mix(in srgb, #cf222e 8%, transparent);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, #cf222e 60%, transparent);
+  border-radius: 2px;
+  white-space: pre-wrap;
+}
+.ot-change-removed-block {
+  display: block;
+  margin: 0.15em 0;
+  padding: 0.1em 0.4em;
+  border-inline-start: 3px solid color-mix(in srgb, #cf222e 45%, transparent);
+  opacity: 0.8;
+}
+.ot-change-card,
+.ot-notice {
+  max-width: 22rem;
+  padding: 0.5em 0.7em;
+  border: 1px solid color-mix(in srgb, var(--ot-text) 14%, transparent);
+  border-radius: 8px;
+  background: var(--ot-background);
+  color: var(--ot-text);
+  font-family: system-ui, sans-serif;
+  font-size: 12.5px;
+  line-height: 1.4;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 14%);
+}
+.ot-change-card p {
+  margin: 0;
+}
+.ot-change-was {
+  margin-top: 0.3em !important;
+  color: color-mix(in srgb, var(--ot-text) 70%, transparent);
+  white-space: pre-wrap;
+}
+.ot-change-revert {
+  margin-top: 0.45em;
+  padding: 0.15em 0.6em;
+  border: 1px solid color-mix(in srgb, var(--ot-text) 18%, transparent);
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
