@@ -523,4 +523,5 @@ export const de: Messages = {
   'crossrefs.section': 'Abschnitt',
   'crossrefs.missing': 'Keine Abbildung, Tabelle, Gleichung und kein Abschnitt hat die Marke {name}.',
   'crossrefs.openHint': '⌘-Klick, um hinzugehen',
+  'crossrefs.captioned': '{name}: {caption}',
 };

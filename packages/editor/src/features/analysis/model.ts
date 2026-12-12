@@ -8,7 +8,15 @@ export interface Heading {
   level: number;
   title: string;
 }
-const titleMarks = new Set(['EmphasisMark', 'StrikethroughMark', 'CodeMark', 'HighlightMark', 'ScriptMark']);
+// A section's cross-reference label (`{#sec:id}`) is not part of its title either.
+const titleMarks = new Set([
+  'EmphasisMark',
+  'StrikethroughMark',
+  'CodeMark',
+  'HighlightMark',
+  'ScriptMark',
+  'CrossLabel',
+]);
 export function headings(state: EditorState): { complete: boolean; entries: Heading[] } {
   const entries: Heading[] = [];
   const tree = syntaxTree(state);

@@ -76,24 +76,33 @@ const escape = (value: string) =>
 /** The id a reference list item carries, and a citation links to. */
 export const referenceId = (key: string) => `ref-${key}`;
 
+/** What a cross-reference key names, and where it links: `Figure 2`, `#fig:sun`. */
+export type CrossLookup = (key: string) => { text: string; id: string } | undefined;
+
 /**
  * A citation as export shows it: `(see Doe 2020, p. 4; Roe 2021)`. Keys with no entry
  * keep their key; a citation none of whose keys has one is left as written (null).
+ * Cross-references in it read as what they name, and one made only of them takes no
+ * parentheses: `Figure 1, Figure 2`.
  */
-export function citationHTML(text: string, labels: References['labels']): string | null {
+export function citationHTML(text: string, labels: References['labels'], cross?: CrossLookup): string | null {
   const items = citationItems(text);
-  if (!items.some(item => labels.has(item.key))) return null;
-  const parts = items.map(item => {
-    const label = labels.get(item.key);
-    const cited = label
-      ? `<a class="citation" href="#${escape(referenceId(item.key))}">${escape(item.suppress ? label.year : `${label.author} ${label.year}`)}</a>`
-      : `<span class="citation-missing">${escape(item.key)}?</span>`;
+  const named = items.map(item => cross?.(item.key));
+  if (!items.some((item, index) => labels.has(item.key) || named[index])) return null;
+  const parts = items.map((item, index) => {
+    const label = labels.get(item.key),
+      target = named[index];
+    const cited = target
+      ? `<a class="cross-reference" href="#${escape(target.id)}">${escape(target.text)}</a>`
+      : label
+        ? `<a class="citation" href="#${escape(referenceId(item.key))}">${escape(item.suppress ? label.year : `${label.author} ${label.year}`)}</a>`
+        : `<span class="citation-missing">${escape(item.key)}?</span>`;
     return (
       [item.prefix && escape(item.prefix), cited].filter(Boolean).join(' ') +
       (item.suffix ? `, ${escape(item.suffix)}` : '')
     );
   });
-  return `(${parts.join('; ')})`;
+  return named.every(Boolean) ? parts.join(', ') : `(${parts.join('; ')})`;
 }
 
 const end = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`);

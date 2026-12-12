@@ -16,12 +16,19 @@ import { reviewSyntax } from '../features/review/syntax.ts';
 import { citationSyntax } from '../features/citations/syntax.ts';
 import { crossrefSyntax } from '../features/crossrefs/syntax.ts';
 import { frontMatterValues, type CitationEntry } from '../features/citations/citations.ts';
-import { citationHTML, references, referencesHTML, type References } from '../features/citations/render.ts';
+import {
+  citationHTML,
+  references,
+  referencesHTML,
+  type CrossLookup,
+  type References,
+} from '../features/citations/render.ts';
+import { crossName, crossReferences } from '../features/crossrefs/crossrefs.ts';
 import { anchoredHeadings } from '../features/references/model.ts';
 import { anchoredHeadings, headingAnchor } from '../features/references/model.ts';
 import { languageForCode, loadCodeLanguage } from '../features/code/languages.ts';
 import { previewRenderer, type PreviewRenderer, type RenderInput } from '../renderers/previews.ts';
-import { t, normalizeLocale } from '../localization/index.ts';
+import { t, tFor, normalizeLocale } from '../localization/index.ts';
 import { exportStyle } from './style.ts';
 import { underlineReading } from '../features/markdown/reading.ts';
 import { inlineHTML } from '../features/markdown/inline-reading.ts';
@@ -41,6 +48,10 @@ interface Slot {
   input?: RenderInput;
   html?: string;
   block: boolean;
+  /** A figure's, equation's or table's label and the name it numbers: `fig:sun`, `Figure 1`. */
+  label?: { id: string; name: string };
+  /** A table caption line, to become the caption of the table before it. */
+  tableCaption?: boolean;
 }
 interface FormatTrie {
   children: Map<string, FormatTrie>;
@@ -101,6 +112,12 @@ export class ExportPlan {
           title: frontMatterValues(head, 'reference-section-title')[0] ?? t('citations.references'),
         };
     }
+    const cross = crossReferences(state, tree),
+      locale = exportLocale(source);
+    const crossLookup: CrossLookup = key => {
+      const target = cross.targets.get(key);
+      return target && { text: crossName(locale, target), id: key };
+    };
     const headings: { from: number; to: number; title: string; level: number }[] = [];
     tree.iterate({
       enter(node) {
@@ -119,13 +136,27 @@ export class ExportPlan {
           from: node.from,
           to: node.to,
           level: Number(match[1]),
-          title: state.sliceDoc(from, to).trim(),
+          // A section label is not part of its title.
+          title: state
+            .sliceDoc(from, to)
+            .replace(/\s*\{#(?:fig|tbl|eq|sec):[^}\s]*\}\s*$/u, '')
+            .trim(),
         });
         return false;
       },
     });
     const outline = anchoredHeadings(headings),
       anchors = new Map(outline.map(entry => [state.doc.lineAt(entry.from).number - 1, entry.anchor]));
+    // A labelled section is reached by its label, as references link to it.
+    for (const target of cross.targets.values())
+      if (target.kind === 'sec') {
+        const line = state.doc.lineAt(target.from).number - 1;
+        if (anchors.has(line)) anchors.set(line, target.name);
+      }
+    for (const entry of outline) {
+      const line = state.doc.lineAt(entry.from).number - 1;
+      entry.anchor = anchors.get(line) ?? entry.anchor;
+    }
     const prefix = crypto.randomUUID(),
       seenNotes = new Set<string>();
     const formats: FormatTrie = { children: new Map() };
@@ -162,9 +193,40 @@ export class ExportPlan {
         if (id && seenNotes.has(id)) return '\n'.repeat(state.sliceDoc(node.from, node.to).split('\n').length - 1);
         if (id) seenNotes.add(id);
       }
-      if (node.name === 'Citation' && cited) {
-        const html = citationHTML(state.sliceDoc(node.from + 1, node.to - 1), cited.labels);
+      if (node.name === 'Citation') {
+        const html = citationHTML(state.sliceDoc(node.from + 1, node.to - 1), cited?.labels ?? new Map(), crossLookup);
         if (html) return slot(node, { block: false, html });
+      }
+      if (node.name === 'CrossReference') {
+        const target = crossLookup(state.sliceDoc(node.from + 1, node.to));
+        if (target)
+          return slot(node, {
+            block: false,
+            html: `<a class="cross-reference" href="#${escape(target.id)}">${escape(target.text)}</a>`,
+          });
+      }
+      // A label is shown by what it numbers, not as written.
+      if (node.name === 'CrossLabel') return '';
+      if (node.name === 'Paragraph') {
+        // `Table: Results {#tbl:results}`: the numbered caption of the table before it.
+        const label = node.getChild('CrossLabel'),
+          name = label && state.sliceDoc(label.from + 2, label.to - 1),
+          target = name ? cross.targets.get(name) : undefined;
+        const text = state.sliceDoc(node.from, node.to);
+        if (target?.kind === 'tbl' && /^\s*(?:Table)?:\s/.test(text)) {
+          const caption = md.renderInline(
+            text
+              .replace(/^\s*(?:Table)?:\s*/, '')
+              .replace(/\s*\{#[^}]*\}\s*/g, ' ')
+              .trim(),
+          );
+          return slot(node, {
+            block: true,
+            tableCaption: true,
+            label: { id: target.name, name: crossName(locale, target) },
+            html: caption,
+          });
+        }
       }
       if (node.name === 'DocumentTOC')
         return slot(node, {
@@ -175,8 +237,11 @@ export class ExportPlan {
         const preview = sourceNode(state, node);
         if (preview && preview.kind !== 'image') {
           if (preview.tooLarge) throw new Error(t('export.limit'));
+          const label = node.name === 'MathBlock' ? node.getChild('CrossLabel') : null,
+            target = label ? cross.targets.get(state.sliceDoc(label.from + 2, label.to - 1)) : undefined;
           return slot(node, {
             block: preview.block,
+            label: target?.kind === 'eq' ? { id: target.name, name: String(target.number) } : undefined,
             input: {
               kind: preview.kind,
               text: preview.text,
@@ -189,7 +254,17 @@ export class ExportPlan {
       }
       if (node.name === 'Image') {
         const image = sourceNode(state, node, definitions);
-        if (image) return slot(node, { block: false, image });
+        const next = node.nextSibling,
+          target =
+            next?.name === 'CrossLabel' && next.from === node.to
+              ? cross.targets.get(state.sliceDoc(next.from + 2, next.to - 1))
+              : undefined;
+        if (image)
+          return slot(node, {
+            block: false,
+            image,
+            label: target?.kind === 'fig' ? { id: target.name, name: crossName(locale, target) } : undefined,
+          });
       }
       // Review marks export as the changes they suggest: insertions, deletions, highlights
       // and comments, styled like tracked changes. Their text stays Markdown.
@@ -382,12 +457,26 @@ export class ExportPlan {
             this.renderer,
             this.abort.signal,
           );
-          html = `<span class="export-image"><img src="${escape(data)}" alt="${escape(image.alt ?? '')}"${size}><span class="image-caption">${caption}</span></span>`;
+          const label = entry.label;
+          const number = label && `<span class="figure-number">${escape(label.name)}</span>`;
+          const captioned = !number
+            ? caption
+            : caption
+              ? tFor(exportLocale(this.source), 'crossrefs.captioned', { name: number, caption })
+              : number;
+          html = `<span class="export-image"${label ? ` id="${escape(label.id)}"` : ''}><img src="${escape(data)}" alt="${escape(image.alt ?? '')}"${size}><span class="image-caption">${captioned}</span></span>`;
         } else html = entry.html ?? (await this.renderer.request(entry.input!, this.abort.signal)).html;
         if (this.abort.signal.aborted) throw new Error(t('export.cancelled'));
         const holder = document.createElement(entry.block ? 'div' : 'span');
         replaceParsedHTML(holder, html);
         if (entry.input?.kind === 'diagram') holder.className = 'export-diagram';
+        if (entry.input?.kind === 'math' && entry.block && entry.label) {
+          holder.className = 'export-equation';
+          holder.id = entry.label.id;
+          const number = holder.appendChild(document.createElement('span'));
+          number.className = 'equation-number';
+          number.textContent = `(${entry.label.name})`;
+        }
         if (
           entry.block &&
           placeholder.parentElement?.tagName === 'P' &&
@@ -395,6 +484,7 @@ export class ExportPlan {
         )
           placeholder.parentElement.replaceWith(holder);
         else placeholder.replaceWith(holder);
+        if (entry.tableCaption && entry.label) placeTableCaption(holder, entry.label, exportLocale(this.source));
       }
     }
     if (this.bibliography) appendReferences(container, this.bibliography);
@@ -452,4 +542,31 @@ function appendReferences(container: HTMLElement, bibliography: { html: string; 
   replaceParsedHTML(section, (named ? '' : `<h2>${escape(bibliography.title)}</h2>`) + bibliography.html);
   if (named) last.after(section);
   else container.insertBefore(section, notes);
+}
+
+const exportLocale = (source: ExportSource) => normalizeLocale(source.preferences.language);
+
+/** A table caption line becomes the numbered caption of the table just before it. */
+function placeTableCaption(
+  holder: HTMLElement,
+  label: { id: string; name: string },
+  language: ReturnType<typeof exportLocale>,
+) {
+  const html = tFor(language, 'crossrefs.captioned', {
+    name: `<span class="table-number">${escape(label.name)}</span>`,
+    caption: holder.innerHTML,
+  });
+  const table = holder.previousElementSibling;
+  if (table?.tagName === 'TABLE') {
+    const caption = (table as HTMLTableElement).createCaption();
+    replaceParsedHTML(caption, html);
+    table.id = label.id;
+    holder.remove();
+  } else {
+    // No table before it: the caption stands as a paragraph with its number.
+    const paragraph = document.createElement('p');
+    paragraph.id = label.id;
+    replaceParsedHTML(paragraph, html);
+    holder.replaceWith(paragraph);
+  }
 }

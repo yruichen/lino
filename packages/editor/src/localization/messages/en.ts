@@ -493,6 +493,7 @@ export const en = {
   'crossrefs.section': 'Section',
   'crossrefs.missing': 'No figure, table, equation or section has the label {name}.',
   'crossrefs.openHint': '⌘-click to go to it',
+  'crossrefs.captioned': '{name}: {caption}',
 } as const;
 export type MessageKey = keyof typeof en;
 /** Every other language provides exactly the English keys. */

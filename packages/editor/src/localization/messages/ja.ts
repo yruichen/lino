@@ -497,4 +497,5 @@ export const ja: Messages = {
   'crossrefs.section': '節',
   'crossrefs.missing': 'ラベル {name} の図・表・式・節はありません。',
   'crossrefs.openHint': '⌘-クリックで移動',
+  'crossrefs.captioned': '{name} {caption}',
 };

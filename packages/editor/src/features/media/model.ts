@@ -24,6 +24,8 @@ export interface PreviewSource {
   title?: string;
   caption?: string;
   reference?: boolean;
+  /** A labelled display equation's number, as cross-references count it. */
+  number?: number;
 }
 type Node = ReturnType<typeof syntaxTree>['topNode'];
 export function sourceNode(
@@ -94,12 +96,25 @@ export function sourceNode(
 }
 export function previewSources(state: EditorState): PreviewSource[] {
   const items: PreviewSource[] = [],
-    refs = references(state);
+    refs = references(state),
+    equations = new Set<string>();
   syntaxTree(state).iterate({
     enter(node) {
       if (node.name === 'Table' || node.name === 'HTMLBlock') return false;
+      if (node.name === 'CrossLabel') {
+        const name = state.sliceDoc(node.from + 2, node.to - 1);
+        if (name.startsWith('eq:')) equations.add(name);
+        return;
+      }
       const item = sourceNode(state, node.node, refs);
       if (item) {
+        // Equation labels count in document order, the first of a name only.
+        const label = node.name === 'MathBlock' ? node.node.getChild('CrossLabel') : null;
+        const name = label && state.sliceDoc(label.from + 2, label.to - 1);
+        if (name && !equations.has(name)) {
+          equations.add(name);
+          item.number = equations.size;
+        }
         items.push(item);
         return false;
       }

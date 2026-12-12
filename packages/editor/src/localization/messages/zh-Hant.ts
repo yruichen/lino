@@ -481,4 +481,5 @@ export const zhHant: Messages = {
   'crossrefs.section': '章節',
   'crossrefs.missing': '沒有標籤為 {name} 的圖、表、公式或章節。',
   'crossrefs.openHint': '⌘-按一下可跳轉',
+  'crossrefs.captioned': '{name} {caption}',
 };

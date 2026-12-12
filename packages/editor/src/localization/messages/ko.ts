@@ -491,4 +491,5 @@ export const ko: Messages = {
   'crossrefs.section': '절',
   'crossrefs.missing': '레이블이 {name}인 그림, 표, 수식, 절이 없습니다.',
   'crossrefs.openHint': '⌘-클릭으로 이동',
+  'crossrefs.captioned': '{name}: {caption}',
 };

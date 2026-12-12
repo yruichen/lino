@@ -519,4 +519,5 @@ export const fr: Messages = {
   'crossrefs.section': 'Section',
   'crossrefs.missing': 'Aucune figure, aucun tableau, aucune équation ni section ne porte l’étiquette {name}.',
   'crossrefs.openHint': '⌘-clic pour y aller',
+  'crossrefs.captioned': '{name} : {caption}',
 };
