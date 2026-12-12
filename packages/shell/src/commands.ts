@@ -146,7 +146,7 @@ const markdownCommands = (): Command[] => [
   {
     id: 'cloze-deletion',
     title: t('writing.cloze', 'Cloze Deletion'),
-    shortcut: '⇧⌘C',
+    shortcut: '⌥⌘B',
     run: editorCommand('cloze-deletion'),
   },
   { id: 'focus-mode', title: t('writing.focus', 'Focus Mode'), run: editorCommand('focus-mode') },

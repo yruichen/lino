@@ -249,7 +249,7 @@ export const de: Messages = {
   'review.count': 'Wiederholte Karten: {count}',
   'review.next': 'Nächste Wiederholung {when}.',
   'review.emptyHint':
-    'Schreibe eine Karte als Begriff :: Erklärung in deine Notizen, setze eine Zeile, die nur ? enthält, zwischen Frage und Antwort, oder markiere Wörter und drücke Umschalt-Befehl-C, um sie auszublenden.',
+    'Schreibe eine Karte als Begriff :: Erklärung in deine Notizen, setze eine Zeile, die nur ? enthält, zwischen Frage und Antwort, oder markiere Wörter und drücke Wahl-Befehl-B, um sie auszublenden.',
   'review.readOnly': 'Diese Notiz kann nicht geändert werden',
   'review.readOnlyHint':
     'Bewertungen werden in der Notiz gespeichert, daher braucht das Wiederholen eine bearbeitbare Notiz.',
