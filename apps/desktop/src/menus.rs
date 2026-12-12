@@ -434,6 +434,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             &format_item("horizontal-rule", "format.rule", "Insert Horizontal Rule"),
             &format_item("insert-footnote", "format.footnote", "Insert Footnote"),
             &format_item("insert-toc", "format.toc", "Insert Contents"),
+            &format_item("insert-callout", "format.callout", "Insert Callout"),
             &format_item(
                 "insert-frontmatter",
                 "format.metadata",

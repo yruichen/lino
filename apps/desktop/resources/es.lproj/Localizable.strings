@@ -8,6 +8,7 @@
 "format.footnote" = "Insertar nota al pie";
 "format.gotoFootnote" = "Ir a nota al pie / referencia";
 "format.toc" = "Insertar índice";
+"format.callout" = "Insertar aviso destacado";
 "format.metadata" = "Insertar información del documento";
 "format.rule" = "Insertar línea horizontal";
 "format.highlight" = "Resaltar";

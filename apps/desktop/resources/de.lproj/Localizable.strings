@@ -8,6 +8,7 @@
 "format.footnote" = "Fußnote einfügen";
 "format.gotoFootnote" = "Zu Fußnote / Verweis gehen";
 "format.toc" = "Inhaltsverzeichnis einfügen";
+"format.callout" = "Hinweisbox einfügen";
 "format.metadata" = "Dokumentinformationen einfügen";
 "format.rule" = "Trennlinie einfügen";
 "format.highlight" = "Hervorheben";

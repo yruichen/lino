@@ -8,6 +8,7 @@
 "format.footnote" = "插入脚注";
 "format.gotoFootnote" = "跳转到脚注 / 引用";
 "format.toc" = "插入文内目录";
+"format.callout" = "插入标注框";
 "format.metadata" = "插入文档信息";
 "format.rule" = "插入分隔线";
 "format.highlight" = "高亮";
