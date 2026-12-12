@@ -268,6 +268,14 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
         MenuItem::with_id(id, l(key, fallback), true, accelerator)
     };
     let bar = Menu::new();
+    // Formatting goes along, for mail and word processors; the whole note when nothing is
+    // selected. Markdown only: it is enabled with the Format items below.
+    let copy_rich_text = item(
+        "editor:copy-rich-text",
+        "menu.copyRichText",
+        "Copy as Rich Text",
+        alt_key(Code::KeyC),
+    );
     let separator = PredefinedMenuItem::separator;
     let quit = item("quit", "menu.quit", "Quit Lino", key(false, Code::KeyQ));
     let settings = item(
@@ -372,13 +380,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             &separator(),
             &PredefinedMenuItem::cut(Some(&l("menu.cut", "Cut"))),
             &PredefinedMenuItem::copy(Some(&l("menu.copy", "Copy"))),
-            // Formatting goes along, for mail and word processors; the whole note when nothing is selected.
-            &item(
-                "editor:copy-rich-text",
-                "menu.copyRichText",
-                "Copy as Rich Text",
-                alt_key(Code::KeyC),
-            ),
+            &copy_rich_text,
             &PredefinedMenuItem::paste(Some(&l("menu.paste", "Paste"))),
             &PredefinedMenuItem::select_all(Some(&l("menu.selectAll", "Select All"))),
             &separator(),
@@ -581,7 +583,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
         dock::install(dock.ns_menu());
     }
     let mut markdown = markdown.into_inner();
-    markdown.extend([export_html, toggle_source]);
+    markdown.extend([export_html, toggle_source, copy_rich_text]);
     let menus = Menus {
         bar,
         compact,
