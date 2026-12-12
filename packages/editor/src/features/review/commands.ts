@@ -113,15 +113,30 @@ export function resolved(state: EditorState, change: ReviewChange, accept: boole
   }
 }
 
+/**
+ * Widens a removal by one space so that taking out a mark doesn't leave two spaces, or a
+ * space before punctuation, behind: "a {--b--} c" becomes "a c" and "a {--b--}." becomes
+ * "a.". It never reaches into the neighbouring changes, between `floor` and `ceiling`.
+ */
+function tidySpace(state: EditorState, spec: { from: number; to: number }, floor: number, ceiling: number): void {
+  const before = spec.from > 0 ? state.sliceDoc(spec.from - 1, spec.from) : '\n';
+  const after = state.sliceDoc(spec.to, spec.to + 1);
+  if (after === ' ' && (before === ' ' || before === '\n') && spec.to + 1 < ceiling) spec.to++;
+  else if (before === ' ' && /^(?:[.,;:!?)\]]|\n|)$/.test(after) && spec.from - 1 > floor) spec.from--;
+}
+
 /** Accepts or rejects `changes` in one step that undo takes back whole. Returns how many it settled. */
 export function settle(view: EditorView, changes: readonly ReviewChange[], accept: boolean, follow = true): number {
   if (!changes.length || view.state.readOnly) return 0;
-  const specs: ChangeSpec[] = changes.map(change => ({
+  const specs = changes.map(change => ({
     from: change.from,
     to: change.to,
     insert: resolved(view.state, change, accept),
   }));
-  const set = view.state.changes(specs);
+  specs.forEach((spec, index) => {
+    if (!spec.insert) tidySpace(view.state, spec, specs[index - 1]?.to ?? -1, specs[index + 1]?.from ?? Infinity);
+  });
+  const set = view.state.changes(specs satisfies ChangeSpec[]);
   const last = changes.at(-1)!;
   view.dispatch({
     changes: set,

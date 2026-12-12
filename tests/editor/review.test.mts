@@ -135,6 +135,20 @@ test('accepting or rejecting each kind of mark leaves the text it suggests', () 
   assert.equal(changeAt(state, raw.indexOf('word') + 2), null);
 });
 
+test('settling a mark that leaves nothing behind does not leave two spaces or a space before punctuation', () => {
+  const raw = 'Keep {--this--} word and {--that--}. Next {++one++}.';
+  const { editor, text, mount } = open(raw, 0);
+  try {
+    assert(editor.command('accept-all-changes'));
+    assert.equal(text(), 'Keep word and. Next one.');
+    assert(editor.command('undo'));
+    assert(editor.command('reject-all-changes'));
+    assert.equal(text(), 'Keep this word and that. Next.');
+  } finally {
+    mount.remove();
+  }
+});
+
 test('review commands settle the mark at the caret, the selection, or every suggestion, each as one undo step', async () => {
   const raw = 'One {++two ++}three {--four --}five {~~six~>seven~~} {==eight==}{>>check<<}.';
   const { editor, text, mount } = open(raw, raw.indexOf('two'));
