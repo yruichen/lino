@@ -49,6 +49,15 @@ export function renderStatus(): void {
             documentKind() === 'markdown' ? editorCommand('set-word-goal') : null,
           ),
     );
+  // Flashcards due in this note: a click starts the review.
+  if (state.cardsDue > 0 && documentKind() === 'markdown') {
+    const review = document.createElement('button');
+    review.className = 'status-action';
+    review.textContent = t('navigation.cardsDue', 'Flashcards: %ld due', state.cardsDue.toLocaleString());
+    review.title = t('writing.reviewFlashcards', 'Review Flashcards');
+    review.addEventListener('click', editorCommand('review-flashcards'));
+    items.push(review);
+  }
   if (state.document) {
     const saved = saveState(state.document);
     if (saved) items.push(saved);

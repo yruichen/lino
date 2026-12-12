@@ -239,6 +239,7 @@
 "writing.outline" = "大綱";
 "writing.statistics" = "字數統計";
 "writing.setWordGoal" = "設定字數目標…";
+"writing.reviewFlashcards" = "複習閃卡";
 "writing.focus" = "專注模式";
 "writing.typewriter" = "打字機模式";
 "writing.zoomIn" = "放大";
@@ -382,6 +383,7 @@
 "navigation.copied" = "已建立副本";
 "navigation.moved" = "檔案已搬移";
 "navigation.words" = "%ld 字詞";
+"navigation.cardsDue" = "閃卡：%ld 張待複習";
 "navigation.position" = "第 %ld 行，第 %ld 欄";
 "navigation.positionAccessibility" = "游標位置";
 "navigation.selectionWords" = "已選取 %ld 字詞";

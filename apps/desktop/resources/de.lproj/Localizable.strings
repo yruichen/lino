@@ -239,6 +239,7 @@
 "writing.outline" = "Gliederung";
 "writing.statistics" = "Wortanzahl";
 "writing.setWordGoal" = "Wortziel festlegen …";
+"writing.reviewFlashcards" = "Karteikarten wiederholen";
 "writing.focus" = "Fokusmodus";
 "writing.typewriter" = "Schreibmaschinenmodus";
 "writing.zoomIn" = "Vergrößern";
@@ -382,6 +383,7 @@
 "navigation.copied" = "Kopie erstellt";
 "navigation.moved" = "Datei bewegt";
 "navigation.words" = "%ld Wörter";
+"navigation.cardsDue" = "Karteikarten: %ld fällig";
 "navigation.position" = "Z. %ld, Sp. %ld";
 "navigation.positionAccessibility" = "Cursorposition";
 "navigation.selectionWords" = "%ld Wörter ausgewählt";

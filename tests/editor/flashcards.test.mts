@@ -145,3 +145,102 @@ test('the review queue puts the longest overdue first, then new cards in order',
     ['Overdue', 'Today', 'New one', 'New two'],
   );
 });
+
+test('a review shows each due card, reveals its answer and writes the rating into the note', async () => {
+  const { setupDOM } = await import('./dom.mts');
+  const fixture = setupDOM();
+  const { MarkdownEditor } = await import('../../packages/editor/src/engine/editor.ts');
+  const { reviewFlashcards, reviewing, flashcardSummary } = await import(
+    '../../packages/editor/src/features/flashcards/review.ts'
+  );
+  const mount = fixture.mount(),
+    editor = new MarkdownEditor(
+      mount,
+      '# Biology\n\nOsmosis :: water through a membrane\n\nDNA\n?\nDeoxyribonucleic acid\n',
+      () => {},
+    );
+  const key = (key: string) =>
+    mount
+      .querySelector('.ot-review')!
+      .dispatchEvent(new fixture.dom.window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  try {
+    assert.deepEqual(flashcardSummary(editor.view.state, '2026-12-12'), { total: 2, due: 2, today: '2026-12-12' });
+    assert(reviewFlashcards(editor.view, '2026-12-12'));
+    const overlay = () => mount.querySelector<HTMLElement>('.ot-review')!;
+    assert.equal(overlay().querySelector('.ot-review-progress')!.textContent, '1 of 2');
+    assert.equal(overlay().querySelector('.ot-review-front')!.textContent, 'Osmosis');
+    assert.equal(overlay().querySelector('.ot-review-back'), null);
+    key('3'); // Rating before the answer shows does nothing.
+    assert.equal(editor.view.state.doc.toString().includes('SR:'), false);
+    key(' ');
+    assert.equal(overlay().querySelector('.ot-review-back')!.textContent, 'water through a membrane');
+    assert.deepEqual(
+      [...overlay().querySelectorAll('.ot-review-rate')].map(
+        node => node.querySelector('.ot-review-when')!.textContent,
+      ),
+      ['tomorrow', 'tomorrow', 'tomorrow', 'in 4 days'],
+    );
+    key('4');
+    assert.match(editor.view.state.doc.toString(), /Osmosis :: water through a membrane <!--SR:!2026-12-16,4,265-->/);
+    assert.equal(overlay().querySelector('.ot-review-front')!.textContent, 'DNA');
+    key('Enter');
+    overlay().querySelector<HTMLButtonElement>('.ot-review-rate.again')!.click();
+    assert.match(editor.view.state.doc.toString(), /Deoxyribonucleic acid <!--SR:!2026-12-13,1,230-->/);
+    assert.equal(overlay().querySelector('.ot-review-title')!.textContent, 'All caught up');
+    assert.equal(overlay().querySelector('.ot-review-note')!.textContent, 'Cards reviewed: 2');
+    key('Escape');
+    assert.equal(reviewing(editor.view.state), false);
+    assert.equal(mount.querySelector('.ot-review'), null);
+    // Nothing due now: the review says so rather than opening empty.
+    reviewFlashcards(editor.view, '2026-12-12');
+    assert.equal(overlay().querySelector('.ot-review-title')!.textContent, 'No cards are due');
+    assert.equal(overlay().querySelectorAll('.ot-review-note')[0].textContent, 'Next review tomorrow.');
+    overlay().querySelector<HTMLButtonElement>('.ot-review-close')!.click();
+    // Edit Card closes the review on the card's source: the longest overdue comes first.
+    reviewFlashcards(editor.view, '2026-12-20');
+    overlay().querySelector<HTMLButtonElement>('.ot-review-edit')!.click();
+    assert.equal(reviewing(editor.view.state), false);
+    assert.equal(editor.view.state.selection.main.head, editor.view.state.doc.toString().indexOf('DNA'));
+  } finally {
+    editor.destroy();
+    mount.remove();
+    fixture.dom.window.close();
+  }
+});
+
+test('a note without cards explains how to write one', async () => {
+  const { setupDOM } = await import('./dom.mts');
+  const fixture = setupDOM();
+  const { MarkdownEditor } = await import('../../packages/editor/src/engine/editor.ts');
+  const { reviewFlashcards } = await import('../../packages/editor/src/features/flashcards/review.ts');
+  const mount = fixture.mount(),
+    editor = new MarkdownEditor(mount, 'Just prose.', () => {});
+  try {
+    reviewFlashcards(editor.view);
+    assert.equal(mount.querySelector('.ot-review-title')!.textContent, 'No flashcards yet');
+    assert.match(mount.querySelector('.ot-review-note')!.textContent!, /Term :: definition/);
+  } finally {
+    editor.destroy();
+    mount.remove();
+    fixture.dom.window.close();
+  }
+});
+
+test('a read-only note says why its due cards cannot be reviewed', async () => {
+  const { setupDOM } = await import('./dom.mts');
+  const fixture = setupDOM();
+  const { MarkdownEditor } = await import('../../packages/editor/src/engine/editor.ts');
+  const { reviewFlashcards } = await import('../../packages/editor/src/features/flashcards/review.ts');
+  const mount = fixture.mount(),
+    editor = new MarkdownEditor(mount, 'Q :: A', () => {});
+  try {
+    editor.setReadOnly(true);
+    reviewFlashcards(editor.view);
+    assert.equal(mount.querySelector('.ot-review-title')!.textContent, 'This note can’t be changed');
+    assert.equal(mount.querySelector('.ot-review-front'), null);
+  } finally {
+    editor.destroy();
+    mount.remove();
+    fixture.dom.window.close();
+  }
+});

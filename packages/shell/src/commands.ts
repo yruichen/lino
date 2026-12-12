@@ -174,6 +174,11 @@ const markdownCommands = (): Command[] => [
   { id: 'insert-callout', title: t('format.callout', 'Callout'), run: editorCommand('insert-callout') },
   { id: 'insert-frontmatter', title: t('format.metadata', 'Front Matter'), run: editorCommand('insert-frontmatter') },
   { id: 'set-word-goal', title: t('writing.setWordGoal', 'Set Word Goal…'), run: editorCommand('set-word-goal') },
+  {
+    id: 'review-flashcards',
+    title: t('writing.reviewFlashcards', 'Review Flashcards'),
+    run: editorCommand('review-flashcards'),
+  },
   { id: 'focus-mode', title: t('writing.focus', 'Focus Mode'), run: editorCommand('focus-mode') },
   { id: 'typewriter-mode', title: t('writing.typewriter', 'Typewriter Mode'), run: editorCommand('typewriter-mode') },
   { id: 'export-html', title: t('export.html', 'Export HTML…'), run: hostCommand('export-html') },

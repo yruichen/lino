@@ -553,6 +553,11 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             ),
             &word_count,
             &format_item("set-word-goal", "writing.setWordGoal", "Set Word Goal…"),
+            &format_item(
+                "review-flashcards",
+                "writing.reviewFlashcards",
+                "Review Flashcards",
+            ),
             &separator(),
             &item(
                 "zoom-in",

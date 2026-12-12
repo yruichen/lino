@@ -162,6 +162,8 @@ function clean(text: string): string {
 
 /** Every card in a Markdown document, in document order, each direction separately. */
 export function flashcards(state: EditorState): Flashcard[] {
+  // Most documents have no cards: a plain text check spares walking their syntax tree.
+  if (!/\s:::?\s|^[ \t]*\?\??[ \t]*$/m.test(state.doc.toString())) return [];
   const tree = ensureSyntaxTree(state, state.doc.length, 200) ?? syntaxTree(state);
   const cards: Flashcard[] = [];
   const push = (

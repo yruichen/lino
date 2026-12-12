@@ -239,6 +239,7 @@
 "writing.outline" = "Esquema";
 "writing.statistics" = "Recuento de palabras";
 "writing.setWordGoal" = "Fijar objetivo de palabras…";
+"writing.reviewFlashcards" = "Repasar tarjetas";
 "writing.focus" = "Modo concentración";
 "writing.typewriter" = "Modo máquina de escribir";
 "writing.zoomIn" = "Ampliar";
@@ -382,6 +383,7 @@
 "navigation.copied" = "Copia creada";
 "navigation.moved" = "Archivo movido";
 "navigation.words" = "%ld palabras";
+"navigation.cardsDue" = "Tarjetas: %ld pendientes";
 "navigation.position" = "Lín. %ld, col. %ld";
 "navigation.positionAccessibility" = "Posición del cursor";
 "navigation.selectionWords" = "%ld palabras seleccionadas";

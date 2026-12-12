@@ -239,6 +239,7 @@
 "writing.outline" = "大纲";
 "writing.statistics" = "字数统计";
 "writing.setWordGoal" = "设置字数目标…";
+"writing.reviewFlashcards" = "复习闪卡";
 "writing.focus" = "专注模式";
 "writing.typewriter" = "打字机模式";
 "writing.zoomIn" = "放大";
@@ -382,6 +383,7 @@
 "navigation.copied" = "副本已创建";
 "navigation.moved" = "文件已移动";
 "navigation.words" = "%ld 字词";
+"navigation.cardsDue" = "闪卡：%ld 张待复习";
 "navigation.position" = "第 %ld 行，第 %ld 列";
 "navigation.positionAccessibility" = "光标位置";
 "navigation.selectionWords" = "已选 %ld 字词";

@@ -92,6 +92,8 @@ export interface State {
   words: number | null;
   /** The word goal the document's front matter sets, or null. */
   wordGoal: number | null;
+  /** Flashcards due today in the open Markdown document. */
+  cardsDue: number;
   selection: boolean;
   mode: 'visual' | 'source';
   cursor: { line: number; column: number } | null;
@@ -132,6 +134,7 @@ export const state: State = {
   document: null,
   words: null,
   wordGoal: null,
+  cardsDue: 0,
   selection: false,
   mode: 'visual',
   cursor: null,

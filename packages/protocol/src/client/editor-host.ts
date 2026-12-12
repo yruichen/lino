@@ -122,6 +122,7 @@ export const editorCommands = [
   'toggle-outline',
   'toggle-statistics',
   'set-word-goal',
+  'review-flashcards',
   'focus-mode',
   'typewriter-mode',
   'zoom-in',
@@ -185,6 +186,8 @@ export type EditorHostEvent =
       visible: boolean;
       /** The word goal the document's front matter sets, if any. */
       goal?: number | null;
+      /** A Markdown document's flashcards, and how many of them are due today. */
+      flashcards?: { total: number; due: number };
     }
   | { kind: 'rpc'; json: string }
   | {

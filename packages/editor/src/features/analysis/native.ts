@@ -5,6 +5,7 @@ import { compositionState } from '../source-mode/state.ts';
 // Capability lives separately from writing state to avoid a circular ownership path.
 import { nativeAnalysisUI, analysisEmitter } from './capabilities.ts';
 import { writingOptions } from '../writing/state.ts';
+import { flashcardSummary } from '../flashcards/review.ts';
 let nextInstance = 0;
 export const nativeAnalysisView = ViewPlugin.fromClass(
   class {
@@ -77,6 +78,13 @@ export const nativeAnalysisView = ViewPlugin.fromClass(
         selection: !!selected,
         visible: state.field(writingOptions).statistics,
         goal: wordGoal(state.doc),
+      const { total, due } = flashcardSummary(state);
+      emit?.({
+        kind: 'statistics',
+        counts,
+        selection: !!selected,
+        visible: state.field(writingOptions).statistics,
+        flashcards: { total, due },
       });
       if (!state.field(writingOptions).outline) return;
       const tree = syntaxTree(state);

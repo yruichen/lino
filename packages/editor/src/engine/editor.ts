@@ -58,6 +58,8 @@ import { nativeSearchUI, searchProjection } from '../features/search/state.ts';
 import { SearchQuery, getSearchQuery, setSearchQuery } from '@codemirror/search';
 import { goToLine, lineNavigation } from '../features/navigation/line.ts';
 import { setWordGoal, wordGoalPanel } from '../features/analysis/goal.ts';
+import { flashcardReview, reviewFlashcards } from '../features/flashcards/review.ts';
+import '../features/flashcards/flashcards.css';
 import { editorLocalization } from '../localization/editor.ts';
 import { currentLocale, t } from '../localization/index.ts';
 import { runTextCommand } from '../features/text/transform.ts';
@@ -237,6 +239,7 @@ export class MarkdownEditor {
           documentSearch,
           lineNavigation,
           wordGoalPanel,
+          flashcardReview,
           tableControls,
           tableView,
           tableNavigation,
@@ -565,6 +568,7 @@ export class MarkdownEditor {
     if (command === 'set-word-goal') return setWordGoal(this.view);
     if ((textCommands as readonly string[]).includes(command))
       return runTextCommand(this.view, command as TextCommand, { locale: currentLocale(), markdown: true });
+    if (command === 'review-flashcards') return reviewFlashcards(this.view);
     if (command === 'link' || (referenceCommands as readonly string[]).includes(command))
       return runReferenceCommand(this.view, command as ReferenceCommand | 'link');
     if ((mediaCommands as readonly string[]).includes(command))
