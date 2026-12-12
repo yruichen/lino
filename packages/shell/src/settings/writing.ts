@@ -144,6 +144,9 @@ export function editing(value: EditorPreferences): HTMLElement[] {
       switchRow(t('settings.autoPair', 'Auto-pair brackets and quotes'), value.auto_pair, checked =>
         set('auto_pair', checked),
       ),
+      switchRow(t('settings.smartPunctuation', 'Smart quotes and dashes'), value.smart_punctuation, checked =>
+        set('smart_punctuation', checked),
+      ),
       switchRow(t('settings.highlightLine', 'Highlight the current line'), value.highlight_current_line, checked =>
         set('highlight_current_line', checked),
       ),

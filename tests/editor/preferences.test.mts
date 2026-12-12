@@ -33,6 +33,7 @@ const values = {
   spell_check: true,
   continue_lists: true,
   auto_pair: false,
+  smart_punctuation: false,
   code_wrap: false,
   code_numbers: true,
   open_mode: 'visual',
@@ -491,6 +492,28 @@ test('documents open with the writing check when the setting is on, and the togg
     // Another preference change leaves this document's toggle alone.
     await editor.applyPreferences({ ...values, writing_check: true, spell_check: false });
     assert.equal(editor.status().writingCheck, false);
+  } finally {
+    editor.destroy();
+  }
+});
+
+test('smart punctuation follows its setting', async () => {
+  const mount = fixture.mount(),
+    editor = new MarkdownEditor(mount, '', () => {});
+  const typeQuote = () => {
+    const { from, to } = editor.view.state.selection.main;
+    const insert = () => editor.view.state.update({ changes: { from, to, insert: '"' } });
+    if (!editor.view.state.facet(EditorView.inputHandler).some(handler => handler(editor.view, from, to, '"', insert)))
+      editor.view.dispatch(insert());
+  };
+  try {
+    await editor.applyPreferences(values);
+    typeQuote();
+    assert.equal(editor.view.state.doc.toString(), '"');
+    await editor.applyPreferences({ ...values, smart_punctuation: true });
+    editor.view.dispatch({ changes: { from: 0, to: 1, insert: '' } });
+    typeQuote();
+    assert.equal(editor.view.state.doc.toString(), '\u201c');
   } finally {
     editor.destroy();
   }

@@ -222,6 +222,7 @@
 "settings.pageWidth" = "Ancho de escritura";
 "settings.continueLists" = "Continuar listas y citas al pulsar Retorno";
 "settings.autoPair" = "Cerrar paréntesis y comillas automáticamente";
+"settings.smartPunctuation" = "Comillas y rayas tipográficas";
 "settings.openMode" = "Abrir documentos en";
 "settings.writingModes" = "Modos de escritura";
 "settings.writingModesDetail" = "Los documentos se abren con estos modos. La paleta de comandos (⇧⌘P) los sigue cambiando para un solo documento.";

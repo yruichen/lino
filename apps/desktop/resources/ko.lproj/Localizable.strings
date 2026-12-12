@@ -222,6 +222,7 @@
 "settings.pageWidth" = "작성 너비";
 "settings.continueLists" = "Return 키에서 목록과 인용 이어가기";
 "settings.autoPair" = "괄호와 따옴표 자동으로 닫기";
+"settings.smartPunctuation" = "스마트 따옴표와 대시";
 "settings.openMode" = "문서 열기 모드";
 "settings.writingModes" = "글쓰기 모드";
 "settings.writingModesDetail" = "문서가 이 모드로 열립니다. 명령 팔레트(⇧⌘P)에서 문서별로 전환할 수도 있습니다.";

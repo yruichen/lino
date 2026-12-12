@@ -99,6 +99,7 @@ import {
   writingCheckExtension,
 } from '../features/check/check.ts';
 import { writingPresentation } from '../features/writing/view.ts';
+import { smartPunctuationExtension } from '../features/writing/punctuation.ts';
 import { zoomLayout } from '../features/writing/zoom.ts';
 import { mathSyntax } from '../features/media/syntax.ts';
 import { imageSizes, importAnchor, mediaContextChanged, setMediaHost } from '../features/media/state.ts';
@@ -484,6 +485,7 @@ export class MarkdownEditor {
             ),
           ),
           values.auto_pair ? [closeBrackets(), keymap.of(closeBracketsKeymap)] : [],
+          values.smart_punctuation ? smartPunctuationExtension : [],
           values.highlight_current_line ? highlightActiveLine() : [],
           keepBlankLines.of(values.keep_blank_lines),
           // Settings from a host that predates this key carry none; they indent by two spaces.

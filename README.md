@@ -47,6 +47,7 @@ Lino combines visual Markdown editing with a LaTeX workspace in one window. Writ
 - **Changes since saved** — **View ▸ Show Changes Since Saved** tints what you added and shows what you removed, struck through, where it was. Hover a change to see what it said before and put it back with **Revert**.
 - **Changes since saved** — **View ▸ Show Changes Since Saved** tints what you added and shows what you removed, struck through, where it was. Hover a change to see what it said before and put it back with **Revert**. The status bar counts the changes; click the count, or use **Next Change** in the command palette, to step through them.
 - **Templates** — A new, empty document offers templates for an essay, a paper, reading notes, lecture notes, meeting notes and a journal entry, also under **Format ▸ Insert ▸ Template**. Headings come in your interface language and the caret starts where the first thing goes.
+- **Writing tools** — Focus and typewriter modes, word and selection counts, adjustable fonts, line spacing and page width, and optional smart quotes and dashes (**Settings ▸ Writing**) that turn "straight" quotes into “curly” ones, `--` into – and `...` into … while leaving code alone.
 - **Light and dark themes** — Six paired themes, custom theme import and export, and background images.
 - **Window layout and density** — Choose a project or focus layout and a comfortable or compact interface in **Settings**.
 - **Local files** — Open and save ordinary `.md` and `.tex` files, with optional autosave, draft recovery and external-change detection.

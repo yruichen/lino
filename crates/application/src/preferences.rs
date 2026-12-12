@@ -34,6 +34,8 @@ pub struct Preferences {
     pub continue_lists: bool,
     /// Typing an opening bracket or quote in Markdown also inserts its closing partner.
     pub auto_pair: bool,
+    /// Typed straight quotes, double hyphens and three dots become “”, – and … in Markdown prose.
+    pub smart_punctuation: bool,
     pub code_wrap: bool,
     pub code_numbers: bool,
     /// "visual" or "source": the mode a Markdown document opens in.
@@ -97,6 +99,7 @@ impl Default for Preferences {
             spell_check: false,
             continue_lists: true,
             auto_pair: false,
+            smart_punctuation: false,
             code_wrap: true,
             code_numbers: false,
             open_mode: "visual".into(),

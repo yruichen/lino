@@ -222,6 +222,7 @@
 "settings.pageWidth" = "Schreibbreite";
 "settings.continueLists" = "Listen und Zitate mit der Eingabetaste fortsetzen";
 "settings.autoPair" = "Klammern und Anführungszeichen automatisch schließen";
+"settings.smartPunctuation" = "Typografische Anführungszeichen und Striche";
 "settings.openMode" = "Dokumente öffnen in";
 "settings.writingModes" = "Schreibmodi";
 "settings.writingModesDetail" = "Dokumente öffnen sich in diesen Modi. In der Befehlspalette (⇧⌘P) lassen sie sich weiterhin pro Dokument umschalten.";
