@@ -224,6 +224,8 @@ export const ko: Messages = {
   'review.count': '복습한 카드: {count}',
   'review.next': '다음 복습: {when}.',
   'review.emptyHint': '노트에 용어 :: 설명 형식으로 쓰거나, 질문과 답 사이에 ? 만 있는 줄을 넣으면 카드가 됩니다.',
+  'review.readOnly': '이 노트는 변경할 수 없습니다',
+  'review.readOnlyHint': '평가가 노트에 저장되므로 복습하려면 편집할 수 있는 노트가 필요합니다.',
   'table.cell': '표 {row}행 {column}열',
   'table.summary': '{rows}행 × {columns}열 · 표 안에서 스크롤하십시오',
   'table.newColumn': '새로운 열',

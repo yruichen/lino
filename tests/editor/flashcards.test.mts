@@ -225,3 +225,22 @@ test('a note without cards explains how to write one', async () => {
     fixture.dom.window.close();
   }
 });
+
+test('a read-only note says why its due cards cannot be reviewed', async () => {
+  const { setupDOM } = await import('./dom.mts');
+  const fixture = setupDOM();
+  const { MarkdownEditor } = await import('../../packages/editor/src/engine/editor.ts');
+  const { reviewFlashcards } = await import('../../packages/editor/src/features/flashcards/review.ts');
+  const mount = fixture.mount(),
+    editor = new MarkdownEditor(mount, 'Q :: A', () => {});
+  try {
+    editor.setReadOnly(true);
+    reviewFlashcards(editor.view);
+    assert.equal(mount.querySelector('.ot-review-title')!.textContent, 'This note can’t be changed');
+    assert.equal(mount.querySelector('.ot-review-front'), null);
+  } finally {
+    editor.destroy();
+    mount.remove();
+    fixture.dom.window.close();
+  }
+});

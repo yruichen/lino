@@ -249,6 +249,8 @@ export const fr: Messages = {
   'review.next': 'Prochaine révision {when}.',
   'review.emptyHint':
     'Écrivez une carte dans vos notes sous la forme Terme :: définition, ou placez une ligne ne contenant que ? entre une question et sa réponse.',
+  'review.readOnly': 'Cette note ne peut pas être modifiée',
+  'review.readOnlyHint': 'Vos évaluations sont enregistrées dans la note : la révision nécessite une note modifiable.',
   'table.cell': 'Ligne {row}, colonne {column} du tableau',
   'table.summary': '{rows} lignes × {columns} colonnes · faites défiler à l’intérieur du tableau',
   'table.newColumn': 'Nouvelle colonne',

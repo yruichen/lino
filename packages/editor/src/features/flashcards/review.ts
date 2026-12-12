@@ -227,7 +227,14 @@ class ReviewOverlay {
   }
   private renderDone(panel: HTMLElement, review: Review, locale: Locale): HTMLElement {
     const cards = flashcards(this.view.state);
-    const title = !cards.length ? 'review.empty' : review.reviewed ? 'review.done' : 'review.none';
+    const locked = !review.reviewed && this.view.state.readOnly && cards.some(card => isDue(card, review.today));
+    const title = !cards.length
+      ? 'review.empty'
+      : locked
+        ? 'review.readOnly'
+        : review.reviewed
+          ? 'review.done'
+          : 'review.none';
     panel.classList.add('done');
     panel.append(element('div', 'ot-review-title', tFor(locale, title)));
     if (review.reviewed)
@@ -237,6 +244,7 @@ class ReviewOverlay {
       .filter((due): due is string => !!due && due > review.today)
       .sort()[0];
     if (!cards.length) panel.append(element('p', 'ot-review-note', tFor(locale, 'review.emptyHint')));
+    else if (locked) panel.append(element('p', 'ot-review-note', tFor(locale, 'review.readOnlyHint')));
     else if (next)
       panel.append(
         element(

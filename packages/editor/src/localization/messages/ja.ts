@@ -230,6 +230,8 @@ export const ja: Messages = {
   'review.count': '復習したカード: {count}',
   'review.next': '次の復習は{when}。',
   'review.emptyHint': 'ノートに「用語 :: 説明」と書くか、質問と答えの間に ? だけの行を入れるとカードになります。',
+  'review.readOnly': 'このノートは変更できません',
+  'review.readOnlyHint': '評価はノートに保存されるため、復習には編集できるノートが必要です。',
   'table.cell': '表の {row} 行目、{column} 列目',
   'table.summary': '{rows} 行 × {columns} 列 · 表の中でスクロールできます',
   'table.newColumn': '新しい列',

@@ -226,6 +226,8 @@ export const en = {
   'review.next': 'Next review {when}.',
   'review.emptyHint':
     'Write a card in your notes as Term :: definition, or put a line holding only ? between a question and its answer.',
+  'review.readOnly': 'This note can’t be changed',
+  'review.readOnlyHint': 'Your ratings are saved in the note, so reviewing needs a note you can edit.',
   'table.cell': 'Table row {row}, column {column}',
   'table.summary': '{rows} rows × {columns} columns · scroll inside the table',
   'table.newColumn': 'New column',

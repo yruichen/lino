@@ -250,6 +250,9 @@ export const de: Messages = {
   'review.next': 'Nächste Wiederholung {when}.',
   'review.emptyHint':
     'Schreibe eine Karte als Begriff :: Erklärung in deine Notizen, oder setze eine Zeile, die nur ? enthält, zwischen Frage und Antwort.',
+  'review.readOnly': 'Diese Notiz kann nicht geändert werden',
+  'review.readOnlyHint':
+    'Bewertungen werden in der Notiz gespeichert, daher braucht das Wiederholen eine bearbeitbare Notiz.',
   'table.cell': 'Tabellenzeile {row}, Spalte {column}',
   'table.summary': '{rows} Zeilen × {columns} Spalten · innerhalb der Tabelle scrollen',
   'table.newColumn': 'Neue Spalte',

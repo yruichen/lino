@@ -241,6 +241,8 @@ export const es: Messages = {
   'review.next': 'Próximo repaso {when}.',
   'review.emptyHint':
     'Escribe una tarjeta en tus notas como Término :: definición, o pon una línea con solo ? entre una pregunta y su respuesta.',
+  'review.readOnly': 'Esta nota no se puede modificar',
+  'review.readOnlyHint': 'Tus valoraciones se guardan en la nota, así que el repaso necesita una nota editable.',
   'table.cell': 'Fila {row}, columna {column} de la tabla',
   'table.summary': '{rows} filas × {columns} columnas · desplázate dentro de la tabla',
   'table.newColumn': 'Nueva columna',
