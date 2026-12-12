@@ -131,6 +131,19 @@
 "button.save" = "저장";
 "button.keep" = "유지";
 "button.ok" = "확인";
+
+// The PDF reader: Read Aloud.
+"reading.readAloud" = "소리 내어 읽기";
+"reading.pauseReading" = "읽기 일시 정지";
+"reading.resumeReading" = "읽기 다시 시작";
+"reading.stopReading" = "읽기 중지";
+"reading.speechReading" = "읽는 중";
+"reading.speechPaused" = "일시 정지됨";
+"reading.speechPause" = "일시 정지";
+"reading.speechResume" = "다시 시작";
+"reading.speechStop" = "중지";
+"reading.speechNothing" = "여기에는 읽을 텍스트가 없습니다.";
+
 "dialog.openTitle" = "Markdown 문서 열기";
 "dialog.openPrompt" = "열기";
 "dialog.saveTitle" = "문서 저장";

@@ -4,8 +4,17 @@ import type { Command } from './palette.ts';
 import { compileLatex, isBibliography, isLatex, showInPdf, toggleLog, togglePreview } from './preview.ts';
 import { lino, post } from './state.ts';
 import { t } from './i18n.ts';
-import { highlightSelection, noteFocused, noteShown, readingCommand, readingShown, toggleBookmark } from './reading.ts';
+import {
+  highlightSelection,
+  noteFocused,
+  noteShown,
+  readPaperAloud,
+  readingCommand,
+  readingShown,
+  toggleBookmark,
+} from './reading.ts';
 import { setPage, toggleSidebar } from './presentation.ts';
+import { pauseReading, readingAloud, readingPaused, speechAvailable, stopReading } from './reading-speech.ts';
 
 /** What commands open over the page, which belong to the page that runs them. */
 export interface CommandActions {
@@ -83,6 +92,7 @@ const everyCommand = (actions: CommandActions): Command[] => [
     mode: 'reading',
     run: () => post({ kind: 'open-note' }),
   },
+  ...readAloudCommands(),
   ...latexCommands(actions),
   {
     id: 'toggle-library',
@@ -143,3 +153,33 @@ const markdownCommands = (): Command[] => [
   { id: 'export-html', title: t('export.html', 'Export HTML…'), run: hostCommand('export-html') },
   { id: 'export-pdf', title: t('export.pdf', 'Export PDF…'), run: hostCommand('export-pdf') },
 ];
+
+/** Read Aloud in the PDF reader, where the system has a voice: each offered when it applies. */
+const readAloudCommands = (): Command[] => {
+  if (!readingShown() || !speechAvailable()) return [];
+  if (!readingAloud())
+    return [
+      {
+        id: 'pdf-read-aloud',
+        title: t('reading.readAloud', 'Read Aloud'),
+        mode: 'reading',
+        run: () => void readPaperAloud(),
+      },
+    ];
+  return [
+    {
+      id: 'pdf-pause-reading',
+      title: readingPaused()
+        ? t('reading.resumeReading', 'Resume Reading Aloud')
+        : t('reading.pauseReading', 'Pause Reading Aloud'),
+      mode: 'reading',
+      run: pauseReading,
+    },
+    {
+      id: 'pdf-stop-reading',
+      title: t('reading.stopReading', 'Stop Reading Aloud'),
+      mode: 'reading',
+      run: stopReading,
+    },
+  ];
+};

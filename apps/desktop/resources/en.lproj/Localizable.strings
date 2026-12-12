@@ -131,6 +131,19 @@
 "button.save" = "Save";
 "button.keep" = "Keep";
 "button.ok" = "OK";
+
+// The PDF reader: Read Aloud.
+"reading.readAloud" = "Read Aloud";
+"reading.pauseReading" = "Pause Reading Aloud";
+"reading.resumeReading" = "Resume Reading Aloud";
+"reading.stopReading" = "Stop Reading Aloud";
+"reading.speechReading" = "Reading aloud";
+"reading.speechPaused" = "Paused";
+"reading.speechPause" = "Pause";
+"reading.speechResume" = "Resume";
+"reading.speechStop" = "Stop";
+"reading.speechNothing" = "There is no text here to read aloud.";
+
 "dialog.openTitle" = "Open Markdown Document";
 "dialog.openPrompt" = "Open";
 "dialog.saveTitle" = "Save Document";

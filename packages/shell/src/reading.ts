@@ -8,6 +8,7 @@ import { PdfView } from './pdf.ts';
 import { changed, post } from './state.ts';
 import { showMenu } from './context.ts';
 import { t } from './i18n.ts';
+import { readAloud, speechAvailable, stopReading, type SpeechTarget } from './reading-speech.ts';
 
 // A PDF read in its own tab. The host serves the file to this page and keeps the reader's
 // place, bookmarks and highlights beside the PDF; the PDF itself is never written. Text
@@ -63,6 +64,7 @@ function drawMarks(): void {
 
 export async function openReading(opened: OpenedReading): Promise<void> {
   document.body.classList.add('reading');
+  stopReading();
   name = opened.name;
   note = opened.note;
   problem = opened.problem;
@@ -304,6 +306,25 @@ highlightButton.title = `${t('reading.highlightTitle', 'Highlight and quote in t
 highlightButton.addEventListener('mousedown', event => event.preventDefault());
 highlightButton.addEventListener('click', () => highlightSelection());
 selectionMenu.append(highlightButton);
+// Reads the selected text aloud, where the system has a voice.
+const readButton = document.createElement('button');
+readButton.textContent = t('reading.readAloud', 'Read Aloud');
+readButton.addEventListener('mousedown', event => event.preventDefault());
+readButton.addEventListener('click', () => {
+  hideSelectionMenu();
+  void readAloud(speechTarget);
+});
+if (speechAvailable()) selectionMenu.append(readButton);
+
+/** What Read Aloud reads from: this tab's paper, from the first line in view. */
+const speechTarget: SpeechTarget = {
+  view: () => view,
+  place: () => ({ index: page, fraction }),
+  container: () => element,
+  focus: () => focusReader(),
+};
+/** Reads the selection aloud, or the paper from where the reader is. */
+export const readPaperAloud = (): Promise<boolean> => readAloud(speechTarget);
 
 function hideSelectionMenu(): void {
   selectionMenu.hidden = true;

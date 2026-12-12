@@ -131,6 +131,19 @@
 "button.save" = "保存";
 "button.keep" = "保留";
 "button.ok" = "好";
+
+// The PDF reader: Read Aloud.
+"reading.readAloud" = "朗读";
+"reading.pauseReading" = "暂停朗读";
+"reading.resumeReading" = "继续朗读";
+"reading.stopReading" = "停止朗读";
+"reading.speechReading" = "正在朗读";
+"reading.speechPaused" = "已暂停";
+"reading.speechPause" = "暂停";
+"reading.speechResume" = "继续";
+"reading.speechStop" = "停止";
+"reading.speechNothing" = "这里没有可朗读的文字。";
+
 "dialog.openTitle" = "打开 Markdown 文档";
 "dialog.openPrompt" = "打开";
 "dialog.saveTitle" = "保存文档";

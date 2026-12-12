@@ -2057,3 +2057,58 @@ body.resizing * {
   margin: 0;
   padding: 0;
 }
+
+/* Read Aloud: the sentence being read, and the bar that pauses and stops it. */
+.reader-selection-menu {
+  gap: 3px;
+}
+.pdf-spoken {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.pdf-spoken-piece {
+  position: absolute;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-bottom: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  border-radius: 2px;
+}
+.reader-speech {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px 5px 12px;
+  transform: translateX(-50%);
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
+  font-size: 12px;
+}
+.reader-speech[hidden] {
+  display: none;
+}
+.reader-speech-label {
+  margin-right: 4px;
+  color: var(--muted);
+}
+.reader-speech button {
+  padding: 3px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+.reader-speech button:hover {
+  background: var(--hover);
+}
+.reader-speech .reader-speech-stop {
+  color: var(--accent);
+  font-weight: 600;
+}
