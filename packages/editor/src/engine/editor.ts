@@ -72,6 +72,7 @@ import { writingCommand, writingOptions, changeWriting, type WritingOptions } fr
 import { writingPresentation } from '../features/writing/view.ts';
 import { zoomLayout } from '../features/writing/zoom.ts';
 import { mathSyntax } from '../features/media/syntax.ts';
+import { slashCommands } from '../features/markdown/slash-commands.ts';
 import { imageSizes, importAnchor, mediaContextChanged, setMediaHost } from '../features/media/state.ts';
 import { mediaPresentation } from '../features/media/view.ts';
 import { mediaControls, runMediaCommand } from '../features/media/controls.ts';
@@ -219,6 +220,7 @@ export class MarkdownEditor {
             codeLanguages: codeLanguageForMarkdown,
             extensions: [mathSyntax, referenceSyntax],
           }),
+          slashCommands(command => this.command(command)),
           editorTheme(),
           // The caret and selection are drawn: WebKit's own caret is as tall as whatever
           // line box it sits in, and its selection paints a box per inline piece.

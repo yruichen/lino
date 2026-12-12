@@ -22,7 +22,7 @@ Lino combines visual Markdown editing with a LaTeX workspace in one window. Writ
 
 ## Features
 
-- **Visual and source editing** — Read formatted Markdown as you edit. Switch to source with **⌘/**; both modes share the same undo history.
+- **Visual and source editing** — Read formatted Markdown as you edit. Switch to source with **⌘/**; both modes share the same undo history. Type **/** at the start of an empty line for a menu of blocks (headings, lists, tasks, quote, code, table, formula, diagram, image, footnote, contents, divider, today's date), each shown with the Markdown it writes.
 - **Code, math and diagrams** — Syntax-highlighted code blocks, editable tables, KaTeX equations, Mermaid diagrams and image previews.
 - **LaTeX documents** — Edit `.tex` source and compile it to a PDF preview beside it, with XeLaTeX, LuaLaTeX or pdfLaTeX. Warnings and errors are listed by line, **⌘J** and double-clicking the PDF jump between source and page with SyncTeX, references and citations complete as you type, and a citation or reference the project doesn't define is underlined before you compile — hover it to see the entry, **⌘-click** to open it. Compiling requires `latexmk` and a TeX distribution such as MacTeX.
 - **LaTeX projects** — A multi-file project gets its own sidebar: the main file, its chapters in reading order, bibliographies, figures and per-file warning counts, plus a structure view of every section, label and citation across the project. **⌘B** in any chapter compiles the main file.
