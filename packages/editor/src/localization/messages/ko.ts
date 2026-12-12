@@ -484,4 +484,5 @@ export const ko: Messages = {
   'citations.unknown': '{key}은(는) Lino가 읽은 참고문헌에 없습니다.',
   'citations.library': '내 라이브러리에서',
   'citations.inFile': '{file}, {line}번째 줄',
+  'citations.references': '참고문헌',
 };

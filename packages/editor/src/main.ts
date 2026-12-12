@@ -34,6 +34,7 @@ import { imageSizes } from './features/media/state.ts';
 import { selectedTheme } from './themes/catalog.ts';
 import { ExportPlan, type ExportPresentation } from './export/html.ts';
 import { base64, htmlToDocx } from './export/docx.ts';
+import { citations, cites, loadCitations } from './features/citations/citations.ts';
 import './styles/editor.css';
 import './styles/bibliography.css';
 import './styles/csv.css';
@@ -147,6 +148,8 @@ const api = {
   async exportIdentity() {
     await editor.settleResources();
     await editor.settleComposition();
+    // Citations render from the newest entries; a failed read leaves them as written.
+    if (editor instanceof MarkdownEditor && cites(editor.view.state)) await loadCitations(editor.view);
     await current().flush();
     const owner = current();
     try {
@@ -163,6 +166,8 @@ const api = {
           editor instanceof MarkdownEditor
             ? new Map([...editor.view.state.field(imageSizes)].map(([from, entry]) => [from, entry.scale]))
             : new Map(),
+        citations:
+          editor instanceof MarkdownEditor ? editor.view.state.field(citations, false)?.list.entries : undefined,
       };
       await capture;
       const { session_id, epoch, revision } = owner.status;

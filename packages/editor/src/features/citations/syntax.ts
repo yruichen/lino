@@ -42,7 +42,8 @@ export const citationSyntax: MarkdownConfig = {
           if (char === 91 || char === 10 || char === 13) return -1;
           if (char !== 93) continue;
           const after = cx.char(end + 1);
-          if (after === 40 || after === 91) return -1;
+          // A link's `(url)` or `[label]` follows; a footnote's `[^…]` may.
+          if (after === 40 || (after === 91 && cx.char(end + 2) !== 94)) return -1;
           const keys = citationKeys(cx.slice(pos + 1, end));
           if (!keys.length) return -1;
           const children = [cx.elt('CitationMark', pos, pos + 1)];

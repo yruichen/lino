@@ -512,4 +512,5 @@ export const fr: Messages = {
   'citations.unknown': '{key} ne figure dans aucune bibliographie que Lino a pu lire.',
   'citations.library': 'Depuis Ma bibliothèque',
   'citations.inFile': '{file}, ligne {line}',
+  'citations.references': 'Références',
 };

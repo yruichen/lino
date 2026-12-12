@@ -23,6 +23,10 @@ pub struct CitationEntry {
     /// Short: `Lamport`, `Knuth & Lamport`, `Lamport et al.`.
     pub author: Option<String>,
     pub year: Option<String>,
+    /// Everyone who wrote it, for a reference list: `Knuth, Donald E., and Kurt Gödel`.
+    pub names: Option<String>,
+    /// The journal, book or publisher.
+    pub source: Option<String>,
     /// The `.bib` it is in, as its file name; empty for My Library.
     pub file: String,
     pub line: u32,
@@ -100,6 +104,8 @@ impl DocumentRuntime {
                         title: entry.title,
                         author: entry.author,
                         year: entry.year,
+                        names: entry.names,
+                        source: entry.source,
                         file: file.clone(),
                         line: entry.line,
                         library,

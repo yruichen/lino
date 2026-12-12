@@ -486,6 +486,7 @@ export const en = {
   'citations.unknown': '{key} is not in the bibliographies Lino could read.',
   'citations.library': 'From My Library',
   'citations.inFile': '{file}, line {line}',
+  'citations.references': 'References',
 } as const;
 export type MessageKey = keyof typeof en;
 /** Every other language provides exactly the English keys. */

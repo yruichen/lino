@@ -474,4 +474,5 @@ export const zhHant: Messages = {
   'citations.unknown': 'Lino 能讀取的參考文獻中沒有 {key}。',
   'citations.library': '來自我的文獻庫',
   'citations.inFile': '{file}，第 {line} 行',
+  'citations.references': '參考文獻',
 };

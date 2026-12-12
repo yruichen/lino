@@ -503,4 +503,5 @@ export const es: Messages = {
   'citations.unknown': '{key} no está en las bibliografías que Lino pudo leer.',
   'citations.library': 'De Mi biblioteca',
   'citations.inFile': '{file}, línea {line}',
+  'citations.references': 'Referencias',
 };

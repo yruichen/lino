@@ -27,6 +27,10 @@ export interface CitationEntry {
   title: string | null;
   author: string | null;
   year: string | null;
+  /** Everyone who wrote it, for a reference list. */
+  names?: string | null;
+  /** The journal, book or publisher. */
+  source?: string | null;
   /** The `.bib` it is in; empty for My Library. */
   file: string;
   line: number;
@@ -51,8 +55,8 @@ export const citations = StateField.define<{ list: CitationList; byKey: Map<stri
   },
 });
 
-/** The bibliographies the front matter names in `bibliography:`, as one value or a list. */
-export function frontMatterBibliographies(text: string): string[] {
+/** A front matter field's values: one scalar, a `[a, b]` list or a block of `- a` items. */
+export function frontMatterValues(text: string, name: string): string[] {
   const head = /^---\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)\s*(?:\r?\n|$)/.exec(text);
   if (!head) return [];
   const lines = head[1].split(/\r?\n/);
@@ -61,8 +65,9 @@ export function frontMatterBibliographies(text: string): string[] {
       .trim()
       .replace(/^(['"])(.*)\1$/, '$2')
       .trim();
+  const field = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')}\\s*:\\s*(.*)$`);
   for (let index = 0; index < lines.length; index++) {
-    const match = /^bibliography\s*:\s*(.*)$/.exec(lines[index]);
+    const match = field.exec(lines[index]);
     if (!match) continue;
     const value = match[1].trim();
     if (value.startsWith('['))
@@ -81,6 +86,11 @@ export function frontMatterBibliographies(text: string): string[] {
     return items.filter(Boolean);
   }
   return [];
+}
+
+/** The bibliographies the front matter names in `bibliography:`, as one value or a list. */
+export function frontMatterBibliographies(text: string): string[] {
+  return frontMatterValues(text, 'bibliography');
 }
 
 /** Lists are asked for again after this long, when suggestions open, so new entries show. */
@@ -112,7 +122,7 @@ export function loadCitations(view: EditorView, force = false): Promise<void> {
 }
 
 /** Whether the document cites anything, so a document that doesn't asks the host for nothing. */
-function cites(state: EditorState): boolean {
+export function cites(state: EditorState): boolean {
   let found = false;
   syntaxTree(state).iterate({
     enter(node) {

@@ -14,6 +14,8 @@ import { sourceNode, type PreviewSource } from '../features/media/model.ts';
 import { referenceSyntax } from '../features/references/syntax.ts';
 import { reviewSyntax } from '../features/review/syntax.ts';
 import { citationSyntax } from '../features/citations/syntax.ts';
+import { frontMatterValues, type CitationEntry } from '../features/citations/citations.ts';
+import { citationHTML, references, referencesHTML, type References } from '../features/citations/render.ts';
 import { anchoredHeadings } from '../features/references/model.ts';
 import { anchoredHeadings, headingAnchor } from '../features/references/model.ts';
 import { languageForCode, loadCodeLanguage } from '../features/code/languages.ts';
@@ -30,6 +32,8 @@ export interface ExportPresentation {
   contentWidth?: number;
   padding?: number;
   imageScales?: ReadonlyMap<number, number>;
+  /** The entries the document can cite, as the editor last listed them. */
+  citations?: readonly CitationEntry[];
 }
 interface Slot {
   image?: PreviewSource;
@@ -58,6 +62,8 @@ export class ExportPlan {
   private readonly abort = new AbortController();
   private readonly renderer: PreviewRenderer;
   private readonly presentation: ExportPresentation;
+  /** The reference list to append, when the document cites entries it has. */
+  private readonly bibliography: { html: string; title: string } | undefined;
   constructor(
     source: ExportSource,
     renderer: PreviewRenderer = previewRenderer,
@@ -74,6 +80,23 @@ export class ExportPlan {
     const state = EditorState.create({ doc: sourceDocument(source.text).doc });
     const tree = parser.configure([GFM, mathSyntax, referenceSyntax, reviewSyntax, citationSyntax]).parse(state.doc.toString());
     const definitions = linkDefinitions(state, tree, footnoteBodies(state, tree));
+    let cited: References | undefined;
+    if (presentation.citations?.length) {
+      const keys: string[] = [];
+      tree.iterate({
+        enter(node) {
+          if (node.name === 'CitationKey') keys.push(state.sliceDoc(node.from + 1, node.to));
+        },
+      });
+      if (keys.length) cited = references(presentation.citations, keys);
+      const head = state.sliceDoc(0, Math.min(state.doc.length, 8192));
+      // Pandoc's own fields: no list at all, or the list's heading.
+      if (cited?.entries.length && frontMatterValues(head, 'suppress-bibliography')[0] !== 'true')
+        this.bibliography = {
+          html: referencesHTML(cited),
+          title: frontMatterValues(head, 'reference-section-title')[0] ?? t('citations.references'),
+        };
+    }
     const headings: { from: number; to: number; title: string; level: number }[] = [];
     tree.iterate({
       enter(node) {
@@ -134,6 +157,10 @@ export class ExportPlan {
           id = label && state.sliceDoc(label.from + 2, label.to - 1);
         if (id && seenNotes.has(id)) return '\n'.repeat(state.sliceDoc(node.from, node.to).split('\n').length - 1);
         if (id) seenNotes.add(id);
+      }
+      if (node.name === 'Citation' && cited) {
+        const html = citationHTML(state.sliceDoc(node.from + 1, node.to - 1), cited.labels);
+        if (html) return slot(node, { block: false, html });
       }
       if (node.name === 'DocumentTOC')
         return slot(node, {
@@ -366,6 +393,7 @@ export class ExportPlan {
         else placeholder.replaceWith(holder);
       }
     }
+    if (this.bibliography) appendReferences(container, this.bibliography);
     // Generated namespaces are allowed; user HTML remains escaped literal text.
     const sanitized = String(
       DOMPurify.sanitize(container.innerHTML, {
@@ -397,4 +425,27 @@ export class ExportPlan {
     if (html.length > 32 * 1024 * 1024) throw new Error(t('export.limit'));
     return html;
   }
+}
+
+/** Headings a writer gives the reference list themselves, at the end of the document. */
+const referenceHeadings =
+  /^(references|bibliography|works cited|literature|literatur|literaturverzeichnis|quellen|bibliographie|références|referencias|bibliografía|参考文献|參考文獻|참고문헌)$/i;
+
+/**
+ * The reference list goes at the end, before the footnotes, as in Pandoc. A last heading
+ * the writer already gave it (`# References`, or the front matter's title) is kept and
+ * the list goes under it; otherwise the list comes with its own heading.
+ */
+function appendReferences(container: HTMLElement, bibliography: { html: string; title: string }): void {
+  const notes = container.querySelector(':scope > hr.footnotes-sep, :scope > section.footnotes');
+  const last = notes ? notes.previousElementSibling : container.lastElementChild;
+  const section = document.createElement('section');
+  section.className = 'bibliography';
+  const named =
+    last &&
+    /^H[1-6]$/.test(last.tagName) &&
+    (referenceHeadings.test(last.textContent!.trim()) || last.textContent!.trim() === bibliography.title);
+  replaceParsedHTML(section, (named ? '' : `<h2>${escape(bibliography.title)}</h2>`) + bibliography.html);
+  if (named) last.after(section);
+  else container.insertBefore(section, notes);
 }
