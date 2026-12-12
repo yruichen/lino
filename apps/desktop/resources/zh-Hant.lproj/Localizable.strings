@@ -51,6 +51,7 @@
 "menu.reload" = "重新載入檔案…";
 "menu.readOnly" = "唯讀";
 "export.html" = "輸出 HTML…";
+"export.docx" = "輸出 Word 文件…";
 "export.pdf" = "輸出 PDF…";
 "export.print" = "列印…";
 "export.pageSetup" = "設定頁面…";

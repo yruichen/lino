@@ -51,6 +51,7 @@
 "menu.reload" = "Recharger le fichier…";
 "menu.readOnly" = "Lecture seule";
 "export.html" = "Exporter en HTML…";
+"export.docx" = "Exporter en document Word…";
 "export.pdf" = "Exporter en PDF…";
 "export.print" = "Imprimer…";
 "export.pageSetup" = "Mise en page…";

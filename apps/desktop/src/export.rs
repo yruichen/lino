@@ -12,6 +12,8 @@ pub enum Format {
     Html,
     Pdf,
     Print,
+    /// A Word document, built by the editor from the same rendered page as HTML.
+    Docx,
 }
 
 fn base64(bytes: &[u8]) -> String {
@@ -30,6 +32,32 @@ fn base64(bytes: &[u8]) -> String {
         }
     }
     out
+}
+
+/// The bytes of standard base64, as the editor hands over a Word document.
+fn decode_base64(text: &str) -> Result<Vec<u8>, String> {
+    let value = |byte: u8| match byte {
+        b'A'..=b'Z' => Some(byte - b'A'),
+        b'a'..=b'z' => Some(byte - b'a' + 26),
+        b'0'..=b'9' => Some(byte - b'0' + 52),
+        b'+' => Some(62),
+        b'/' => Some(63),
+        _ => None,
+    };
+    let text = text.trim_end_matches('=').as_bytes();
+    let mut out = Vec::with_capacity(text.len() * 3 / 4);
+    for chunk in text.chunks(4) {
+        if chunk.len() == 1 {
+            return Err("The export could not be prepared. Try again.".into());
+        }
+        let mut bits = 0u32;
+        for (index, byte) in chunk.iter().enumerate() {
+            let digit = value(*byte).ok_or("The export could not be prepared. Try again.")?;
+            bits |= (digit as u32) << (18 - index * 6);
+        }
+        out.extend_from_slice(&bits.to_be_bytes()[1..chunk.len()]);
+    }
+    Ok(out)
 }
 
 fn mime_for(path: &str) -> &'static str {
@@ -159,11 +187,11 @@ impl Host {
             .unwrap_or(label);
         let target = match format {
             Format::Print => None,
-            Format::Html | Format::Pdf => {
-                let (extension, kind) = if format == Format::Html {
-                    ("html", "Web page")
-                } else {
-                    ("pdf", "PDF")
+            Format::Html | Format::Pdf | Format::Docx => {
+                let (extension, kind) = match format {
+                    Format::Html => ("html", "Web page"),
+                    Format::Docx => ("docx", "Word document"),
+                    _ => ("pdf", "PDF"),
                 };
                 let name = format!("{stem}.{extension}");
                 let chosen = if self.options.verifying {
@@ -210,6 +238,25 @@ impl Host {
                     Ok(prepared) => prepared,
                     Err(error) => return host.finish_export(id, &job, target, Err(error)),
                 };
+                if format == Format::Docx {
+                    // Word draws formulas itself, so the page's math styles stay out.
+                    return host.call(
+                        id,
+                        "renderDocx",
+                        vec![
+                            job_id,
+                            json!(inlined.to_string()),
+                            json!(""),
+                            json!(widths.to_string()),
+                        ],
+                        move |host, id, document| {
+                            let bytes = document.and_then(|document| {
+                                decode_base64(document.as_str().unwrap_or_default())
+                            });
+                            host.finish_export(id, &job, target, bytes);
+                        },
+                    );
+                }
                 host.call(
                     id,
                     "renderExport",
@@ -269,5 +316,19 @@ impl Host {
             Ok(notice) => self.notice(id, notice),
             Err(error) => self.report(id, &error),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{base64, decode_base64};
+
+    #[test]
+    fn base64_round_trips() {
+        for bytes in [&b""[..], b"h", b"hi", b"hi!", b"\x00\xff\x10 Word"] {
+            assert_eq!(decode_base64(&base64(bytes)).unwrap(), bytes);
+        }
+        assert!(decode_base64("a").is_err());
+        assert!(decode_base64("ab$=").is_err());
     }
 }

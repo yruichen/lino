@@ -51,6 +51,7 @@
 "menu.reload" = "ファイルを再読み込み…";
 "menu.readOnly" = "読み出し専用";
 "export.html" = "HTML を書き出す…";
+"export.docx" = "Word 書類を書き出す…";
 "export.pdf" = "PDF を書き出す…";
 "export.print" = "プリント…";
 "export.pageSetup" = "ページ設定…";
