@@ -95,6 +95,9 @@ pub fn note_key(name: &str) -> Option<String> {
     Some(parts.join("/"))
 }
 
+/// The most notes a note link's suggestions offer.
+pub const MAX_NOTES: usize = 5_000;
+
 /// The most PDFs a folder's paper list holds.
 pub const MAX_PAPERS: usize = 10_000;
 
@@ -159,11 +162,60 @@ impl Workspace {
         }
         Ok((found, truncated))
     }
+    /// Calls `visit` with each Markdown note under the root, as a path from the root, and
+    /// its depth. Hidden folders are left out, and the walk stops after 50 000 entries or
+    /// 64 levels, or when `visit` returns false. True when notes may have been left out.
+    fn each_note(
+        &self,
+        cancelled: &AtomicBool,
+        mut visit: impl FnMut(String, usize) -> bool,
+    ) -> Result<bool, StorageError> {
+        let mut pending = vec![(String::new(), 0usize)];
+        let mut visited = 0usize;
+        let mut truncated = false;
+        while let Some((directory, depth)) = pending.pop() {
+            if cancelled.load(Ordering::Relaxed) {
+                return Ok(true);
+            }
+            let listing = match self.port.list(&directory, false) {
+                Ok(listing) => listing,
+                Err(_) if !directory.is_empty() => {
+                    truncated = true;
+                    continue;
+                }
+                Err(error) => return Err(error),
+            };
+            truncated |= listing.truncated;
+            for entry in listing.entries {
+                visited += 1;
+                if visited > 50_000 {
+                    return Ok(true);
+                }
+                if entry.directory {
+                    if depth < 64 {
+                        pending.push((entry.path, depth + 1));
+                    } else {
+                        truncated = true;
+                    }
+                    continue;
+                }
+                let markdown = std::path::Path::new(&entry.path)
+                    .extension()
+                    .and_then(|extension| extension.to_str())
+                    .is_some_and(|extension| {
+                        NOTE_EXTENSIONS.contains(&extension.to_ascii_lowercase().as_str())
+                    });
+                if markdown && !visit(entry.path, depth) {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(truncated)
+    }
     /// The Markdown note a note link such as `[[Plan]]` names, as a path from the root.
     /// `name` is a file name without its extension, or a path from the root such as
     /// `Projects/Plan`; case is ignored. The match nearest the root wins, then the first
-    /// by path, so the answer doesn't depend on listing order. Hidden folders are left
-    /// out, and the walk stops after 50 000 entries or 64 levels.
+    /// by path, so the answer doesn't depend on listing order.
     pub fn find_note(
         &self,
         name: &str,
@@ -174,51 +226,28 @@ impl Workspace {
         };
         let suffix = format!("/{wanted}");
         let mut best: Option<(usize, String)> = None;
-        let mut pending = vec![(String::new(), 0usize)];
-        let mut visited = 0usize;
-        while let Some((directory, depth)) = pending.pop() {
-            if cancelled.load(Ordering::Relaxed) {
-                break;
-            }
-            let listing = match self.port.list(&directory, false) {
-                Ok(listing) => listing,
-                Err(_) if !directory.is_empty() => continue,
-                Err(error) => return Err(error),
-            };
-            for entry in listing.entries {
-                visited += 1;
-                if visited > 50_000 {
-                    return Ok(best.map(|(_, path)| path));
-                }
-                if entry.directory {
-                    if depth < 64 {
-                        pending.push((entry.path, depth + 1));
-                    }
-                    continue;
-                }
-                let path = std::path::Path::new(&entry.path);
-                let markdown = path
-                    .extension()
-                    .and_then(|extension| extension.to_str())
-                    .is_some_and(|extension| {
-                        NOTE_EXTENSIONS.contains(&extension.to_ascii_lowercase().as_str())
-                    });
-                if !markdown {
-                    continue;
-                }
-                let stem = entry.path
-                    [..entry.path.len() - path.extension().map_or(0, |e| e.len() + 1)]
-                    .to_lowercase();
-                if stem != wanted && !stem.ends_with(&suffix) {
-                    continue;
-                }
-                let candidate = (depth, entry.path);
+        self.each_note(cancelled, |path, depth| {
+            let stem = note_stem(&path).to_lowercase();
+            if stem == wanted || stem.ends_with(&suffix) {
+                let candidate = (depth, path);
                 if best.as_ref().is_none_or(|current| candidate < *current) {
                     best = Some(candidate);
                 }
             }
-        }
+            true
+        })?;
         Ok(best.map(|(_, path)| path))
+    }
+    /// Every Markdown note under the root, as paths from the root without their
+    /// extensions, sorted: at most `MAX_NOTES`. True when some were left out.
+    pub fn notes(&self, cancelled: &AtomicBool) -> Result<(Vec<String>, bool), StorageError> {
+        let mut notes = Vec::new();
+        let truncated = self.each_note(cancelled, |path, _| {
+            notes.push(note_stem(&path).to_owned());
+            notes.len() < MAX_NOTES
+        })?;
+        notes.sort_by_key(|note| note.to_lowercase());
+        Ok((notes, truncated))
     }
     pub fn search(
         &self,

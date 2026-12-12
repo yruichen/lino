@@ -80,6 +80,26 @@ impl Host {
         }
     }
 
+    /// Where note links look: the window's folder, or else the saved document's own folder.
+    fn notes_folder(
+        &self,
+        id: TabId,
+        session: &str,
+    ) -> Result<Option<std::sync::Arc<lino_runtime::workspace::WorkspaceRuntime>>, String> {
+        if let Some(folder) = self.folder(id) {
+            return Ok(Some(folder));
+        }
+        let path = self
+            .runtime
+            .document_path(session)
+            .map_err(|error| error.message)?;
+        let Some(directory) = path.as_deref().map(Path::new).and_then(Path::parent) else {
+            return Ok(None);
+        };
+        lino_runtime::workspace::WorkspaceRuntime::open(directory)
+            .map(|folder| Some(std::sync::Arc::new(folder)))
+            .map_err(|error| error.message)
+    }
     /// One resource request from the editor, answered with `receiveAsset(id, value, error)`.
     pub fn asset_operation(&mut self, id: TabId, message: &Value) {
         let request = message["requestId"].as_str().unwrap_or_default().to_owned();
@@ -149,7 +169,7 @@ impl Host {
                             }
                         }
                     }
-                    let folder = self.folder(id);
+                    let folder = self.notes_folder(id, &session)?;
                     if let Some(path) = folder
                         .map(|folder| folder.find_note(name))
                         .transpose()
@@ -164,6 +184,16 @@ impl Host {
                     } else {
                         format!("No note named “{name}” was found beside this document or in the open folder.")
                     })
+                }
+                // The notes a `[[` link can name, for its suggestions: paths from the folder.
+                "list-notes" => {
+                    let notes = match self.notes_folder(id, &session)? {
+                        Some(folder) => folder.notes().map_err(|error| error.message)?.0,
+                        None => Vec::new(),
+                    };
+                    serde_json::to_string(&notes)
+                        .map(Some)
+                        .map_err(|error| error.to_string())
                 }
                 "import-image-path" => {
                     needs_file()?;
