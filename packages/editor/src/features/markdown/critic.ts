@@ -1,5 +1,7 @@
 import type { ChangeSpec, EditorState } from '@codemirror/state';
-import type { EditorView } from '@codemirror/view';
+import { hoverTooltip, type EditorView, type Tooltip } from '@codemirror/view';
+import { localeFacet } from '../../localization/editor.ts';
+import { tFor } from '../../localization/index.ts';
 import { syntaxTree } from '@codemirror/language';
 import { tags } from '@lezer/highlight';
 import type { InlineContext, MarkdownConfig } from '@lezer/markdown';
@@ -103,14 +105,21 @@ export function suggestions(state: EditorState): Suggestion[] {
 export function resolveSuggestions(view: EditorView, accept: boolean): boolean {
   if (view.state.readOnly) return false;
   const ranges = view.state.selection.ranges.filter(range => !range.empty);
-  const chosen = suggestions(view.state).filter(
-    item => !ranges.length || ranges.some(range => range.from < item.to && range.to > item.from),
+  return settle(
+    view,
+    suggestions(view.state).filter(
+      item => !ranges.length || ranges.some(range => range.from < item.to && range.to > item.from),
+    ),
+    accept,
   );
-  if (!chosen.length) return false;
+}
+
+function settle(view: EditorView, chosen: Suggestion[], accept: boolean): boolean {
+  if (!chosen.length || view.state.readOnly) return false;
   const changes: ChangeSpec[] = chosen.map(item => {
-    let insert = accept ? item.accepted : item.rejected,
-      to = item.to;
-    // A deletion that empties its place takes one of the spaces around it with it.
+    const insert = accept ? item.accepted : item.rejected;
+    let to = item.to;
+    // A suggestion that leaves nothing behind takes one of the spaces around it with it.
     if (!insert && view.state.sliceDoc(item.from - 1, item.from) === ' ' && view.state.sliceDoc(to, to + 1) === ' ')
       to++;
     return { from: item.from, to, insert };
@@ -118,6 +127,43 @@ export function resolveSuggestions(view: EditorView, accept: boolean): boolean {
   view.dispatch({ changes, userEvent: 'input.critic', scrollIntoView: true });
   return true;
 }
+
+/** Hovering a suggestion offers to accept or reject just that one; a comment or a
+ * highlight on its own is simply removed. */
+export function suggestionCard(view: EditorView, position: number): Tooltip | null {
+  const item = suggestions(view.state).find(entry => position >= entry.from && position <= entry.to);
+  if (!item || view.state.readOnly) return null;
+  return {
+    pos: item.from,
+    end: item.to,
+    above: true,
+    create: () => {
+      const dom = document.createElement('div'),
+        locale = view.state.facet(localeFacet);
+      dom.className = 'ot-critic-actions';
+      const button = (label: string, accept: boolean) => {
+        const element = dom.appendChild(document.createElement('button'));
+        element.type = 'button';
+        element.textContent = label;
+        element.addEventListener('mousedown', event => event.preventDefault());
+        element.addEventListener('click', () => {
+          // The text may have changed under the card; settle what is there now.
+          const current = suggestions(view.state).find(entry => entry.from === item.from && entry.kind === item.kind);
+          if (current) settle(view, [current], accept);
+          view.focus();
+        });
+      };
+      if (item.kind === 'Comment') button(tFor(locale, 'critic.deleteComment'), true);
+      else if (item.kind === 'Highlight') button(tFor(locale, 'critic.removeHighlight'), true);
+      else {
+        button(tFor(locale, 'critic.accept'), true);
+        button(tFor(locale, 'critic.reject'), false);
+      }
+      return { dom };
+    },
+  };
+}
+export const suggestionActions = hoverTooltip(suggestionCard);
 
 /** Turns CriticMarkup into <ins>, <del>, <mark> and comment spans in exported HTML. */
 export function criticExport(md: import('markdown-it').MarkdownIt): void {

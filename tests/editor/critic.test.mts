@@ -4,7 +4,7 @@ import { setupDOM } from './dom.mts';
 const fixture = setupDOM();
 after(() => fixture.dom.window.close());
 const { MarkdownEditor } = await import('../../packages/editor/src/engine/editor.ts');
-const { suggestions } = await import('../../packages/editor/src/features/markdown/critic.ts');
+const { suggestionCard, suggestions } = await import('../../packages/editor/src/features/markdown/critic.ts');
 const { ExportPlan } = await import('../../packages/editor/src/export/html.ts');
 
 after(() => fixture.dom.window.close());
@@ -155,4 +155,24 @@ test('exported HTML writes suggestions as ins, del, mark and a comment', async (
     ],
   );
   assert.match(article.textContent!, /\{\+\+literal\+\+\}/);
+});
+
+test('hovering a suggestion offers to settle just that one', () => {
+  const opened = open(),
+    view = opened.editor.view;
+  const card = (at: number) => suggestionCard(view, at)!.create(view).dom;
+  const substitution = card(raw.indexOf('over'));
+  const buttons = [...substitution.querySelectorAll('button')];
+  assert.deepEqual(
+    buttons.map(button => button.textContent),
+    ['Accept', 'Reject'],
+  );
+  buttons[1].click();
+  assert.match(opened.editor.read(), /jumps over the \{==lazy/);
+  assert.match(opened.editor.read(), /\{\+\+quick/);
+  assert.deepEqual(
+    [...card(opened.editor.read().indexOf('is it')).querySelectorAll('button')].map(button => button.textContent),
+    ['Delete Comment'],
+  );
+  assert.equal(suggestionCard(view, 1), null);
 });

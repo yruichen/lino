@@ -651,3 +651,25 @@ body,
     transition-duration: 1ms !important;
   }
 }
+.cm-tooltip.cm-tooltip-hover:has(.ot-critic-actions) {
+  border-radius: 8px;
+  padding: 0;
+}
+.ot-critic-actions {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+}
+.ot-critic-actions button {
+  padding: 2px 10px;
+  border: 1px solid var(--ot-border);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--ot-text);
+  background: var(--ot-background);
+  cursor: pointer;
+}
+.ot-critic-actions button:hover {
+  background: color-mix(in srgb, var(--ot-text) 8%, var(--ot-background));
+}

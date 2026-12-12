@@ -1,5 +1,5 @@
 import { Compartment, EditorSelection, EditorState, Prec } from '@codemirror/state';
-import { criticSyntax, resolveSuggestions } from '../features/markdown/critic.ts';
+import { criticSyntax, resolveSuggestions, suggestionActions } from '../features/markdown/critic.ts';
 import {
   defaultKeymap,
   history,
@@ -231,6 +231,7 @@ export class MarkdownEditor {
           editorLocalization(),
           contextualViewport,
           selectionToolbar,
+          suggestionActions,
           documentSearch,
           lineNavigation,
           tableControls,

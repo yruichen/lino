@@ -361,7 +361,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
     #[cfg(not(target_os = "macos"))]
     file.append_items(&[&separator(), &settings, &separator(), &quit])?;
     bar.append(&file)?;
-    bar.append(&Submenu::with_items(
+    let edit = Submenu::with_items(
         l("menu.edit", "Edit"),
         true,
         &[
@@ -377,7 +377,8 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             &separator(),
             &item("find", "menu.find", "Find…", key(false, Code::KeyF)),
         ],
-    )?)?;
+    )?;
+    bar.append(&edit)?;
     let compact = CheckMenuItem::with_id(
         "compact",
         l("settings.densityCompact", "Compact"),
@@ -410,6 +411,20 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
     };
     let format_item =
         |command: &str, key: &str, fallback: &str| editor_item(command, l(key, fallback));
+    // Suggested edits are Markdown's: CriticMarkup in the text, settled here.
+    edit.append_items(&[
+        &separator(),
+        &format_item(
+            "accept-suggestions",
+            "edit.acceptSuggestions",
+            "Accept Suggestions",
+        ),
+        &format_item(
+            "reject-suggestions",
+            "edit.rejectSuggestions",
+            "Reject Suggestions",
+        ),
+    ])?;
     let heading = Submenu::new(l("format.heading", "Heading"), true);
     heading.append(&format_item("paragraph", "format.paragraph", "Paragraph"))?;
     for level in 1..=6 {
