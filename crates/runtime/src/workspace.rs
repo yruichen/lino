@@ -3,7 +3,9 @@ use crate::{
     DocumentRuntime,
 };
 use lino_adapters::workspace::{FileWorkspace, Matcher};
-pub use lino_application::workspace::{Entry, Listing, Mutation, SearchOptions, SearchResult};
+pub use lino_application::workspace::{
+    note_key, note_stem, Entry, Listing, Mutation, SearchOptions, SearchResult, NOTE_EXTENSIONS,
+};
 use lino_application::{ports::StorageError, workspace::Workspace};
 use lino_protocol::{ErrorCode, WireError};
 use std::{
@@ -65,6 +67,14 @@ impl WorkspaceRuntime {
     /// The PDFs under the root, and whether some were left out (see `Workspace::pdfs`).
     pub fn pdfs(&self, cancelled: &AtomicBool) -> Result<(Vec<Entry>, bool), WireError> {
         self.workspace.pdfs(cancelled).map_err(storage_error)
+    }
+    /// The absolute path of the note a note link names (see `Workspace::find_note`).
+    pub fn find_note(&self, name: &str) -> Result<Option<String>, WireError> {
+        let found = self
+            .workspace
+            .find_note(name, &AtomicBool::new(false))
+            .map_err(storage_error)?;
+        found.map(|relative| self.path(&relative)).transpose()
     }
     pub fn path(&self, relative: &str) -> Result<String, WireError> {
         Ok(self

@@ -59,6 +59,42 @@ pub trait SearchMatcher: Send + Sync {
     fn matches(&self, text: &str) -> bool;
 }
 
+/// Files a note link can name: Markdown, but not plain text.
+pub const NOTE_EXTENSIONS: &[&str] = &["md", "markdown", "mdown", "mkd"];
+
+/// A note link's name without a Markdown extension it already ends with.
+pub fn note_stem(name: &str) -> &str {
+    let name = name.trim();
+    NOTE_EXTENSIONS
+        .iter()
+        .find_map(|extension| {
+            let at = name.len().checked_sub(extension.len() + 1)?;
+            let ending = name.get(at..)?;
+            (at > 0 && ending.eq_ignore_ascii_case(&format!(".{extension}"))).then(|| &name[..at])
+        })
+        .unwrap_or(name)
+}
+
+/// A note link's name as `find_note` compares it: lower case, `/` between folders, with
+/// no extension, no leading `./` or `/`, and no `..`. None when nothing is left.
+pub fn note_key(name: &str) -> Option<String> {
+    let mut key = name.trim().replace('\\', "/").to_lowercase();
+    for extension in NOTE_EXTENSIONS {
+        if let Some(stem) = key.strip_suffix(&format!(".{extension}")) {
+            key = stem.to_owned();
+            break;
+        }
+    }
+    let parts: Vec<&str> = key
+        .split('/')
+        .filter(|part| !part.is_empty() && *part != ".")
+        .collect();
+    if parts.is_empty() || parts.contains(&"..") || key.contains('\0') {
+        return None;
+    }
+    Some(parts.join("/"))
+}
+
 /// The most PDFs a folder's paper list holds.
 pub const MAX_PAPERS: usize = 10_000;
 
@@ -122,6 +158,67 @@ impl Workspace {
             }
         }
         Ok((found, truncated))
+    }
+    /// The Markdown note a note link such as `[[Plan]]` names, as a path from the root.
+    /// `name` is a file name without its extension, or a path from the root such as
+    /// `Projects/Plan`; case is ignored. The match nearest the root wins, then the first
+    /// by path, so the answer doesn't depend on listing order. Hidden folders are left
+    /// out, and the walk stops after 50 000 entries or 64 levels.
+    pub fn find_note(
+        &self,
+        name: &str,
+        cancelled: &AtomicBool,
+    ) -> Result<Option<String>, StorageError> {
+        let Some(wanted) = note_key(name) else {
+            return Ok(None);
+        };
+        let suffix = format!("/{wanted}");
+        let mut best: Option<(usize, String)> = None;
+        let mut pending = vec![(String::new(), 0usize)];
+        let mut visited = 0usize;
+        while let Some((directory, depth)) = pending.pop() {
+            if cancelled.load(Ordering::Relaxed) {
+                break;
+            }
+            let listing = match self.port.list(&directory, false) {
+                Ok(listing) => listing,
+                Err(_) if !directory.is_empty() => continue,
+                Err(error) => return Err(error),
+            };
+            for entry in listing.entries {
+                visited += 1;
+                if visited > 50_000 {
+                    return Ok(best.map(|(_, path)| path));
+                }
+                if entry.directory {
+                    if depth < 64 {
+                        pending.push((entry.path, depth + 1));
+                    }
+                    continue;
+                }
+                let path = std::path::Path::new(&entry.path);
+                let markdown = path
+                    .extension()
+                    .and_then(|extension| extension.to_str())
+                    .is_some_and(|extension| {
+                        NOTE_EXTENSIONS.contains(&extension.to_ascii_lowercase().as_str())
+                    });
+                if !markdown {
+                    continue;
+                }
+                let stem = entry.path
+                    [..entry.path.len() - path.extension().map_or(0, |e| e.len() + 1)]
+                    .to_lowercase();
+                if stem != wanted && !stem.ends_with(&suffix) {
+                    continue;
+                }
+                let candidate = (depth, entry.path);
+                if best.as_ref().is_none_or(|current| candidate < *current) {
+                    best = Some(candidate);
+                }
+            }
+        }
+        Ok(best.map(|(_, path)| path))
     }
     pub fn search(
         &self,
@@ -231,5 +328,29 @@ impl Workspace {
             }
         }
         Ok(result)
+    }
+}
+
+#[cfg(test)]
+mod note_tests {
+    use super::note_key;
+
+    #[test]
+    fn note_names_normalize() {
+        assert_eq!(note_key(" Plan ").as_deref(), Some("plan"));
+        assert_eq!(
+            note_key("./Projects/Plan.md").as_deref(),
+            Some("projects/plan")
+        );
+        assert_eq!(note_key("/a//b").as_deref(), Some("a/b"));
+        assert_eq!(note_key("Notes\\Plan").as_deref(), Some("notes/plan"));
+        assert_eq!(note_key("v1.2 Draft").as_deref(), Some("v1.2 draft"));
+        assert_eq!(note_key("../secret"), None);
+        assert_eq!(note_key("  "), None);
+        assert_eq!(super::note_stem(" Plan.MD "), "Plan");
+        assert_eq!(super::note_stem("Plan.markdown"), "Plan");
+        assert_eq!(super::note_stem(".md"), ".md");
+        assert_eq!(super::note_stem("笔记"), "笔记");
+        assert_eq!(super::note_stem("v1.2"), "v1.2");
     }
 }

@@ -37,6 +37,7 @@ export const zhHans: Messages = {
   'references.inlineOccurrence': '修改只影响此链接，使用同一地址的其他链接保持原样。',
   'references.changed': '链接已改变，请关闭面板后重新打开链接属性。',
   'references.missingAnchor': '找不到链接指向的标题。',
+  'references.noteLinkEdit': '请直接在双方括号内编辑笔记链接。',
   'references.missingFootnote': '没有找到对应的脚注定义或引用。',
   'references.footnote': '脚注',
   'references.toc': '目录',

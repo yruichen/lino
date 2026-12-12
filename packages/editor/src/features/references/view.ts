@@ -5,7 +5,7 @@ import { tFor, type Locale } from '../../localization/index.ts';
 import { compositionState, modeState } from '../source-mode/state.ts';
 import { navigateSourcePosition } from '../navigation/line.ts';
 import { referenceIndex, linkAt, type ReferenceIndex } from './model.ts';
-import { openLink } from './commands.ts';
+import { openDocumentLink } from './commands.ts';
 import { referenceReport } from './controls.ts';
 import { presentationSelectionChanged, revealsSource } from '../../controls/pointer.ts';
 
@@ -146,7 +146,7 @@ export const referenceInteraction = EditorView.domEventHandlers({
     if (!link) return false;
     event.preventDefault();
     try {
-      return openLink(view, link.url, error => referenceReport(view, error));
+      return openDocumentLink(view, link, error => referenceReport(view, error));
     } catch (error) {
       referenceReport(view, error);
       return true;

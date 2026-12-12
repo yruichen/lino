@@ -9,7 +9,14 @@ import { mediaHost } from '../media/state.ts';
 import { escapedDestination, escapedTitle } from '../markdown/urls.ts';
 import { enclosingNode, guardTextBlocks } from '../markdown/selection.ts';
 import { linkAt } from './model.ts';
-import { openLink, navigateFootnote, referenceEdit, referenceInsertion, serializedLink, unlink } from './commands.ts';
+import {
+  openDocumentLink,
+  navigateFootnote,
+  referenceEdit,
+  referenceInsertion,
+  serializedLink,
+  unlink,
+} from './commands.ts';
 import {
   referenceControls,
   openReferenceDraft,
@@ -35,7 +42,7 @@ export function runReferenceCommand(view: EditorView, command: ReferenceCommand 
     if (command === 'open-link' || command === 'copy-link') {
       const link = linkAt(view.state);
       if (!link) throw new Error(t('references.selectLink'));
-      if (command === 'open-link') return openLink(view, link.url, error => referenceReport(view, error));
+      if (command === 'open-link') return openDocumentLink(view, link, error => referenceReport(view, error));
       const host = mediaHost(view);
       if (!host) throw new Error(t('media.noHost'));
       const doc = view.state.doc;
@@ -60,6 +67,8 @@ export function runReferenceCommand(view: EditorView, command: ReferenceCommand 
       if (enclosingNode(view.state, ['InlineCode', 'InlineMath', 'Image'])) throw new Error(t('format.textOnly'));
       const previous = linkAt(view.state),
         shared = command === 'edit-link-reference';
+      // A note link is its own words: `[[Note|text]]` is edited in place, not in the link form.
+      if (previous?.note && !shared) throw new Error(t('references.noteLinkEdit'));
       if (shared && !previous?.definition) throw new Error(t('references.noDefinition'));
       const range = shared ? previous!.definition! : (previous ?? view.state.selection.main);
       const from = range.from,

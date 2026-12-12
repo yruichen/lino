@@ -7,6 +7,7 @@ export type AssetOperation =
   | 'copy-image'
   | 'save-svg'
   | 'open-link'
+  | 'open-note'
   | 'copy-save-images';
 export interface AssetPort {
   request(operation: AssetOperation, payload?: string): Promise<string | null>;

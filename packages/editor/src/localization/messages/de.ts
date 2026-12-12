@@ -42,6 +42,7 @@ export const de: Messages = {
     'Änderungen gelten nur für diesen Link. Andere Links mit derselben Adresse bleiben unverändert.',
   'references.changed': 'Dieser Link hat sich geändert. Schließe diesen Bereich und öffne die Eigenschaften erneut.',
   'references.missingAnchor': 'Die verlinkte Überschrift wurde nicht gefunden.',
+  'references.noteLinkEdit': 'Bearbeite einen Notizlink direkt zwischen seinen doppelten Klammern.',
   'references.missingFootnote': 'Die Fußnotendefinition oder der Verweis wurde nicht gefunden.',
   'references.footnote': 'Fußnote',
   'references.toc': 'Inhaltsverzeichnis',

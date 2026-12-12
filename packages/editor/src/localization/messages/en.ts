@@ -40,6 +40,7 @@ export const en = {
   'references.inlineOccurrence': 'Changes apply only to this link. Other links using the same address stay unchanged.',
   'references.changed': 'This link changed. Close this panel and open its properties again.',
   'references.missingAnchor': 'The linked heading could not be found.',
+  'references.noteLinkEdit': 'Edit a note link by typing between its double brackets.',
   'references.missingFootnote': 'The footnote definition or reference was not found.',
   'references.footnote': 'Footnote',
   'references.toc': 'Contents',

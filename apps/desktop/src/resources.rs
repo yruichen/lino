@@ -131,6 +131,40 @@ impl Host {
                         .map_err(|error| error.message)?;
                     Ok(Some(format!("open:{path}")))
                 }
+                // `[[Name]]`: a note beside this document first, then anywhere in the folder.
+                "open-note" => {
+                    let name = payload.split('#').next().unwrap_or_default().trim();
+                    if lino_runtime::workspace::note_key(name).is_none() {
+                        return Err("This note link has no name.".into());
+                    }
+                    if doc.document.has_file {
+                        let stem = lino_runtime::workspace::note_stem(name);
+                        for extension in lino_runtime::workspace::NOTE_EXTENSIONS {
+                            // Link sources are percent-decoded once; a name is literal.
+                            let source = format!("{}.{extension}", stem.replace('%', "%25"));
+                            if let Ok(path) = runtime.document_link_path(&session, file, &source) {
+                                if Path::new(&path).is_file() {
+                                    return Ok(Some(format!("open:{path}")));
+                                }
+                            }
+                        }
+                    }
+                    let folder = self.folder(id);
+                    if let Some(path) = folder
+                        .map(|folder| folder.find_note(name))
+                        .transpose()
+                        .map_err(|error| error.message)?
+                        .flatten()
+                    {
+                        return Ok(Some(format!("open:{path}")));
+                    }
+                    Err(if !doc.document.has_file && self.folder(id).is_none() {
+                        "Save the document or open its folder first, so its note links can be found."
+                            .to_owned()
+                    } else {
+                        format!("No note named “{name}” was found beside this document or in the open folder.")
+                    })
+                }
                 "import-image-path" => {
                     needs_file()?;
                     runtime

@@ -37,6 +37,7 @@ export const zhHant: Messages = {
   'references.inlineOccurrence': '變更只會套用到此連結，使用相同位址的其他連結維持不變。',
   'references.changed': '連結已變更，請關閉此面板後重新打開連結屬性。',
   'references.missingAnchor': '找不到連結指向的標題。',
+  'references.noteLinkEdit': '請直接在雙方括號內編輯筆記連結。',
   'references.missingFootnote': '找不到對應的註腳定義或參照。',
   'references.footnote': '註腳',
   'references.toc': '目錄',

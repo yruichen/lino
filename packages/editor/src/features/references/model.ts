@@ -20,6 +20,8 @@ export interface DocumentLink {
   url: string;
   title: string;
   definition?: LinkDefinition;
+  /** A note link, `[[Note]]`: `url` is the note's name, with any `#Heading` after it. */
+  note?: boolean;
 }
 export interface Footnote {
   id: string;
@@ -71,6 +73,25 @@ function parseLink(
   node: Node,
   definitions: ReturnType<typeof linkDefinitions>,
 ): DocumentLink | undefined {
+  if (node.name === 'NoteLink') {
+    const target = node.getChild('NoteTarget'),
+      shown = node.getChild('NoteLabel');
+    if (!target) return;
+    const url = state.sliceDoc(target.from, target.to).trim(),
+      labelNode = shown ?? target;
+    const rawLabel = state.sliceDoc(labelNode.from, labelNode.to);
+    return {
+      from: node.from,
+      to: node.to,
+      labelFrom: labelNode.from,
+      labelTo: labelNode.to,
+      rawLabel,
+      label: rawLabel.trim(),
+      url,
+      title: '',
+      note: true,
+    };
+  }
   if (node.name !== 'Link' && node.name !== 'Autolink' && node.name !== 'URL') return;
   if (node.name === 'URL') {
     if (node.parent?.name === 'Link' || node.parent?.name === 'Image' || node.parent?.name === 'LinkReference') return;
