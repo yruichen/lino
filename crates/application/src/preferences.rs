@@ -41,6 +41,8 @@ pub struct Preferences {
     /// Focus and typewriter mode a document opens with; the View menu still toggles them per document.
     pub focus_mode: bool,
     pub typewriter_mode: bool,
+    /// Whether documents open with the writing check on; View ▸ Check Writing still toggles it per document.
+    pub writing_check: bool,
     /// Whether the status bar shows the word count.
     pub show_word_count: bool,
     /// Tints the line holding the cursor.
@@ -100,6 +102,7 @@ impl Default for Preferences {
             open_mode: "visual".into(),
             focus_mode: false,
             typewriter_mode: false,
+            writing_check: false,
             show_word_count: true,
             highlight_current_line: true,
             keep_blank_lines: false,

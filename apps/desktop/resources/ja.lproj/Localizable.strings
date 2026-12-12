@@ -739,3 +739,8 @@
 "sections.promote" = "セクションのレベルを上げる";
 "sections.demote" = "セクションのレベルを下げる";
 "writing.check" = "文章をチェック";
+"check.suggestions" = "提案 %ld 件";
+"check.noSuggestions" = "提案はありません";
+"check.nextHint" = "次の文章の提案へ移動";
+"check.next" = "次の文章の提案";
+"check.previous" = "前の文章の提案";

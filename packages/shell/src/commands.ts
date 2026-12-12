@@ -308,6 +308,18 @@ const markdownCommands = (): Command[] => [
     mode: 'markdown',
     run: editorCommand('check-writing'),
   },
+  {
+    id: 'next-suggestion',
+    title: t('check.next', 'Next Writing Suggestion'),
+    mode: 'markdown',
+    run: editorCommand('next-suggestion'),
+  },
+  {
+    id: 'previous-suggestion',
+    title: t('check.previous', 'Previous Writing Suggestion'),
+    mode: 'markdown',
+    run: editorCommand('previous-suggestion'),
+  },
   { id: 'export-html', title: t('export.html', 'Export HTML…'), run: hostCommand('export-html') },
   { id: 'export-pdf', title: t('export.pdf', 'Export PDF…'), run: hostCommand('export-pdf') },
 ];

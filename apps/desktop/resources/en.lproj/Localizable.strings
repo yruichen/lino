@@ -739,3 +739,8 @@
 "sections.promote" = "Promote Section";
 "sections.demote" = "Demote Section";
 "writing.check" = "Check Writing";
+"check.suggestions" = "%ld suggestions";
+"check.noSuggestions" = "No suggestions";
+"check.nextHint" = "Go to the next writing suggestion";
+"check.next" = "Next Writing Suggestion";
+"check.previous" = "Previous Writing Suggestion";

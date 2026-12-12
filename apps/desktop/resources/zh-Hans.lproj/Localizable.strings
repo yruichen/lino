@@ -739,3 +739,8 @@
 "sections.promote" = "提升此节级别";
 "sections.demote" = "降低此节级别";
 "writing.check" = "检查写作";
+"check.suggestions" = "%ld 条建议";
+"check.noSuggestions" = "没有建议";
+"check.nextHint" = "转到下一条写作建议";
+"check.next" = "下一条写作建议";
+"check.previous" = "上一条写作建议";

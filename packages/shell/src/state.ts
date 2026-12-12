@@ -102,6 +102,8 @@ export interface State {
   mode: 'visual' | 'source';
   cursor: { line: number; column: number } | null;
   zoom: number;
+  /** Writing suggestions in the document while the check is on; null when it's off. */
+  suggestions: number | null;
   /** The document's file as other apps left it: `unchanged`, `changed` or `deleted`. */
   external: string;
   /** A short message about an export or print, shown for a moment in the status line. */
@@ -145,6 +147,7 @@ export const state: State = {
   mode: 'visual',
   cursor: null,
   zoom: 1,
+  suggestions: null,
   external: 'unchanged',
   notice: '',
   presentation: null,

@@ -34,6 +34,7 @@ const prefs = {
   open_mode: 'visual',
   focus_mode: false,
   typewriter_mode: false,
+  writing_check: false,
   show_word_count: true,
   highlight_current_line: true,
   keep_blank_lines: false,

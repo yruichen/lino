@@ -739,3 +739,8 @@
 "sections.promote" = "섹션 수준 올리기";
 "sections.demote" = "섹션 수준 내리기";
 "writing.check" = "글쓰기 검사";
+"check.suggestions" = "제안 %ld개";
+"check.noSuggestions" = "제안 없음";
+"check.nextHint" = "다음 글쓰기 제안으로 이동";
+"check.next" = "다음 글쓰기 제안";
+"check.previous" = "이전 글쓰기 제안";

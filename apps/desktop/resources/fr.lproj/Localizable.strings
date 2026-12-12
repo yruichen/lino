@@ -739,3 +739,8 @@
 "sections.promote" = "Remonter le niveau de la section";
 "sections.demote" = "Abaisser le niveau de la section";
 "writing.check" = "Vérifier l’écriture";
+"check.suggestions" = "%ld suggestions";
+"check.noSuggestions" = "Aucune suggestion";
+"check.nextHint" = "Aller à la suggestion d’écriture suivante";
+"check.next" = "Suggestion d’écriture suivante";
+"check.previous" = "Suggestion d’écriture précédente";

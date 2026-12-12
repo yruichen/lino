@@ -739,3 +739,8 @@
 "sections.promote" = "提升此節層級";
 "sections.demote" = "降低此節層級";
 "writing.check" = "檢查寫作";
+"check.suggestions" = "%ld 則建議";
+"check.noSuggestions" = "沒有建議";
+"check.nextHint" = "前往下一則寫作建議";
+"check.next" = "下一則寫作建議";
+"check.previous" = "上一則寫作建議";

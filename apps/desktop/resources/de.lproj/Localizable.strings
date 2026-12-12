@@ -739,3 +739,8 @@
 "sections.promote" = "Abschnitt höherstufen";
 "sections.demote" = "Abschnitt tieferstufen";
 "writing.check" = "Schreiben prüfen";
+"check.suggestions" = "%ld Vorschläge";
+"check.noSuggestions" = "Keine Vorschläge";
+"check.nextHint" = "Zum nächsten Schreibvorschlag";
+"check.next" = "Nächster Schreibvorschlag";
+"check.previous" = "Vorheriger Schreibvorschlag";

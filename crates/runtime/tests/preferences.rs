@@ -117,6 +117,7 @@ fn older_settings_get_writing_saving_and_latex_defaults_and_delays_stay_in_range
         "open_mode",
         "focus_mode",
         "typewriter_mode",
+        "writing_check",
         "show_word_count",
         "auto_save_delay",
         "reopen_documents",
@@ -134,7 +135,9 @@ fn older_settings_get_writing_saving_and_latex_defaults_and_delays_stay_in_range
     let restored = DocumentRuntime::default();
     let current = restored.configure_preferences(&path, None, None).unwrap();
     let values = &current.values;
-    assert!(!values.auto_pair && !values.focus_mode && !values.typewriter_mode);
+    assert!(
+        !values.auto_pair && !values.focus_mode && !values.typewriter_mode && !values.writing_check
+    );
     assert_eq!(values.open_mode, "visual");
     assert!(values.show_word_count);
     assert_eq!(values.auto_save_delay, 2);
