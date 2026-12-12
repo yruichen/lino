@@ -157,7 +157,12 @@ test('Read Aloud reads on from the first line in view, frames each sentence, and
   assert.deepEqual(calls, ['pause', 'resume']);
 
   // Escape stops it: the bar and the frame go, and the reader has the keyboard back.
-  document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
+  // An Escape that something else used first (here, a cancelled one) leaves it reading.
+  const used = new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+  used.preventDefault();
+  document.dispatchEvent(used);
+  assert.equal(speech.readingAloud(), true);
+  document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   assert.equal(speech.readingAloud(), false);
   assert.equal(container.querySelector('.reader-speech'), null);
   assert.equal(framed.at(-1), null);
