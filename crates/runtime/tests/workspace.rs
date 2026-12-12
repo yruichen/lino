@@ -500,3 +500,32 @@ fn backlinks_list_the_notes_that_link_here() {
         .0
         .is_empty());
 }
+
+#[test]
+fn a_missing_note_is_made_where_its_link_points() {
+    let dir = tempfile::tempdir().unwrap();
+    let made = lino_runtime::workspace::create_note(dir.path(), "Reading list").unwrap();
+    assert_eq!(made, dir.path().join("Reading list.md"));
+    assert_eq!(fs::read_to_string(&made).unwrap(), "");
+    // Folders in the link are made too; an existing note is kept as it is.
+    let nested = lino_runtime::workspace::create_note(dir.path(), "Projects/Plan.md").unwrap();
+    assert_eq!(nested, dir.path().join("Projects").join("Plan.md"));
+    fs::write(&nested, "keep").unwrap();
+    assert_eq!(
+        lino_runtime::workspace::create_note(dir.path(), "./Projects//Plan").unwrap(),
+        nested
+    );
+    assert_eq!(fs::read_to_string(&nested).unwrap(), "keep");
+    fs::write(dir.path().join("Old.markdown"), "old").unwrap();
+    assert_eq!(
+        lino_runtime::workspace::create_note(dir.path(), "Old").unwrap(),
+        dir.path().join("Old.markdown")
+    );
+    for name in ["", "../Escape", "C:/Windows/x", "a/../b"] {
+        assert!(
+            lino_runtime::workspace::create_note(dir.path(), name).is_err(),
+            "{name}"
+        );
+    }
+    assert!(!dir.path().parent().unwrap().join("Escape.md").exists());
+}
