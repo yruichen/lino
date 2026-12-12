@@ -13,6 +13,7 @@ import { PROTOCOL_VERSION, RESOURCE_VERSION } from '@lino/protocol/generated/ver
 import { MarkdownEditor } from './engine/editor.ts';
 import { LatexEditor } from './profiles/latex.ts';
 import { BibliographyEditor } from './profiles/bibliography.ts';
+import { TextEditor } from './profiles/text.ts';
 import type { LatexSymbols } from './features/latex/completion.ts';
 import type { LineDiagnostic } from './features/latex/diagnostics.ts';
 import { DocumentSession } from './session/document.ts';
@@ -52,7 +53,7 @@ let viewportWidth = (window as Window & { __linoViewportWidth?: number }).__lino
 let viewportSequence = -1n;
 // The macOS host draws its own find field; a host that leaves it to the page uses the editor's panel.
 const nativeSearch = (window as Window & { __linoNativeSearch?: boolean }).__linoNativeSearch !== false;
-type EditorProfile = MarkdownEditor | LatexEditor | BibliographyEditor;
+type EditorProfile = MarkdownEditor | LatexEditor | BibliographyEditor | TextEditor;
 let editor: EditorProfile = new MarkdownEditor(
   root,
   '',
@@ -325,10 +326,12 @@ const api = {
         ? new LatexEditor(holder, opened.text, notifyHost, changed)
         : opened.status.document_kind === 'bibliography'
           ? new BibliographyEditor(holder, opened.text, notifyHost, changed)
-          : new MarkdownEditor(holder, opened.text, notifyHost, changed, text => clipboard.write(text), assets, {
-              nativeSearch,
-              nativeAnalysis: true,
-            });
+          : opened.status.document_kind === 'text'
+            ? new TextEditor(holder, opened.text, opened.status.label, notifyHost, changed)
+            : new MarkdownEditor(holder, opened.text, notifyHost, changed, text => clipboard.write(text), assets, {
+                nativeSearch,
+                nativeAnalysis: true,
+              });
     if (viewportWidth !== undefined) next.setViewportWidth(viewportWidth);
     session?.destroy();
     editor.destroy();

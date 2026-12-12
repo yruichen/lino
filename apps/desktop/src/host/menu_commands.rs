@@ -73,7 +73,7 @@ impl Host {
                 if let Some(path) = rfd::FileDialog::new()
                     .add_filter(
                         "Documents",
-                        &["md", "markdown", "mdown", "mkd", "txt", "tex", "bib", "pdf"],
+                        &lino_runtime::navigation::openable_extensions(),
                     )
                     .pick_file()
                 {

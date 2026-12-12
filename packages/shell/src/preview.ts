@@ -54,6 +54,7 @@ const ENGINES: Record<string, string> = {
 
 export const isLatex = () => state.document?.documentKind === 'latex';
 export const isBibliography = () => state.document?.documentKind === 'bibliography';
+export const isText = () => state.document?.documentKind === 'text';
 export const previewHidden = () => hidden;
 
 export function togglePreview(): void {

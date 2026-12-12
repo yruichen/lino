@@ -1,6 +1,6 @@
 // The status line: notices, a file changed elsewhere, the cursor, zoom, word count, save
 // state and the document's kind; for a PDF being read, its page and zoom instead.
-import { isBibliography, isLatex } from './preview.ts';
+import { isBibliography, isLatex, isText } from './preview.ts';
 import { post, state, values, type DocumentInfo } from './state.ts';
 import { t } from './i18n.ts';
 import { readingPage, readingPages, readingProblem, readingShown, readingZoom } from './reading.ts';
@@ -16,6 +16,11 @@ function saveState(document: DocumentInfo): string {
   return document.hasFile ? t('status.saved', 'Saved') : '';
 }
 
+/** A text file's format as its name gives it, such as `PY` or `CSV`; `Text` without one. */
+export function textFormat(label = state.document?.label ?? ''): string {
+  const match = /\.([^./\\]+)$/.exec(label);
+  return match ? match[1].toUpperCase() : 'Text';
+}
 export function renderStatus(): void {
   if (readingShown()) return renderReadingStatus();
   const items: (string | HTMLElement)[] = [];
@@ -46,7 +51,7 @@ export function renderStatus(): void {
   // Which kind of document this is, so its tools never come as a surprise.
   const mode = document.createElement('span');
   mode.className = `status-mode ${documentKind()}`;
-  mode.textContent = isLatex() ? 'LaTeX' : isBibliography() ? 'BibTeX' : 'Markdown';
+  mode.textContent = isLatex() ? 'LaTeX' : isBibliography() ? 'BibTeX' : isText() ? textFormat() : 'Markdown';
   status.replaceChildren(
     ...(state.document ? [mode] : []),
     ...items.map(text => {
