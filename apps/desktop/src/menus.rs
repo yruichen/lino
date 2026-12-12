@@ -54,6 +54,8 @@ pub enum Tools {
     Bibliography,
     /// A plain text or code file: no Markdown or TeX markup to apply and nothing to export.
     Text,
+    /// A CSV or TSV file shown as a table: like text, with a switch to its source.
+    Table,
     /// A PDF read in its own tab: nothing to format, compile or export.
     Reading,
 }
@@ -69,13 +71,13 @@ impl Menus {
             item.set_enabled(match tools {
                 Tools::Markdown => true,
                 Tools::Latex => latex_markup(item),
-                Tools::Bibliography => item.id().0 == "toggle-source",
+                Tools::Bibliography | Tools::Table => item.id().0 == "toggle-source",
                 Tools::Text | Tools::Reading => false,
             });
         }
         self.export_pdf.set_enabled(!matches!(
             tools,
-            Tools::Bibliography | Tools::Text | Tools::Reading
+            Tools::Bibliography | Tools::Text | Tools::Table | Tools::Reading
         ));
         if self.latex_bold_shown.replace(latex) != latex {
             let (shown, hidden) = if latex {

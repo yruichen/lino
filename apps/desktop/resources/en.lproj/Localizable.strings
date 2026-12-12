@@ -657,6 +657,7 @@
 "latex.noStructure" = "No sections, labels or citations yet.";
 "latex.noMatch" = "Nothing matches.";
 "bibliography.toggle" = "Show Library or Source";
+"csv.toggle" = "Show Table or Source";
 "bibliography.addByDoi" = "Add Entry by DOI or arXiv…";
 "bibliography.library" = "Library";
 "bibliography.source" = "Source";

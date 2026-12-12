@@ -1,7 +1,16 @@
 // The window's commands, as Quick Open lists them and `--show` runs them by id: which the
 // shown document offers, and what each one does.
 import type { Command } from './palette.ts';
-import { compileLatex, isBibliography, isLatex, showInPdf, toggleLog, togglePreview, isText } from './preview.ts';
+import {
+  compileLatex,
+  isBibliography,
+  isLatex,
+  showInPdf,
+  toggleLog,
+  togglePreview,
+  isTable,
+  isText,
+} from './preview.ts';
 import { lino, post } from './state.ts';
 import { t } from './i18n.ts';
 import { highlightSelection, noteFocused, noteShown, readingCommand, readingShown, toggleBookmark } from './reading.ts';
@@ -20,11 +29,22 @@ export const zoomPane = (id: string) => (readingShown() && !noteFocused() ? read
 const zoomCommand = (id: string) => () => zoomPane(id);
 // A document's kind decides its tools: Markdown formats and previews in place; LaTeX stays
 // source and compiles to the PDF beside it; a bibliography is a library over its source;
-// a PDF is read, never edited, and its Markdown note beside it takes Markdown's tools; any
-// other text file is plain source with the shared tools alone.
+// a PDF is read, never edited, and its Markdown note beside it takes Markdown's tools; a
+// CSV or TSV file is a table over its source; any other text file is plain source with the
+// shared tools alone.
 // None offers another's commands.
 export const documentKind = () =>
-  readingShown() ? 'reading' : isLatex() ? 'latex' : isBibliography() ? 'bibliography' : isText() ? 'text' : 'markdown';
+  readingShown()
+    ? 'reading'
+    : isLatex()
+      ? 'latex'
+      : isBibliography()
+        ? 'bibliography'
+        : isTable()
+          ? 'table'
+          : isText()
+            ? 'text'
+            : 'markdown';
 /** Commands that act on an editor document, which a reading tab has only with its note. */
 const editing = new Set([
   'save',
@@ -123,6 +143,13 @@ const everyCommand = (actions: CommandActions): Command[] => [
     title: t('bibliography.toggle', 'Show Library or Source'),
     shortcut: '⌘/',
     mode: 'bibliography',
+    run: editorCommand('toggle-source'),
+  },
+  {
+    id: 'toggle-table',
+    title: t('csv.toggle', 'Show Table or Source'),
+    shortcut: '⌘/',
+    mode: 'table',
     run: editorCommand('toggle-source'),
   },
   {

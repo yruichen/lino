@@ -657,6 +657,7 @@
 "latex.noStructure" = "Aún no hay secciones, etiquetas ni citas.";
 "latex.noMatch" = "No hay coincidencias.";
 "bibliography.toggle" = "Mostrar biblioteca o código";
+"csv.toggle" = "Mostrar tabla o código";
 "bibliography.addByDoi" = "Añadir entrada por DOI o arXiv…";
 "bibliography.library" = "Biblioteca";
 "bibliography.source" = "Código";

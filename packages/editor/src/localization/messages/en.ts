@@ -364,6 +364,18 @@ export const en = {
   'bibliography.keyInvalid': 'A key needs at least one character, without spaces, commas, braces or quotes.',
   'bibliography.keyTaken': 'Another entry already has this key.',
   'bibliography.unbalanced': 'The braces in this value do not pair up.',
+  'csv.filter': 'Filter rows',
+  'csv.headerRow': 'Header Row',
+  'csv.headerRowHint': 'Use the first row as column names',
+  'csv.showSource': 'Source',
+  'csv.showSourceHint': 'Show the file as text (⌘/)',
+  'csv.noMatches': 'No rows contain “{text}”.',
+  'csv.empty': 'This file is empty. Type in the first cell to start.',
+  'csv.size': 'Rows: {rows} · Columns: {columns}',
+  'csv.filtered': 'Showing {shown} · {count}',
+  'csv.unclosed': 'A quote is never closed, so the rest of the file reads as one cell.',
+  'csv.editCell': 'Edit cell {cell}',
+  'csv.addRowHint': 'Type here to add a row',
 } as const;
 export type MessageKey = keyof typeof en;
 /** Every other language provides exactly the English keys. */

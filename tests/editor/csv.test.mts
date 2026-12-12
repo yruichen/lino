@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EditorState, type ChangeSpec } from '@codemirror/state';
 import {
+  clipboardCells,
   deleteColumn,
   deleteRow,
   detectDelimiter,
@@ -10,6 +11,7 @@ import {
   insertRow,
   looksLikeHeader,
   parseCsv,
+  pasteCells,
   setCell,
   sortRows,
   toMarkdown,
@@ -166,4 +168,24 @@ test('a header is recognised by labels over numbers, and the table copies as Mar
   assert.equal(looksLikeHeader(parseCsv('a,a\nb,c', ',')), false);
   assert.equal(looksLikeHeader(parseCsv('only one row', ',')), false);
   assert.equal(toMarkdown(parseCsv('a,b\n"x|y",2\n3', ',')), '| a | b |\n| --- | --- |\n| x\\|y | 2 |\n| 3 |  |');
+});
+
+test('cells copied from a spreadsheet paste as a block, growing short rows and the table', () => {
+  assert.deepEqual(clipboardCells('plain value'), [['plain value']]);
+  assert.deepEqual(clipboardCells('a\tb\r\nc\td\r\n'), [
+    ['a', 'b'],
+    ['c', 'd'],
+  ]);
+  const apply = (text: string, row: number, column: number, values: string[][]) =>
+    EditorState.create({ doc: text })
+      .update({ changes: pasteCells(parseCsv(text), row, column, values) })
+      .state.doc.toString();
+  assert.equal(apply('a,b,c\n1,2,3\n', 1, 1, [['x', 'y']]), 'a,b,c\n1,x,y\n');
+  // A short row grows to reach the pasted cells, leaving the gap empty.
+  assert.equal(apply('a,b,c\n1\n', 1, 2, [['z']]), 'a,b,c\n1,,z\n');
+  // Rows past the end are added, padded to the table's width; quoting as needed.
+  assert.equal(apply('a,b\n1,2', 1, 1, [['p'], ['q, r']]), 'a,b\n1,p\n,"q, r"');
+  assert.equal(apply('', 0, 0, [['h1', 'h2']]), 'h1,h2\n');
+  // Values that are already there make no change.
+  assert.deepEqual(pasteCells(parseCsv('a,b\n'), 0, 0, [['a', 'b']]), []);
 });

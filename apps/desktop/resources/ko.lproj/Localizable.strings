@@ -657,6 +657,7 @@
 "latex.noStructure" = "아직 섹션, 레이블, 인용이 없습니다.";
 "latex.noMatch" = "일치하는 항목이 없습니다.";
 "bibliography.toggle" = "라이브러리 또는 소스 보기";
+"csv.toggle" = "표 또는 소스 보기";
 "bibliography.addByDoi" = "DOI 또는 arXiv로 항목 추가…";
 "bibliography.library" = "라이브러리";
 "bibliography.source" = "소스";
