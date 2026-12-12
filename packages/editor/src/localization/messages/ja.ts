@@ -352,7 +352,7 @@ export const ja: Messages = {
   'review.removeHighlight': 'ハイライトを解除',
   'review.addComment': 'コメントを追加',
   'review.noneHere': 'まず提案かコメントの中にカーソルを置いてください。',
-  'review.none': 'この書類には提案もコメントもありません。',
+  'review.noMarks': 'この書類には提案もコメントもありません。',
   'review.noEdits': 'この書類には変更の提案がありません。',
   'review.accepted': '承認した提案：{count}',
   'review.rejected': '却下した提案：{count}',

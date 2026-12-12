@@ -346,7 +346,7 @@ export const ko: Messages = {
   'review.removeHighlight': '강조 제거',
   'review.addComment': '메모 추가',
   'review.noneHere': '먼저 제안이나 메모 안에 커서를 두세요.',
-  'review.none': '이 문서에는 제안이나 메모가 없습니다.',
+  'review.noMarks': '이 문서에는 제안이나 메모가 없습니다.',
   'review.noEdits': '이 문서에는 수정 제안이 없습니다.',
   'review.accepted': '수락한 제안: {count}',
   'review.rejected': '거부한 제안: {count}',

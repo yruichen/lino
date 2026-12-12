@@ -336,7 +336,7 @@ export const zhHant: Messages = {
   'review.removeHighlight': '移除醒目標示',
   'review.addComment': '加入註解',
   'review.noneHere': '請先將游標放在建議或註解中。',
-  'review.none': '此文件沒有建議或註解。',
+  'review.noMarks': '此文件沒有建議或註解。',
   'review.noEdits': '此文件沒有修改建議。',
   'review.accepted': '已接受的建議：{count}',
   'review.rejected': '已拒絕的建議：{count}',

@@ -376,7 +376,7 @@ export const de: Messages = {
   'review.removeHighlight': 'Hervorhebung entfernen',
   'review.addComment': 'Kommentar hinzufügen',
   'review.noneHere': 'Setzen Sie die Einfügemarke zuerst in einen Vorschlag oder Kommentar.',
-  'review.none': 'Dieses Dokument enthält keine Vorschläge oder Kommentare.',
+  'review.noMarks': 'Dieses Dokument enthält keine Vorschläge oder Kommentare.',
   'review.noEdits': 'Dieses Dokument enthält keine Änderungsvorschläge.',
   'review.accepted': 'Angenommene Vorschläge: {count}',
   'review.rejected': 'Abgelehnte Vorschläge: {count}',
