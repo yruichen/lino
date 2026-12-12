@@ -138,7 +138,8 @@ export function applyFix(view: EditorView, issue: Issue): boolean {
   view.dispatch({
     changes: { from: issue.from, to: issue.to, insert: issue.replacement },
     selection: EditorSelection.cursor(issue.from + issue.replacement.length),
-    userEvent: 'input.check',
+    // Marked like an accepted completion, so features that track typed changes track a fix too.
+    userEvent: 'input.complete',
   });
   view.focus();
   return true;
