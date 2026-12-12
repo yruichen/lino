@@ -475,4 +475,10 @@ export const zhHans: Messages = {
   'citations.library': '来自我的文献库',
   'citations.inFile': '{file}，第 {line} 行',
   'citations.references': '参考文献',
+  'crossrefs.fig': '图 {number}',
+  'crossrefs.tbl': '表 {number}',
+  'crossrefs.eq': '公式 {number}',
+  'crossrefs.section': '章节',
+  'crossrefs.missing': '没有标签为 {name} 的图、表、公式或章节。',
+  'crossrefs.openHint': '⌘-点按可跳转',
 };

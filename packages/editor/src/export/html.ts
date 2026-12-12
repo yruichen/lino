@@ -14,6 +14,7 @@ import { sourceNode, type PreviewSource } from '../features/media/model.ts';
 import { referenceSyntax } from '../features/references/syntax.ts';
 import { reviewSyntax } from '../features/review/syntax.ts';
 import { citationSyntax } from '../features/citations/syntax.ts';
+import { crossrefSyntax } from '../features/crossrefs/syntax.ts';
 import { frontMatterValues, type CitationEntry } from '../features/citations/citations.ts';
 import { citationHTML, references, referencesHTML, type References } from '../features/citations/render.ts';
 import { anchoredHeadings } from '../features/references/model.ts';
@@ -79,6 +80,9 @@ export class ExportPlan {
     calloutBlocks(md, kind => t(`callout.${kind}`));
     const state = EditorState.create({ doc: sourceDocument(source.text).doc });
     const tree = parser.configure([GFM, mathSyntax, referenceSyntax, reviewSyntax, citationSyntax]).parse(state.doc.toString());
+    const tree = parser
+      .configure([GFM, mathSyntax, referenceSyntax, citationSyntax, crossrefSyntax])
+      .parse(state.doc.toString());
     const definitions = linkDefinitions(state, tree, footnoteBodies(state, tree));
     let cited: References | undefined;
     if (presentation.citations?.length) {

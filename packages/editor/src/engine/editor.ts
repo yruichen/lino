@@ -111,6 +111,8 @@ import { referenceSyntax } from '../features/references/syntax.ts';
 import { reviewSyntax } from '../features/review/syntax.ts';
 import { citationSyntax } from '../features/citations/syntax.ts';
 import { citationExtension } from '../features/citations/citations.ts';
+import { crossrefSyntax } from '../features/crossrefs/syntax.ts';
+import { crossrefExtension } from '../features/crossrefs/crossrefs.ts';
 import { referenceIndex } from '../features/references/model.ts';
 import { referenceControls } from '../features/references/state.ts';
 import { referencePanels, runReferenceCommand } from '../features/references/controls.ts';
@@ -141,6 +143,7 @@ import '../controls/contextual.css';
 import '../styles/motion.css';
 import '../features/references/references.css';
 import '../features/citations/citations.css';
+import '../features/crossrefs/crossrefs.css';
 import '../features/media/media.css';
 import '../features/analysis/analysis.css';
 import '../features/code/code.css';
@@ -267,7 +270,7 @@ export class MarkdownEditor {
             base: markdownLanguage,
             addKeymap: false,
             codeLanguages: codeLanguageForMarkdown,
-            extensions: [mathSyntax, referenceSyntax, reviewSyntax, citationSyntax],
+            extensions: [mathSyntax, referenceSyntax, reviewSyntax, citationSyntax, crossrefSyntax],
           }),
           editorTheme(),
           // The caret and selection are drawn: WebKit's own caret is as tall as whatever
@@ -314,6 +317,7 @@ export class MarkdownEditor {
           referenceInteraction,
           noteCompletion,
           citationExtension,
+          crossrefExtension,
           taskPresentation,
           writingCheckExtension,
           compareExtension,

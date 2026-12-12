@@ -485,4 +485,10 @@ export const ko: Messages = {
   'citations.library': '내 라이브러리에서',
   'citations.inFile': '{file}, {line}번째 줄',
   'citations.references': '참고문헌',
+  'crossrefs.fig': '그림 {number}',
+  'crossrefs.tbl': '표 {number}',
+  'crossrefs.eq': '수식 {number}',
+  'crossrefs.section': '절',
+  'crossrefs.missing': '레이블이 {name}인 그림, 표, 수식, 절이 없습니다.',
+  'crossrefs.openHint': '⌘-클릭으로 이동',
 };

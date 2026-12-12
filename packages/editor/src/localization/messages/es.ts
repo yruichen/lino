@@ -504,4 +504,10 @@ export const es: Messages = {
   'citations.library': 'De Mi biblioteca',
   'citations.inFile': '{file}, línea {line}',
   'citations.references': 'Referencias',
+  'crossrefs.fig': 'Figura {number}',
+  'crossrefs.tbl': 'Tabla {number}',
+  'crossrefs.eq': 'Ecuación {number}',
+  'crossrefs.section': 'Sección',
+  'crossrefs.missing': 'Ninguna figura, tabla, ecuación o sección tiene la etiqueta {name}.',
+  'crossrefs.openHint': '⌘-clic para ir allí',
 };

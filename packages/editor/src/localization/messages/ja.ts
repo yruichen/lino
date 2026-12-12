@@ -491,4 +491,10 @@ export const ja: Messages = {
   'citations.library': 'マイライブラリから',
   'citations.inFile': '{file}、{line} 行目',
   'citations.references': '参考文献',
+  'crossrefs.fig': '図 {number}',
+  'crossrefs.tbl': '表 {number}',
+  'crossrefs.eq': '式 {number}',
+  'crossrefs.section': '節',
+  'crossrefs.missing': 'ラベル {name} の図・表・式・節はありません。',
+  'crossrefs.openHint': '⌘-クリックで移動',
 };

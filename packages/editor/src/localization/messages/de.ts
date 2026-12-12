@@ -517,4 +517,10 @@ export const de: Messages = {
   'citations.library': 'Aus Meine Bibliothek',
   'citations.inFile': '{file}, Zeile {line}',
   'citations.references': 'Literatur',
+  'crossrefs.fig': 'Abbildung {number}',
+  'crossrefs.tbl': 'Tabelle {number}',
+  'crossrefs.eq': 'Gleichung {number}',
+  'crossrefs.section': 'Abschnitt',
+  'crossrefs.missing': 'Keine Abbildung, Tabelle, Gleichung und kein Abschnitt hat die Marke {name}.',
+  'crossrefs.openHint': '⌘-Klick, um hinzugehen',
 };
