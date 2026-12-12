@@ -18,6 +18,7 @@ import {
   highlightSelection,
   noteFocused,
   noteShown,
+  readPaperAloud,
   readingCommand,
   readingShown,
   readingStatus,
@@ -29,6 +30,7 @@ import { SPRINT_LENGTHS } from './sprint.ts';
 import { sprintRunning, startSprint, stopSprint } from './sprint-view.ts';
 import { setPage, toggleSidebar } from './presentation.ts';
 import { newSnippet } from './settings/snippets.ts';
+import { pauseReading, readingAloud, readingPaused, speechAvailable, stopReading } from './reading-speech.ts';
 
 /** What commands open over the page, which belong to the page that runs them. */
 export interface CommandActions {
@@ -207,6 +209,7 @@ const everyCommand = (actions: CommandActions): Command[] => [
     run: () => post({ kind: 'open-note' }),
   },
   ...readingListCommands(),
+  ...readAloudCommands(),
   ...latexCommands(actions),
   {
     id: 'toggle-library',
@@ -538,3 +541,33 @@ const markdownCommands = (): Command[] => [
   { id: 'export-pdf', title: t('export.pdf', 'Export PDF…'), run: hostCommand('export-pdf') },
   { id: 'export-latex', title: t('export.latex', 'Export LaTeX…'), run: hostCommand('export-latex') },
 ];
+
+/** Read Aloud in the PDF reader, where the system has a voice: each offered when it applies. */
+const readAloudCommands = (): Command[] => {
+  if (!readingShown() || !speechAvailable()) return [];
+  if (!readingAloud())
+    return [
+      {
+        id: 'pdf-read-aloud',
+        title: t('reading.readAloud', 'Read Aloud'),
+        mode: 'reading',
+        run: () => void readPaperAloud(),
+      },
+    ];
+  return [
+    {
+      id: 'pdf-pause-reading',
+      title: readingPaused()
+        ? t('reading.resumeReading', 'Resume Reading Aloud')
+        : t('reading.pauseReading', 'Pause Reading Aloud'),
+      mode: 'reading',
+      run: pauseReading,
+    },
+    {
+      id: 'pdf-stop-reading',
+      title: t('reading.stopReading', 'Stop Reading Aloud'),
+      mode: 'reading',
+      run: stopReading,
+    },
+  ];
+};

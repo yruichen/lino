@@ -125,6 +125,8 @@ interface Slot {
   marks?: HTMLElement;
   /** Matches of a search, over the highlights. */
   found?: HTMLElement;
+  /** The sentence being read aloud. */
+  spoken?: HTMLElement;
 }
 
 /** A piece of a page as fractions of its width and height from its top-left corner. */
@@ -175,6 +177,7 @@ export class PdfView {
   private readonly selectable: boolean;
   private marks: PageMark[] = [];
   private found: FoundMatch[] = [];
+  private spoken: FoundMatch | null = null;
   private current = -1;
   /** Every page's text with where it is drawn, read once per document for searching. */
   private texts: Promise<PageText[]> | undefined;
@@ -278,6 +281,40 @@ export class PdfView {
     this.found = found;
     this.current = current;
     this.slots.forEach((slot, index) => this.placeFound(slot, index));
+  }
+
+  /** Frames the sentence being read aloud, or none, and keeps it in view. */
+  setSpoken(sentence: FoundMatch | null): void {
+    const before = this.spoken?.index;
+    this.spoken = sentence;
+    if (before !== undefined && this.slots[before]) this.placeSpoken(this.slots[before], before);
+    if (sentence && this.slots[sentence.index]) {
+      this.placeSpoken(this.slots[sentence.index], sentence.index);
+      this.revealFound(sentence);
+    }
+  }
+
+  private placeSpoken(slot: Slot, index: number): void {
+    const sentence = this.spoken?.index === index ? this.spoken : null;
+    if (!sentence && !slot.spoken) return;
+    if (!slot.spoken) {
+      slot.spoken = document.createElement('div');
+      slot.spoken.className = 'pdf-spoken';
+      slot.element.append(slot.spoken);
+    }
+    slot.spoken.replaceChildren(
+      ...(sentence?.rects ?? []).map(rect => {
+        const piece = document.createElement('div');
+        piece.className = 'pdf-spoken-piece';
+        Object.assign(piece.style, {
+          left: `${rect.x * 100}%`,
+          top: `${rect.y * 100}%`,
+          width: `${rect.width * 100}%`,
+          height: `${rect.height * 100}%`,
+        });
+        return piece;
+      }),
+    );
   }
 
   /** Scrolls a match into view, when it is not already. */
@@ -466,6 +503,7 @@ export class PdfView {
     slots.forEach((slot, index) => {
       this.placeMarks(slot, index);
       this.placeFound(slot, index);
+      this.placeSpoken(slot, index);
     });
     for (const slot of slots) this.observer.observe(slot.element);
     if (previous) release(previous);
@@ -487,6 +525,7 @@ export class PdfView {
     this.texts = undefined;
     this.found = [];
     this.current = -1;
+    this.spoken = null;
   }
 
   get pageCount(): number {

@@ -177,6 +177,19 @@
 "button.save" = "Guardar";
 "button.keep" = "Conservar";
 "button.ok" = "Aceptar";
+
+// The PDF reader: Read Aloud.
+"reading.readAloud" = "Leer en voz alta";
+"reading.pauseReading" = "Pausar la lectura";
+"reading.resumeReading" = "Reanudar la lectura";
+"reading.stopReading" = "Detener la lectura";
+"reading.speechReading" = "Leyendo en voz alta";
+"reading.speechPaused" = "En pausa";
+"reading.speechPause" = "Pausar";
+"reading.speechResume" = "Reanudar";
+"reading.speechStop" = "Detener";
+"reading.speechNothing" = "Aquí no hay texto para leer en voz alta.";
+
 "dialog.openTitle" = "Abrir documento Markdown";
 "dialog.openPrompt" = "Abrir";
 "dialog.saveTitle" = "Guardar documento";

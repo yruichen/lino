@@ -177,6 +177,19 @@
 "button.save" = "儲存";
 "button.keep" = "保留";
 "button.ok" = "好";
+
+// The PDF reader: Read Aloud.
+"reading.readAloud" = "朗讀";
+"reading.pauseReading" = "暫停朗讀";
+"reading.resumeReading" = "繼續朗讀";
+"reading.stopReading" = "停止朗讀";
+"reading.speechReading" = "正在朗讀";
+"reading.speechPaused" = "已暫停";
+"reading.speechPause" = "暫停";
+"reading.speechResume" = "繼續";
+"reading.speechStop" = "停止";
+"reading.speechNothing" = "這裡沒有可朗讀的文字。";
+
 "dialog.openTitle" = "打開 Markdown 文件";
 "dialog.openPrompt" = "打開";
 "dialog.saveTitle" = "儲存文件";

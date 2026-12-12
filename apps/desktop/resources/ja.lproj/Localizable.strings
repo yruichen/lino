@@ -177,6 +177,19 @@
 "button.save" = "保存";
 "button.keep" = "残す";
 "button.ok" = "OK";
+
+// The PDF reader: Read Aloud.
+"reading.readAloud" = "読み上げ";
+"reading.pauseReading" = "読み上げを一時停止";
+"reading.resumeReading" = "読み上げを再開";
+"reading.stopReading" = "読み上げを停止";
+"reading.speechReading" = "読み上げ中";
+"reading.speechPaused" = "一時停止中";
+"reading.speechPause" = "一時停止";
+"reading.speechResume" = "再開";
+"reading.speechStop" = "停止";
+"reading.speechNothing" = "ここには読み上げるテキストがありません。";
+
 "dialog.openTitle" = "Markdown 書類を開く";
 "dialog.openPrompt" = "開く";
 "dialog.saveTitle" = "書類を保存";
