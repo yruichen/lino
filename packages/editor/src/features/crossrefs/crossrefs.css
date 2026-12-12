@@ -1,0 +1,19 @@
+/* A label reads as metadata in source; in the visual view it becomes a small number. */
+.cm-editor .ot-cross-label {
+  color: var(--ot-muted, inherit);
+  opacity: 0.7;
+}
+.cm-editor .ot-cross-label-chip {
+  display: inline-block;
+  padding: 0 0.45em;
+  margin-inline-start: 0.25em;
+  border-radius: 0.6em;
+  font-size: 0.78em;
+  line-height: 1.5;
+  color: var(--ot-muted, inherit);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  vertical-align: 0.1em;
+}
+.cm-editor .ot-cross-ref {
+  color: var(--ot-link);
+}

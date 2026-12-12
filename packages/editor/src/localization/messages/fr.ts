@@ -364,4 +364,10 @@ export const fr: Messages = {
   'citations.library': 'Depuis Ma bibliothèque',
   'citations.inFile': '{file}, ligne {line}',
   'citations.references': 'Références',
+  'crossrefs.fig': 'Figure {number}',
+  'crossrefs.tbl': 'Tableau {number}',
+  'crossrefs.eq': 'Équation {number}',
+  'crossrefs.section': 'Section',
+  'crossrefs.missing': 'Aucune figure, aucun tableau, aucune équation ni section ne porte l’étiquette {name}.',
+  'crossrefs.openHint': '⌘-clic pour y aller',
 };

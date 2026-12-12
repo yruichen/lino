@@ -328,4 +328,10 @@ export const zhHant: Messages = {
   'citations.library': '來自我的文獻庫',
   'citations.inFile': '{file}，第 {line} 行',
   'citations.references': '參考文獻',
+  'crossrefs.fig': '圖 {number}',
+  'crossrefs.tbl': '表 {number}',
+  'crossrefs.eq': '公式 {number}',
+  'crossrefs.section': '章節',
+  'crossrefs.missing': '沒有標籤為 {name} 的圖、表、公式或章節。',
+  'crossrefs.openHint': '⌘-按一下可跳轉',
 };

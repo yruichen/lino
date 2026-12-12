@@ -339,6 +339,12 @@ export const en = {
   'citations.library': 'From My Library',
   'citations.inFile': '{file}, line {line}',
   'citations.references': 'References',
+  'crossrefs.fig': 'Figure {number}',
+  'crossrefs.tbl': 'Table {number}',
+  'crossrefs.eq': 'Equation {number}',
+  'crossrefs.section': 'Section',
+  'crossrefs.missing': 'No figure, table, equation or section has the label {name}.',
+  'crossrefs.openHint': '⌘-click to go to it',
 } as const;
 export type MessageKey = keyof typeof en;
 /** Every other language provides exactly the English keys. */

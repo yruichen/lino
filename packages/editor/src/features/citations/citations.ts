@@ -21,6 +21,7 @@ import {
 import { localeFacet } from '../../localization/editor.ts';
 import { tFor } from '../../localization/index.ts';
 import { mediaHost } from '../media/state.ts';
+import { crossKind } from '../crossrefs/syntax.ts';
 
 export interface CitationEntry {
   key: string;
@@ -127,7 +128,7 @@ export function cites(state: EditorState): boolean {
   syntaxTree(state).iterate({
     enter(node) {
       if (found) return false;
-      if (node.name === 'CitationKey') found = true;
+      if (node.name === 'CitationKey' && !crossKind(state.sliceDoc(node.from + 1, node.to))) found = true;
     },
   });
   return found;
@@ -174,6 +175,8 @@ function decorate(view: EditorView): DecorationSet {
       enter(node) {
         if (node.name !== 'CitationKey') return;
         const key = view.state.sliceDoc(node.from + 1, node.to);
+        // `[@fig:id]` is a cross-reference, marked as one.
+        if (crossKind(key)) return;
         const missing = known?.list.complete && !known.byKey.has(key);
         builder.add(node.from, node.to, missing ? missingMark : keyMark);
       },
@@ -242,7 +245,7 @@ export function citationCard(state: EditorState, key: string): HTMLElement {
 
 const hover = hoverTooltip((view, pos, side) => {
   const found = citationKeyAt(view.state, pos, side);
-  if (!found) return null;
+  if (!found || crossKind(found.key)) return null;
   return { pos: found.from, end: found.to, above: true, create: () => ({ dom: citationCard(view.state, found.key) }) };
 });
 
