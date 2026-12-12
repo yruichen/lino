@@ -107,6 +107,22 @@ pub struct EditorPreferences {
     /// The `.bib` file that is My Library, chosen by the host; empty until set up.
     #[serde(default)]
     pub library_path: String,
+    /// The user's own snippets, typed as `;name` and expanded with Tab.
+    #[serde(default)]
+    pub snippets: Vec<UserSnippet>,
+}
+/// A snippet the user wrote in Settings.
+#[derive(Clone, Debug, Deserialize, Serialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct UserSnippet {
+    /// What is typed after `;`: letters, digits and hyphens.
+    pub name: String,
+    /// The editor it belongs to: "markdown" or "latex".
+    pub language: String,
+    /// The text it inserts; `${1:text}` marks a field and `${}` where the cursor ends.
+    pub body: String,
+    #[serde(default)]
+    pub description: String,
 }
 fn auto_save_delay() -> u32 {
     2

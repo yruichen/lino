@@ -188,6 +188,8 @@ export interface Lino {
   setOutlineVisible(visible: boolean, sequence: string, owner: string, generation: number): void;
   setViewportWidth(width: number, sequence: string, generation: number): void;
   focusEditor(): void;
+  /** The selected text and its editor, for Save Selection as Snippet; null outside Markdown and LaTeX. */
+  snippetSelection?(): { language: 'markdown' | 'latex'; text: string } | null;
 }
 export const lino = (): Lino | undefined => (window as Window & { lino?: Lino }).lino;
 export const generation = (): number =>

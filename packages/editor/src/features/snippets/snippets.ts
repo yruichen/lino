@@ -1,4 +1,4 @@
-import { EditorState, Prec, type Extension } from '@codemirror/state';
+import { EditorState, Facet, Prec, type Extension } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { syntaxTree } from '@codemirror/language';
 import {
@@ -11,6 +11,7 @@ import {
 } from '@codemirror/autocomplete';
 import { localeFacet } from '../../localization/editor.ts';
 import { tFor, type MessageKey } from '../../localization/index.ts';
+import type { UserSnippet } from '@lino/protocol/generated/UserSnippet';
 
 // Snippets: type ; and a short name, then Tab (or pick it from the list that opens), and
 // the name becomes a piece of text with fields to fill in: a table, a code block, a LaTeX
@@ -90,8 +91,47 @@ export const latexSnippets: readonly Snippet[] = [
   { name: 'sec', template: '\\section{${1:Title}}\n\\label{sec:${2:label}}\n${}', detail: 'snippet.section' },
 ];
 
-/** The snippets on offer, which a profile may extend with the user's own. */
-export type SnippetList = () => readonly Snippet[];
+/** The snippets on offer in a state: the built-in ones and the user's own. */
+export type SnippetList = (state: EditorState) => readonly Snippet[];
+
+/** The snippets the user wrote in Settings; the preferences provide them. */
+export const userSnippets = Facet.define<readonly UserSnippet[], readonly UserSnippet[]>({
+  combine: values => values.flat(),
+});
+
+/** What the user wrote is what goes in, apart from the ${…} fields: CodeMirror would
+ * otherwise take \{ and \} as escapes and drop the backslash LaTeX needs. */
+const asTemplate = (body: string) => body.replace(/\\([{}])/g, '\\\\$1');
+/** A one-line summary for the list: the description, or the start of the text. */
+function summary(own: UserSnippet): string {
+  if (own.description.trim()) return own.description.trim();
+  const line = own.body
+    .replace(/\$\{\d*:?([^}]*)\}/g, '$1')
+    .split('\n')
+    .find(text => text.trim());
+  const text = (line ?? '').trim();
+  return text.length > 40 ? `${text.slice(0, 39)}…` : text;
+}
+const cache = new WeakMap<readonly UserSnippet[], Map<string, readonly Snippet[]>>();
+/** The user's snippets for one editor first, then the built-in ones whose names they
+ * haven't taken: a user's ;date replaces Lino's. */
+export function snippetsFor(language: UserSnippet['language'], builtIn: readonly Snippet[]): SnippetList {
+  return state => {
+    const all = state.facet(userSnippets);
+    if (!all.length) return builtIn;
+    let byLanguage = cache.get(all);
+    if (!byLanguage) cache.set(all, (byLanguage = new Map()));
+    const known = byLanguage.get(language);
+    if (known) return known;
+    const own: Snippet[] = all
+      .filter(item => item.language === language)
+      .map(item => ({ name: item.name, template: asTemplate(item.body), detail: { text: summary(item) } }));
+    const taken = new Set(own.map(item => item.name.toLowerCase()));
+    const list = [...own, ...builtIn.filter(item => !taken.has(item.name.toLowerCase()))];
+    byLanguage.set(language, list);
+    return list;
+  };
+}
 
 /** Where a name is not a snippet: code, maths and other text Lino keeps as written. */
 const LITERAL = new Set([
@@ -142,7 +182,7 @@ export function snippetSource(list: SnippetList, literal = literalAt) {
   return (context: CompletionContext): CompletionResult | null => {
     const found = typed(context.state, context.pos);
     if (!found || literal(context.state, found.from)) return null;
-    const options = list().map(item => option(context.state, item));
+    const options = list(context.state).map(item => option(context.state, item));
     if (!options.length) return null;
     return { from: found.from, options, validFor: /^;[a-z0-9-]*$/i };
   };
@@ -155,7 +195,7 @@ export function expandSnippet(view: EditorView, list: SnippetList, literal = lit
   if (!range.empty || state.selection.ranges.length > 1 || state.readOnly) return false;
   const found = typed(state, range.head);
   if (!found || !found.name || literal(state, found.from)) return false;
-  const item = list().find(candidate => candidate.name.toLowerCase() === found.name.toLowerCase());
+  const item = list(state).find(candidate => candidate.name.toLowerCase() === found.name.toLowerCase());
   if (!item) return false;
   snippet(templateOf(item))(view, option(state, item), found.from, range.head);
   return true;
@@ -175,7 +215,7 @@ export function chooseSnippet(view: EditorView): boolean {
 
 /** Snippets in Markdown: a language-data source beside the others (citations, notes,
  * maths), the list, and Tab. */
-export function markdownSnippetExtension(list: SnippetList = () => markdownSnippets): Extension {
+export function markdownSnippetExtension(list: SnippetList = snippetsFor('markdown', markdownSnippets)): Extension {
   return [
     EditorState.languageData.of(() => [{ autocomplete: snippetSource(list) }]),
     autocompletion({ icons: false }),
@@ -188,5 +228,5 @@ export const latexLiteral = (state: EditorState, position: number): boolean => {
   const line = state.doc.lineAt(position);
   return /(^|[^\\])%/.test(line.text.slice(0, position - line.from));
 };
-export const latexSnippetKeys = (list: SnippetList = () => latexSnippets): Extension =>
+export const latexSnippetKeys = (list: SnippetList = snippetsFor('latex', latexSnippets)): Extension =>
   Prec.high(keymap.of([{ key: 'Tab', run: view => expandSnippet(view, list, latexLiteral) }]));

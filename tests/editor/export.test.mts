@@ -48,6 +48,7 @@ const prefs = {
   latex_auto_compile_delay: 1500,
   latex_compile_on_save: true,
   library_path: '',
+  snippets: [],
 };
 const source = (text: string) => ({
   job_id: '1',
