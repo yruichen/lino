@@ -131,6 +131,7 @@ window.addEventListener(hostEventName, event => {
       state.suggesting = detail.status.suggesting;
       state.zoom = detail.status.zoom;
       state.suggestions = detail.status.writingCheck ? (detail.status.suggestions ?? 0) : null;
+      state.changes = detail.status.showChanges ? (detail.status.changes ?? 0) : null;
       if (switched && isBibliography()) renderToolbar(overlays);
       renderStatus();
       cursorMoved();

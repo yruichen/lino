@@ -243,6 +243,11 @@
 "writing.focus" = "Focus Mode";
 "writing.typewriter" = "Typewriter Mode";
 "compare.show" = "Show Changes Since Saved";
+"compare.changes" = "%ld changes";
+"compare.noChanges" = "No changes";
+"compare.nextHint" = "Go to the next change since you last saved";
+"compare.next" = "Next Change Since Saved";
+"compare.previous" = "Previous Change Since Saved";
 "writing.zoomIn" = "Zoom In";
 "writing.zoomOut" = "Zoom Out";
 "writing.zoomReset" = "Actual Size";

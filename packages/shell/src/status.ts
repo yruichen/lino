@@ -54,6 +54,21 @@ export function renderStatus(): void {
     });
     items.push(check);
   }
+  // While Show Changes is on, its count steps through the changes.
+  if (state.changes !== null && !isLatex() && !isBibliography()) {
+    const changes = document.createElement('button');
+    changes.className = 'status-action status-changes';
+    changes.textContent = state.changes
+      ? t('compare.changes', '%ld changes', state.changes.toLocaleString())
+      : t('compare.noChanges', 'No changes');
+    changes.title = t('compare.nextHint', 'Go to the next change since you last saved');
+    changes.disabled = !state.changes;
+    changes.addEventListener('click', () => {
+      void lino()?.command('next-unsaved-change');
+      lino()?.focusEditor();
+    });
+    items.push(changes);
+  }
   if (Math.abs(state.zoom - 1) > 0.001) items.push(`${Math.round(state.zoom * 100)}%`);
   // A bibliography counts entries in its library, not words.
   if (state.words !== null && !isBibliography() && values()?.show_word_count !== false)

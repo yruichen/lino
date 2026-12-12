@@ -158,6 +158,8 @@ export const editorCommands = [
   'next-suggestion',
   'previous-suggestion',
   'show-changes',
+  'next-unsaved-change',
+  'previous-unsaved-change',
   'zoom-in',
   'zoom-out',
   'zoom-reset',
@@ -196,6 +198,9 @@ export interface EditorStatus {
   /** Whether the writing check is on, and how many suggestions it has found (null until counted). */
   writingCheck: boolean;
   suggestions: number | null;
+  /** Whether Show Changes is on, and how many changes since the last save (null until counted). */
+  showChanges: boolean;
+  changes: number | null;
   zoom: number;
   cursorLine: number;
   cursorColumn: number;

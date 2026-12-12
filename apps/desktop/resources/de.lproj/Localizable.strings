@@ -243,6 +243,11 @@
 "writing.focus" = "Fokusmodus";
 "writing.typewriter" = "Schreibmaschinenmodus";
 "compare.show" = "Änderungen seit dem Sichern zeigen";
+"compare.changes" = "%ld Änderungen";
+"compare.noChanges" = "Keine Änderungen";
+"compare.nextHint" = "Zur nächsten Änderung seit dem letzten Sichern";
+"compare.next" = "Nächste Änderung seit dem Sichern";
+"compare.previous" = "Vorherige Änderung seit dem Sichern";
 "writing.zoomIn" = "Vergrößern";
 "writing.zoomOut" = "Verkleinern";
 "writing.zoomReset" = "Originalgröße";

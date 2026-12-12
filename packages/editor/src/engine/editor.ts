@@ -68,6 +68,14 @@ import { editorLocalization } from '../localization/editor.ts';
 import { currentLocale, t } from '../localization/index.ts';
 import { runTextCommand } from '../features/text/transform.ts';
 import { compareExtension, setBaseline, toggleShowChanges } from '../features/compare/compare.ts';
+import {
+  changeCount,
+  compareExtension,
+  setBaseline,
+  showChanges,
+  stepChange,
+  toggleShowChanges,
+} from '../features/compare/compare.ts';
 import { notices } from '../features/notice/notice.ts';
 import { t } from '../localization/index.ts';
 import { editorTheme, preferredAppearance, themePreferences } from '../themes/editor.ts';
@@ -557,6 +565,8 @@ export class MarkdownEditor {
       ...writing,
       writingCheck: this.view.state.field(writingCheck).on,
       suggestions: this.view.state.field(suggestionCount),
+      showChanges: this.view.state.field(showChanges),
+      changes: this.view.state.field(changeCount),
       cursorLine: line.number,
       cursorColumn: selection.head - line.from + 1,
       selectionLength: selection.to - selection.from,
@@ -615,6 +625,8 @@ export class MarkdownEditor {
     if (command === 'next-suggestion' || command === 'previous-suggestion')
       return stepSuggestion(this.view, command === 'next-suggestion');
     if (command === 'show-changes') return toggleShowChanges(this.view);
+    if (command === 'next-unsaved-change' || command === 'previous-unsaved-change')
+      return stepChange(this.view, command === 'next-unsaved-change');
     if (command === 'goto-line') return goToLine(this.view);
     if (command === 'set-word-goal') return setWordGoal(this.view);
     if ((textCommands as readonly string[]).includes(command))

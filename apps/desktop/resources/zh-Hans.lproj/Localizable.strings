@@ -243,6 +243,11 @@
 "writing.focus" = "专注模式";
 "writing.typewriter" = "打字机模式";
 "compare.show" = "显示自上次保存后的改动";
+"compare.changes" = "%ld 处改动";
+"compare.noChanges" = "没有改动";
+"compare.nextHint" = "跳到自上次保存后的下一处改动";
+"compare.next" = "上次保存后的下一处改动";
+"compare.previous" = "上次保存后的上一处改动";
 "writing.zoomIn" = "放大";
 "writing.zoomOut" = "缩小";
 "writing.zoomReset" = "实际大小";

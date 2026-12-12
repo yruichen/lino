@@ -315,6 +315,8 @@ export class SourceEditor {
       typewriter: false,
       writingCheck: false,
       suggestions: null,
+      showChanges: false,
+      changes: null,
       zoom: this.zoom,
       cursorLine: line.number,
       cursorColumn: selection.head - line.from + 1,

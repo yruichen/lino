@@ -3,7 +3,16 @@
 // and hovering either offers to put the saved text back. It reads only; nothing in the
 // document changes until a change is reverted.
 import { EditorSelection, StateEffect, StateField, Text, type EditorState, type Extension } from '@codemirror/state';
-import { Decoration, EditorView, WidgetType, hoverTooltip, type DecorationSet } from '@codemirror/view';
+import {
+  Decoration,
+  EditorView,
+  ViewPlugin,
+  WidgetType,
+  hoverTooltip,
+  showTooltip,
+  type DecorationSet,
+  type ViewUpdate,
+} from '@codemirror/view';
 import { localeFacet } from '../../localization/editor.ts';
 import { tFor } from '../../localization/index.ts';
 import { showNotice } from '../notice/notice.ts';
@@ -197,4 +206,94 @@ export function toggleShowChanges(view: EditorView, on = !view.state.field(showC
   return true;
 }
 
-export const compareExtension: Extension = [baseline, showChanges, changeDecorations, hover];
+// How many changes there are, counted a moment after typing stops so a long document
+// stays responsive; null while Show Changes is off or before the first count.
+const setCount = StateEffect.define<number | null>();
+export const changeCount = StateField.define<number | null>({
+  create: () => null,
+  update(value, tr) {
+    for (const effect of tr.effects) if (effect.is(setCount)) value = effect.value;
+    return tr.state.field(showChanges) && tr.state.field(baseline) ? value : null;
+  },
+});
+
+const counter = ViewPlugin.fromClass(
+  class {
+    private timer: ReturnType<typeof setTimeout> | undefined;
+    private readonly view: EditorView;
+    constructor(view: EditorView) {
+      this.view = view;
+      this.schedule(0);
+    }
+    update(update: ViewUpdate) {
+      const before = update.startState,
+        after = update.state;
+      if (before.field(showChanges) !== after.field(showChanges) || before.field(baseline) !== after.field(baseline))
+        this.schedule(0);
+      else if (update.docChanged) this.schedule(300);
+    }
+    schedule(delay: number) {
+      clearTimeout(this.timer);
+      if (!this.view.state.field(showChanges)) return;
+      this.timer = setTimeout(() => {
+        const state = this.view.state;
+        if (!this.view.dom.isConnected || !state.field(showChanges) || !state.field(baseline)) return;
+        const count = savedChanges(state).length;
+        if (count !== state.field(changeCount)) this.view.dispatch({ effects: setCount.of(count) });
+      }, delay);
+    }
+    destroy() {
+      clearTimeout(this.timer);
+    }
+  },
+);
+
+// Stepping to a change opens its card, until the caret leaves it or the text changes.
+const showChange = StateEffect.define<Change | null>();
+const shownChange = StateField.define<Change | null>({
+  create: () => null,
+  update(value, tr) {
+    for (const effect of tr.effects) if (effect.is(showChange)) return effect.value;
+    if (!value || tr.docChanged || !tr.state.field(showChanges)) return null;
+    const head = tr.state.selection.main.head;
+    return head >= value.fromB && head <= value.toB ? value : null;
+  },
+  provide: field =>
+    showTooltip.compute([field], state => {
+      const change = state.field(field);
+      return change
+        ? { pos: change.fromB, end: change.toB, above: false, create: view => ({ dom: changeCard(view, change) }) }
+        : null;
+    }),
+});
+
+/** Moves to the next change after the caret, or the previous one, wrapping round. */
+export function stepChange(view: EditorView, forward: boolean): boolean {
+  if (!view.state.field(showChanges) && !toggleShowChanges(view, true)) return false;
+  const changes = savedChanges(view.state);
+  if (!changes.length) return false;
+  const shown = view.state.field(shownChange);
+  const index = shown ? changes.findIndex(change => change.fromB === shown.fromB && change.toB === shown.toB) : -1;
+  const head = view.state.selection.main.head;
+  const target =
+    index >= 0
+      ? changes[(index + (forward ? 1 : changes.length - 1)) % changes.length]
+      : forward
+        ? (changes.find(change => change.fromB > head) ?? changes[0])
+        : ([...changes].reverse().find(change => change.fromB < head) ?? changes[changes.length - 1]);
+  view.dispatch({
+    selection: EditorSelection.range(target.fromB, target.toB),
+    effects: [showChange.of(target), EditorView.scrollIntoView(target.fromB, { y: 'center' })],
+  });
+  return true;
+}
+
+export const compareExtension: Extension = [
+  baseline,
+  showChanges,
+  changeDecorations,
+  hover,
+  changeCount,
+  counter,
+  shownChange,
+];
