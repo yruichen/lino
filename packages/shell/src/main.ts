@@ -31,6 +31,9 @@ import {
   readingCommand,
   readingFailed,
   readingNotKept,
+  readingShown,
+  noteFocused,
+  toggleBookmark,
 } from './reading.ts';
 import { paperFileIdentified, paperFileReady, paperList } from './papers.ts';
 import { commands, zoomPane, type CommandActions } from './commands.ts';
@@ -263,6 +266,8 @@ Object.assign(window, {
      * formatting does nothing there. Fields the editor draws as part of the document,
      * such as a bibliography's form, leave the command to the editor. */
     menuCommand(command: string): void {
+      // ⌘D selects the next match in text and bookmarks the page in a PDF being read.
+      if (command === 'select-next-occurrence' && readingShown() && !noteFocused()) return toggleBookmark();
       const focused = document.activeElement;
       const field =
         focused instanceof HTMLElement &&

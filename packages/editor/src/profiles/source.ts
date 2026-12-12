@@ -14,12 +14,19 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import type { EditorPreferences } from '@lino/protocol/generated/EditorPreferences';
-import type { EditorCommand, EditorHostEvent, EditorStatus } from '@lino/protocol/editor-host';
+import {
+  selectionCommands,
+  type EditorCommand,
+  type EditorHostEvent,
+  type EditorStatus,
+  type SelectionCommand,
+} from '@lino/protocol/editor-host';
 import { sourceDocument } from '../transactions/line-endings.ts';
 import { documentSearch } from '../features/search/panel.ts';
 import { replacementVisible, runSearchCommand } from '../features/search/commands.ts';
 import { nativeSearchUI, searchProjection } from '../features/search/state.ts';
 import { goToLine, lineNavigation } from '../features/navigation/line.ts';
+import { multipleSelections, runSelectionCommand } from '../features/selection/cursors.ts';
 import { editorLocalization } from '../localization/editor.ts';
 import { editorTheme, preferredAppearance, themePreferences } from '../themes/editor.ts';
 import { selectedTheme } from '../themes/catalog.ts';
@@ -89,6 +96,7 @@ export class SourceEditor {
           editorTheme(),
           drawSelection(),
           textSelection,
+          multipleSelections,
           editorLocalization(),
           ...profile.extensions,
           lineNumbers(),
@@ -258,6 +266,8 @@ export class SourceEditor {
       return runSearchCommand(this.view, command);
     }
     if (command === 'goto-line') return goToLine(this.view);
+    if ((selectionCommands as readonly string[]).includes(command))
+      return runSelectionCommand(this.view, command as SelectionCommand);
     if (command === 'undo' || command === 'redo') {
       if (this.view.state.readOnly) return false;
       return (command === 'undo' ? undo : redo)(this.view);

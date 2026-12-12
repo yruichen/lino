@@ -70,6 +70,12 @@
 "menu.copy" = "Copy";
 "menu.paste" = "Paste";
 "menu.selectAll" = "Select All";
+"menu.selection" = "Selection";
+"menu.selectNextOccurrence" = "Select Next Occurrence";
+"menu.selectAllOccurrences" = "Select All Occurrences";
+"menu.addCursorAbove" = "Add Cursor Above";
+"menu.addCursorBelow" = "Add Cursor Below";
+"menu.splitSelectionLines" = "Split into Lines";
 "menu.find" = "Find…";
 "menu.replace" = "Find and Replace…";
 "menu.findNext" = "Find Next";

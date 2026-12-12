@@ -70,6 +70,12 @@
 "menu.copy" = "복사";
 "menu.paste" = "붙여넣기";
 "menu.selectAll" = "모두 선택";
+"menu.selection" = "선택";
+"menu.selectNextOccurrence" = "다음 항목 선택";
+"menu.selectAllOccurrences" = "모든 항목 선택";
+"menu.addCursorAbove" = "위에 커서 추가";
+"menu.addCursorBelow" = "아래에 커서 추가";
+"menu.splitSelectionLines" = "줄 단위로 나누기";
 "menu.find" = "찾기…";
 "menu.replace" = "찾기 및 바꾸기…";
 "menu.findNext" = "다음 찾기";

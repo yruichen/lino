@@ -70,6 +70,12 @@
 "menu.copy" = "拷貝";
 "menu.paste" = "貼上";
 "menu.selectAll" = "全選";
+"menu.selection" = "選取";
+"menu.selectNextOccurrence" = "選取下一個相符項目";
+"menu.selectAllOccurrences" = "選取所有相符項目";
+"menu.addCursorAbove" = "在上方加入游標";
+"menu.addCursorBelow" = "在下方加入游標";
+"menu.splitSelectionLines" = "分割為多行";
 "menu.find" = "尋找…";
 "menu.replace" = "尋找與取代…";
 "menu.findNext" = "尋找下一個";

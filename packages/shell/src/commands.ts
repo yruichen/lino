@@ -25,7 +25,19 @@ const zoomCommand = (id: string) => () => zoomPane(id);
 export const documentKind = () =>
   readingShown() ? 'reading' : isLatex() ? 'latex' : isBibliography() ? 'bibliography' : 'markdown';
 /** Commands that act on an editor document, which a reading tab has only with its note. */
-const editing = new Set(['save', 'save-as', 'find', 'replace', 'undo', 'redo']);
+const editing = new Set([
+  'save',
+  'save-as',
+  'find',
+  'replace',
+  'undo',
+  'redo',
+  'select-next-occurrence',
+  'select-all-occurrences',
+  'add-cursor-above',
+  'add-cursor-below',
+  'split-selection-lines',
+]);
 export const commands = (actions: CommandActions): Command[] =>
   everyCommand(actions).filter(command => {
     const kind = documentKind();
@@ -58,6 +70,35 @@ const everyCommand = (actions: CommandActions): Command[] => [
   { id: 'show-papers', title: t('reading.showPapers', 'Show Papers'), run: () => setPage('papers') },
   { id: 'find', title: t('menu.find', 'Find'), shortcut: '⌘F', run: editorCommand('find') },
   { id: 'replace', title: t('menu.replace', 'Find and Replace'), run: editorCommand('replace') },
+  {
+    id: 'select-next-occurrence',
+    title: t('menu.selectNextOccurrence', 'Select Next Occurrence'),
+    shortcut: '⌘D',
+    run: editorCommand('select-next-occurrence'),
+  },
+  {
+    id: 'select-all-occurrences',
+    title: t('menu.selectAllOccurrences', 'Select All Occurrences'),
+    shortcut: '⇧⌘D',
+    run: editorCommand('select-all-occurrences'),
+  },
+  {
+    id: 'add-cursor-above',
+    title: t('menu.addCursorAbove', 'Add Cursor Above'),
+    shortcut: '⌥⌘↑',
+    run: editorCommand('add-cursor-above'),
+  },
+  {
+    id: 'add-cursor-below',
+    title: t('menu.addCursorBelow', 'Add Cursor Below'),
+    shortcut: '⌥⌘↓',
+    run: editorCommand('add-cursor-below'),
+  },
+  {
+    id: 'split-selection-lines',
+    title: t('menu.splitSelectionLines', 'Split into Lines'),
+    run: editorCommand('split-selection-lines'),
+  },
   { id: 'undo', title: t('menu.undo', 'Undo'), shortcut: '⌘Z', run: editorCommand('undo') },
   { id: 'redo', title: t('menu.redo', 'Redo'), shortcut: '⇧⌘Z', run: editorCommand('redo') },
   { id: 'zoom-in', title: t('writing.zoomIn', 'Zoom In'), shortcut: '⌘=', run: zoomCommand('zoom-in') },

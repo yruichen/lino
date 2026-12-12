@@ -23,10 +23,12 @@ import {
   codeCommands,
   mediaCommands,
   referenceCommands,
+  selectionCommands,
   markdownShortcuts,
   type ReferenceCommand,
   type MediaCommand,
   type CodeCommand,
+  type SelectionCommand,
   type EditorCommand,
   type EditorHostEvent,
   type EditorStatus,
@@ -55,6 +57,7 @@ import { replacementVisible } from '../features/search/commands.ts';
 import { nativeSearchUI, searchProjection } from '../features/search/state.ts';
 import { SearchQuery, getSearchQuery, setSearchQuery } from '@codemirror/search';
 import { goToLine, lineNavigation } from '../features/navigation/line.ts';
+import { multipleSelections, runSelectionCommand } from '../features/selection/cursors.ts';
 import { editorLocalization } from '../localization/editor.ts';
 import { t } from '../localization/index.ts';
 import { editorTheme, preferredAppearance, themePreferences } from '../themes/editor.ts';
@@ -224,6 +227,7 @@ export class MarkdownEditor {
           // line box it sits in, and its selection paints a box per inline piece.
           drawSelection(),
           textSelection,
+          multipleSelections,
           modeState,
           compositionState,
           pointerPresentation,
@@ -557,6 +561,8 @@ export class MarkdownEditor {
       return runSearchCommand(this.view, command);
     if (writingCommand(this.view, command)) return true;
     if (command === 'goto-line') return goToLine(this.view);
+    if ((selectionCommands as readonly string[]).includes(command))
+      return runSelectionCommand(this.view, command as SelectionCommand);
     if (command === 'link' || (referenceCommands as readonly string[]).includes(command))
       return runReferenceCommand(this.view, command as ReferenceCommand | 'link');
     if ((mediaCommands as readonly string[]).includes(command))
