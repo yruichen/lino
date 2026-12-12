@@ -109,6 +109,7 @@ const everyCommand = (actions: CommandActions): Command[] => [
     id: 'copy-rich-text',
     title: t('menu.copyRichText', 'Copy as Rich Text'),
     shortcut: '⌥⌘C',
+    mode: 'markdown',
     run: editorCommand('copy-rich-text'),
   },
   { id: 'undo', title: t('menu.undo', 'Undo'), shortcut: '⌘Z', run: editorCommand('undo') },
