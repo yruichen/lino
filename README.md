@@ -65,6 +65,7 @@ Lino combines visual Markdown editing with a LaTeX workspace in one window. Writ
 - **Text tools** — **Edit ▸ Lines** sorts in natural order, reverses, deduplicates, joins and tidies lines, and **Edit ▸ Change Case** changes letter case, in Markdown and LaTeX alike.
 - **Export and print** — Standalone HTML, PDF export and printing.
 - **Export and print** — Standalone HTML, PDF and Word (.docx) export, and printing. A Word document keeps real headings, lists, tables, links and images, so it can be edited and restyled in Word, Pages or LibreOffice.
+- **Export and print** — Standalone HTML, PDF export and printing. **File ▸ Export Slides…** turns a Markdown document into a web page of full-window slides: a line of `---` starts each slide (or each `#`/`##` heading does), the front matter's title makes the first one, the arrow keys move between them, and printing it gives one slide per page.
 
 The interface is available in **English, 简体中文, 繁體中文, 日本語, 한국어, Español, Français and Deutsch**.
 

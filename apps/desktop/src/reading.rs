@@ -348,6 +348,7 @@ impl Host {
             _ if self.note_shown(id) => false,
             "save" | "save-as" | "reload" | "export-html" | "export-docx" | "export-pdf"
             "save" | "save-as" | "reload" | "export-html" | "export-pdf" | "export-latex"
+            "save" | "save-as" | "reload" | "export-html" | "export-slides" | "export-pdf"
             | "print" | "find" | "toggle-source" => true,
             _ => menu.starts_with(crate::menus::EDITOR_PREFIX),
         }

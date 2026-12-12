@@ -52,6 +52,7 @@
 "menu.readOnly" = "Read Only";
 "export.html" = "Export HTML…";
 "export.docx" = "Export Word Document…";
+"export.slides" = "Export Slides…";
 "export.pdf" = "Export PDF…";
 "export.latex" = "Export LaTeX…";
 "export.print" = "Print…";
