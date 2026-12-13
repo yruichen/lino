@@ -937,4 +937,9 @@
 "sidebar.hide" = "隐藏侧栏（%@）";
 "sidebar.show" = "显示侧栏（%@）";
 "sidebar.noFolder" = "没有文件夹";
+"sidebar.projects" = "项目";
+"sidebar.notes" = "笔记";
+"sidebar.library" = "资料库";
+"sidebar.allPapers" = "全部论文";
+"sidebar.back" = "返回文件夹";
 "titlebar.search" = "搜索（%@）";

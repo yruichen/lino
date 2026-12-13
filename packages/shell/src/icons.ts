@@ -8,6 +8,7 @@ const paths = {
   sidebar: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/>',
   chevronRight: '<path d="m9.5 6 6 6-6 6"/>',
   chevronDown: '<path d="m6 9.5 6 6 6-6"/>',
+  chevronLeft: '<path d="m14.5 6-6 6 6 6"/>',
   file: '<path d="M7 3.5h6.5l4 4v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1z"/><path d="M13.5 3.5v4h4"/>',
   heading: '<path d="M6 5v14M18 5v14M6 12h12"/>',
   command: '<path d="m7 8 4 4-4 4M13 16h5"/>',

@@ -59,6 +59,40 @@ export function papersDrawn(again: () => void): void {
   readNext();
 }
 
+/** The sidebar's Library section counts the papers without showing them: lists the
+ * folder when it has not been, but reads no PDF for its identifier. */
+export function papersCounted(again: () => void): void {
+  if (state.page !== 'papers') rerender = again;
+  if (listedRoot !== state.root) {
+    listedRoot = state.root;
+    list = undefined;
+    waiting = [];
+    requested = false;
+  }
+  if (!requested && state.root) {
+    requested = true;
+    post({ kind: 'paper-list' });
+  }
+}
+
+/** How many papers each of the Library section's rows holds; null until listed. */
+export function paperCounts(): Record<'all' | 'reading' | 'to-read' | 'finished', number> | null {
+  if (!list) return null;
+  const count = (kind: PaperFilter) => list!.papers.filter(paper => passes(paper, kind)).length;
+  return {
+    all: list.papers.length,
+    reading: count('reading'),
+    'to-read': count('to-read'),
+    finished: count('finished'),
+  };
+}
+
+/** Shows the papers a Library row stands for, the next time the page is drawn. */
+export function choosePaperFilter(next: PaperFilter): void {
+  filter = next;
+  query = '';
+}
+
 /** Lists the folder again the next time the page is drawn: when it is chosen. */
 export function relistPapers(): void {
   requested = false;
@@ -121,8 +155,8 @@ function title(paper: PaperRow): string {
   return paper.entry?.title || paper.name.replace(/\.pdf$/i, '');
 }
 
-function matches(paper: PaperRow): boolean {
-  switch (filter) {
+function passes(paper: PaperRow, kind: PaperFilter): boolean {
+  switch (kind) {
     case 'to-read':
       if (paper.status !== 'to-read') return false;
       break;
@@ -140,6 +174,11 @@ function matches(paper: PaperRow): boolean {
       if (!paper.identified || paper.entry) return false;
       break;
   }
+  return true;
+}
+
+function matches(paper: PaperRow): boolean {
+  if (!passes(paper, filter)) return false;
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return true;
   const text = [

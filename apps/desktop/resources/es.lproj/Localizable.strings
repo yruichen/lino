@@ -937,4 +937,9 @@
 "sidebar.hide" = "Ocultar la barra lateral (%@)";
 "sidebar.show" = "Mostrar la barra lateral (%@)";
 "sidebar.noFolder" = "Ninguna carpeta";
+"sidebar.projects" = "Proyectos";
+"sidebar.notes" = "Notas";
+"sidebar.library" = "Biblioteca";
+"sidebar.allPapers" = "Todos los artículos";
+"sidebar.back" = "Volver a la carpeta";
 "titlebar.search" = "Buscar (%@)";

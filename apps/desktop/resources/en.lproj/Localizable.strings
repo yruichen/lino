@@ -937,4 +937,9 @@
 "sidebar.hide" = "Hide sidebar (%@)";
 "sidebar.show" = "Show sidebar (%@)";
 "sidebar.noFolder" = "No folder";
+"sidebar.projects" = "Projects";
+"sidebar.notes" = "Notes";
+"sidebar.library" = "Library";
+"sidebar.allPapers" = "All Papers";
+"sidebar.back" = "Back to the folder";
 "titlebar.search" = "Search (%@)";

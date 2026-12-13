@@ -937,4 +937,9 @@
 "sidebar.hide" = "Seitenleiste ausblenden (%@)";
 "sidebar.show" = "Seitenleiste einblenden (%@)";
 "sidebar.noFolder" = "Kein Ordner";
+"sidebar.projects" = "Projekte";
+"sidebar.notes" = "Notizen";
+"sidebar.library" = "Bibliothek";
+"sidebar.allPapers" = "Alle Artikel";
+"sidebar.back" = "Zurück zum Ordner";
 "titlebar.search" = "Suchen (%@)";

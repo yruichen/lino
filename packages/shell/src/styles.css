@@ -237,6 +237,56 @@ body.collapsed #sidebar {
 .row.row-group .detail {
   font-weight: 400;
 }
+/* Away from the folder, its heading is a button back to it. */
+button.section {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  text-align: left;
+  border-radius: var(--radius);
+}
+button.section:hover {
+  color: var(--text);
+}
+button.section svg {
+  flex: none;
+}
+/* The folder's sections: its LaTeX projects, its notes and its library. */
+.row.sidebar-section {
+  margin-top: 2px;
+}
+.row.project-folder.current .label {
+  font-weight: 500;
+}
+.row .tag {
+  flex: none;
+  margin-left: auto;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--selection);
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 16px;
+}
+.row.library-row .detail {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.row.library-row .dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 3.5px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.row.library-row.reading .dot {
+  background: var(--accent);
+}
+.row.library-row.to-read .dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--muted);
+}
 /* A PDF's bookmark and contents rows end with their page number. */
 .row .page-number {
   flex: none;
@@ -352,8 +402,18 @@ body.collapsed #sidebar {
 #sidebar footer {
   flex: none;
   position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
   border-top: 1px solid var(--hairline);
   padding: 4px var(--inset);
+}
+#sidebar footer .folder {
+  flex: 1;
+  min-width: 0;
+}
+#sidebar footer .settings {
+  flex: none;
 }
 .folder {
   display: flex;
