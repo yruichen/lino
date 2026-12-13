@@ -285,3 +285,31 @@ test('a table draws whole away from the cursor, and theorems draw as boxes with 
   });
   assert(!drawn);
 });
+
+test('a figure image is looked for as graphicx looks for it, and a PDF figure shows as its path', async () => {
+  const { GraphicWidget, graphicCandidates, graphicWidth, graphicsPaths } = await import(
+    '../../packages/editor/src/features/latex/visual-graphic.ts'
+  );
+  assert.deepEqual(graphicsPaths(Text.of(['\\graphicspath{{figures/}{ img }}'])), ['figures/', 'img/']);
+  assert.deepEqual(graphicCandidates('arch.png', ['figures/']), ['arch.png', 'figures/arch.png']);
+  assert.deepEqual(graphicCandidates('arch.pdf', ['figures/']), []);
+  assert.deepEqual(graphicCandidates('plots/v1.2/loss', []).slice(0, 2), [
+    'plots/v1.2/loss.png',
+    'plots/v1.2/loss.jpg',
+  ]);
+  assert.equal(graphicWidth('[width=0.8\\linewidth]'), 0.8);
+  assert.equal(graphicWidth('[height=3cm, width=\\textwidth]'), 1);
+  assert.equal(graphicWidth('[scale=0.5]'), null);
+  const page = ['\\begin{figure}', '  \\includegraphics[width=0.5\\linewidth]{arch.pdf}', '\\end{figure}', ''].join(
+    '\n',
+  );
+  const state = EditorState.create({ doc: page, selection: EditorSelection.cursor(page.length) });
+  let graphic: InstanceType<typeof GraphicWidget> | undefined;
+  visualDecorations(state).between(0, state.doc.length, (_from, _to, decoration) => {
+    if (decoration.spec.widget instanceof GraphicWidget) graphic = decoration.spec.widget;
+  });
+  assert.equal(graphic?.path, 'arch.pdf');
+  assert.equal(graphic?.width, 0.5);
+  const view = { requestMeasure() {} } as unknown as Parameters<InstanceType<typeof GraphicWidget>['toDOM']>[0];
+  assert.equal(graphic?.toDOM(view).textContent, 'arch.pdf');
+});

@@ -5,6 +5,7 @@ import { tFor, type Locale } from '../../localization/index.ts';
 import type { LatexSymbols } from './completion.ts';
 import { latexMacros, mathSpans } from './math.ts';
 import { WORDS, unitText } from './visual-text.ts';
+import { GraphicWidget, graphicCandidates, graphicWidth, graphicsPaths } from './visual-graphic.ts';
 import { TABULARS, TableWidget, parseTabular, typeset, type Table } from './visual-table.ts';
 import { symbolsChanged } from './references.ts';
 
@@ -23,7 +24,7 @@ export type VisualItem =
   | { kind: 'item'; list: ListKind; number: number; term: string; from: number; to: number }
   | { kind: 'env'; edge: 'begin' | 'end'; name: string; title: string; from: number; to: number }
   | { kind: 'table'; table: Table; from: number; to: number }
-  | { kind: 'tag'; tag: 'label' | 'graphic'; text: string; from: number; to: number }
+  | { kind: 'tag'; tag: 'label' | 'graphic'; text: string; options: string; from: number; to: number }
   | { kind: 'file'; path: string; from: number; to: number }
   | { kind: 'rule'; from: number; to: number }
   | { kind: 'text'; text: string; from: number; to: number }
@@ -278,7 +279,8 @@ function scan(source: string, math: { from: number; to: number; text: string; bl
     if (close !== -1 && (command === 'label' || command === 'includegraphics')) {
       const text = source.slice(brace + 1, close).trim();
       if (text) {
-        items.push({ kind: 'tag', tag: command === 'label' ? 'label' : 'graphic', text, from: index, to: close + 1 });
+        const tag = command === 'label' ? 'label' : 'graphic';
+        items.push({ kind: 'tag', tag, text, options: source.slice(after, brace).trim(), from: index, to: close + 1 });
         index = close + 1;
         continue;
       }
@@ -680,15 +682,23 @@ export function visualDecorations(state: EditorState): DecorationSet {
         );
         break;
       }
-      case 'tag':
+      case 'tag': {
+        const line = doc.lineAt(item.from);
+        const alone = !(line.text.slice(0, item.from - line.from) + line.text.slice(item.to - line.from)).trim();
         if (open) found.push(marks.command.range(item.from, item.to));
-        else
+        else if (item.tag === 'graphic' && alone) {
+          // A figure's image alone on its line draws in its place.
+          const candidates = graphicCandidates(item.text, graphicsPaths(doc));
+          const widget = new GraphicWidget(item.text, candidates, graphicWidth(item.options));
+          found.push(Decoration.replace({ widget, block: true }).range(line.from, line.to));
+        } else
           found.push(
             Decoration.replace({
               widget: new LabelWidget(item.tag === 'label' ? 'key' : 'graphic', item.text, item.text),
             }).range(item.from, item.to),
           );
         break;
+      }
       case 'rule': {
         if (open) {
           found.push(marks.command.range(item.from, item.to));
@@ -819,6 +829,8 @@ const theme = EditorView.baseTheme({
     color: 'inherit',
     fontWeight: '650',
   },
+  '.cm-tex-graphic-block': { textAlign: 'center', padding: '0.4em 0' },
+  '.cm-tex-graphic-block img': { maxWidth: '100%', maxHeight: '420px', objectFit: 'contain' },
   '.cm-tex-table': { padding: '0.5em 0', overflowX: 'auto' },
   '.cm-tex-table table': { borderCollapse: 'collapse', margin: '0 auto', fontSize: '0.94em' },
   '.cm-tex-table td': { padding: '2px 10px', verticalAlign: 'baseline' },
