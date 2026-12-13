@@ -160,7 +160,6 @@ export const editorCommands = [
   ...selectionCommands,
   'toggle-outline',
   'toggle-statistics',
-  'set-word-goal',
   'review-flashcards',
   'cloze-deletion',
   'copy-rich-text',
@@ -251,8 +250,6 @@ export type EditorHostEvent =
       counts: { words: number; characters: number; nonWhitespace: number; lines: number };
       selection: boolean;
       visible: boolean;
-      /** The word goal the document's front matter sets, if any. */
-      goal?: number | null;
       /** A Markdown document's flashcards, and how many of them are due today. */
       flashcards?: { total: number; due: number };
       /** Suggestions and comments still open in a Markdown document. */

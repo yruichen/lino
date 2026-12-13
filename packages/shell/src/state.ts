@@ -93,8 +93,6 @@ export interface State {
   currentHeading: number | null;
   document: DocumentInfo | null;
   words: number | null;
-  /** The word goal the document's front matter sets, or null. */
-  wordGoal: number | null;
   /** Flashcards due today in the open Markdown document. */
   cardsDue: number;
   /** Suggestions and comments still open in the Markdown document. */
@@ -144,7 +142,6 @@ export const state: State = {
   currentHeading: null,
   document: null,
   words: null,
-  wordGoal: null,
   cardsDue: 0,
   reviews: 0,
   suggesting: false,

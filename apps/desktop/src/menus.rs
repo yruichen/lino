@@ -731,7 +731,6 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             &format_item("show-changes", "compare.show", "Show Changes Since Saved"),
             &sprint,
             &word_count,
-            &format_item("set-word-goal", "writing.setWordGoal", "Set Word Goal…"),
             &format_item(
                 "review-flashcards",
                 "writing.reviewFlashcards",

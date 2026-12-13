@@ -27,6 +27,3 @@
 .ot-goto-line output:empty {
   display: none;
 }
-.ot-word-goal output:not(.ot-word-goal-error) {
-  color: var(--ot-muted);
-}

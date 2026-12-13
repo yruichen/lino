@@ -1,6 +1,6 @@
 import { ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { forceParsing, syntaxTree } from '@codemirror/language';
-import { headings, sectionWords, selectionCounts, statistics, wordGoal } from './model.ts';
+import { headings, sectionWords, selectionCounts, statistics } from './model.ts';
 import { compositionState } from '../source-mode/state.ts';
 // Capability lives separately from writing state to avoid a circular ownership path.
 import { nativeAnalysisUI, analysisEmitter } from './capabilities.ts';
@@ -84,7 +84,6 @@ export const nativeAnalysisView = ViewPlugin.fromClass(
         counts,
         selection: !!selected,
         visible: state.field(writingOptions).statistics,
-        goal: wordGoal(state.doc),
         flashcards: { total, due },
         reviews: this.reviews.count,
       });

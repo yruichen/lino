@@ -5,7 +5,6 @@ import { lino, post, state, values, type DocumentInfo } from './state.ts';
 import { t } from './i18n.ts';
 import { readingPage, readingPages, readingProblem, readingShown, readingZoom } from './reading.ts';
 import { documentKind, editorCommand } from './commands.ts';
-import { wordCountItem } from './word-goal.ts';
 import { sprintStatus } from './sprint-view.ts';
 
 const status = document.getElementById('status')!;
@@ -77,11 +76,7 @@ export function renderStatus(): void {
     items.push(
       state.selection
         ? t('navigation.selectionWords', '%ld words selected', state.words.toLocaleString())
-        : wordCountItem(
-            state.words,
-            state.wordGoal,
-            documentKind() === 'markdown' ? editorCommand('set-word-goal') : null,
-          ),
+        : t('navigation.words', '%ld words', state.words.toLocaleString()),
     );
   // Flashcards due in this note: a click starts the review.
   if (state.cardsDue > 0 && documentKind() === 'markdown') {
