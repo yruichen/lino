@@ -149,7 +149,7 @@ test('a figure draws as its environment, caption, label and image, with its edge
   const items = visualItems(state.doc).map(item => `${item.kind}:${figure.slice(item.from, item.to)}`);
   assert.deepEqual(items, [
     'env:\\begin{figure}[t]',
-    'command:\\centering',
+    'layout:\\centering',
     'tag:\\includegraphics[width=0.8\\linewidth]{figures/arch.pdf}',
     'style:\\caption{The \\emph{system} architecture.}',
     'style:\\emph{system}',
@@ -157,7 +157,55 @@ test('a figure draws as its environment, caption, label and image, with its edge
     'env:\\end{figure}',
   ]);
   const hidden = hiddenRanges(state);
-  for (const part of ['\\begin{figure}[t]', '\\end{figure}', '\\label{fig:arch}', '\\caption{'])
+  for (const part of ['\\begin{figure}[t]', '\\end{figure}', '\\label{fig:arch}', '\\caption{', '\\centering'])
     assert(hidden.includes(part), part);
-  assert(!hidden.includes('\\centering'));
+});
+
+test('layout, included files, units, colours, signs, table rules and references read as what they print', () => {
+  const page = [
+    '\\maketitle',
+    '\\tableofcontents \\newpage',
+    '\\input{sections/intro}',
+    'Speed \\SI{343}{\\metre\\per\\second}, \\si{\\kilo\\metre}, \\num{6371} and \\si{\\furlong}.',
+    'Typeset in \\LaTeX{} \\ldots\\ \\textcolor{teal}{coloured}, \\textcolor{brand}{custom}.',
+    '\\vspace{1em}',
+    '\\toprule',
+    '\\begin{thebibliography}{9}',
+    '  \\bibitem{knuth} D. Knuth.',
+    '  \\bibitem[KL]{lamport} L. Lamport.',
+    '\\end{thebibliography}',
+    '\\bibliography{refs}',
+  ].join('\n');
+  const state = EditorState.create({ doc: page + '\n', selection: EditorSelection.cursor(page.length + 1) });
+  const items = visualItems(state.doc).map(item => `${item.kind}:${page.slice(item.from, item.to)}`);
+  for (const expected of [
+    'layout:\\maketitle',
+    'layout:\\tableofcontents',
+    'layout:\\newpage',
+    'file:\\input{sections/intro}',
+    'text:\\SI{343}{\\metre\\per\\second}',
+    'text:\\si{\\kilo\\metre}',
+    'text:\\num{6371}',
+    'text:\\LaTeX{}',
+    'text:\\ldots',
+    'color:\\textcolor{teal}{coloured}',
+    'layout:\\vspace{1em}',
+    'rule:\\toprule',
+    'item:\\bibitem{knuth} ',
+    'item:\\bibitem[KL]{lamport} ',
+    'layout:\\bibliography{refs}',
+  ])
+    assert(items.includes(expected), expected);
+  // A unit or colour not known here keeps its source.
+  assert(items.includes('command:\\si'));
+  assert(items.includes('command:\\textcolor'));
+  const texts = visualItems(state.doc).flatMap(item => (item.kind === 'text' ? [item.text] : []));
+  assert.deepEqual(texts, ['343\u2009m\u2009s⁻¹', 'km', '6371', 'LaTeX', '…']);
+  const widgets: string[] = [];
+  visualDecorations(state).between(0, state.doc.length, (_from, _to, decoration) => {
+    const widget = decoration.spec.widget as { text?: string } | undefined;
+    if (widget?.text) widgets.push(widget.text);
+  });
+  for (const label of ['Title', 'Contents', 'Page break', 'sections/intro', '↕ 1em', '[1]', '[KL]', 'References'])
+    assert(widgets.includes(label), label);
 });

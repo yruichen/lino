@@ -19,9 +19,14 @@ export type VisualItem =
   | { kind: 'style'; style: TextStyle; from: number; to: number; innerFrom: number; innerTo: number }
   | { kind: 'cite' | 'ref'; command: string; keys: string[]; from: number; to: number }
   | { kind: 'math'; block: boolean; text: string; from: number; to: number }
-  | { kind: 'item'; list: 'bullet' | 'number' | 'term'; number: number; term: string; from: number; to: number }
+  | { kind: 'item'; list: ListKind; number: number; term: string; from: number; to: number }
   | { kind: 'env'; edge: 'begin' | 'end'; name: string; from: number; to: number }
   | { kind: 'tag'; tag: 'label' | 'graphic'; text: string; from: number; to: number }
+  | { kind: 'file'; path: string; from: number; to: number }
+  | { kind: 'rule'; from: number; to: number }
+  | { kind: 'text'; text: string; from: number; to: number }
+  | { kind: 'color'; color: string; from: number; to: number; innerFrom: number; innerTo: number }
+  | { kind: 'layout'; layout: Layout; text: string; from: number; to: number }
   | { kind: 'comment'; from: number; to: number }
   | { kind: 'command'; from: number; to: number };
 
@@ -48,6 +53,119 @@ const STYLES: Record<string, TextStyle> = {
   footnote: 'note',
   url: 'link',
 };
+type Layout = keyof typeof LAYOUTS | 'space';
+
+// Layout commands with a plain name: each draws as a quiet label, so the page's shape stays in view.
+const LAYOUTS = {
+  maketitle: 'latex.layoutTitle',
+  tableofcontents: 'latex.layoutContents',
+  listoffigures: 'latex.layoutFigures',
+  listoftables: 'latex.layoutTables',
+  newpage: 'latex.layoutPageBreak',
+  clearpage: 'latex.layoutPageBreak',
+  cleardoublepage: 'latex.layoutPageBreak',
+  pagebreak: 'latex.layoutPageBreak',
+  printbibliography: 'latex.layoutReferences',
+  bibliography: 'latex.layoutReferences',
+  appendix: 'latex.layoutAppendix',
+  centering: 'latex.layoutCentered',
+  noindent: 'latex.layoutNoIndent',
+} as const;
+// siunitx: \si{\kilo\metre\per\second} reads as km s⁻¹, its default way of writing units.
+const PREFIXES: Record<string, string> = {
+  giga: 'G',
+  mega: 'M',
+  kilo: 'k',
+  centi: 'c',
+  milli: 'm',
+  micro: 'µ',
+  nano: 'n',
+  pico: 'p',
+};
+const UNITS: Record<string, string> = {
+  metre: 'm',
+  meter: 'm',
+  second: 's',
+  gram: 'g',
+  kilogram: 'kg',
+  kelvin: 'K',
+  ampere: 'A',
+  mole: 'mol',
+  candela: 'cd',
+  hertz: 'Hz',
+  newton: 'N',
+  pascal: 'Pa',
+  joule: 'J',
+  watt: 'W',
+  volt: 'V',
+  ohm: 'Ω',
+  coulomb: 'C',
+  celsius: '°C',
+  degreeCelsius: '°C',
+  degree: '°',
+  percent: '%',
+  litre: 'L',
+  liter: 'L',
+  minute: 'min',
+  hour: 'h',
+  day: 'd',
+  electronvolt: 'eV',
+  byte: 'B',
+  bit: 'bit',
+};
+const POWERS: Record<string, number> = { squared: 2, cubed: 3 };
+
+/** A siunitx unit argument as it prints, or null when it holds something not known here. */
+export function unitText(argument: string): string | null {
+  if (!argument.includes('\\')) return argument.trim() || null;
+  const units: { symbol: string; power: number }[] = [];
+  let prefix = '';
+  let per = false;
+  for (const [, name, rest] of argument.matchAll(/\\([A-Za-z]+)|([^\\]+)/g)) {
+    const last = units[units.length - 1];
+    if (rest !== undefined) {
+      if (rest.trim()) return null;
+    } else if (name in PREFIXES) prefix += PREFIXES[name];
+    else if (name === 'per') per = true;
+    else if (name in POWERS && last) last.power *= POWERS[name];
+    else if (name in UNITS) {
+      units.push({ symbol: prefix + UNITS[name], power: per ? -1 : 1 });
+      prefix = '';
+      per = false;
+    } else return null;
+  }
+  if (!units.length || prefix || per) return null;
+  return units.map(unit => unit.symbol + (unit.power === 1 ? '' : superscript(unit.power))).join('\u2009');
+}
+
+function superscript(power: number): string {
+  const digits = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+  return (power < 0 ? '⁻' : '') + [...String(Math.abs(power))].map(digit => digits[Number(digit)]).join('');
+}
+// Commands that print a word or a sign, like \\LaTeX and \\ldots, read as what they print.
+const WORDS: Record<string, string> = {
+  TeX: 'TeX',
+  LaTeX: 'LaTeX',
+  LaTeXe: 'LaTeX2ε',
+  BibTeX: 'BibTeX',
+  ldots: '…',
+  dots: '…',
+  textellipsis: '…',
+  S: '§',
+  P: '¶',
+  copyright: '©',
+  textregistered: '®',
+  texttrademark: '™',
+  textdegree: '°',
+};
+// A table's horizontal rules draw as a line across it.
+const RULES = new Set(['hline', 'toprule', 'midrule', 'bottomrule']);
+const UNIT_COMMANDS = new Set(['si', 'unit', 'SI', 'qty', 'num']);
+
+// Commands whose argument is another file of the project.
+const FILES = new Set(['input', 'include', 'subfile', 'import']);
+const SPACES = new Set(['vspace', 'hspace', 'smallskip', 'medskip', 'bigskip']);
+
 const CITES = new Set([
   'cite',
   'citep',
@@ -63,10 +181,34 @@ const CITES = new Set([
   'nocite',
 ]);
 const REFS = new Set(['ref', 'eqref', 'autoref', 'cref', 'Cref', 'pageref', 'nameref', 'vref']);
-const LISTS: Record<string, 'bullet' | 'number' | 'term'> = {
+type ListKind = 'bullet' | 'number' | 'term' | 'reference';
+const LISTS: Record<string, ListKind> = {
   itemize: 'bullet',
   enumerate: 'number',
   description: 'term',
+  thebibliography: 'reference',
+};
+// xcolor's base colours, which every document has; other names may be defined anywhere.
+const COLORS: Record<string, string> = {
+  black: '#000000',
+  blue: '#0000ff',
+  brown: '#bf8040',
+  cyan: '#00ffff',
+  darkgray: '#404040',
+  gray: '#808080',
+  green: '#00ff00',
+  lightgray: '#bfbfbf',
+  lime: '#bfff00',
+  magenta: '#ff00ff',
+  olive: '#808000',
+  orange: '#ff8000',
+  pink: '#ffbfbf',
+  purple: '#bf0040',
+  red: '#ff0000',
+  teal: '#008080',
+  violet: '#800080',
+  white: '#ffffff',
+  yellow: '#ffff00',
 };
 const VERBATIM = new Set(['verbatim', 'verbatim*', 'lstlisting', 'minted', 'comment', 'Verbatim', 'alltt']);
 // The longest argument drawn as a structure; a longer one is most likely an unclosed brace.
@@ -121,7 +263,7 @@ export function visualItems(doc: Text): VisualItem[] {
 function scan(source: string, math: { from: number; to: number; text: string; block: boolean }[]): VisualItem[] {
   const items: VisualItem[] = [];
   // The lists the scan is inside, innermost last, with the items counted so far.
-  const lists: { list: 'bullet' | 'number' | 'term'; count: number }[] = [];
+  const lists: { list: ListKind; count: number }[] = [];
   let next = 0;
   let index = 0;
   while (index < source.length) {
@@ -173,7 +315,8 @@ function scan(source: string, math: { from: number; to: number; text: string; bl
         continue;
       }
     }
-    if (command === 'item' && lists.length) {
+    const reference = command === 'bibitem' && lists.at(-1)?.list === 'reference';
+    if ((command === 'item' && lists.length) || reference) {
       const list = lists[lists.length - 1];
       let end = after;
       let term = '';
@@ -182,6 +325,9 @@ function scan(source: string, math: { from: number; to: number; text: string; bl
         term = label[1].trim();
         end += label[0].length;
       }
+      // A reference's key is part of its marker: \bibitem{knuth} reads as [1].
+      const key = reference ? /^\s*\{[^{}\n]*\}/.exec(source.slice(end, end + 200)) : null;
+      if (key) end += key[0].length;
       if (source[end] === ' ') end++;
       items.push({ kind: 'item', list: list.list, number: ++list.count, term, from: index, to: end });
       index = end;
@@ -221,6 +367,88 @@ function scan(source: string, math: { from: number; to: number; text: string; bl
         index = close + 1;
         continue;
       }
+    }
+    if (RULES.has(command)) {
+      items.push({ kind: 'rule', from: index, to: after });
+      index = after;
+      continue;
+    }
+    if (command in WORDS && !name[2]) {
+      const empty = /^\{\}/.exec(source.slice(after, after + 2));
+      const end = after + (empty ? 2 : 0);
+      items.push({ kind: 'text', text: WORDS[command], from: index, to: end });
+      index = end;
+      continue;
+    }
+    if (close !== -1 && UNIT_COMMANDS.has(command)) {
+      const first = source.slice(brace + 1, close).trim();
+      const pair = command === 'SI' || command === 'qty';
+      const second = pair ? braceAfter(source, close + 1) : -1;
+      const secondClose = second === -1 ? -1 : closing(source, second);
+      const unit =
+        command === 'num' ? '' : unitText(pair ? source.slice(second + 1, Math.max(secondClose, second)) : first);
+      const number = pair || command === 'num' ? first : '';
+      const valid =
+        (command === 'num' && /^[-+]?[\d.,]+(e[-+]?\d+)?$/i.test(first)) ||
+        (unit !== null && (!pair || (secondClose !== -1 && /^[-+]?[\d.,]+$/.test(first))));
+      if (valid) {
+        const text = [number, unit].filter(Boolean).join('\u2009');
+        const end = pair ? secondClose + 1 : close + 1;
+        items.push({ kind: 'text', text, from: index, to: end });
+        index = end;
+        continue;
+      }
+    }
+    if (close !== -1 && command === 'textcolor') {
+      const color = COLORS[source.slice(brace + 1, close).trim()];
+      const inner = color ? braceAfter(source, close + 1) : -1;
+      const innerClose = inner === -1 ? -1 : closing(source, inner);
+      if (innerClose !== -1) {
+        items.push({
+          kind: 'color',
+          color,
+          from: index,
+          to: innerClose + 1,
+          innerFrom: inner + 1,
+          innerTo: innerClose,
+        });
+        index = inner + 1;
+        continue;
+      }
+    }
+    if (close !== -1 && FILES.has(command)) {
+      const path = source.slice(brace + 1, close).trim();
+      if (path) {
+        items.push({ kind: 'file', path, from: index, to: close + 1 });
+        index = close + 1;
+        continue;
+      }
+    }
+    if (close !== -1 && command === 'bibliography') {
+      const text = source.slice(brace + 1, close).trim();
+      items.push({ kind: 'layout', layout: 'bibliography', text, from: index, to: close + 1 });
+      index = close + 1;
+      continue;
+    }
+    if (SPACES.has(command)) {
+      // \vspace{1em} reads as ↕ 1em; the skips have no argument.
+      const sized = command.endsWith('space');
+      if (sized && close === -1) {
+        items.push({ kind: 'command', from: index, to: after });
+        index = after;
+        continue;
+      }
+      const end = sized ? close + 1 : after;
+      const text = sized ? source.slice(brace + 1, close).trim() : command.replace('skip', '');
+      const arrow = command === 'hspace' ? '↔' : '↕';
+      items.push({ kind: 'layout', layout: 'space', text: `${arrow} ${text}`, from: index, to: end });
+      index = end;
+      continue;
+    }
+    if (command in LAYOUTS && command !== 'bibliography') {
+      items.push({ kind: 'layout', layout: command as Layout, text: '', from: index, to: after });
+      index = after;
+      continue;
     }
     if (close !== -1 && (CITES.has(command) || REFS.has(command))) {
       const keys = source
@@ -437,7 +665,14 @@ export function visualDecorations(state: EditorState): DecorationSet {
           found.push(marks.command.range(item.from, item.to));
           break;
         }
-        const text = item.list === 'bullet' ? '•' : item.list === 'number' ? `${item.number}.` : item.term;
+        const text =
+          item.list === 'bullet'
+            ? '•'
+            : item.list === 'number'
+              ? `${item.number}.`
+              : item.list === 'reference'
+                ? `[${item.term || item.number}]`
+                : item.term;
         found.push(
           Decoration.replace({ widget: new LabelWidget(`item-${item.list}`, text) }).range(item.from, item.to),
         );
@@ -486,6 +721,53 @@ export function visualDecorations(state: EditorState): DecorationSet {
             }).range(item.from, item.to),
           );
         break;
+      case 'rule': {
+        if (open) {
+          found.push(marks.command.range(item.from, item.to));
+          break;
+        }
+        const line = doc.lineAt(item.from);
+        if (!(line.text.slice(0, item.from - line.from) + line.text.slice(item.to - line.from)).trim())
+          found.push(Decoration.line({ class: 'cm-tex-rule' }).range(line.from));
+        found.push(hidden.range(item.from, item.to));
+        break;
+      }
+      case 'text':
+        if (open) found.push(marks.command.range(item.from, item.to));
+        else
+          found.push(
+            Decoration.replace({
+              widget: new LabelWidget('plain', item.text, doc.sliceString(item.from, item.to)),
+            }).range(item.from, item.to),
+          );
+        break;
+      case 'color':
+        if (item.innerTo > item.innerFrom)
+          found.push(
+            Decoration.mark({ attributes: { style: `color: ${item.color}` } }).range(item.innerFrom, item.innerTo),
+          );
+        if (!open) {
+          found.push(hidden.range(item.from, item.innerFrom));
+          found.push(hidden.range(item.innerTo, item.to));
+        }
+        break;
+      case 'file':
+        if (open) found.push(marks.command.range(item.from, item.to));
+        else
+          found.push(
+            Decoration.replace({ widget: new LabelWidget('file', item.path, item.path) }).range(item.from, item.to),
+          );
+        break;
+      case 'layout': {
+        if (open) {
+          found.push(marks.command.range(item.from, item.to));
+          break;
+        }
+        const text = item.layout === 'space' ? item.text : tFor(locale, LAYOUTS[item.layout]);
+        const title = item.layout === 'bibliography' ? item.text : doc.sliceString(item.from, item.to);
+        found.push(Decoration.replace({ widget: new LabelWidget('layout', text, title) }).range(item.from, item.to));
+        break;
+      }
       case 'comment':
         found.push(marks.comment.range(item.from, item.to));
         break;
@@ -540,8 +822,20 @@ const theme = EditorView.baseTheme({
   '.cm-tex-label.cm-tex-key, .cm-tex-label.cm-tex-graphic': { opacity: '0.7', fontSize: '0.8em' },
   '.cm-tex-label.cm-tex-key::before': { content: '"#"' },
   '.cm-tex-label.cm-tex-graphic::before': { content: '"▣ "' },
+  '.cm-tex-label.cm-tex-plain': {
+    padding: '0',
+    margin: '0',
+    background: 'none',
+    color: 'inherit',
+    fontSize: 'inherit',
+  },
+  '.cm-tex-rule': { fontSize: '0.4em', lineHeight: '1', boxShadow: 'inset 0 -1px currentColor', opacity: '0.5' },
+  '.cm-tex-label.cm-tex-file::before': { content: '"↳ "' },
+  '.cm-tex-label.cm-tex-layout': { opacity: '0.62', fontSize: '0.78em', letterSpacing: '0.02em' },
+  '&light .cm-tex-label.cm-tex-layout': { background: 'rgba(0, 0, 0, 0.05)', color: 'inherit' },
+  '&dark .cm-tex-label.cm-tex-layout': { background: 'rgba(255, 255, 255, 0.07)', color: 'inherit' },
   '.cm-tex-item': { paddingLeft: '1.4em', textIndent: '-1.1em' },
-  '.cm-tex-label.cm-tex-item-bullet, .cm-tex-label.cm-tex-item-number': {
+  '.cm-tex-label.cm-tex-item-bullet, .cm-tex-label.cm-tex-item-number, .cm-tex-label.cm-tex-item-reference': {
     display: 'inline-block',
     minWidth: '1.1em',
     padding: '0',
