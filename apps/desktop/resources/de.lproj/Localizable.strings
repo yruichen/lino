@@ -931,6 +931,9 @@
 "latex.pdfSavedUnsynced" = "PDF gesichert; der Datenträger hat es möglicherweise noch nicht gespeichert";
 "papers.copyKeyFailed" = "Der Schlüssel konnte nicht kopiert werden.";
 "latex.togglePreview" = "PDF ein- oder ausblenden";
+"latex.document" = "Dokument";
+"latex.source" = "Quelltext";
+"latex.toggleDocument" = "Dokument oder Quelltext anzeigen";
 "latex.showInPdf" = "Zeile im PDF zeigen";
 "latex.toggleLog" = "Kompilierprotokoll ein- oder ausblenden";
 "latex.settingsCommand" = "LaTeX-Einstellungen …";

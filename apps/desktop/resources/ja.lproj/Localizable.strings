@@ -931,6 +931,9 @@
 "latex.pdfSavedUnsynced" = "PDF を保存しました。ディスクへの保存が完了していない可能性があります";
 "papers.copyKeyFailed" = "キーをコピーできませんでした。";
 "latex.togglePreview" = "PDF を表示／非表示";
+"latex.document" = "ドキュメント";
+"latex.source" = "ソース";
+"latex.toggleDocument" = "ドキュメントまたはソースを表示";
 "latex.showInPdf" = "PDF でこの行を表示";
 "latex.toggleLog" = "コンパイルログを表示／非表示";
 "latex.settingsCommand" = "LaTeX 設定…";

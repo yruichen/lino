@@ -283,6 +283,13 @@ const readingListCommands = (): Command[] => {
 const latexCommands = (actions: CommandActions): Command[] => [
   { id: 'compile', title: t('latex.compile', 'Compile LaTeX'), shortcut: '⌘B', mode: 'latex', run: compileLatex },
   { id: 'toggle-preview', title: t('latex.togglePreview', 'Show or Hide PDF'), mode: 'latex', run: togglePreview },
+  {
+    id: 'toggle-document',
+    title: t('latex.toggleDocument', 'Show Document or Source'),
+    shortcut: '⌥⌘/',
+    mode: 'latex',
+    run: editorCommand('toggle-source'),
+  },
   { id: 'show-in-pdf', title: t('latex.showInPdf', 'Show Line in PDF'), shortcut: '⌘J', mode: 'latex', run: showInPdf },
   { id: 'compile-log', title: t('latex.toggleLog', 'Show or Hide Compile Log'), mode: 'latex', run: toggleLog },
   {

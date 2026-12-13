@@ -931,6 +931,9 @@
 "latex.pdfSavedUnsynced" = "PDF 已保存；磁盘可能尚未写入";
 "papers.copyKeyFailed" = "无法拷贝键。";
 "latex.togglePreview" = "显示或隐藏 PDF";
+"latex.document" = "文档";
+"latex.source" = "源码";
+"latex.toggleDocument" = "显示文档或源码";
 "latex.showInPdf" = "在 PDF 中显示此行";
 "latex.toggleLog" = "显示或隐藏编译日志";
 "latex.settingsCommand" = "LaTeX 设置…";

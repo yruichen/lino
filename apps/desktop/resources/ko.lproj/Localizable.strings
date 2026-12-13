@@ -931,6 +931,9 @@
 "latex.pdfSavedUnsynced" = "PDF를 저장했습니다. 디스크에 아직 기록되지 않았을 수 있습니다";
 "papers.copyKeyFailed" = "키를 복사할 수 없습니다.";
 "latex.togglePreview" = "PDF 보기/가리기";
+"latex.document" = "문서";
+"latex.source" = "소스";
+"latex.toggleDocument" = "문서 또는 소스 보기";
 "latex.showInPdf" = "PDF에서 이 줄 보기";
 "latex.toggleLog" = "컴파일 로그 보기/가리기";
 "latex.settingsCommand" = "LaTeX 설정…";

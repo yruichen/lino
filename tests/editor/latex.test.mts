@@ -333,3 +333,23 @@ test('keys the project does not define are underlined once the project is read w
     assert.deepEqual(marked(), ['nolabel', 'fromlib']);
   });
 });
+
+test('the Document view switches with the source toggle and leaves the file byte for byte as it was', () => {
+  withEditor(PAPER.replace(/\n/g, '\r\n'), (editor, events) => {
+    const raw = editor.read();
+    assert.equal(editor.status().mode, 'source');
+    assert(!editor.view.dom.querySelector('.cm-tex-heading'));
+    assert.equal(editor.command('toggle-source'), true);
+    assert.equal(editor.status().mode, 'visual');
+    assert(editor.view.dom.querySelector('.cm-tex-heading'), 'section lines read as headings');
+    assert(events.some(event => event.kind === 'status' && event.status.mode === 'visual'));
+    assert.equal(editor.read(), raw);
+    // Asking for the view already shown changes nothing; Source goes back.
+    assert.equal(editor.command('visual'), true);
+    assert.equal(editor.status().mode, 'visual');
+    assert.equal(editor.command('source'), true);
+    assert.equal(editor.status().mode, 'source');
+    assert(!editor.view.dom.querySelector('.cm-tex-heading'));
+    assert.equal(editor.read(), raw);
+  });
+});
