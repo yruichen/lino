@@ -96,15 +96,6 @@ export function renderStatus(): void {
     suggesting.addEventListener('click', () => void lino()?.command('suggest-edits'));
     items.push(suggesting);
   }
-  // Open suggestions and comments, which a reviewer works through one by one.
-  if (state.reviews > 0 && documentKind() === 'markdown') {
-    const reviews = document.createElement('button');
-    reviews.className = 'status-action';
-    reviews.textContent = t('review.count', `${state.reviews} review marks`, state.reviews.toLocaleString());
-    reviews.title = t('review.countHint', 'Go to the next suggestion or comment');
-    reviews.addEventListener('click', () => void lino()?.command('next-change'));
-    items.push(reviews);
-  }
   if (state.document) {
     const saved = saveState(state.document);
     if (saved) items.push(saved);
