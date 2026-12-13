@@ -12,6 +12,7 @@ pub mod notes;
 pub mod papers;
 pub mod ports;
 pub mod preferences;
+pub mod project_templates;
 pub mod projects;
 pub mod reading;
 pub mod recovery;

@@ -346,6 +346,10 @@
 "workspace.refresh" = "Actualizar";
 "workspace.newFile" = "Nuevo archivo";
 "workspace.newFolder" = "Nueva carpeta";
+"workspace.newLatexProject" = "Nuevo proyecto LaTeX";
+"workspace.templateArticle" = "Artículo";
+"workspace.templateThesis" = "Tesis o informe";
+"workspace.templateSlides" = "Diapositivas (Beamer)";
 "workspace.open" = "Abrir";
 "workspace.copy" = "Copiar a…";
 "workspace.move" = "Renombrar / Mover a…";
