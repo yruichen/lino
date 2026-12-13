@@ -383,7 +383,10 @@ const api = {
     const changed = (docChanged: boolean) => session?.changed(docChanged);
     const next: EditorProfile =
       opened.status.document_kind === 'latex'
-        ? new LatexEditor(holder, opened.text, notifyHost, changed)
+        ? new LatexEditor(holder, opened.text, notifyHost, changed, {
+            assets,
+            copy: (text, html) => clipboard.write(text, html),
+          })
         : opened.status.document_kind === 'bibliography'
           ? new BibliographyEditor(holder, opened.text, notifyHost, changed)
           : opened.status.document_kind === 'text'

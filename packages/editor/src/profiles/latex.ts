@@ -18,6 +18,7 @@ import { environmentSync, selectEnvironment, toggleStarredEnvironment } from '..
 import { notices } from '../features/notice/notice.ts';
 import { navigateSourcePosition } from '../features/navigation/line.ts';
 import { SourceEditor } from './source.ts';
+import { setMediaHost, type MediaHost } from '../features/media/state.ts';
 
 /**
  * LaTeX deliberately uses a source-only profile. It shares the document
@@ -44,6 +45,8 @@ export class LatexEditor extends SourceEditor {
     raw: string,
     emit: (event: EditorHostEvent) => void,
     onChange: (docChanged: boolean) => void = () => {},
+    /** Reads the images a figure shows from beside the document. */
+    media?: MediaHost,
   ) {
     const symbols = { current: { labels: [], citations: [] } as LatexSymbols };
     const visual = new Compartment();
@@ -90,6 +93,7 @@ export class LatexEditor extends SourceEditor {
     this.symbols = symbols;
     this.visual = visual;
     own.view = this.view;
+    if (media) setMediaHost(this.view, media);
     own.toggle = () => this.command('toggle-source');
     this.headings = latexHeadings(this.view.state.doc);
     this.publishStatistics();
