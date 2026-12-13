@@ -209,3 +209,79 @@ test('layout, included files, units, colours, signs, table rules and references 
   for (const label of ['Title', 'Contents', 'Page break', 'sections/intro', '↕ 1em', '[1]', '[KL]', 'References'])
     assert(widgets.includes(label), label);
 });
+
+test('a tabular reads into rows, cells, rules and column alignment, or stays source when unsure', async () => {
+  const { columnSpec, parseTabular } = await import('../../packages/editor/src/features/latex/visual-table.ts');
+  assert.deepEqual(
+    columnSpec('|l*{2}{c}|r|')?.map(column => `${column.left ? '|' : ''}${column.align}${column.right ? '|' : ''}`),
+    ['|left', 'center', 'center|', 'right|'],
+  );
+  assert.deepEqual(
+    columnSpec('l S[table-format=4.2] p{3cm} @{} X')?.map(column => column.align),
+    ['left', 'center', 'left', 'left'],
+  );
+  assert.equal(columnSpec('l q'), null);
+  const table = parseTabular(
+    'lcr',
+    [
+      '  \\toprule',
+      '  Name & \\multicolumn{2}{c}{Both} \\\\ \\midrule',
+      '  a \\& b & $x^2$ & 50\\% \\\\[2pt] % a comment & with an ampersand',
+      '  \\bottomrule',
+    ].join('\n'),
+  );
+  assert.deepEqual(
+    table?.rows.map(row => [row.rule, ...row.cells.map(cell => `${cell.text}/${cell.span}`)]),
+    [
+      ['thick', 'Name/1', 'Both/2'],
+      ['thin', 'a \\& b/1', '$x^2$/1', '50\\%/1'],
+    ],
+  );
+  assert.equal(table?.bottom, 'thick');
+  // Nested environments, \multirow and too many cells keep the source.
+  assert.equal(parseTabular('l', 'a & b \\\\'), null);
+  assert.equal(parseTabular('ll', '\\multirow{2}{*}{a} & b \\\\'), null);
+  assert.equal(parseTabular('ll', '\\begin{tabular}{l} x \\end{tabular} & b'), null);
+});
+
+test('a table draws whole away from the cursor, and theorems draw as boxes with their printed names', () => {
+  const page = [
+    '\\newtheorem{thm}{Theorem}',
+    '\\begin{document}',
+    '\\begin{tabular}{l|r}',
+    '  Speed & \\SI{343}{\\metre\\per\\second} \\\\',
+    '  \\textbf{Total} & \\unknown{1} \\\\',
+    '\\end{tabular}',
+    '\\begin{thm}[Euclid]',
+    'There are infinitely many primes.',
+    '\\end{thm}',
+    '\\begin{proof}',
+    'Suppose not.',
+    '\\end{proof}',
+    '\\end{document}',
+  ].join('\n');
+  const far = EditorState.create({ doc: page, selection: EditorSelection.cursor(page.length) });
+  let html = '';
+  const labels: string[] = [];
+  const boxes: number[] = [];
+  visualDecorations(far).between(0, far.doc.length, (from, _to, decoration) => {
+    const widget = decoration.spec.widget as { toDOM?: (view: null) => HTMLElement; text?: string } | undefined;
+    if (widget?.constructor.name === 'TableWidget') html = widget.toDOM!(null).outerHTML;
+    else if (widget?.text) labels.push(widget.text);
+    if (decoration.spec.class === 'cm-tex-box') boxes.push(far.doc.lineAt(from).number);
+  });
+  assert.match(html, /<td style="text-align: left;[^"]*border-right[^"]*">Speed<\/td>/);
+  assert.match(html, /343 m s⁻¹/);
+  assert.match(html, /<strong>Total<\/strong>/);
+  assert.match(html, /<span class="cm-tex-command">\\unknown<\/span>1/);
+  assert(labels.includes('Theorem (Euclid)'));
+  assert(labels.includes('∎'));
+  assert.deepEqual(boxes, [7, 8, 9, 10, 11, 12]);
+  // With the cursor in the table, its source shows and nothing is drawn over it.
+  const inside = EditorState.create({ doc: page, selection: EditorSelection.cursor(page.indexOf('Speed')) });
+  let drawn = false;
+  visualDecorations(inside).between(0, inside.doc.length, (_from, _to, decoration) => {
+    if ((decoration.spec.widget as object | undefined)?.constructor.name === 'TableWidget') drawn = true;
+  });
+  assert(!drawn);
+});

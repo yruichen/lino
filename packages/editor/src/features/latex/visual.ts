@@ -2,9 +2,10 @@ import { Facet, StateField, type EditorState, type Extension, type Range, type T
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
 import { localeFacet } from '../../localization/editor.ts';
 import { tFor, type Locale } from '../../localization/index.ts';
-import { previewRenderer } from '../../renderers/previews.ts';
 import type { LatexSymbols } from './completion.ts';
 import { latexMacros, mathSpans } from './math.ts';
+import { WORDS, unitText } from './visual-text.ts';
+import { TABULARS, TableWidget, parseTabular, typeset, type Table } from './visual-table.ts';
 import { symbolsChanged } from './references.ts';
 
 // The Document view of a TeX file: the source stays exactly as it is on disk, and the view
@@ -20,7 +21,8 @@ export type VisualItem =
   | { kind: 'cite' | 'ref'; command: string; keys: string[]; from: number; to: number }
   | { kind: 'math'; block: boolean; text: string; from: number; to: number }
   | { kind: 'item'; list: ListKind; number: number; term: string; from: number; to: number }
-  | { kind: 'env'; edge: 'begin' | 'end'; name: string; from: number; to: number }
+  | { kind: 'env'; edge: 'begin' | 'end'; name: string; title: string; from: number; to: number }
+  | { kind: 'table'; table: Table; from: number; to: number }
   | { kind: 'tag'; tag: 'label' | 'graphic'; text: string; from: number; to: number }
   | { kind: 'file'; path: string; from: number; to: number }
   | { kind: 'rule'; from: number; to: number }
@@ -71,93 +73,6 @@ const LAYOUTS = {
   centering: 'latex.layoutCentered',
   noindent: 'latex.layoutNoIndent',
 } as const;
-// siunitx: \si{\kilo\metre\per\second} reads as km s⁻¹, its default way of writing units.
-const PREFIXES: Record<string, string> = {
-  giga: 'G',
-  mega: 'M',
-  kilo: 'k',
-  centi: 'c',
-  milli: 'm',
-  micro: 'µ',
-  nano: 'n',
-  pico: 'p',
-};
-const UNITS: Record<string, string> = {
-  metre: 'm',
-  meter: 'm',
-  second: 's',
-  gram: 'g',
-  kilogram: 'kg',
-  kelvin: 'K',
-  ampere: 'A',
-  mole: 'mol',
-  candela: 'cd',
-  hertz: 'Hz',
-  newton: 'N',
-  pascal: 'Pa',
-  joule: 'J',
-  watt: 'W',
-  volt: 'V',
-  ohm: 'Ω',
-  coulomb: 'C',
-  celsius: '°C',
-  degreeCelsius: '°C',
-  degree: '°',
-  percent: '%',
-  litre: 'L',
-  liter: 'L',
-  minute: 'min',
-  hour: 'h',
-  day: 'd',
-  electronvolt: 'eV',
-  byte: 'B',
-  bit: 'bit',
-};
-const POWERS: Record<string, number> = { squared: 2, cubed: 3 };
-
-/** A siunitx unit argument as it prints, or null when it holds something not known here. */
-export function unitText(argument: string): string | null {
-  if (!argument.includes('\\')) return argument.trim() || null;
-  const units: { symbol: string; power: number }[] = [];
-  let prefix = '';
-  let per = false;
-  for (const [, name, rest] of argument.matchAll(/\\([A-Za-z]+)|([^\\]+)/g)) {
-    const last = units[units.length - 1];
-    if (rest !== undefined) {
-      if (rest.trim()) return null;
-    } else if (name in PREFIXES) prefix += PREFIXES[name];
-    else if (name === 'per') per = true;
-    else if (name in POWERS && last) last.power *= POWERS[name];
-    else if (name in UNITS) {
-      units.push({ symbol: prefix + UNITS[name], power: per ? -1 : 1 });
-      prefix = '';
-      per = false;
-    } else return null;
-  }
-  if (!units.length || prefix || per) return null;
-  return units.map(unit => unit.symbol + (unit.power === 1 ? '' : superscript(unit.power))).join('\u2009');
-}
-
-function superscript(power: number): string {
-  const digits = '⁰¹²³⁴⁵⁶⁷⁸⁹';
-  return (power < 0 ? '⁻' : '') + [...String(Math.abs(power))].map(digit => digits[Number(digit)]).join('');
-}
-// Commands that print a word or a sign, like \\LaTeX and \\ldots, read as what they print.
-const WORDS: Record<string, string> = {
-  TeX: 'TeX',
-  LaTeX: 'LaTeX',
-  LaTeXe: 'LaTeX2ε',
-  BibTeX: 'BibTeX',
-  ldots: '…',
-  dots: '…',
-  textellipsis: '…',
-  S: '§',
-  P: '¶',
-  copyright: '©',
-  textregistered: '®',
-  texttrademark: '™',
-  textdegree: '°',
-};
 // A table's horizontal rules draw as a line across it.
 const RULES = new Set(['hline', 'toprule', 'midrule', 'bottomrule']);
 const UNIT_COMMANDS = new Set(['si', 'unit', 'SI', 'qty', 'num']);
@@ -464,10 +379,13 @@ function scan(source: string, math: { from: number; to: number; text: string; bl
     }
     // An environment's edges draw as its name: \begin{figure}[t] as one piece.
     if (command === 'begin' || command === 'end') {
-      const environment = /^\s*\{([^{}\n]*)\}(?:\[[^\]\n]*\])?/.exec(source.slice(after, after + 80));
+      const environment = /^\s*\{([^{}\n]*)\}(?:\[([^\]\n]*)\])?/.exec(source.slice(after, after + 120));
       if (environment) {
         const end = after + environment[0].length;
-        items.push({ kind: 'env', edge: command, name: environment[1].trim(), from: index, to: end });
+        const name = environment[1].trim();
+        const title = environment[2]?.trim() ?? '';
+        if (command === 'begin' && TABULARS.has(name)) tabular(source, name, end, index, items);
+        items.push({ kind: 'env', edge: command, name, title, from: index, to: end });
         index = end;
         continue;
       }
@@ -477,6 +395,42 @@ function scan(source: string, math: { from: number; to: number; text: string; bl
     index = after;
   }
   return items;
+}
+
+/** Adds a table item when the tabular that starts at `from` can be read with certainty. */
+function tabular(source: string, name: string, after: number, from: number, items: VisualItem[]): void {
+  let index = after;
+  // tabular* and tabularx take a width first, then the column specification.
+  if (name !== 'tabular') index = skipGroup(source, index);
+  const spec = braceAfter(source, index);
+  const specClose = spec === -1 ? -1 : closing(source, spec);
+  if (specClose === -1) return;
+  const closer = `\\end{${name}}`;
+  const end = source.indexOf(closer, specClose);
+  if (end === -1) return;
+  const table = parseTabular(source.slice(spec + 1, specClose), source.slice(specClose + 1, end));
+  if (table) items.push({ kind: 'table', table, from, to: end + closer.length });
+}
+
+function skipGroup(source: string, index: number): number {
+  const open = braceAfter(source, index);
+  const close = open === -1 ? -1 : closing(source, open);
+  return close === -1 ? index : close + 1;
+}
+
+// Environments drawn as a box: amsthm's theorems as the preamble names them, proofs and abstracts.
+const BOXES = new Set(['proof', 'abstract']);
+const theoremCache = new WeakMap<Text, Map<string, string>>();
+
+/** The theorem environments a document defines with \newtheorem, and the names they print. */
+export function theoremNames(doc: Text): Map<string, string> {
+  const known = theoremCache.get(doc);
+  if (known) return known;
+  const names = new Map<string, string>();
+  for (const found of doc.toString().matchAll(/\\newtheorem\*?\s*\{([^{}]+)\}\s*(?:\[[^\]]*\]\s*)?\{([^{}]+)\}/g))
+    names.set(found[1].trim(), found[2].trim());
+  theoremCache.set(doc, names);
+  return names;
 }
 
 /** Whether the selection touches a structure, so its source shows for editing. */
@@ -527,24 +481,7 @@ class FormulaWidget extends WidgetType {
   toDOM(view: EditorView): HTMLElement {
     const element = document.createElement(this.block ? 'div' : 'span');
     element.className = this.block ? 'cm-tex-formula cm-tex-formula-block' : 'cm-tex-formula';
-    const input = { kind: 'math' as const, text: this.text, block: this.block, dark: this.dark, macros: this.macros };
-    const ready = previewRenderer.cached(input) ?? previewRenderer.immediate(input);
-    if (ready) element.innerHTML = ready.html;
-    else {
-      // Until it is typeset, or if it cannot be, the formula shows as written.
-      element.textContent = this.text;
-      element.classList.add('cm-tex-formula-pending');
-      const abort = new AbortController();
-      previewRenderer
-        .request(input, abort.signal)
-        .then(result => {
-          if (!element.isConnected) return;
-          element.innerHTML = result.html;
-          element.classList.remove('cm-tex-formula-pending');
-          view.requestMeasure();
-        })
-        .catch(() => {});
-    }
+    typeset(element, { text: this.text, block: this.block, dark: this.dark, macros: this.macros }, view);
     return element;
   }
   override ignoreEvent(): boolean {
@@ -626,9 +563,25 @@ export function visualDecorations(state: EditorState): DecorationSet {
   let macros: Record<string, string> | undefined;
   const locale = state.facet(localeFacet);
   const symbols = state.facet(visualSymbols)();
+  const theorems = theoremNames(doc);
+  const boxes: { name: string; line: number }[] = [];
+  // A table drawn whole covers the structures inside it.
+  let covered = -1;
   for (const item of visualItems(doc)) {
+    if (item.from < covered) continue;
     const open = touched(state, item.from, item.to);
     switch (item.kind) {
+      case 'table': {
+        const start = doc.lineAt(item.from);
+        const end = doc.lineAt(item.to);
+        const alone = !start.text.slice(0, item.from - start.from).trim() && !end.text.slice(item.to - end.from).trim();
+        if (open || !alone) break;
+        macros ??= latexMacros(doc);
+        const widget = new TableWidget(doc.sliceString(item.from, item.to), item.table, macros, dark);
+        found.push(Decoration.replace({ widget, block: true }).range(start.from, end.to));
+        covered = end.to;
+        break;
+      }
       case 'heading': {
         const line = doc.lineAt(item.from);
         found.push(Decoration.line({ class: `cm-tex-heading cm-tex-h${item.level}` }).range(line.from));
@@ -697,6 +650,14 @@ export function visualDecorations(state: EditorState): DecorationSet {
         break;
       }
       case 'env': {
+        const box = theorems.has(item.name) || BOXES.has(item.name);
+        if (box && item.edge === 'begin') boxes.push({ name: item.name, line: doc.lineAt(item.from).number });
+        const opened = box && item.edge === 'end' ? boxes.map(entry => entry.name).lastIndexOf(item.name) : -1;
+        if (opened !== -1) {
+          for (let number = boxes[opened].line; number <= doc.lineAt(item.from).number; number++)
+            found.push(Decoration.line({ class: 'cm-tex-box' }).range(doc.line(number).from));
+          boxes.splice(opened);
+        }
         if (open) {
           found.push(marks.command.range(item.from, item.to));
           break;
@@ -705,10 +666,17 @@ export function visualDecorations(state: EditorState): DecorationSet {
         const line = doc.lineAt(item.from);
         if (!(line.text.slice(0, item.from - line.from) + line.text.slice(item.to - line.from)).trim())
           found.push(Decoration.line({ class: `cm-tex-edge cm-tex-edge-${item.edge}` }).range(line.from));
+        const name = theorems.get(item.name) ?? item.name;
+        const text = box && item.title ? `${name} (${item.title})` : name;
         found.push(
           item.edge === 'begin'
-            ? Decoration.replace({ widget: new LabelWidget('env', item.name) }).range(item.from, item.to)
-            : hidden.range(item.from, item.to),
+            ? Decoration.replace({ widget: new LabelWidget(box ? 'env cm-tex-box-title' : 'env', text) }).range(
+                item.from,
+                item.to,
+              )
+            : item.name === 'proof'
+              ? Decoration.replace({ widget: new LabelWidget('qed', '∎') }).range(item.from, item.to)
+              : hidden.range(item.from, item.to),
         );
         break;
       }
@@ -851,6 +819,12 @@ const theme = EditorView.baseTheme({
     color: 'inherit',
     fontWeight: '650',
   },
+  '.cm-tex-table': { padding: '0.5em 0', overflowX: 'auto' },
+  '.cm-tex-table table': { borderCollapse: 'collapse', margin: '0 auto', fontSize: '0.94em' },
+  '.cm-tex-table td': { padding: '2px 10px', verticalAlign: 'baseline' },
+  '.cm-tex-box': { borderLeft: '2px solid rgba(127, 127, 127, 0.35)', paddingLeft: '0.8em' },
+  '.cm-tex-label.cm-tex-box-title': { fontWeight: '650', fontVariant: 'normal', letterSpacing: '0', opacity: '1' },
+  '.cm-tex-label.cm-tex-qed': { background: 'none', color: 'inherit', float: 'right' },
   '.cm-tex-formula-block': { display: 'block', textAlign: 'center', padding: '0.4em 0' },
   '.cm-tex-formula-pending': { fontFamily: 'var(--code-font, ui-monospace, monospace)', opacity: '0.7' },
 });
