@@ -205,7 +205,9 @@ export class LatexEditor extends SourceEditor {
       const documentView = command === 'toggle-source' ? !this.showingDocument : command === 'visual';
       if (documentView !== this.showingDocument) {
         this.showingDocument = documentView;
-        this.view.dispatch({ effects: this.visual.reconfigure(documentView ? latexVisual : []) });
+        this.view.dispatch({
+          effects: this.visual.reconfigure(documentView ? latexVisual(() => this.symbols.current) : []),
+        });
         this.publish();
       }
       return true;

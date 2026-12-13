@@ -1,7 +1,11 @@
-import { StateField, type EditorState, type Extension, type Range, type Text } from '@codemirror/state';
+import { Facet, StateField, type EditorState, type Extension, type Range, type Text } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
+import { localeFacet } from '../../localization/editor.ts';
+import { tFor, type Locale } from '../../localization/index.ts';
 import { previewRenderer } from '../../renderers/previews.ts';
+import type { LatexSymbols } from './completion.ts';
 import { latexMacros, mathSpans } from './math.ts';
+import { symbolsChanged } from './references.ts';
 
 // The Document view of a TeX file: the source stays exactly as it is on disk, and the view
 // draws its common structures the way a reader of the PDF sees them. Section titles read as
@@ -15,10 +19,13 @@ export type VisualItem =
   | { kind: 'style'; style: TextStyle; from: number; to: number; innerFrom: number; innerTo: number }
   | { kind: 'cite' | 'ref'; command: string; keys: string[]; from: number; to: number }
   | { kind: 'math'; block: boolean; text: string; from: number; to: number }
+  | { kind: 'item'; list: 'bullet' | 'number' | 'term'; number: number; term: string; from: number; to: number }
+  | { kind: 'env'; edge: 'begin' | 'end'; name: string; from: number; to: number }
+  | { kind: 'tag'; tag: 'label' | 'graphic'; text: string; from: number; to: number }
   | { kind: 'comment'; from: number; to: number }
   | { kind: 'command'; from: number; to: number };
 
-type TextStyle = 'italic' | 'bold' | 'mono' | 'underline' | 'smallcaps';
+type TextStyle = 'italic' | 'bold' | 'mono' | 'underline' | 'smallcaps' | 'caption' | 'note' | 'link';
 
 const LEVELS: Record<string, number> = {
   part: 1,
@@ -37,6 +44,9 @@ const STYLES: Record<string, TextStyle> = {
   texttt: 'mono',
   underline: 'underline',
   textsc: 'smallcaps',
+  caption: 'caption',
+  footnote: 'note',
+  url: 'link',
 };
 const CITES = new Set([
   'cite',
@@ -53,6 +63,11 @@ const CITES = new Set([
   'nocite',
 ]);
 const REFS = new Set(['ref', 'eqref', 'autoref', 'cref', 'Cref', 'pageref', 'nameref', 'vref']);
+const LISTS: Record<string, 'bullet' | 'number' | 'term'> = {
+  itemize: 'bullet',
+  enumerate: 'number',
+  description: 'term',
+};
 const VERBATIM = new Set(['verbatim', 'verbatim*', 'lstlisting', 'minted', 'comment', 'Verbatim', 'alltt']);
 // The longest argument drawn as a structure; a longer one is most likely an unclosed brace.
 const MAX_ARGUMENT = 2000;
@@ -105,6 +120,8 @@ export function visualItems(doc: Text): VisualItem[] {
 
 function scan(source: string, math: { from: number; to: number; text: string; block: boolean }[]): VisualItem[] {
   const items: VisualItem[] = [];
+  // The lists the scan is inside, innermost last, with the items counted so far.
+  const lists: { list: 'bullet' | 'number' | 'term'; count: number }[] = [];
   let next = 0;
   let index = 0;
   while (index < source.length) {
@@ -142,9 +159,12 @@ function scan(source: string, math: { from: number; to: number; text: string; bl
       index = end;
       continue;
     }
-    if (command === 'begin') {
+    if (command === 'begin' || command === 'end') {
       const environment = /^\s*\{([^{}\n]+)\}/.exec(source.slice(after, after + 60));
-      if (environment && VERBATIM.has(environment[1])) {
+      const list = environment && LISTS[environment[1]];
+      if (list && command === 'begin') lists.push({ list, count: 0 });
+      else if (list && lists.at(-1)?.list === list) lists.pop();
+      if (command === 'begin' && environment && VERBATIM.has(environment[1])) {
         const closer = `\\end{${environment[1]}}`;
         const end = source.indexOf(closer, after);
         const stop = end === -1 ? source.length : end + closer.length;
@@ -152,6 +172,20 @@ function scan(source: string, math: { from: number; to: number; text: string; bl
         index = stop;
         continue;
       }
+    }
+    if (command === 'item' && lists.length) {
+      const list = lists[lists.length - 1];
+      let end = after;
+      let term = '';
+      const label = /^\s*\[([^\]\n]*)\]/.exec(source.slice(after, after + 200));
+      if (label) {
+        term = label[1].trim();
+        end += label[0].length;
+      }
+      if (source[end] === ' ') end++;
+      items.push({ kind: 'item', list: list.list, number: ++list.count, term, from: index, to: end });
+      index = end;
+      continue;
     }
     const brace = braceAfter(source, after);
     const close = brace === -1 ? -1 : closing(source, brace);
@@ -180,6 +214,14 @@ function scan(source: string, math: { from: number; to: number; text: string; bl
       index = brace + 1;
       continue;
     }
+    if (close !== -1 && (command === 'label' || command === 'includegraphics')) {
+      const text = source.slice(brace + 1, close).trim();
+      if (text) {
+        items.push({ kind: 'tag', tag: command === 'label' ? 'label' : 'graphic', text, from: index, to: close + 1 });
+        index = close + 1;
+        continue;
+      }
+    }
     if (close !== -1 && (CITES.has(command) || REFS.has(command))) {
       const keys = source
         .slice(brace + 1, close)
@@ -192,14 +234,19 @@ function scan(source: string, math: { from: number; to: number; text: string; bl
         continue;
       }
     }
-    // Any other command keeps its source, drawn as code: \begin{figure}[t] as one piece.
-    let end = after;
+    // An environment's edges draw as its name: \begin{figure}[t] as one piece.
     if (command === 'begin' || command === 'end') {
-      const environment = /^\s*\{[^{}\n]*\}(?:\[[^\]\n]*\])?/.exec(source.slice(after, after + 80));
-      if (environment) end += environment[0].length;
+      const environment = /^\s*\{([^{}\n]*)\}(?:\[[^\]\n]*\])?/.exec(source.slice(after, after + 80));
+      if (environment) {
+        const end = after + environment[0].length;
+        items.push({ kind: 'env', edge: command, name: environment[1].trim(), from: index, to: end });
+        index = end;
+        continue;
+      }
     }
-    items.push({ kind: 'command', from: index, to: end });
-    index = end;
+    // Any other command keeps its source, drawn as code.
+    items.push({ kind: 'command', from: index, to: after });
+    index = after;
   }
   return items;
 }
@@ -210,20 +257,23 @@ function touched(state: EditorState, from: number, to: number): boolean {
 }
 
 class LabelWidget extends WidgetType {
-  readonly kind: 'cite' | 'ref';
-  readonly keys: string[];
-  constructor(kind: 'cite' | 'ref', keys: string[]) {
+  readonly kind: string;
+  readonly text: string;
+  readonly title: string;
+  constructor(kind: string, text: string, title = '') {
     super();
     this.kind = kind;
-    this.keys = keys;
+    this.text = text;
+    this.title = title;
   }
   override eq(other: LabelWidget): boolean {
-    return other.kind === this.kind && other.keys.join(',') === this.keys.join(',');
+    return other.kind === this.kind && other.text === this.text && other.title === this.title;
   }
   toDOM(): HTMLElement {
     const label = document.createElement('span');
     label.className = `cm-tex-label cm-tex-${this.kind}`;
-    label.textContent = this.kind === 'cite' ? this.keys.join('; ') : this.keys.join(', ');
+    label.textContent = this.text;
+    if (this.title) label.title = this.title;
     return label;
   }
   override ignoreEvent(): boolean {
@@ -274,6 +324,57 @@ class FormulaWidget extends WidgetType {
   }
 }
 
+/** A BibTeX author's surname, from `Lee, Ann` or `Ann Lee`. */
+function surname(author: string): string {
+  // A braced name is an organisation, kept whole: {World Health Organization}.
+  const whole = /^\s*\{([^{}]*)\}\s*$/.exec(author);
+  if (whole) return whole[1].trim();
+  const first = author.replace(/[{}]/g, '').trim();
+  return first.includes(',') ? first.split(',')[0].trim() : (first.split(/\s+/).at(-1) ?? first);
+}
+
+/** A citation as a reader of the paper sees it: `Smith et al. 2020`, or the key when the
+ * project's .bib does not have it. */
+export function citationLabel(keys: string[], symbols: LatexSymbols | undefined, locale: Locale): string {
+  return keys
+    .map(key => {
+      const entry = symbols?.entries?.find(candidate => candidate.key === key);
+      if (!entry?.author) return key;
+      const authors = entry.author.split(/\s+and\s+/);
+      const name = surname(authors[0]);
+      const who =
+        authors.length > 2
+          ? tFor(locale, 'latex.citeEtAl', { name })
+          : authors.length === 2
+            ? `${name} & ${surname(authors[1])}`
+            : name;
+      return entry.year ? `${who} ${entry.year}` : who;
+    })
+    .join('; ');
+}
+
+/** A cross-reference by what its label names: `fig:arch` reads as Figure arch. */
+export function referenceLabel(keys: string[], locale: Locale): string {
+  const kinds = {
+    fig: 'latex.refFigure',
+    tab: 'latex.refTable',
+    eq: 'latex.refEquation',
+    sec: 'latex.refSection',
+  } as const;
+  return keys
+    .map(key => {
+      const [prefix, ...rest] = key.split(':');
+      const kind = kinds[prefix as keyof typeof kinds];
+      return kind && rest.length ? tFor(locale, kind, { name: rest.join(':') }) : key;
+    })
+    .join(', ');
+}
+
+/** The project's labels and citations, as the last compile and the .bib files give them. */
+export const visualSymbols = Facet.define<() => LatexSymbols | undefined, () => LatexSymbols | undefined>({
+  combine: values => values[0] ?? (() => undefined),
+});
+
 const hidden = Decoration.replace({});
 const marks: Record<string, Decoration> = {
   italic: Decoration.mark({ class: 'cm-tex-italic' }),
@@ -284,6 +385,9 @@ const marks: Record<string, Decoration> = {
   comment: Decoration.mark({ class: 'cm-tex-comment' }),
   command: Decoration.mark({ class: 'cm-tex-command' }),
   title: Decoration.mark({ class: 'cm-tex-title' }),
+  caption: Decoration.mark({ class: 'cm-tex-caption' }),
+  note: Decoration.mark({ class: 'cm-tex-note' }),
+  link: Decoration.mark({ class: 'cm-tex-link' }),
 };
 
 /** The decorations that draw the Document view for the current selection. */
@@ -292,6 +396,8 @@ export function visualDecorations(state: EditorState): DecorationSet {
   const found: Range<Decoration>[] = [];
   const dark = state.facet(EditorView.darkTheme);
   let macros: Record<string, string> | undefined;
+  const locale = state.facet(localeFacet);
+  const symbols = state.facet(visualSymbols)();
   for (const item of visualItems(doc)) {
     const open = touched(state, item.from, item.to);
     switch (item.kind) {
@@ -313,11 +419,30 @@ export function visualDecorations(state: EditorState): DecorationSet {
         }
         break;
       case 'cite':
-      case 'ref':
-        if (open) found.push(marks.command.range(item.from, item.to));
-        else
-          found.push(Decoration.replace({ widget: new LabelWidget(item.kind, item.keys) }).range(item.from, item.to));
+      case 'ref': {
+        if (open) {
+          found.push(marks.command.range(item.from, item.to));
+          break;
+        }
+        const text =
+          item.kind === 'cite' ? citationLabel(item.keys, symbols, locale) : referenceLabel(item.keys, locale);
+        const widget = new LabelWidget(item.kind, text, item.keys.join(', '));
+        found.push(Decoration.replace({ widget }).range(item.from, item.to));
         break;
+      }
+      case 'item': {
+        const line = doc.lineAt(item.from);
+        found.push(Decoration.line({ class: 'cm-tex-item' }).range(line.from));
+        if (open) {
+          found.push(marks.command.range(item.from, item.to));
+          break;
+        }
+        const text = item.list === 'bullet' ? '•' : item.list === 'number' ? `${item.number}.` : item.term;
+        found.push(
+          Decoration.replace({ widget: new LabelWidget(`item-${item.list}`, text) }).range(item.from, item.to),
+        );
+        break;
+      }
       case 'math': {
         if (open || !item.text.trim()) break;
         macros ??= latexMacros(doc);
@@ -336,6 +461,31 @@ export function visualDecorations(state: EditorState): DecorationSet {
         );
         break;
       }
+      case 'env': {
+        if (open) {
+          found.push(marks.command.range(item.from, item.to));
+          break;
+        }
+        // An edge alone on its line keeps the line, drawn small; its source returns at the cursor.
+        const line = doc.lineAt(item.from);
+        if (!(line.text.slice(0, item.from - line.from) + line.text.slice(item.to - line.from)).trim())
+          found.push(Decoration.line({ class: `cm-tex-edge cm-tex-edge-${item.edge}` }).range(line.from));
+        found.push(
+          item.edge === 'begin'
+            ? Decoration.replace({ widget: new LabelWidget('env', item.name) }).range(item.from, item.to)
+            : hidden.range(item.from, item.to),
+        );
+        break;
+      }
+      case 'tag':
+        if (open) found.push(marks.command.range(item.from, item.to));
+        else
+          found.push(
+            Decoration.replace({
+              widget: new LabelWidget(item.tag === 'label' ? 'key' : 'graphic', item.text, item.text),
+            }).range(item.from, item.to),
+          );
+        break;
       case 'comment':
         found.push(marks.comment.range(item.from, item.to));
         break;
@@ -350,7 +500,8 @@ export function visualDecorations(state: EditorState): DecorationSet {
 const field = StateField.define<DecorationSet>({
   create: visualDecorations,
   update(value, transaction) {
-    return transaction.docChanged || transaction.selection ? visualDecorations(transaction.state) : value;
+    const relabel = transaction.effects.some(effect => effect.is(symbolsChanged));
+    return transaction.docChanged || transaction.selection || relabel ? visualDecorations(transaction.state) : value;
   },
   provide: own => EditorView.decorations.from(own),
 });
@@ -381,10 +532,37 @@ const theme = EditorView.baseTheme({
   },
   '&light .cm-tex-label': { background: 'rgba(60, 110, 200, 0.10)', color: '#2f5db5' },
   '&dark .cm-tex-label': { background: 'rgba(120, 160, 240, 0.16)', color: '#9db8f0' },
-  '.cm-tex-ref::before': { content: '"→ "' },
+  '.cm-tex-caption': { fontStyle: 'italic', opacity: '0.85' },
+  '.cm-tex-note': { fontSize: '0.88em', opacity: '0.75' },
+  '.cm-tex-link': { textDecoration: 'underline', opacity: '0.85' },
+  '.cm-tex-edge': { fontSize: '0.8em' },
+  '.cm-tex-label.cm-tex-env': { fontVariant: 'small-caps', letterSpacing: '0.03em', opacity: '0.8' },
+  '.cm-tex-label.cm-tex-key, .cm-tex-label.cm-tex-graphic': { opacity: '0.7', fontSize: '0.8em' },
+  '.cm-tex-label.cm-tex-key::before': { content: '"#"' },
+  '.cm-tex-label.cm-tex-graphic::before': { content: '"▣ "' },
+  '.cm-tex-item': { paddingLeft: '1.4em', textIndent: '-1.1em' },
+  '.cm-tex-label.cm-tex-item-bullet, .cm-tex-label.cm-tex-item-number': {
+    display: 'inline-block',
+    minWidth: '1.1em',
+    padding: '0',
+    margin: '0',
+    background: 'none',
+    color: 'inherit',
+    textIndent: '0',
+  },
+  '.cm-tex-label.cm-tex-item-term': {
+    padding: '0',
+    margin: '0 0.4em 0 0',
+    background: 'none',
+    color: 'inherit',
+    fontWeight: '650',
+  },
   '.cm-tex-formula-block': { display: 'block', textAlign: 'center', padding: '0.4em 0' },
   '.cm-tex-formula-pending': { fontFamily: 'var(--code-font, ui-monospace, monospace)', opacity: '0.7' },
 });
 
-/** The Document view of a TeX source, for a compartment the editor switches. */
-export const latexVisual: Extension = [field, theme];
+/** The Document view of a TeX source, for a compartment the editor switches; `symbols`
+ * names citations by their authors and years. */
+export function latexVisual(symbols: () => LatexSymbols | undefined = () => undefined): Extension {
+  return [visualSymbols.of(symbols), field, theme];
+}

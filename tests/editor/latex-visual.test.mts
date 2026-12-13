@@ -4,7 +4,9 @@ import { EditorSelection, EditorState, Text } from '@codemirror/state';
 import { setupDOM } from './dom.mts';
 const fixture = setupDOM();
 after(() => fixture.dom.window.close());
-const { visualDecorations, visualItems } = await import('../../packages/editor/src/features/latex/visual.ts');
+const { citationLabel, referenceLabel, visualDecorations, visualItems } = await import(
+  '../../packages/editor/src/features/latex/visual.ts'
+);
 
 const source = [
   '\\documentclass{article}',
@@ -32,6 +34,7 @@ test('the Document view finds headings, styles, citations, references, formulas,
   assert.deepEqual(
     kinds.filter(kind => !kind.startsWith('command:')),
     [
+      'env:\\begin{document}',
       'heading:\\section[Short]{Method and \\emph{scope}}',
       'style:\\emph{scope}',
       'cite:\\citet[p.~3]{smith2020, lee2021}',
@@ -41,6 +44,7 @@ test('the Document view finds headings, styles, citations, references, formulas,
       'style:\\textbf{bold \\texttt{code}}',
       'style:\\texttt{code}',
       'math:\\begin{equation}\nE = mc^2 \\label{eq:energy}\n\\end{equation}',
+      'env:\\end{document}',
     ],
   );
   const cite = items.find(item => item.kind === 'cite');
@@ -51,7 +55,6 @@ test('the Document view finds headings, styles, citations, references, formulas,
   assert(commands.includes('\\begin{verbatim}\n\\section{not a heading}\n\\end{verbatim}'));
   assert(commands.includes('\\unknownmacro'));
   assert(commands.includes('\\emph'));
-  assert(commands.includes('\\begin{document}'));
   assert(!items.some(item => item.kind === 'heading' && source.slice(item.from, item.to).includes('not a heading')));
 });
 
@@ -84,4 +87,77 @@ test('markup is hidden away from the cursor and shows again where the cursor is'
   assert(shown.includes('\\ref{fig:arch}'));
   // The text itself is never changed.
   assert.equal(near.doc.toString(), source);
+});
+
+test('list items draw as bullets, numbers and terms, counted per list', () => {
+  const list = [
+    '\\begin{enumerate}',
+    '\\item First',
+    '\\begin{itemize}',
+    '  \\item Nested',
+    '\\end{itemize}',
+    '\\item Second',
+    '\\end{enumerate}',
+    '\\begin{description}',
+    '\\item[Term] Meaning',
+    '\\end{description}',
+    '\\item outside a list',
+  ].join('\n');
+  const items = visualItems(Text.of(list.split('\n'))).filter(item => item.kind === 'item');
+  assert.deepEqual(
+    items.map(
+      item => item.kind === 'item' && `${item.list}:${item.number}:${item.term}:${list.slice(item.from, item.to)}`,
+    ),
+    ['number:1::\\item ', 'bullet:1::\\item ', 'number:2::\\item ', 'term:1:Term:\\item[Term] '],
+  );
+});
+
+test('citations read as authors and years from the .bib, and references by what their label names', () => {
+  const symbols = {
+    labels: [],
+    citations: [],
+    entries: [
+      {
+        key: 'smith2020',
+        title: null,
+        author: 'Smith, John and Lee, Ann and Park, Ji',
+        year: '2020',
+        file: 'refs.bib',
+        line: 1,
+      },
+      { key: 'lee2021', title: null, author: 'Ann Lee and Bo Chen', year: '2021', file: 'refs.bib', line: 9 },
+      { key: 'solo', title: null, author: '{World Health Organization}', year: null, file: 'refs.bib', line: 20 },
+    ],
+  };
+  assert.equal(citationLabel(['smith2020', 'lee2021'], symbols, 'en'), 'Smith et al. 2020; Lee & Chen 2021');
+  assert.equal(citationLabel(['solo', 'unknown'], symbols, 'en'), 'World Health Organization; unknown');
+  assert.equal(citationLabel(['smith2020'], symbols, 'zh-Hans'), 'Smith 等 2020');
+  assert.equal(referenceLabel(['fig:arch', 'tab:results', 'plain'], 'en'), 'Figure arch, Table results, plain');
+  assert.equal(referenceLabel(['eq:energy'], 'zh-Hans'), '式 energy');
+});
+
+test('a figure draws as its environment, caption, label and image, with its edges hidden', () => {
+  const figure = [
+    '\\begin{figure}[t]',
+    '  \\centering',
+    '  \\includegraphics[width=0.8\\linewidth]{figures/arch.pdf}',
+    '  \\caption{The \\emph{system} architecture.}',
+    '  \\label{fig:arch}',
+    '\\end{figure}',
+  ].join('\n');
+  const state = EditorState.create({ doc: figure + '\n', selection: EditorSelection.cursor(figure.length + 1) });
+  const items = visualItems(state.doc).map(item => `${item.kind}:${figure.slice(item.from, item.to)}`);
+  assert.deepEqual(items, [
+    'env:\\begin{figure}[t]',
+    'command:\\centering',
+    'tag:\\includegraphics[width=0.8\\linewidth]{figures/arch.pdf}',
+    'style:\\caption{The \\emph{system} architecture.}',
+    'style:\\emph{system}',
+    'tag:\\label{fig:arch}',
+    'env:\\end{figure}',
+  ]);
+  const hidden = hiddenRanges(state);
+  for (const part of ['\\begin{figure}[t]', '\\end{figure}', '\\label{fig:arch}', '\\caption{'])
+    assert(hidden.includes(part), part);
+  assert(!hidden.includes('\\centering'));
 });
