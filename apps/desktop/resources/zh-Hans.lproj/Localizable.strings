@@ -912,6 +912,11 @@
 "reading.removeHighlight" = "移除高亮";
 "reading.showNote" = "显示笔记（%@）";
 "reading.showPapers" = "显示论文";
+"library.highlights" = "摘录";
+"library.showHighlights" = "显示摘录";
+"library.copyQuotation" = "拷贝为引文";
+"library.gathering" = "正在汇总摘录…";
+"library.noHighlights" = "在 PDF 里高亮文字，就会汇总到这里。";
 "reading.toggleNoteCommand" = "显示或隐藏笔记";
 "reading.truncated" = "此文件夹中有些 PDF 未列出。";
 "reading.unreadable" = "无法显示此 PDF：%@";

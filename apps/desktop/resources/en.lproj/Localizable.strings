@@ -912,6 +912,11 @@
 "reading.removeHighlight" = "Remove Highlight";
 "reading.showNote" = "Show Note (%@)";
 "reading.showPapers" = "Show Papers";
+"library.highlights" = "Highlights";
+"library.showHighlights" = "Show Highlights";
+"library.copyQuotation" = "Copy as Quotation";
+"library.gathering" = "Gathering highlights…";
+"library.noHighlights" = "Highlight text in a PDF and it gathers here.";
 "reading.toggleNoteCommand" = "Show or Hide Note";
 "reading.truncated" = "Some PDFs in this folder are not listed.";
 "reading.unreadable" = "This PDF could not be shown: %@";

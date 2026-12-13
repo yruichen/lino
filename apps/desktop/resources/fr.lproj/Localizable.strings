@@ -912,6 +912,11 @@
 "reading.removeHighlight" = "Supprimer le surlignage";
 "reading.showNote" = "Afficher la note (%@)";
 "reading.showPapers" = "Afficher les articles";
+"library.highlights" = "Surlignages";
+"library.showHighlights" = "Afficher les surlignages";
+"library.copyQuotation" = "Copier comme citation";
+"library.gathering" = "Rassemblement des surlignages…";
+"library.noHighlights" = "Surlignez du texte dans un PDF et il se rassemble ici.";
 "reading.toggleNoteCommand" = "Afficher ou masquer la note";
 "reading.truncated" = "Certains PDF de ce dossier ne sont pas listés.";
 "reading.unreadable" = "Impossible d’afficher ce PDF : %@";

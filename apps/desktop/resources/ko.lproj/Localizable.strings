@@ -912,6 +912,11 @@
 "reading.removeHighlight" = "하이라이트 제거";
 "reading.showNote" = "노트 보기(%@)";
 "reading.showPapers" = "논문 보기";
+"library.highlights" = "발췌";
+"library.showHighlights" = "발췌 보기";
+"library.copyQuotation" = "인용문으로 복사";
+"library.gathering" = "발췌를 모으는 중…";
+"library.noHighlights" = "PDF에서 텍스트를 강조하면 여기에 모입니다.";
 "reading.toggleNoteCommand" = "노트 보기/숨기기";
 "reading.truncated" = "이 폴더의 일부 PDF가 목록에 없습니다.";
 "reading.unreadable" = "이 PDF를 표시할 수 없습니다: %@";

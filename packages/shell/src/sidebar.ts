@@ -7,12 +7,14 @@ import { projectNotes, projectRows, projectShown } from './project.ts';
 import { t } from './i18n.ts';
 import { choosePaperFilter, paperCounts, papersControls, papersCounted, papersDrawn, papersRows } from './papers.ts';
 import { folderSearchControls, folderSearchRows } from './folder-search.ts';
+import { highlightCount, highlightsControls, highlightsDrawn, highlightsRows } from './highlights.ts';
 
 // The sidebar: New, Search and Find in Folder, then the open folder in three
 // sections. Projects are its LaTeX projects, each a folder with a .tex file; the one the
 // document belongs to opens to its main file, chapters, bibliographies and figures.
 // Notes are the folder's other files, and Library counts its PDFs by where reading
-// stands, each count opening the papers it stands for. The folder is at the foot.
+// stands, each count opening the papers it stands for, and gathers their highlights.
+// The folder is at the foot.
 interface Folder {
   entries: Entry[];
   truncated: boolean;
@@ -232,17 +234,24 @@ function projectRow(folder: string, open: boolean, active: boolean): Row {
   };
 }
 
-function libraryRow(kind: 'all' | 'reading' | 'to-read' | 'finished', title: string, count: number | null): Row {
+function libraryRow(
+  kind: 'all' | 'reading' | 'to-read' | 'finished' | 'highlights',
+  title: string,
+  count: number | null,
+): Row {
   return {
     key: `library:${kind}`,
     render(element) {
       element.classList.add('library-row', kind);
       element.style.paddingLeft = 'calc(var(--edge) + 14px)';
-      element.innerHTML = `${kind === 'all' ? icon('library', 14) : '<span class="dot"></span>'}<span class="label"></span><span class="detail"></span>`;
+      const symbol =
+        kind === 'all' ? icon('library', 14) : kind === 'highlights' ? icon('pen', 14) : '<span class="dot"></span>';
+      element.innerHTML = `${symbol}<span class="label"></span><span class="detail"></span>`;
       element.querySelector('.label')!.textContent = title;
       element.querySelector('.detail')!.textContent = count === null ? '' : count.toLocaleString();
     },
     activate() {
+      if (kind === 'highlights') return actions.setPage('highlights');
       choosePaperFilter(kind);
       actions.setPage('papers');
     },
@@ -288,6 +297,7 @@ function folderRows(again: () => void): Row[] {
       libraryRow('reading', t('reading.filterReading', 'Reading'), counts?.reading ?? null),
       libraryRow('to-read', t('reading.toRead', 'To Read'), counts?.['to-read'] ?? null),
       libraryRow('finished', t('reading.finished', 'Finished'), counts?.finished ?? null),
+      libraryRow('highlights', t('library.highlights', 'Highlights'), highlightCount()),
     );
   return rows;
 }
@@ -377,7 +387,7 @@ export function renderSidebar(next: SidebarActions): void {
   const section = document.createElement(state.page === 'files' ? 'div' : 'button');
   section.className = 'section';
   const heading =
-    state.page === 'papers'
+    state.page === 'papers' || state.page === 'highlights'
       ? t('sidebar.library', 'Library')
       : state.page === 'search' && state.root
         ? t('search.in', 'Search in %@', baseName(state.root))
@@ -404,6 +414,12 @@ export function renderSidebar(next: SidebarActions): void {
     papersDrawn(again);
     const { rows, empty, notes } = papersRows();
     body.push(...papersControls(), ...notes.map(text => note(text)));
+    list.set(rows, rowHeight());
+    body.push(rows.length ? list.element : note(empty));
+  } else if (state.page === 'highlights' && state.root) {
+    highlightsDrawn(again);
+    const { rows, empty, notes } = highlightsRows();
+    body.push(...highlightsControls(), ...notes.map(text => note(text)));
     list.set(rows, rowHeight());
     body.push(rows.length ? list.element : note(empty));
   } else if (state.root) {

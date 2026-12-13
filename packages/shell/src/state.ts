@@ -10,7 +10,7 @@ import type { ReviewItem } from '@lino/protocol/editor-host';
 // Window chrome holds presentation only. Folders, listings, search, preferences
 // and documents stay with the Rust host and the editor; the chrome draws them.
 /** The sidebar's pages: the folder's sections, the folder's PDFs, or Find in Folder. */
-export type SidebarPage = 'files' | 'papers' | 'search';
+export type SidebarPage = 'files' | 'papers' | 'highlights' | 'search';
 /** The inspector's tabs: what is in the document, and its open suggestions and comments. */
 export type InspectorTab = 'outline' | 'review';
 

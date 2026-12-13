@@ -912,6 +912,11 @@
 "reading.removeHighlight" = "移除螢光標示";
 "reading.showNote" = "顯示筆記（%@）";
 "reading.showPapers" = "顯示論文";
+"library.highlights" = "摘錄";
+"library.showHighlights" = "顯示摘錄";
+"library.copyQuotation" = "拷貝為引文";
+"library.gathering" = "正在彙整摘錄…";
+"library.noHighlights" = "在 PDF 裡螢光標示文字，就會彙整到這裡。";
 "reading.toggleNoteCommand" = "顯示或隱藏筆記";
 "reading.truncated" = "此檔案夾中有些 PDF 未列出。";
 "reading.unreadable" = "無法顯示此 PDF：%@";

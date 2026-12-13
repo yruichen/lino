@@ -116,6 +116,7 @@ test('the folder shows as its LaTeX projects, its notes and its library', async 
     'Reading1',
     'To Read1',
     'Finished1',
+    'Highlights',
   ]);
 
   row('surveyLaTeX').click();
@@ -123,7 +124,15 @@ test('the folder shows as its LaTeX projects, its notes and its library', async 
 
   // A section closes to its heading.
   row('Notes').click();
-  assert.deepEqual(rows().slice(-6), ['Notes', 'Library', 'All Papers3', 'Reading1', 'To Read1', 'Finished1']);
+  assert.deepEqual(rows().slice(-7), [
+    'Notes',
+    'Library',
+    'All Papers3',
+    'Reading1',
+    'To Read1',
+    'Finished1',
+    'Highlights',
+  ]);
 });
 
 test('a library row opens its papers, and the heading leads back to the folder', () => {
@@ -143,7 +152,16 @@ test('a folder that has a TeX file at its top is itself the one project', async 
   sidebarHost.listing('', [file('main.tex'), folder('figures')], false);
   paperList({ papers: [], truncated: false, library: null });
   await settleDOM();
-  assert.deepEqual(rows(), ['Projects', 'paperLaTeX', 'Library', 'All Papers0', 'Reading0', 'To Read0', 'Finished0']);
+  assert.deepEqual(rows(), [
+    'Projects',
+    'paperLaTeX',
+    'Library',
+    'All Papers0',
+    'Reading0',
+    'To Read0',
+    'Finished0',
+    'Highlights',
+  ]);
 });
 
 test("the open document's project starts open, with its files by role", () => {

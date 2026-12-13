@@ -912,6 +912,11 @@
 "reading.removeHighlight" = "Quitar resaltado";
 "reading.showNote" = "Mostrar nota (%@)";
 "reading.showPapers" = "Mostrar artículos";
+"library.highlights" = "Destacados";
+"library.showHighlights" = "Mostrar destacados";
+"library.copyQuotation" = "Copiar como cita";
+"library.gathering" = "Reuniendo destacados…";
+"library.noHighlights" = "Resalta texto en un PDF y se reunirá aquí.";
 "reading.toggleNoteCommand" = "Mostrar u ocultar nota";
 "reading.truncated" = "Algunos PDF de esta carpeta no aparecen en la lista.";
 "reading.unreadable" = "No se pudo mostrar este PDF: %@";
