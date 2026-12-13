@@ -117,6 +117,7 @@ impl Host {
             "paper-cite" => self.cite_paper(id, &text("key")),
             "paper-list" => self.list_papers(id),
             "paper-highlights" => self.list_highlights(id),
+            "card-notes" => self.list_card_notes(id),
             "paper-open-page" => {
                 let pdf = PathBuf::from(text("path"));
                 let page = message["page"]
@@ -214,6 +215,25 @@ impl Host {
             let _ = proxy.send_event(UserEvent::Eval(
                 id,
                 format!("window.shell?.highlightList({json})"),
+            ));
+        });
+    }
+
+    /// Reads the folder's notes that may hold flashcards off the window thread, for the
+    /// Library's Review page, which counts their cards with the editor.
+    pub fn list_card_notes(&mut self, id: TabId) {
+        let Some(folder) = self.folder(id) else {
+            return self.shell(id, "cardNotes(null)");
+        };
+        let proxy = self.proxy.clone();
+        std::thread::spawn(move || {
+            let json = match folder.card_notes(&AtomicBool::new(false)) {
+                Ok(notes) => serde_json::to_string(&notes).unwrap_or_default(),
+                Err(_) => "null".to_owned(),
+            };
+            let _ = proxy.send_event(UserEvent::Eval(
+                id,
+                format!("window.shell?.cardNotes({json})"),
             ));
         });
     }

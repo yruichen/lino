@@ -464,7 +464,6 @@
 "navigation.copied" = "コピーを作成しました";
 "navigation.moved" = "ファイルを移動しました";
 "navigation.words" = "%ld 語";
-"navigation.cardsDue" = "カード: %ld 枚が期日";
 "navigation.position" = "%ld 行、%ld 列";
 "navigation.positionAccessibility" = "カーソルの位置";
 "navigation.selectionWords" = "%ld 語を選択中";
@@ -917,6 +916,15 @@
 "library.copyQuotation" = "引用としてコピー";
 "library.gathering" = "抜き書きを集めています…";
 "library.noHighlights" = "PDF でテキストをハイライトすると、ここに集まります。";
+"library.review" = "復習";
+"library.showReview" = "復習するカードを表示";
+"library.cardsDue" = "%ld 枚";
+"library.cardsInNote" = "%1$ld 枚のカード、今日は %2$ld 枚";
+"library.counting" = "カードを数えています…";
+"library.dueToday" = "今日は %ld 枚のカードが復習の時期です。ノートを選んで始めてください。";
+"library.nothingDue" = "今日復習するカードはありません。";
+"library.notesLeftOut" = "このフォルダの一部のノートは読み込まれていません。";
+"library.noCards" = "ノートに「用語 :: 定義」と書くと、復習の時期にここに表示されます。";
 "reading.toggleNoteCommand" = "ノートの表示／非表示";
 "reading.truncated" = "このフォルダの一部の PDF は一覧に表示されていません。";
 "reading.unreadable" = "この PDF を表示できませんでした：%@";

@@ -8,7 +8,7 @@ pub use lino_application::workspace::{
     NOTE_EXTENSIONS,
 };
 use lino_application::{ports::StorageError, workspace::Workspace};
-use lino_protocol::{ErrorCode, WireError};
+use lino_protocol::{CardNote, CardNotes, ErrorCode, WireError};
 use std::{
     path::Path,
     sync::{
@@ -131,6 +131,29 @@ impl WorkspaceRuntime {
         self.workspace
             .notes(&AtomicBool::new(false))
             .map_err(storage_error)
+    }
+    /// The notes in the folder that may hold flashcards, with their text, for the
+    /// Library's Review page (see `Workspace::card_notes`).
+    pub fn card_notes(&self, cancelled: &AtomicBool) -> Result<CardNotes, WireError> {
+        let (found, truncated) = self
+            .workspace
+            .card_notes(cancelled)
+            .map_err(storage_error)?;
+        let notes = found
+            .into_iter()
+            .filter_map(|(relative, text)| {
+                Some(CardNote {
+                    path: self.path(&relative).ok()?,
+                    name: relative
+                        .rsplit_once('/')
+                        .map_or(relative.as_str(), |(_, name)| name)
+                        .to_owned(),
+                    relative,
+                    text,
+                })
+            })
+            .collect();
+        Ok(CardNotes { notes, truncated })
     }
     /// The notes in the folder that link to the note at `document` (an absolute path),
     /// with absolute paths (see `Workspace::backlinks`), and whether some were left out.

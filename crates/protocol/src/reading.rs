@@ -165,6 +165,25 @@ pub struct HighlightRow {
     pub comment: Option<String>,
 }
 
+/// The notes under a folder that may hold flashcards, for the Library's Review page.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, TS)]
+pub struct CardNotes {
+    pub notes: Vec<CardNote>,
+    /// Some notes were left out: too many or too large, or one could not be read.
+    pub truncated: bool,
+}
+
+/// A note that may hold flashcards, with its text for the editor to read them from.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct CardNote {
+    /// The note's path.
+    pub path: String,
+    /// Its path from the folder.
+    pub relative: String,
+    pub name: String,
+    pub text: String,
+}
+
 /// What reading one PDF of the list found.
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 pub struct PaperFileIdentity {

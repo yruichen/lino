@@ -31,6 +31,7 @@ import { linePosition, navigateSourcePosition } from './features/navigation/line
 import { previewSources } from './features/media/model.ts';
 import { openLink } from './features/references/commands.ts';
 import { changeAt, goToChange } from './features/review/commands.ts';
+import { noteFlashcards } from './features/flashcards/notes.ts';
 import { imageSizes } from './features/media/state.ts';
 import { selectedTheme } from './themes/catalog.ts';
 import { ExportPlan, type ExportPresentation } from './export/html.ts';
@@ -280,6 +281,11 @@ const api = {
     goToChange(editor.view, change);
     editor.view.focus();
     return true;
+  },
+  /** How many flashcards each note's text holds, and how many are due today, for the
+   * Library's Review page. */
+  flashcardCounts(texts: string[]): { total: number; due: number }[] {
+    return noteFlashcards(texts);
   },
   /** A LaTeX compile's errors and warnings on this document's lines, for the session `owner`. */
   setLatexDiagnostics(owner: string, items: LineDiagnostic[]): void {

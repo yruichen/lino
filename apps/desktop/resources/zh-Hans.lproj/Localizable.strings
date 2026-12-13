@@ -464,7 +464,6 @@
 "navigation.copied" = "副本已创建";
 "navigation.moved" = "文件已移动";
 "navigation.words" = "%ld 字词";
-"navigation.cardsDue" = "闪卡：%ld 张待复习";
 "navigation.position" = "第 %ld 行，第 %ld 列";
 "navigation.positionAccessibility" = "光标位置";
 "navigation.selectionWords" = "已选 %ld 字词";
@@ -917,6 +916,15 @@
 "library.copyQuotation" = "拷贝为引文";
 "library.gathering" = "正在汇总摘录…";
 "library.noHighlights" = "在 PDF 里高亮文字，就会汇总到这里。";
+"library.review" = "复习";
+"library.showReview" = "显示待复习的卡片";
+"library.cardsDue" = "%ld 张待复习";
+"library.cardsInNote" = "共 %1$ld 张卡片，今天 %2$ld 张到期";
+"library.counting" = "正在统计卡片…";
+"library.dueToday" = "今天有 %ld 张卡片到期，选一篇笔记开始复习。";
+"library.nothingDue" = "今天没有要复习的卡片。";
+"library.notesLeftOut" = "这个文件夹里有些笔记没有读取。";
+"library.noCards" = "在笔记里写一行“术语 :: 释义”，它到期时就会出现在这里。";
 "reading.toggleNoteCommand" = "显示或隐藏笔记";
 "reading.truncated" = "此文件夹中有些 PDF 未列出。";
 "reading.unreadable" = "无法显示此 PDF：%@";

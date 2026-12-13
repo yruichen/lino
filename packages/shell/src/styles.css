@@ -287,6 +287,26 @@ button.section svg {
   background: transparent;
   box-shadow: inset 0 0 0 1.5px var(--muted);
 }
+/* The Review page: a note with cards due today leads with a filled dot and its count. */
+.row.review-note-row .dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 3.5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.row.review-note-row.done .dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--muted);
+}
+.row.review-note-row .detail {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.row.review-note-row.done .label {
+  color: var(--muted);
+}
 /* A PDF's bookmark and contents rows end with their page number. */
 .row .page-number {
   flex: none;

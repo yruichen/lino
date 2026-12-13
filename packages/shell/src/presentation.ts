@@ -3,6 +3,7 @@
 import { changed, post, state, type SidebarPage } from './state.ts';
 import { relistPapers } from './papers.ts';
 import { relistHighlights } from './highlights.ts';
+import { relistReview } from './review.ts';
 import { focusFolderSearch } from './folder-search.ts';
 
 /** Remembers the sidebar's width, page and visibility for new windows and the next launch. */
@@ -21,6 +22,7 @@ export function savePresentation(): void {
 export function setPage(page: SidebarPage): void {
   if (page === 'papers') relistPapers();
   if (page === 'highlights') relistHighlights();
+  if (page === 'review') relistReview();
   state.page = page;
   state.collapsed = false;
   changed();

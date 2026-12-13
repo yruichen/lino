@@ -464,7 +464,6 @@
 "navigation.copied" = "已建立副本";
 "navigation.moved" = "檔案已搬移";
 "navigation.words" = "%ld 字詞";
-"navigation.cardsDue" = "閃卡：%ld 張待複習";
 "navigation.position" = "第 %ld 行，第 %ld 欄";
 "navigation.positionAccessibility" = "游標位置";
 "navigation.selectionWords" = "已選取 %ld 字詞";
@@ -917,6 +916,15 @@
 "library.copyQuotation" = "拷貝為引文";
 "library.gathering" = "正在彙整摘錄…";
 "library.noHighlights" = "在 PDF 裡螢光標示文字，就會彙整到這裡。";
+"library.review" = "複習";
+"library.showReview" = "顯示待複習的卡片";
+"library.cardsDue" = "%ld 張待複習";
+"library.cardsInNote" = "共 %1$ld 張卡片，今天 %2$ld 張到期";
+"library.counting" = "正在統計卡片…";
+"library.dueToday" = "今天有 %ld 張卡片到期，選一篇筆記開始複習。";
+"library.nothingDue" = "今天沒有要複習的卡片。";
+"library.notesLeftOut" = "這個檔案夾裡有些筆記沒有讀取。";
+"library.noCards" = "在筆記裡寫一行「術語 :: 釋義」，它到期時就會出現在這裡。";
 "reading.toggleNoteCommand" = "顯示或隱藏筆記";
 "reading.truncated" = "此檔案夾中有些 PDF 未列出。";
 "reading.unreadable" = "無法顯示此 PDF：%@";
