@@ -191,9 +191,13 @@ test("the open document's project starts open, with its files by role", () => {
     library: [],
   } as unknown as typeof state.project;
   renderSidebar(actions);
-  assert.deepEqual(rows().slice(0, 7), [
+  assert.deepEqual(rows().slice(0, 11), [
     'Projects',
     'surveyLaTeX',
+    'Compile',
+    'Not compiled',
+    'Output',
+    'main.pdfNot compiled',
     'Main File',
     'main.tex',
     'Bibliography',

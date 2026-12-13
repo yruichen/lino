@@ -757,6 +757,11 @@
 "latex.chooseMainTitle" = "여러 메인 파일이 이 파일을 포함합니다. 어느 파일로 컴파일할까요?";
 "latex.setMain" = "메인 파일로 설정";
 "latex.insertFigure" = "그림으로 삽입";
+"latex.compileBlock" = "컴파일";
+"latex.compiledAt" = "%@에 컴파일함";
+"latex.lineNumber" = "%ld행";
+"latex.moreInLog" = "나머지 %ld개는 컴파일 로그에";
+"latex.output" = "출력";
 "latex.alone" = "이 파일을 포함하는 메인 파일이 없어 단독으로 컴파일합니다.";
 "latex.missingFile" = "파일을 찾을 수 없음";
 "latex.goToDefinition" = "정의로 이동";

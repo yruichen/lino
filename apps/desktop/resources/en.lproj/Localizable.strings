@@ -757,6 +757,11 @@
 "latex.chooseMainTitle" = "Several main files include this file. Which one compiles it?";
 "latex.setMain" = "Set as Main File";
 "latex.insertFigure" = "Insert as Figure";
+"latex.compileBlock" = "Compile";
+"latex.compiledAt" = "Compiled at %@";
+"latex.lineNumber" = "Line %ld";
+"latex.moreInLog" = "%ld more in the compile log";
+"latex.output" = "Output";
 "latex.alone" = "No main file includes this file, so it compiles on its own.";
 "latex.missingFile" = "File not found";
 "latex.goToDefinition" = "Go to Definition";

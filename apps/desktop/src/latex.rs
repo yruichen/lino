@@ -138,6 +138,11 @@ impl Host {
             "engine": status.profile,
             // The page offers these names wherever a label or citation key is typed.
             "symbols": job.symbols(),
+            // The Project page says when the PDF was made.
+            "finished": std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|elapsed| elapsed.as_millis() as u64)
+                .unwrap_or_default(),
         });
         // The log, as the engine wrote it, is there to read beside the PDF.
         if let Some(log) = &status.log {

@@ -757,6 +757,11 @@
 "latex.chooseMainTitle" = "複数のメインファイルがこのファイルを読み込んでいます。どれでコンパイルしますか？";
 "latex.setMain" = "メインファイルに設定";
 "latex.insertFigure" = "図として挿入";
+"latex.compileBlock" = "コンパイル";
+"latex.compiledAt" = "%@ にコンパイル";
+"latex.lineNumber" = "%ld 行目";
+"latex.moreInLog" = "ほか %ld 件はコンパイルログに";
+"latex.output" = "出力";
 "latex.alone" = "このファイルを読み込むメインファイルがないため、単独でコンパイルします。";
 "latex.missingFile" = "ファイルが見つかりません";
 "latex.goToDefinition" = "定義へ移動";

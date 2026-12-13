@@ -346,6 +346,39 @@ button.section svg {
   background: color-mix(in srgb, #c99a2e 18%, transparent);
   color: #a87c1b;
 }
+/* The Project page's Compile block: a dot for how the last compile went, then each
+   problem by file, its message muted to the colour of its kind. */
+.row .compile-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--muted) 45%, transparent);
+}
+.row .compile-dot.ok {
+  background: #3f9a62;
+}
+.row .compile-dot.error {
+  background: #c8553d;
+}
+.row .compile-dot.stale,
+.row .compile-dot.warned {
+  background: #c99a2e;
+}
+.row .compile-dot.busy {
+  background: var(--accent);
+  animation: preview-pulse 1s ease-in-out infinite alternate;
+}
+.row.problem-row .label {
+  font-size: 12px;
+}
+.row.problem-row.error .label {
+  color: #c8553d;
+}
+.row.problem-row.warning .label {
+  color: #a87c1b;
+}
 .row-go {
   flex: none;
   display: grid;
