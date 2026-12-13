@@ -250,6 +250,16 @@ impl Host {
                         .map_err(|error| error.message)?;
                     Ok(Some(format!("open:{path}")))
                 }
+                "import-figure" => {
+                    let main = doc
+                        .project
+                        .as_ref()
+                        .and_then(|project| project.main.clone());
+                    runtime
+                        .import_figure(&session, file, Path::new(&payload), main.as_deref())
+                        .map(Some)
+                        .map_err(|error| error.message)
+                }
                 "import-image-path" => {
                     needs_file()?;
                     runtime

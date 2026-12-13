@@ -32,6 +32,15 @@ function goTo(file: string, line: number): void {
   } else post({ kind: 'open-project-file', path: file, line });
 }
 
+/** What a Figures row carries on a drag: the path `\includegraphics` reads. Matches the
+ * editor's figure drop. */
+export const FIGURE_TYPE = 'application/x-lino-figure';
+
+function insertFigure(path: string): void {
+  const owner = state.document?.sessionId;
+  if (owner && lino()?.insertLatexFigure?.(owner, path)) lino()?.focusEditor();
+}
+
 function insert(kind: 'ref' | 'cite', key: string): void {
   const owner = state.document?.sessionId;
   if (owner) lino()?.insertLatexReference?.(owner, kind, key);
@@ -110,11 +119,29 @@ function fileRow(file: LatexProjectFile, indent: number, counts: ReturnType<type
       }
       fill(element, baseName(file.path), folderOf(file.path), ...badges);
       element.title = file.missing ? `${t('latex.missingFile', 'File not found')}: ${file.path}` : file.path;
+      // A figure dragged into the text goes in as a whole figure environment.
+      const figure = file.role === 'picture' && !file.missing;
+      element.draggable = figure;
+      element.ondragstart = figure
+        ? event => {
+            event.dataTransfer?.setData(FIGURE_TYPE, file.path);
+            event.dataTransfer?.setData('text/plain', file.path);
+            if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
+          }
+        : null;
     },
     activate() {
       if (!file.missing) post({ kind: 'open-project-file', path: file.path });
     },
     menu(event) {
+      if (file.role === 'picture' && !file.missing) {
+        showMenu(
+          [{ label: t('latex.insertFigure', 'Insert as Figure'), run: () => insertFigure(file.path) }],
+          event.clientX,
+          event.clientY,
+        );
+        return;
+      }
       if (file.missing || !source || file.path === state.project?.main) return;
       showMenu(
         [{ label: t('latex.setMain', 'Set as Main File'), run: () => post({ kind: 'choose-main', path: file.path }) }],

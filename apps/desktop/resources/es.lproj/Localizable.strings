@@ -756,6 +756,7 @@
 "latex.chooseMain" = "Varios archivos principales incluyen este archivo. Elige uno en la barra lateral para compilar.";
 "latex.chooseMainTitle" = "Varios archivos principales incluyen este archivo. ¿Con cuál se compila?";
 "latex.setMain" = "Usar como archivo principal";
+"latex.insertFigure" = "Insertar como figura";
 "latex.alone" = "Ningún archivo principal incluye este archivo, así que se compila por sí solo.";
 "latex.missingFile" = "Archivo no encontrado";
 "latex.goToDefinition" = "Ir a la definición";

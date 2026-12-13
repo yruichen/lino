@@ -1,6 +1,7 @@
 import type { EditorHostEvent } from './editor-host.ts';
 export type AssetOperation =
   | 'import-image-path'
+  | 'import-figure'
   | 'import-file'
   | 'paste-image'
   | 'reveal-image'

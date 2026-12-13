@@ -756,6 +756,7 @@
 "latex.chooseMain" = "Several main files include this file. Choose one in the sidebar to compile.";
 "latex.chooseMainTitle" = "Several main files include this file. Which one compiles it?";
 "latex.setMain" = "Set as Main File";
+"latex.insertFigure" = "Insert as Figure";
 "latex.alone" = "No main file includes this file, so it compiles on its own.";
 "latex.missingFile" = "File not found";
 "latex.goToDefinition" = "Go to Definition";

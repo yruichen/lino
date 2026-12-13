@@ -219,6 +219,7 @@ export interface Lino {
     },
   ): void;
   insertLatexReference?(owner: string, kind: 'ref' | 'cite', key: string): boolean;
+  insertLatexFigure?(owner: string, path: string): boolean;
   setOutlineVisible(visible: boolean, sequence: string, owner: string, generation: number): void;
   setViewportWidth(width: number, sequence: string, generation: number): void;
   focusEditor(): void;

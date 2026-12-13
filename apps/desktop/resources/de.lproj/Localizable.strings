@@ -756,6 +756,7 @@
 "latex.chooseMain" = "Mehrere Hauptdateien binden diese Datei ein. Wähle in der Seitenleiste eine zum Kompilieren.";
 "latex.chooseMainTitle" = "Mehrere Hauptdateien binden diese Datei ein. Mit welcher wird sie kompiliert?";
 "latex.setMain" = "Als Hauptdatei festlegen";
+"latex.insertFigure" = "Als Abbildung einfügen";
 "latex.alone" = "Keine Hauptdatei bindet diese Datei ein, daher wird sie allein kompiliert.";
 "latex.missingFile" = "Datei nicht gefunden";
 "latex.goToDefinition" = "Zur Definition";
