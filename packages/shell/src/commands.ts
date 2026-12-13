@@ -27,6 +27,7 @@ import {
 } from './reading.ts';
 import { findInFolder, setPage, toggleSidebar } from './presentation.ts';
 import { showInspector, toggleInspector } from './inspector.ts';
+import { exportable, showExport } from './export-dialog.ts';
 import { SPRINT_LENGTHS } from './sprint.ts';
 import { sprintRunning, startSprint, stopSprint } from './sprint-view.ts';
 import { newSnippet } from './settings/snippets.ts';
@@ -545,6 +546,7 @@ const markdownCommands = (): Command[] => [
     run: () => startSprint(minutes),
   })),
   ...(sprintRunning() ? [{ id: 'sprint-stop', title: t('sprint.stop', 'Stop Writing Sprint'), run: stopSprint }] : []),
+  ...(exportable() ? [{ id: 'export', title: t('export.menu', 'Export…'), shortcut: '⌥⌘E', run: showExport }] : []),
   { id: 'export-html', title: t('export.html', 'Export HTML…'), run: hostCommand('export-html') },
   { id: 'export-docx', title: t('export.docx', 'Export Word Document…'), run: hostCommand('export-docx') },
   { id: 'export-slides', title: t('export.slides', 'Export Slides…'), run: hostCommand('export-slides') },
