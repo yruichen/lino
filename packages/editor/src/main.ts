@@ -30,6 +30,7 @@ import { formatError } from './localization/errors.ts';
 import { linePosition, navigateSourcePosition } from './features/navigation/line.ts';
 import { previewSources } from './features/media/model.ts';
 import { openLink } from './features/references/commands.ts';
+import { changeAt, goToChange } from './features/review/commands.ts';
 import { imageSizes } from './features/media/state.ts';
 import { selectedTheme } from './themes/catalog.ts';
 import { ExportPlan, type ExportPresentation } from './export/html.ts';
@@ -269,6 +270,16 @@ const api = {
   },
   navigateHeading(from: number, token: string): boolean {
     return editor.acceptsHeading(from, token) && navigateSourcePosition(editor.view, from);
+  },
+  /** Goes to the suggestion or comment that starts at `from` in the session `owner`, with
+   * its card open, as the inspector's Review list asks. */
+  goToReview(owner: string, from: number): boolean {
+    if (!(editor instanceof MarkdownEditor) || session?.status.session_id !== owner) return false;
+    const change = changeAt(editor.view.state, from + 1);
+    if (!change || change.from !== from) return false;
+    goToChange(editor.view, change);
+    editor.view.focus();
+    return true;
   },
   /** A LaTeX compile's errors and warnings on this document's lines, for the session `owner`. */
   setLatexDiagnostics(owner: string, items: LineDiagnostic[]): void {

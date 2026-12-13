@@ -942,4 +942,9 @@
 "sidebar.library" = "Bibliothèque";
 "sidebar.allPapers" = "Tous les articles";
 "sidebar.back" = "Revenir au dossier";
+"navigation.toggleInspector" = "Afficher ou masquer l’inspecteur";
+"inspector.show" = "Afficher l’inspecteur (%@)";
+"inspector.hide" = "Masquer l’inspecteur (%@)";
+"inspector.showReview" = "Afficher les suggestions et commentaires";
+"inspector.noReviews" = "Aucune suggestion ni aucun commentaire dans ce document.";
 "titlebar.search" = "Rechercher (%@)";

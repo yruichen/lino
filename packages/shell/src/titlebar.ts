@@ -2,6 +2,7 @@
 // shown kind of document adds at the right.
 import { icon } from './icons.ts';
 import { isBibliography, isLatex, previewHidden, togglePreview } from './preview.ts';
+import { toggleInspector } from './inspector.ts';
 import { post, state } from './state.ts';
 import { t } from './i18n.ts';
 import {
@@ -92,6 +93,16 @@ export function renderToolbar(actions: TitleBarActions): void {
     noteButton.setAttribute('aria-pressed', String(noteShown()));
     parts.push(readingTrailing);
   }
+  if (state.document || readingShown()) {
+    const shown = state.inspector;
+    const name = shown
+      ? t('inspector.hide', 'Hide Inspector (%@)', '⌥⌘I')
+      : t('inspector.show', 'Show Inspector (%@)', '⌥⌘I');
+    inspectorToggle.title = name;
+    inspectorToggle.setAttribute('aria-label', name);
+    inspectorToggle.setAttribute('aria-pressed', String(shown));
+    parts.push(inspectorTrailing);
+  }
   placeChildren(toolbar, parts);
   window.document.title = label;
 }
@@ -138,6 +149,12 @@ pdfToggle.className = 'icon-button';
 pdfToggle.innerHTML = icon('panelRight', 17);
 pdfToggle.addEventListener('click', () => togglePreview());
 const pdfTrailing = trailingWith(pdfToggle);
+// The inspector's button, at the right end for every kind of document.
+const inspectorToggle = document.createElement('button');
+inspectorToggle.className = 'icon-button';
+inspectorToggle.innerHTML = icon('inspector', 17);
+inspectorToggle.addEventListener('click', () => toggleInspector());
+const inspectorTrailing = trailingWith(inspectorToggle);
 // A bibliography's Library/Source switch.
 const viewSwitch = document.createElement('div');
 viewSwitch.className = 'segmented view-switch';

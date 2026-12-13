@@ -5,12 +5,14 @@ import type { ThemeDefinition } from '@lino/protocol/generated/ThemeDefinition';
 import type { CompileDiagnostic } from '@lino/protocol/generated/CompileDiagnostic';
 import type { CompileJobState } from '@lino/protocol/generated/CompileJobState';
 import type { LatexProjectView } from '@lino/protocol/generated/LatexProjectView';
+import type { ReviewItem } from '@lino/protocol/editor-host';
 
 // Window chrome holds presentation only. Folders, listings, search, preferences
 // and documents stay with the Rust host and the editor; the chrome draws them.
-/** The sidebar's pages: the folder's files, what is in the document, the folder's PDFs,
- * or Find in Folder. */
-export type SidebarPage = 'files' | 'outline' | 'papers' | 'search';
+/** The sidebar's pages: the folder's sections, the folder's PDFs, or Find in Folder. */
+export type SidebarPage = 'files' | 'papers' | 'search';
+/** The inspector's tabs: what is in the document, and its open suggestions and comments. */
+export type InspectorTab = 'outline' | 'review';
 
 export interface Entry {
   path: string;
@@ -97,6 +99,11 @@ export interface State {
   cardsDue: number;
   /** Suggestions and comments still open in the Markdown document. */
   reviews: number;
+  /** The first of them, for the inspector's Review list. */
+  reviewItems: ReviewItem[];
+  /** The panel at the window's right edge shows, and which of its tabs. */
+  inspector: boolean;
+  inspectorTab: InspectorTab;
   /** Suggest Edits is on in the Markdown document. */
   suggesting: boolean;
   selection: boolean;
@@ -111,8 +118,15 @@ export interface State {
   external: string;
   /** A short message about an export or print, shown for a moment in the status line. */
   notice: string;
-  /** Sidebar width, page and visibility, remembered by the host across windows and launches. */
-  presentation: { width?: number; page?: SidebarPage; collapsed?: boolean } | null;
+  /** Sidebar width, page and visibility and the inspector's, remembered by the host across
+   * windows and launches. A page saved before the inspector may be `outline`. */
+  presentation: {
+    width?: number;
+    page?: SidebarPage | 'outline';
+    collapsed?: boolean;
+    inspector?: boolean;
+    inspectorTab?: InspectorTab;
+  } | null;
   sidebarWidth: number;
   /** Translations for the interface language, sent by the host. */
   strings: Record<string, string>;
@@ -144,6 +158,9 @@ export const state: State = {
   words: null,
   cardsDue: 0,
   reviews: 0,
+  reviewItems: [],
+  inspector: false,
+  inspectorTab: 'outline',
   suggesting: false,
   selection: false,
   mode: 'visual',
@@ -182,6 +199,7 @@ export interface Lino {
   command(name: string): Promise<boolean> | boolean;
   navigateHeading(from: number, token: string): boolean;
   navigateLine(line: number): boolean;
+  goToReview?(owner: string, from: number): boolean;
   setLatexDiagnostics?(owner: string, items: { line: number; severity: 'error' | 'warning'; message: string }[]): void;
   setLatexSymbols?(
     owner: string,

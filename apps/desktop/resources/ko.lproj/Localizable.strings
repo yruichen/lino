@@ -942,4 +942,9 @@
 "sidebar.library" = "라이브러리";
 "sidebar.allPapers" = "모든 논문";
 "sidebar.back" = "폴더로 돌아가기";
+"navigation.toggleInspector" = "인스펙터 보기/가리기";
+"inspector.show" = "인스펙터 보기(%@)";
+"inspector.hide" = "인스펙터 가리기(%@)";
+"inspector.showReview" = "제안 및 댓글 보기";
+"inspector.noReviews" = "이 문서에는 제안이나 댓글이 없습니다.";
 "titlebar.search" = "검색(%@)";

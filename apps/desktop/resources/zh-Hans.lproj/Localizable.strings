@@ -942,4 +942,9 @@
 "sidebar.library" = "资料库";
 "sidebar.allPapers" = "全部论文";
 "sidebar.back" = "返回文件夹";
+"navigation.toggleInspector" = "显示或隐藏检查器";
+"inspector.show" = "显示检查器（%@）";
+"inspector.hide" = "隐藏检查器（%@）";
+"inspector.showReview" = "显示修订建议与批注";
+"inspector.noReviews" = "此文档中没有修订建议或批注。";
 "titlebar.search" = "搜索（%@）";

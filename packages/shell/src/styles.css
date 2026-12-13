@@ -2442,3 +2442,78 @@ body.resizing * {
   color: var(--accent);
   font-weight: 600;
 }
+
+/* The inspector, at the window's right edge: Outline (or Structure, or a PDF's
+   bookmarks) and, in Markdown, Review. */
+#inspector {
+  display: none;
+}
+body.inspecting #inspector {
+  order: 5;
+  flex: none;
+  width: var(--inspector-width, 272px);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--sidebar);
+  border-left: 1px solid var(--hairline);
+}
+.inspector-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--header);
+  padding: 0 6px 0 var(--inset);
+  border-bottom: 1px solid var(--hairline);
+}
+.inspector-tab {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-weight: 500;
+}
+.inspector-tab:hover {
+  background: var(--hover);
+}
+.inspector-tab.chosen {
+  background: var(--selection);
+  color: var(--text);
+}
+.inspector-tab .count {
+  font-weight: 400;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.inspector-header .icon-button {
+  margin-left: auto;
+}
+#inspector .rows {
+  padding-top: 6px;
+}
+.row.review-row .dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 4px 0 2px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.row.review-row.comment .dot {
+  background: rgb(230 190 0);
+}
+.row.review-row .review-passage {
+  color: var(--muted);
+}
+/* Two groups of controls at the bar's right end sit side by side. */
+.toolbar-trailing:has(+ .toolbar-trailing) {
+  padding-right: 0;
+}
+.toolbar-trailing + .toolbar-trailing {
+  margin-left: 0;
+}

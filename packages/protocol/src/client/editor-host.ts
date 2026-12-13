@@ -81,6 +81,19 @@ export const reviewCommands = [
   'suggest-edits',
 ] as const;
 export type ReviewCommand = (typeof reviewCommands)[number];
+
+/** An open suggestion or comment, as the inspector lists it. */
+export interface ReviewItem {
+  /** Where the mark starts in the document. */
+  from: number;
+  kind: 'edit' | 'comment';
+  /** What kind of mark it is, in the reader's language. */
+  label: string;
+  /** The text it is about, on one line. */
+  text: string;
+  /** A comment's note. */
+  note: string;
+}
 export const sectionCommands = [
   'toggle-fold',
   'fold-all',
@@ -254,6 +267,8 @@ export type EditorHostEvent =
       flashcards?: { total: number; due: number };
       /** Suggestions and comments still open in a Markdown document. */
       reviews?: number;
+      /** The first of them in document order, for the inspector's Review list. */
+      reviewItems?: ReviewItem[];
     }
   | { kind: 'rpc'; json: string }
   | {

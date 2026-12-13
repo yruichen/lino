@@ -716,6 +716,12 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             ),
             &item("show-files", "navigation.files", "Files", None),
             &item("show-outline", "writing.outline", "Outline", None),
+            &item(
+                "toggle-inspector",
+                "navigation.toggleInspector",
+                "Toggle Inspector",
+                alt_key(Code::KeyI),
+            ),
             &item("show-papers", "reading.papers", "Papers", None),
             &compact,
             &separator(),
