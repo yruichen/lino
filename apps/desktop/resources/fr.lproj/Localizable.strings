@@ -956,6 +956,9 @@
 "latex.pdfSavedUnsynced" = "PDF enregistré ; le disque ne l’a peut-être pas encore conservé";
 "papers.copyKeyFailed" = "La clé n’a pas pu être copiée.";
 "latex.togglePreview" = "Afficher ou masquer le PDF";
+"latex.document" = "Document";
+"latex.source" = "Source";
+"latex.toggleDocument" = "Afficher le document ou la source";
 "latex.showInPdf" = "Afficher la ligne dans le PDF";
 "latex.toggleLog" = "Afficher ou masquer le journal de compilation";
 "latex.settingsCommand" = "Réglages LaTeX…";

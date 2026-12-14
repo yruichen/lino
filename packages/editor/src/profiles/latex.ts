@@ -1,6 +1,7 @@
 import { toggleComment } from '@codemirror/commands';
 import { StreamLanguage, bracketMatching, codeFolding, foldGutter, foldKeymap } from '@codemirror/language';
 import { stex } from '@codemirror/legacy-modes/mode/stex';
+import { Compartment } from '@codemirror/state';
 import type { EditorView, ViewUpdate } from '@codemirror/view';
 import type { EditorCommand, EditorHostEvent } from '@lino/protocol/editor-host';
 import { latexCompletion, referenceInsertion, type LatexSymbols } from '../features/latex/completion.ts';
@@ -12,6 +13,7 @@ import { latexTablePaste } from '../features/latex/paste-table.ts';
 import { sectionWords } from '../features/analysis/model.ts';
 import { latexReferences, symbolsChanged } from '../features/latex/references.ts';
 import { latexMathPreview } from '../features/latex/math.ts';
+import { latexVisual } from '../features/latex/visual.ts';
 import { environmentSync, selectEnvironment, toggleStarredEnvironment } from '../features/latex/environments.ts';
 import { notices } from '../features/notice/notice.ts';
 import { navigateSourcePosition } from '../features/navigation/line.ts';
@@ -31,7 +33,8 @@ import { LATEX_PROGRAMS, programEdit } from '../features/latex/magic-program.ts'
  * transport and CodeMirror input model with Markdown, but does not run the
  * Markdown presentation or mutation extensions over TeX source. It adds what
  * TeX source needs instead: an outline of its sections, completion, folding,
- * line comments and the last compile's errors on their lines.
+ * line comments and the last compile's errors on their lines. Its Document view
+ * draws common structures as the PDF shows them, over the same unchanged source.
  */
 export class LatexEditor extends SourceEditor {
   private readonly symbols: { current: LatexSymbols };
@@ -42,6 +45,8 @@ export class LatexEditor extends SourceEditor {
   /** The words under each heading, counted while the outline is shown. */
   private words: number[] = [];
   private outlineTimer: ReturnType<typeof setTimeout> | undefined;
+  private readonly visual: Compartment;
+  private showingDocument = false;
 
   constructor(
     parent: HTMLElement,
@@ -52,8 +57,9 @@ export class LatexEditor extends SourceEditor {
     media?: MediaHost,
   ) {
     const symbols = { current: { labels: [], citations: [] } as LatexSymbols };
+    const visual = new Compartment();
     // The view exists only once the base editor is built.
-    const own: { view?: EditorView } = {};
+    const own: { view?: EditorView; toggle?: () => boolean } = {};
     super(parent, raw, emit, onChange, {
       // Completion and closing an environment take Enter before a new line does.
       leading: [
@@ -72,7 +78,12 @@ export class LatexEditor extends SourceEditor {
           bring: key => emit({ kind: 'library-cite', key }),
         }),
       ],
-      keys: [{ key: 'Mod-/', run: toggleComment }, ...foldKeymap],
+      keys: [
+        { key: 'Mod-/', run: toggleComment },
+        // ⌘/ comments a line in TeX, so the Document view switches with ⌥⌘/.
+        { key: 'Mod-Alt-/', run: () => own.toggle?.() ?? false },
+        ...foldKeymap,
+      ],
       // TeX quotes are `` and ''; only brackets and braces close themselves.
       brackets: ['(', '[', '{'],
       extensions: [
@@ -83,13 +94,16 @@ export class LatexEditor extends SourceEditor {
         environmentSync,
         notices,
         latexTablePaste,
+        visual.of([]),
         figureDrop(() => symbols.current.labels),
       ],
       afterNumbers: [foldGutter(), bracketMatching(), latexDiagnostics],
     });
     this.symbols = symbols;
+    this.visual = visual;
     own.view = this.view;
     if (media) setMediaHost(this.view, media);
+    own.toggle = () => this.command('toggle-source');
     this.headings = latexHeadings(this.view.state.doc);
     this.publishStatistics();
     this.publish();
@@ -128,6 +142,10 @@ export class LatexEditor extends SourceEditor {
     this.publishOutline();
   }
   continueOutline(): void {}
+  /** `visual` while the Document view draws the source. */
+  protected mode(): 'visual' | 'source' {
+    return this.showingDocument ? 'visual' : 'source';
+  }
   acceptsHeading(from: number, token: string): boolean {
     return token === this.outlineToken() && this.headings.some(heading => heading.from === from);
   }
@@ -221,7 +239,17 @@ export class LatexEditor extends SourceEditor {
     this.publishedToken = token;
   }
   command(command: EditorCommand): boolean {
-    if (command === 'toggle-source' || command === 'source' || command === 'visual') return true;
+    if (command === 'toggle-source' || command === 'source' || command === 'visual') {
+      const documentView = command === 'toggle-source' ? !this.showingDocument : command === 'visual';
+      if (documentView !== this.showingDocument) {
+        this.showingDocument = documentView;
+        this.view.dispatch({
+          effects: this.visual.reconfigure(documentView ? latexVisual(() => this.symbols.current) : []),
+        });
+        this.publish();
+      }
+      return true;
+    }
     const shared = this.sharedCommand(command);
     if (shared !== undefined) return shared;
     if (command === 'latex-toggle-star') return toggleStarredEnvironment(this.view);

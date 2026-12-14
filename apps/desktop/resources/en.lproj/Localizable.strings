@@ -956,6 +956,9 @@
 "latex.pdfSavedUnsynced" = "PDF saved; the disk may not have kept it yet";
 "papers.copyKeyFailed" = "The key could not be copied.";
 "latex.togglePreview" = "Show or Hide PDF";
+"latex.document" = "Document";
+"latex.source" = "Source";
+"latex.toggleDocument" = "Show Document or Source";
 "latex.showInPdf" = "Show Line in PDF";
 "latex.toggleLog" = "Show or Hide Compile Log";
 "latex.settingsCommand" = "LaTeX Settings…";

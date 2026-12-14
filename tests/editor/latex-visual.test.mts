@@ -1,0 +1,315 @@
+import assert from 'node:assert/strict';
+import { after, test } from 'node:test';
+import { EditorSelection, EditorState, Text } from '@codemirror/state';
+import { setupDOM } from './dom.mts';
+const fixture = setupDOM();
+after(() => fixture.dom.window.close());
+const { citationLabel, referenceLabel, visualDecorations, visualItems } = await import(
+  '../../packages/editor/src/features/latex/visual.ts'
+);
+
+const source = [
+  '\\documentclass{article}',
+  '\\begin{document}',
+  '\\section[Short]{Method and \\emph{scope}}',
+  'We follow \\citet[p.~3]{smith2020, lee2021} as in Figure~\\ref{fig:arch}. % check this',
+  'The cost is $O(n^2)$, written \\verb|\\emph{x}| and \\textbf{bold \\texttt{code}}.',
+  '\\begin{equation}',
+  'E = mc^2 \\label{eq:energy}',
+  '\\end{equation}',
+  '\\begin{verbatim}',
+  '\\section{not a heading}',
+  '\\end{verbatim}',
+  '\\unknownmacro{kept} and \\emph{unclosed',
+  '',
+  'next paragraph',
+  '\\end{document}',
+].join('\n');
+const doc = Text.of(source.split('\n'));
+const at = (text: string, offset = 0) => source.indexOf(text) + offset;
+
+test('the Document view finds headings, styles, citations, references, formulas, comments and other commands', () => {
+  const items = visualItems(doc);
+  const kinds = items.map(item => `${item.kind}:${source.slice(item.from, item.to)}`);
+  assert.deepEqual(
+    kinds.filter(kind => !kind.startsWith('command:')),
+    [
+      'env:\\begin{document}',
+      'heading:\\section[Short]{Method and \\emph{scope}}',
+      'style:\\emph{scope}',
+      'cite:\\citet[p.~3]{smith2020, lee2021}',
+      'ref:\\ref{fig:arch}',
+      'comment:% check this',
+      'math:$O(n^2)$',
+      'style:\\textbf{bold \\texttt{code}}',
+      'style:\\texttt{code}',
+      'math:\\begin{equation}\nE = mc^2 \\label{eq:energy}\n\\end{equation}',
+      'env:\\end{document}',
+    ],
+  );
+  const cite = items.find(item => item.kind === 'cite');
+  assert.deepEqual(cite?.kind === 'cite' && cite.keys, ['smith2020', 'lee2021']);
+  const commands = items.filter(item => item.kind === 'command').map(item => source.slice(item.from, item.to));
+  // \verb and verbatim stay whole, as code; an unknown command and an unclosed one are left as code.
+  assert(commands.includes('\\verb|\\emph{x}|'));
+  assert(commands.includes('\\begin{verbatim}\n\\section{not a heading}\n\\end{verbatim}'));
+  assert(commands.includes('\\unknownmacro'));
+  assert(commands.includes('\\emph'));
+  assert(!items.some(item => item.kind === 'heading' && source.slice(item.from, item.to).includes('not a heading')));
+});
+
+const hiddenRanges = (state: EditorState) => {
+  const ranges: string[] = [];
+  visualDecorations(state).between(0, state.doc.length, (from, to, decoration) => {
+    if (decoration.spec.widget || (to > from && !decoration.spec.class && !decoration.spec.attributes))
+      ranges.push(state.doc.sliceString(from, to));
+  });
+  return ranges;
+};
+
+test('markup is hidden away from the cursor and shows again where the cursor is', () => {
+  const far = EditorState.create({ doc: source, selection: EditorSelection.cursor(doc.length) });
+  const hidden = hiddenRanges(far);
+  assert(hidden.includes('\\section[Short]{'));
+  assert(hidden.includes('\\citet[p.~3]{smith2020, lee2021}'));
+  assert(hidden.includes('\\ref{fig:arch}'));
+  assert(hidden.includes('$O(n^2)$'));
+  assert(hidden.includes('\\begin{equation}\nE = mc^2 \\label{eq:energy}\n\\end{equation}'));
+  // The cursor in the heading's title and on the citation shows their source.
+  const near = EditorState.create({
+    doc: source,
+    extensions: EditorState.allowMultipleSelections.of(true),
+    selection: EditorSelection.create([EditorSelection.cursor(at('Method')), EditorSelection.cursor(at('smith2020'))]),
+  });
+  const shown = hiddenRanges(near);
+  assert(!shown.includes('\\section[Short]{'));
+  assert(!shown.includes('\\citet[p.~3]{smith2020, lee2021}'));
+  assert(shown.includes('\\ref{fig:arch}'));
+  // The text itself is never changed.
+  assert.equal(near.doc.toString(), source);
+});
+
+test('list items draw as bullets, numbers and terms, counted per list', () => {
+  const list = [
+    '\\begin{enumerate}',
+    '\\item First',
+    '\\begin{itemize}',
+    '  \\item Nested',
+    '\\end{itemize}',
+    '\\item Second',
+    '\\end{enumerate}',
+    '\\begin{description}',
+    '\\item[Term] Meaning',
+    '\\end{description}',
+    '\\item outside a list',
+  ].join('\n');
+  const items = visualItems(Text.of(list.split('\n'))).filter(item => item.kind === 'item');
+  assert.deepEqual(
+    items.map(
+      item => item.kind === 'item' && `${item.list}:${item.number}:${item.term}:${list.slice(item.from, item.to)}`,
+    ),
+    ['number:1::\\item ', 'bullet:1::\\item ', 'number:2::\\item ', 'term:1:Term:\\item[Term] '],
+  );
+});
+
+test('citations read as authors and years from the .bib, and references by what their label names', () => {
+  const symbols = {
+    labels: [],
+    citations: [],
+    entries: [
+      {
+        key: 'smith2020',
+        title: null,
+        author: 'Smith, John and Lee, Ann and Park, Ji',
+        year: '2020',
+        file: 'refs.bib',
+        line: 1,
+      },
+      { key: 'lee2021', title: null, author: 'Ann Lee and Bo Chen', year: '2021', file: 'refs.bib', line: 9 },
+      { key: 'solo', title: null, author: '{World Health Organization}', year: null, file: 'refs.bib', line: 20 },
+    ],
+  };
+  assert.equal(citationLabel(['smith2020', 'lee2021'], symbols, 'en'), 'Smith et al. 2020; Lee & Chen 2021');
+  assert.equal(citationLabel(['solo', 'unknown'], symbols, 'en'), 'World Health Organization; unknown');
+  assert.equal(citationLabel(['smith2020'], symbols, 'zh-Hans'), 'Smith 等 2020');
+  assert.equal(referenceLabel(['fig:arch', 'tab:results', 'plain'], 'en'), 'Figure arch, Table results, plain');
+  assert.equal(referenceLabel(['eq:energy'], 'zh-Hans'), '式 energy');
+});
+
+test('a figure draws as its environment, caption, label and image, with its edges hidden', () => {
+  const figure = [
+    '\\begin{figure}[t]',
+    '  \\centering',
+    '  \\includegraphics[width=0.8\\linewidth]{figures/arch.pdf}',
+    '  \\caption{The \\emph{system} architecture.}',
+    '  \\label{fig:arch}',
+    '\\end{figure}',
+  ].join('\n');
+  const state = EditorState.create({ doc: figure + '\n', selection: EditorSelection.cursor(figure.length + 1) });
+  const items = visualItems(state.doc).map(item => `${item.kind}:${figure.slice(item.from, item.to)}`);
+  assert.deepEqual(items, [
+    'env:\\begin{figure}[t]',
+    'layout:\\centering',
+    'tag:\\includegraphics[width=0.8\\linewidth]{figures/arch.pdf}',
+    'style:\\caption{The \\emph{system} architecture.}',
+    'style:\\emph{system}',
+    'tag:\\label{fig:arch}',
+    'env:\\end{figure}',
+  ]);
+  const hidden = hiddenRanges(state);
+  for (const part of ['\\begin{figure}[t]', '\\end{figure}', '\\label{fig:arch}', '\\caption{', '\\centering'])
+    assert(hidden.includes(part), part);
+});
+
+test('layout, included files, units, colours, signs, table rules and references read as what they print', () => {
+  const page = [
+    '\\maketitle',
+    '\\tableofcontents \\newpage',
+    '\\input{sections/intro}',
+    'Speed \\SI{343}{\\metre\\per\\second}, \\si{\\kilo\\metre}, \\num{6371} and \\si{\\furlong}.',
+    'Typeset in \\LaTeX{} \\ldots\\ \\textcolor{teal}{coloured}, \\textcolor{brand}{custom}.',
+    '\\vspace{1em}',
+    '\\toprule',
+    '\\begin{thebibliography}{9}',
+    '  \\bibitem{knuth} D. Knuth.',
+    '  \\bibitem[KL]{lamport} L. Lamport.',
+    '\\end{thebibliography}',
+    '\\bibliography{refs}',
+  ].join('\n');
+  const state = EditorState.create({ doc: page + '\n', selection: EditorSelection.cursor(page.length + 1) });
+  const items = visualItems(state.doc).map(item => `${item.kind}:${page.slice(item.from, item.to)}`);
+  for (const expected of [
+    'layout:\\maketitle',
+    'layout:\\tableofcontents',
+    'layout:\\newpage',
+    'file:\\input{sections/intro}',
+    'text:\\SI{343}{\\metre\\per\\second}',
+    'text:\\si{\\kilo\\metre}',
+    'text:\\num{6371}',
+    'text:\\LaTeX{}',
+    'text:\\ldots',
+    'color:\\textcolor{teal}{coloured}',
+    'layout:\\vspace{1em}',
+    'rule:\\toprule',
+    'item:\\bibitem{knuth} ',
+    'item:\\bibitem[KL]{lamport} ',
+    'layout:\\bibliography{refs}',
+  ])
+    assert(items.includes(expected), expected);
+  // A unit or colour not known here keeps its source.
+  assert(items.includes('command:\\si'));
+  assert(items.includes('command:\\textcolor'));
+  const texts = visualItems(state.doc).flatMap(item => (item.kind === 'text' ? [item.text] : []));
+  assert.deepEqual(texts, ['343\u2009m\u2009s⁻¹', 'km', '6371', 'LaTeX', '…']);
+  const widgets: string[] = [];
+  visualDecorations(state).between(0, state.doc.length, (_from, _to, decoration) => {
+    const widget = decoration.spec.widget as { text?: string } | undefined;
+    if (widget?.text) widgets.push(widget.text);
+  });
+  for (const label of ['Title', 'Contents', 'Page break', 'sections/intro', '↕ 1em', '[1]', '[KL]', 'References'])
+    assert(widgets.includes(label), label);
+});
+
+test('a tabular reads into rows, cells, rules and column alignment, or stays source when unsure', async () => {
+  const { columnSpec, parseTabular } = await import('../../packages/editor/src/features/latex/visual-table.ts');
+  assert.deepEqual(
+    columnSpec('|l*{2}{c}|r|')?.map(column => `${column.left ? '|' : ''}${column.align}${column.right ? '|' : ''}`),
+    ['|left', 'center', 'center|', 'right|'],
+  );
+  assert.deepEqual(
+    columnSpec('l S[table-format=4.2] p{3cm} @{} X')?.map(column => column.align),
+    ['left', 'center', 'left', 'left'],
+  );
+  assert.equal(columnSpec('l q'), null);
+  const table = parseTabular(
+    'lcr',
+    [
+      '  \\toprule',
+      '  Name & \\multicolumn{2}{c}{Both} \\\\ \\midrule',
+      '  a \\& b & $x^2$ & 50\\% \\\\[2pt] % a comment & with an ampersand',
+      '  \\bottomrule',
+    ].join('\n'),
+  );
+  assert.deepEqual(
+    table?.rows.map(row => [row.rule, ...row.cells.map(cell => `${cell.text}/${cell.span}`)]),
+    [
+      ['thick', 'Name/1', 'Both/2'],
+      ['thin', 'a \\& b/1', '$x^2$/1', '50\\%/1'],
+    ],
+  );
+  assert.equal(table?.bottom, 'thick');
+  // Nested environments, \multirow and too many cells keep the source.
+  assert.equal(parseTabular('l', 'a & b \\\\'), null);
+  assert.equal(parseTabular('ll', '\\multirow{2}{*}{a} & b \\\\'), null);
+  assert.equal(parseTabular('ll', '\\begin{tabular}{l} x \\end{tabular} & b'), null);
+});
+
+test('a table draws whole away from the cursor, and theorems draw as boxes with their printed names', () => {
+  const page = [
+    '\\newtheorem{thm}{Theorem}',
+    '\\begin{document}',
+    '\\begin{tabular}{l|r}',
+    '  Speed & \\SI{343}{\\metre\\per\\second} \\\\',
+    '  \\textbf{Total} & \\unknown{1} \\\\',
+    '\\end{tabular}',
+    '\\begin{thm}[Euclid]',
+    'There are infinitely many primes.',
+    '\\end{thm}',
+    '\\begin{proof}',
+    'Suppose not.',
+    '\\end{proof}',
+    '\\end{document}',
+  ].join('\n');
+  const far = EditorState.create({ doc: page, selection: EditorSelection.cursor(page.length) });
+  let html = '';
+  const labels: string[] = [];
+  const boxes: number[] = [];
+  visualDecorations(far).between(0, far.doc.length, (from, _to, decoration) => {
+    const widget = decoration.spec.widget as { toDOM?: (view: null) => HTMLElement; text?: string } | undefined;
+    if (widget?.constructor.name === 'TableWidget') html = widget.toDOM!(null).outerHTML;
+    else if (widget?.text) labels.push(widget.text);
+    if (decoration.spec.class === 'cm-tex-box') boxes.push(far.doc.lineAt(from).number);
+  });
+  assert.match(html, /<td style="text-align: left;[^"]*border-right[^"]*">Speed<\/td>/);
+  assert.match(html, /343 m s⁻¹/);
+  assert.match(html, /<strong>Total<\/strong>/);
+  assert.match(html, /<span class="cm-tex-command">\\unknown<\/span>1/);
+  assert(labels.includes('Theorem (Euclid)'));
+  assert(labels.includes('∎'));
+  assert.deepEqual(boxes, [7, 8, 9, 10, 11, 12]);
+  // With the cursor in the table, its source shows and nothing is drawn over it.
+  const inside = EditorState.create({ doc: page, selection: EditorSelection.cursor(page.indexOf('Speed')) });
+  let drawn = false;
+  visualDecorations(inside).between(0, inside.doc.length, (_from, _to, decoration) => {
+    if ((decoration.spec.widget as object | undefined)?.constructor.name === 'TableWidget') drawn = true;
+  });
+  assert(!drawn);
+});
+
+test('a figure image is looked for as graphicx looks for it, and a PDF figure shows as its path', async () => {
+  const { GraphicWidget, graphicCandidates, graphicWidth, graphicsPaths } = await import(
+    '../../packages/editor/src/features/latex/visual-graphic.ts'
+  );
+  assert.deepEqual(graphicsPaths(Text.of(['\\graphicspath{{figures/}{ img }}'])), ['figures/', 'img/']);
+  assert.deepEqual(graphicCandidates('arch.png', ['figures/']), ['arch.png', 'figures/arch.png']);
+  assert.deepEqual(graphicCandidates('arch.pdf', ['figures/']), []);
+  assert.deepEqual(graphicCandidates('plots/v1.2/loss', []).slice(0, 2), [
+    'plots/v1.2/loss.png',
+    'plots/v1.2/loss.jpg',
+  ]);
+  assert.equal(graphicWidth('[width=0.8\\linewidth]'), 0.8);
+  assert.equal(graphicWidth('[height=3cm, width=\\textwidth]'), 1);
+  assert.equal(graphicWidth('[scale=0.5]'), null);
+  const page = ['\\begin{figure}', '  \\includegraphics[width=0.5\\linewidth]{arch.pdf}', '\\end{figure}', ''].join(
+    '\n',
+  );
+  const state = EditorState.create({ doc: page, selection: EditorSelection.cursor(page.length) });
+  let graphic: InstanceType<typeof GraphicWidget> | undefined;
+  visualDecorations(state).between(0, state.doc.length, (_from, _to, decoration) => {
+    if (decoration.spec.widget instanceof GraphicWidget) graphic = decoration.spec.widget;
+  });
+  assert.equal(graphic?.path, 'arch.pdf');
+  assert.equal(graphic?.width, 0.5);
+  const view = { requestMeasure() {} } as unknown as Parameters<InstanceType<typeof GraphicWidget>['toDOM']>[0];
+  assert.equal(graphic?.toDOM(view).textContent, 'arch.pdf');
+});

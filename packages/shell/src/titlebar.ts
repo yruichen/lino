@@ -51,6 +51,23 @@ export function renderToolbar(actions: TitleBarActions): void {
   }
   // New sits at the right end, before any controls a kind of document adds.
   parts.push(newTab());
+  // A bibliography switches between its library and its source in the same place, and a
+  // TeX file between its Document view and its source (⌘/ comments a line there).
+  if (isBibliography() || isLatex()) {
+    const latex = isLatex();
+    viewSwitch.title = latex
+      ? `${t('latex.toggleDocument', 'Show Document or Source')} (⌥⌘/)`
+      : `${t('bibliography.toggle', 'Show Library or Source')} (⌘/)`;
+    for (const [button, mode, name] of [
+      [libraryButton, 'visual', latex ? t('latex.document', 'Document') : t('bibliography.library', 'Library')],
+      [sourceButton, 'source', latex ? t('latex.source', 'Source') : t('bibliography.source', 'Source')],
+    ] as const) {
+      button.textContent = name;
+      button.classList.toggle('chosen', state.mode === mode);
+      button.setAttribute('aria-pressed', String(state.mode === mode));
+    }
+    parts.push(viewTrailing);
+  }
   // A LaTeX document's PDF has its own panel button at the window's right edge,
   // mirroring the sidebar's at the left; it stays put whether the PDF shows or not.
   if (isLatex()) {
@@ -60,19 +77,6 @@ export function renderToolbar(actions: TitleBarActions): void {
     pdfToggle.setAttribute('aria-label', name);
     pdfToggle.setAttribute('aria-pressed', String(shown));
     parts.push(pdfTrailing);
-  }
-  // A bibliography switches between its library and its source in the same place.
-  if (isBibliography()) {
-    viewSwitch.title = `${t('bibliography.toggle', 'Show Library or Source')} (⌘/)`;
-    for (const [button, mode, name] of [
-      [libraryButton, 'visual', t('bibliography.library', 'Library')],
-      [sourceButton, 'source', t('bibliography.source', 'Source')],
-    ] as const) {
-      button.textContent = name;
-      button.classList.toggle('chosen', state.mode === mode);
-      button.setAttribute('aria-pressed', String(state.mode === mode));
-    }
-    parts.push(viewTrailing);
   }
   // A PDF being read shows where the reader is and marks the page in view.
   if (readingShown() && readingPages()) {
