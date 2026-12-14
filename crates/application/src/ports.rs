@@ -40,7 +40,7 @@ impl fmt::Display for StorageError {
 impl std::error::Error for StorageError {}
 
 pub trait CompilerPort: Send + Sync {
-    fn is_available(&self) -> bool {
+    fn is_available(&self, _profile: crate::compile::CompileProfile) -> bool {
         true
     }
 

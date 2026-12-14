@@ -63,7 +63,6 @@ import { replacementVisible } from '../features/search/commands.ts';
 import { nativeSearchUI, searchProjection } from '../features/search/state.ts';
 import { SearchQuery, getSearchQuery, setSearchQuery } from '@codemirror/search';
 import { goToLine, lineNavigation } from '../features/navigation/line.ts';
-import { setWordGoal, wordGoalPanel } from '../features/analysis/goal.ts';
 import { flashcardReview, reviewFlashcards } from '../features/flashcards/review.ts';
 import { clozeKeymap, insertCloze } from '../features/flashcards/cloze.ts';
 import '../features/flashcards/flashcards.css';
@@ -297,7 +296,6 @@ export class MarkdownEditor {
           selectionToolbar,
           documentSearch,
           lineNavigation,
-          wordGoalPanel,
           flashcardReview,
           clozeKeymap,
           richCopyHint,
@@ -682,7 +680,6 @@ export class MarkdownEditor {
       return stepChange(this.view, command === 'next-unsaved-change');
     if (command === 'version-history') return openVersionHistory(this.view);
     if (command === 'goto-line') return goToLine(this.view);
-    if (command === 'set-word-goal') return setWordGoal(this.view);
     if ((textCommands as readonly string[]).includes(command))
       return runTextCommand(this.view, command as TextCommand, { locale: currentLocale(), markdown: true });
     if (command === 'review-flashcards') return reviewFlashcards(this.view);

@@ -8,7 +8,7 @@ use crate::{
 };
 use lino_protocol::LatexFileRole;
 use lino_runtime::LatexProject;
-use serde_json::json;
+use serde_json::{json, Value};
 use std::path::{Component, Path, PathBuf};
 use tao::window::WindowId;
 
@@ -132,6 +132,49 @@ impl Host {
         if let Some(chosen) = chosen {
             self.set_main(id, &chosen);
         }
+    }
+    /// Names `engine` in the project main file's `% !TEX program` line, so the project
+    /// compiles with it on any computer, then compiles. An open main file changes in its
+    /// editor, as a step the user can undo.
+    pub fn set_latex_program(&mut self, id: TabId, engine: &str) {
+        let Some(main) = self
+            .tabs
+            .get(&id)
+            .and_then(|doc| doc.project.as_ref())
+            .and_then(|project| project.main.clone())
+        else {
+            return;
+        };
+        let Some(tab) = self.open_tab_of(&main) else {
+            return match self.runtime.set_latex_program(&main, engine) {
+                Ok(()) => self.compile(id),
+                Err(error) => self.report(id, &error.message),
+            };
+        };
+        let Some(session) = self
+            .tabs
+            .get(&tab)
+            .and_then(|doc| doc.document.session.clone())
+        else {
+            return;
+        };
+        let refused = self.text(
+            "latex.engineRefused",
+            "The engine could not be set; the main file can't be edited right now.",
+            &[],
+        );
+        self.call(
+            tab,
+            "setLatexProgram",
+            vec![json!(session), json!(engine)],
+            move |host, _, result| {
+                if matches!(result, Ok(Value::Bool(true))) {
+                    host.compile(id);
+                } else {
+                    host.report(id, &refused);
+                }
+            },
+        );
     }
     /// Remembers the main file, then every LaTeX document reads its project again.
     fn set_main(&mut self, id: TabId, chosen: &Path) {

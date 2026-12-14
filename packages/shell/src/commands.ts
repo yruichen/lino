@@ -26,8 +26,8 @@ import {
   toggleBookmark,
 } from './reading.ts';
 import { findInFolder, setPage, toggleSidebar } from './presentation.ts';
-import { SPRINT_LENGTHS } from './sprint.ts';
-import { sprintRunning, startSprint, stopSprint } from './sprint-view.ts';
+import { showInspector, toggleInspector } from './inspector.ts';
+import { exportable, showExport } from './export-dialog.ts';
 import { newSnippet } from './settings/snippets.ts';
 import { pauseReading, readingAloud, readingPaused, speechAvailable, stopReading } from './reading-speech.ts';
 
@@ -112,8 +112,22 @@ const everyCommand = (actions: CommandActions): Command[] => [
     run: () => toggleSidebar(),
   },
   { id: 'show-files', title: t('navigation.files', 'Show Files'), run: () => setPage('files') },
-  { id: 'show-outline', title: t('writing.outline', 'Show Outline'), run: () => setPage('outline') },
+  { id: 'show-outline', title: t('writing.outline', 'Show Outline'), run: () => showInspector('outline') },
+  {
+    id: 'show-review',
+    title: t('inspector.showReview', 'Show Suggestions and Comments'),
+    mode: 'markdown',
+    run: () => showInspector('review'),
+  },
+  {
+    id: 'toggle-inspector',
+    title: t('navigation.toggleInspector', 'Toggle Inspector'),
+    shortcut: '⌥⌘I',
+    run: toggleInspector,
+  },
   { id: 'show-papers', title: t('reading.showPapers', 'Show Papers'), run: () => setPage('papers') },
+  { id: 'show-highlights', title: t('library.showHighlights', 'Show Highlights'), run: () => setPage('highlights') },
+  { id: 'show-review', title: t('library.showReview', 'Show Flashcards Due'), run: () => setPage('review') },
   // In a PDF's tab, Find searches the PDF unless the keyboard is in its note.
   { id: 'find', title: t('menu.find', 'Find'), shortcut: '⌘F', run: zoomCommand('find') },
   { id: 'replace', title: t('menu.replace', 'Find and Replace'), run: editorCommand('replace') },
@@ -360,7 +374,6 @@ const markdownCommands = (): Command[] => [
   { id: 'insert-callout', title: t('format.callout', 'Callout'), run: editorCommand('insert-callout') },
   { id: 'insert-snippet', title: t('format.insertSnippet', 'Insert Snippet…'), run: editorCommand('insert-snippet') },
   { id: 'insert-frontmatter', title: t('format.metadata', 'Front Matter'), run: editorCommand('insert-frontmatter') },
-  { id: 'set-word-goal', title: t('writing.setWordGoal', 'Set Word Goal…'), run: editorCommand('set-word-goal') },
   {
     id: 'review-flashcards',
     title: t('writing.reviewFlashcards', 'Review Flashcards'),
@@ -533,13 +546,7 @@ const markdownCommands = (): Command[] => [
     mode: 'markdown',
     run: editorCommand('version-history'),
   },
-  // A timed stretch of writing; the status bar counts down and counts the words added.
-  ...SPRINT_LENGTHS.map(minutes => ({
-    id: `sprint-${minutes}`,
-    title: t('sprint.start', 'Start Writing Sprint (%ld Minutes)', minutes),
-    run: () => startSprint(minutes),
-  })),
-  ...(sprintRunning() ? [{ id: 'sprint-stop', title: t('sprint.stop', 'Stop Writing Sprint'), run: stopSprint }] : []),
+  ...(exportable() ? [{ id: 'export', title: t('export.menu', 'Export…'), shortcut: '⌥⌘E', run: showExport }] : []),
   { id: 'export-html', title: t('export.html', 'Export HTML…'), run: hostCommand('export-html') },
   { id: 'export-docx', title: t('export.docx', 'Export Word Document…'), run: hostCommand('export-docx') },
   { id: 'export-slides', title: t('export.slides', 'Export Slides…'), run: hostCommand('export-slides') },

@@ -5,6 +5,8 @@ import type { Row } from './rows.ts';
 import { showMenu } from './context.ts';
 import { baseName, lino, post, state, type DocumentInfo } from './state.ts';
 import { t } from './i18n.ts';
+import { ENGINE_LIST, ENGINES, stateLabel } from './compile-state.ts';
+import { previewActions } from './preview-actions.ts';
 
 // A LaTeX document's sidebar. The Project page groups what the main file reads (the main
 // file, included sources in reading order, bibliographies and figures) with each file's
@@ -30,6 +32,15 @@ function goTo(file: string, line: number): void {
     lino()?.navigateLine(line);
     lino()?.focusEditor();
   } else post({ kind: 'open-project-file', path: file, line });
+}
+
+/** What a Figures row carries on a drag: the path `\includegraphics` reads. Matches the
+ * editor's figure drop. */
+export const FIGURE_TYPE = 'application/x-lino-figure';
+
+function insertFigure(path: string): void {
+  const owner = state.document?.sessionId;
+  if (owner && lino()?.insertLatexFigure?.(owner, path)) lino()?.focusEditor();
 }
 
 function insert(kind: 'ref' | 'cite', key: string): void {
@@ -110,11 +121,29 @@ function fileRow(file: LatexProjectFile, indent: number, counts: ReturnType<type
       }
       fill(element, baseName(file.path), folderOf(file.path), ...badges);
       element.title = file.missing ? `${t('latex.missingFile', 'File not found')}: ${file.path}` : file.path;
+      // A figure dragged into the text goes in as a whole figure environment.
+      const figure = file.role === 'picture' && !file.missing;
+      element.draggable = figure;
+      element.ondragstart = figure
+        ? event => {
+            event.dataTransfer?.setData(FIGURE_TYPE, file.path);
+            event.dataTransfer?.setData('text/plain', file.path);
+            if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
+          }
+        : null;
     },
     activate() {
       if (!file.missing) post({ kind: 'open-project-file', path: file.path });
     },
     menu(event) {
+      if (file.role === 'picture' && !file.missing) {
+        showMenu(
+          [{ label: t('latex.insertFigure', 'Insert as Figure'), run: () => insertFigure(file.path) }],
+          event.clientX,
+          event.clientY,
+        );
+        return;
+      }
       if (file.missing || !source || file.path === state.project?.main) return;
       showMenu(
         [{ label: t('latex.setMain', 'Set as Main File'), run: () => post({ kind: 'choose-main', path: file.path }) }],
@@ -123,6 +152,173 @@ function fileRow(file: LatexProjectFile, indent: number, counts: ReturnType<type
       );
     },
   };
+}
+
+/** How many of the last compile's problems the Project page lists; the log has them all. */
+const MAX_PROBLEMS = 30;
+
+/** The heading a line of a project file falls under, to name where a problem is. */
+function sectionAt(file: string, line: number | null): string | null {
+  let found: string | null = null;
+  for (const section of state.project?.sections ?? []) {
+    if (section.file !== file) continue;
+    if (line !== null && section.line > line) break;
+    found ??= section.title;
+    if (line !== null) found = section.title;
+  }
+  return found;
+}
+
+/** The engine choices for this project: the choice goes into the main file's
+ * `% !TEX program` line, so it travels with the files, and the project compiles again. */
+function engineMenu(event: MouseEvent): void {
+  const chosen = state.compile?.engine;
+  showMenu(
+    [
+      ...ENGINE_LIST.map(({ profile, engine, name, rule }) => ({
+        label: profile === chosen ? `✓ ${name}` : name,
+        rule,
+        run: () => post({ kind: 'set-latex-program', engine }),
+      })),
+      ...(state.compile?.log ? [{ label: t('latex.showLog', 'Show the compile log'), run: showLog, rule: true }] : []),
+    ],
+    event.clientX,
+    event.clientY,
+  );
+}
+
+const showLog = () => previewActions.showLog();
+
+/** The Compile block: how the last compile went, with which engine and when; then its
+ * errors and warnings by file, each going to its line. */
+function compileRows(): Row[] {
+  const compile = state.compile;
+  const label = stateLabel();
+  const engine = compile?.engine ? (ENGINES[compile.engine] ?? '') : '';
+  const finished =
+    compile?.finished && label.tone !== 'busy'
+      ? t(
+          'latex.compiledAt',
+          'Compiled at %@',
+          new Date(compile.finished).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        )
+      : '';
+  const rows: Row[] = [
+    groupRow('compile', t('latex.compileBlock', 'Compile'), 0),
+    {
+      key: 'compile:state',
+      render(element) {
+        element.classList.add('compile-row');
+        const tone = document.createElement('span');
+        tone.className = `compile-dot ${label.tone}`;
+        fill(element, label.text, [engine, finished].filter(Boolean).join(' · '));
+        element.prepend(tone);
+        element.title = `${t('latex.compile', 'Compile LaTeX')}  ⌘B`;
+      },
+      activate: () => previewActions.compile(),
+      menu: engineMenu,
+    },
+  ];
+  const problems = (compile?.diagnostics ?? []).filter(item => item.severity !== 'info');
+  if (label.tone === 'busy' || !problems.length) return rows;
+  // Errors first, then by file in the order the main file reads them.
+  const order = new Map((state.project?.files ?? []).map((file, index) => [file.path, index]));
+  const fileOf = (item: (typeof problems)[number]) =>
+    item.file?.replace(/^\.\//, '') || state.compile?.file || state.project?.main || '';
+  const byFile = new Map<string, typeof problems>();
+  for (const item of [...problems].sort((a, b) => Number(b.severity === 'error') - Number(a.severity === 'error'))) {
+    const file = fileOf(item);
+    byFile.set(file, [...(byFile.get(file) ?? []), item]);
+  }
+  const files = [...byFile.keys()].sort((a, b) => (order.get(a) ?? 1e9) - (order.get(b) ?? 1e9));
+  let shown = 0;
+  for (const file of files) {
+    if (shown >= MAX_PROBLEMS) break;
+    const items = byFile.get(file)!;
+    const title = sectionAt(file, null);
+    rows.push({
+      key: `problems:${file}`,
+      render(element) {
+        element.classList.add('problem-file');
+        element.style.paddingLeft = 'calc(var(--edge) + 14px)';
+        fill(element, title ?? baseName(file), title ? baseName(file) : '');
+        element.title = file;
+      },
+      activate: () => goTo(file, items.find(item => item.line)?.line ?? 1),
+    });
+    for (const item of items) {
+      if (shown++ >= MAX_PROBLEMS) break;
+      const line = item.line;
+      const where = line ? sectionAt(file, line) : null;
+      rows.push({
+        key: `problem:${file}:${shown}`,
+        render(element) {
+          element.classList.add('problem-row', item.severity);
+          element.style.paddingLeft = 'calc(var(--edge) + 28px)';
+          const at = line ? t('latex.lineNumber', 'Line %ld', line.toLocaleString()) : '';
+          fill(element, item.message, [where && where !== title ? where : '', at].filter(Boolean).join(' · '));
+          element.title = line ? `${file}:${line}\n${item.message}` : item.message;
+        },
+        activate: line ? () => goTo(file, line) : showLog,
+      });
+    }
+  }
+  if (problems.length > MAX_PROBLEMS)
+    rows.push({
+      key: 'problems:more',
+      render(element) {
+        element.style.paddingLeft = 'calc(var(--edge) + 14px)';
+        fill(
+          element,
+          t('latex.moreInLog', '%ld more in the compile log', (problems.length - MAX_PROBLEMS).toLocaleString()),
+          '',
+        );
+      },
+      activate: showLog,
+    });
+  return rows;
+}
+
+/** The Output block: the PDF the main file makes, shown beside the source. */
+function outputRows(): Row[] {
+  const project = state.project!;
+  const main = project.main ?? project.current;
+  const name = `${baseName(main).replace(/\.tex$/i, '')}.pdf`;
+  const compile = state.compile;
+  const made = Boolean(compile?.pdf) || (compile?.state === 'succeeded' && !compile.missing);
+  const detail = !compile
+    ? t('latex.notCompiled', 'Not compiled')
+    : compile.stale || compile.state === 'failed'
+      ? t('latex.outOfDate', 'Out of date')
+      : made
+        ? t('latex.upToDate', 'Up to date')
+        : '';
+  return [
+    groupRow('output', t('latex.output', 'Output'), 0),
+    {
+      key: 'output:pdf',
+      render(element) {
+        element.classList.toggle('missing', !made);
+        fill(element, name, detail);
+        element.title = previewActions.hidden() ? t('latex.showPdf', 'Show PDF') : t('latex.hidePdf', 'Hide PDF');
+      },
+      activate: () => (made ? previewActions.toggle() : previewActions.compile()),
+      menu: event =>
+        showMenu(
+          [
+            {
+              label: previewActions.hidden() ? t('latex.showPdf', 'Show PDF') : t('latex.hidePdf', 'Hide PDF'),
+              run: () => previewActions.toggle(),
+            },
+            ...(made
+              ? [{ label: t('latex.savePdf', 'Save PDF…'), run: () => post({ kind: 'menu', id: 'export-pdf' }) }]
+              : []),
+          ],
+          event.clientX,
+          event.clientY,
+        ),
+    },
+  ];
 }
 
 const GROUPS: [LatexFileRole, string, string][] = [
@@ -136,7 +332,7 @@ const GROUPS: [LatexFileRole, string, string][] = [
 export function projectRows(folderRows: () => Row[], rerender: () => void): Row[] {
   const project = state.project!;
   const counts = issues();
-  const rows: Row[] = [];
+  const rows: Row[] = [...compileRows(), ...outputRows()];
   for (const [role, key, fallback] of GROUPS) {
     // While a main file must be chosen, this file stands in for one and is not called main.
     if (role === 'main' && project.main === null) continue;

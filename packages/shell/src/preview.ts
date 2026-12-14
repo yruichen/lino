@@ -2,6 +2,8 @@ import { icon, type IconName } from './icons.ts';
 import { PdfView } from './pdf.ts';
 import { changed, lino, post, state, values, type CompileInfo, type DocumentInfo } from './state.ts';
 import { t } from './i18n.ts';
+import { ENGINES, stateLabel } from './compile-state.ts';
+import { previewActions } from './preview-actions.ts';
 
 // A LaTeX document's PDF beside its source: a header with the compile's state, the
 // errors and warnings that place themselves in the source, and the pages or the log.
@@ -46,12 +48,6 @@ let shownLog: string | undefined;
 /** The compile whose diagnostics and names the editor has. */
 let forwarded: CompileInfo | null = null;
 
-const ENGINES: Record<string, string> = {
-  latexmk_xelatex: 'XeLaTeX',
-  latexmk_lualatex: 'LuaLaTeX',
-  latexmk_pdflatex: 'pdfLaTeX',
-};
-
 export const isLatex = () => state.document?.documentKind === 'latex';
 export const isBibliography = () => state.document?.documentKind === 'bibliography';
 export const isText = () => state.document?.documentKind === 'text';
@@ -92,6 +88,17 @@ export function toggleLog(): void {
   renderPreview();
 }
 
+Object.assign(previewActions, {
+  compile: compileLatex,
+  toggle: togglePreview,
+  hidden: previewHidden,
+  /** Shows the compile log in the PDF pane. */
+  showLog() {
+    if (hidden) togglePreview();
+    if (!logOpen) toggleLog();
+  },
+});
+
 // Compiling after a pause in typing: each new revision restarts the wait.
 let autoTimer: ReturnType<typeof setTimeout> | undefined;
 let lastRevision: string | undefined;
@@ -106,7 +113,8 @@ export function documentChanged(document: DocumentInfo): void {
 
 function applyWidth(): void {
   // Half the panes by default; the editor keeps at least a readable column.
-  const total = panes.clientWidth;
+  const inspector = document.getElementById('inspector');
+  const total = panes.clientWidth - (inspector?.offsetWidth ?? 0);
   const chosen = width || total / 2;
   const clamped = Math.round(Math.min(Math.max(chosen, 240), Math.max(240, total - 320)));
   preview.style.width = `${clamped}px`;
@@ -156,36 +164,6 @@ function button(
   element.innerHTML = icon(name, 15);
   element.addEventListener('click', run);
   return element;
-}
-
-const count = (number: number, kind: 'warning' | 'error') =>
-  number === 1 ? t(`latex.${kind}One`, `1 ${kind}`) : t(`latex.${kind}Many`, `%ld ${kind}s`, number.toLocaleString());
-
-function stateLabel(): { text: string; tone: string } {
-  const compile = state.compile;
-  if (!compile) return { text: t('latex.notCompiled', 'Not compiled'), tone: '' };
-  const errors = compile.diagnostics?.filter(item => item.severity === 'error').length ?? 0;
-  const warnings = compile.diagnostics?.filter(item => item.severity === 'warning').length ?? 0;
-  switch (compile.state) {
-    case 'compiling':
-    case 'queued':
-    case 'preparing':
-      return { text: t('latex.compiling', 'Compiling…'), tone: 'busy' };
-    case 'succeeded':
-      if (compile.stale) return { text: t('latex.outOfDate', 'Out of date'), tone: 'stale' };
-      return {
-        text: warnings ? count(warnings, 'warning') : t('latex.upToDate', 'Up to date'),
-        tone: warnings ? 'warned' : 'ok',
-      };
-    case 'cancelled':
-      return { text: t('latex.cancelled', 'Cancelled'), tone: 'stale' };
-    default:
-      if (compile.missing) return { text: t('latex.missingState', 'TeX not found'), tone: 'error' };
-      return {
-        text: errors ? count(errors, 'error') : t('latex.failed', 'Compilation failed'),
-        tone: 'error',
-      };
-  }
 }
 
 /** Whether a diagnostic's file is this document: TeX names it from the main file's folder. */
@@ -340,10 +318,18 @@ function missingTex(): HTMLElement {
   const title = document.createElement('h3');
   title.textContent = t('latex.missingTitle', 'LaTeX needs a TeX distribution');
   const detail = document.createElement('p');
-  detail.textContent = t(
-    'latex.missingDetail',
-    'Lino compiles with latexmk from a TeX distribution: MacTeX on macOS, MiKTeX on Windows or TeX Live on Linux. Install one, then compile again; Lino finds it without restarting.',
-  );
+  const engine = state.compile?.engine;
+  detail.textContent =
+    engine === 'tectonic' || engine === 'context'
+      ? t(
+          'latex.missingEngineDetail',
+          'This project compiles with %@, which was not found on this computer. Install it, or choose another engine in the Compile section of the Project page.',
+          ENGINES[engine],
+        )
+      : t(
+          'latex.missingDetail',
+          'Lino compiles with latexmk from a TeX distribution: MacTeX on macOS, MiKTeX on Windows or TeX Live on Linux. Install one, then compile again; Lino finds it without restarting.',
+        );
   const get = document.createElement('button');
   get.className = 'pill';
   get.textContent = t('latex.getTex', 'Download TeX…');

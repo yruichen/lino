@@ -2,7 +2,8 @@
 import type { EditorPreferences } from '@lino/protocol/generated/EditorPreferences';
 import { baseName, post } from '../state.ts';
 import { t } from '../i18n.ts';
-import { button, buttons, group, row, seconds_, segmented, set, switchRow } from './controls.ts';
+import { button, buttons, group, row, seconds_, segmented, select, set, switchRow } from './controls.ts';
+import { ENGINE_LIST } from '../compile-state.ts';
 
 const compileDelays = [500, 1000, 1500, 3000, 5000];
 
@@ -13,20 +14,16 @@ export function latex(value: EditorPreferences): HTMLElement[] {
       [
         row(
           t('settings.latexEngine', 'Engine'),
-          segmented(
-            [
-              ['xelatex', 'XeLaTeX'],
-              ['lualatex', 'LuaLaTeX'],
-              ['pdflatex', 'pdfLaTeX'],
-            ],
-            value.latex_engine as 'xelatex' | 'lualatex' | 'pdflatex',
+          select(
+            ENGINE_LIST.map(({ engine, name }) => [engine, name]),
+            value.latex_engine,
             engine => set('latex_engine', engine),
           ),
         ),
       ],
       t(
         'settings.latexEngineDetail',
-        'XeLaTeX and LuaLaTeX use the fonts on this computer and handle Chinese, Japanese and other scripts; pdfLaTeX is the fastest for documents in Latin script. A document can choose its own with a first line such as % !TEX program = lualatex.',
+        'New projects compile with this engine. XeLaTeX and LuaLaTeX use the fonts on this computer and handle Chinese, Japanese and other scripts; pdfLaTeX is the fastest for documents in Latin script; pLaTeX and upLaTeX are for Japanese journals. A project keeps its own engine: choose it on the Project page, which writes a first line such as % !TEX program = lualatex.',
       ),
     ),
     group(

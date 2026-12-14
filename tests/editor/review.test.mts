@@ -352,3 +352,42 @@ test('Suggest Edits marks what an input method wrote once it finishes, and leave
     editor.destroy();
   }
 });
+
+test('the statistics list each open mark for the inspector, with its text on one line', async () => {
+  const parent = document.createElement('div');
+  document.body.append(parent);
+  const events: import('../../packages/protocol/src/client/editor-host.ts').EditorHostEvent[] = [];
+  const editor = new MarkdownEditor(
+    parent,
+    'One {++new\nline++} word, {~~old~>fresh~~} text, {==the passage==}{>>check this<<} and {>>loose note<<}.',
+    event => events.push(event),
+    () => {},
+    undefined,
+    undefined,
+    { nativeAnalysis: true },
+  );
+  try {
+    await new Promise(resolve => setTimeout(resolve, 120));
+    const last = events.filter(event => event.kind === 'statistics').at(-1);
+    assert(last && last.kind === 'statistics');
+    assert.equal(last.reviews, 4);
+    assert.deepEqual(
+      last.reviewItems?.map(item => [item.kind, item.label, item.text, item.note]),
+      [
+        ['edit', 'Suggested insertion', 'new line', ''],
+        ['edit', 'Suggested replacement', 'old → fresh', ''],
+        ['comment', 'Comment', 'the passage', 'check this'],
+        ['comment', 'Comment', '', 'loose note'],
+      ],
+    );
+    // Each item starts where its mark does.
+    const text = editor.snapshot().text;
+    assert.deepEqual(
+      last.reviewItems?.map(item => text.slice(item.from, item.from + 3)),
+      ['{++', '{~~', '{==', '{>>'],
+    );
+  } finally {
+    editor.destroy();
+    parent.remove();
+  }
+});

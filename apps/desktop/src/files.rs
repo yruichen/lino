@@ -357,6 +357,21 @@ impl Host {
         if path.is_empty() && kind != "entry-mutate" {
             return;
         }
+        // A new LaTeX project is a folder of files, made whole, whose main file opens.
+        if kind == "entry-mutate" && message["operation"].as_str() == Some("new-latex-project") {
+            let (target, template) = (text("target"), text("template"));
+            let item = base(&target).to_owned();
+            let runtime = self.runtime.clone();
+            let proxy = self.proxy.clone();
+            std::thread::spawn(move || {
+                let result = folder
+                    .new_latex_project(&runtime, &target, &template)
+                    .and_then(|main| folder.path(&main))
+                    .map(|path| Some(PathBuf::from(path)));
+                let _ = proxy.send_event(UserEvent::EntryChanged(id, item, result));
+            });
+            return;
+        }
         // `None` moves the item to the Trash.
         let operation = match kind {
             "entry-reveal" | "entry-copy-path" => {

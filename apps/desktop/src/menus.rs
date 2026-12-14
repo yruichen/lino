@@ -377,6 +377,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             ),
             &separator(),
             &compile,
+            &item("export", "export.menu", "Export…", alt_key(Code::KeyE)),
             &export_html,
             &export_docx,
             &export_slides,
@@ -536,29 +537,6 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
         show_word_count,
         None,
     );
-    // A timed stretch of writing, counted in the status bar; the shell keeps the clock.
-    let sprint = Submenu::new(l("sprint.menu", "Writing Sprint"), true);
-    for minutes in [15, 25, 45] {
-        let label = t(
-            locale,
-            "sprint.length",
-            "%ld Minutes",
-            &[&minutes.to_string()],
-        );
-        sprint.append(&MenuItem::with_id(
-            format!("sprint-{minutes}"),
-            label,
-            true,
-            None,
-        ))?;
-    }
-    sprint.append(&separator())?;
-    sprint.append(&item(
-        "sprint-stop",
-        "sprint.stop",
-        "Stop Writing Sprint",
-        None,
-    ))?;
     // Format: every Markdown command with the shortcut the editor binds for it.
     let markdown = RefCell::new(vec![version_history.clone(), read_aloud, stop_reading]);
     let editor_item = |command: &str, label: String| {
@@ -716,6 +694,12 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             ),
             &item("show-files", "navigation.files", "Files", None),
             &item("show-outline", "writing.outline", "Outline", None),
+            &item(
+                "toggle-inspector",
+                "navigation.toggleInspector",
+                "Toggle Inspector",
+                alt_key(Code::KeyI),
+            ),
             &item("show-papers", "reading.papers", "Papers", None),
             &compact,
             &separator(),
@@ -729,9 +713,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             ),
             &format_item("check-writing", "writing.check", "Check Writing"),
             &format_item("show-changes", "compare.show", "Show Changes Since Saved"),
-            &sprint,
             &word_count,
-            &format_item("set-word-goal", "writing.setWordGoal", "Set Word Goal…"),
             &format_item(
                 "review-flashcards",
                 "writing.reviewFlashcards",

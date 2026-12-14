@@ -12,6 +12,18 @@ const LEVELS: [(&str, u8); 7] = [
     ("paragraph", 5),
     ("subparagraph", 6),
 ];
+/// ConTeXt's sectioning, `\\startsection[title={…}]` and its kin, at the same levels.
+const CONTEXT_LEVELS: [(&str, u8); 9] = [
+    ("startpart", 1),
+    ("startchapter", 1),
+    ("starttitle", 1),
+    ("startsection", 2),
+    ("startsubject", 2),
+    ("startsubsection", 3),
+    ("startsubsubject", 3),
+    ("startsubsubsection", 4),
+    ("startsubsubsubsection", 5),
+];
 /// Environments whose body TeX does not read as commands.
 const VERBATIM: [&str; 7] = [
     "verbatim",
@@ -292,7 +304,8 @@ impl Cursor<'_> {
 fn command(name: &str, line: u32, cursor: &mut Cursor, facts: &mut SourceFacts) {
     let mut push = |kind| facts.events.push(SourceEvent { line, kind });
     match name {
-        "documentclass" => facts.document_class = true,
+        // ConTeXt's documents start with `\\starttext`, or `\\startproduct` for one in parts.
+        "documentclass" | "starttext" | "startproduct" => facts.document_class = true,
         "input" | "include" | "subfile" => {
             let name = cursor.argument().or_else(|| {
                 if name == "input" {
@@ -414,6 +427,22 @@ fn command(name: &str, line: u32, cursor: &mut Cursor, facts: &mut SourceFacts) 
                 }
             }
         }
+        _ if name.starts_with("start") => {
+            if let Some(&(_, level)) = CONTEXT_LEVELS.iter().find(|(command, _)| *command == name) {
+                let Some(options) = cursor.group(b'[', b']') else {
+                    return;
+                };
+                if let Some(title) = context_value(&options, "title") {
+                    push(SourceEventKind::Section {
+                        level,
+                        title: plain(&title),
+                    });
+                }
+                if let Some(reference) = context_value(&options, "reference") {
+                    push(SourceEventKind::Label(reference));
+                }
+            }
+        }
         _ => {
             if let Some(&(_, level)) = LEVELS.iter().find(|(command, _)| *command == name) {
                 cursor.star();
@@ -427,6 +456,42 @@ fn command(name: &str, line: u32, cursor: &mut Cursor, facts: &mut SourceFacts) 
             }
         }
     }
+}
+
+/// One key's value in ConTeXt's `key=value` options: braces taken off, or up to the
+/// next comma.
+fn context_value(options: &str, key: &str) -> Option<String> {
+    let mut depth = 0;
+    let mut start = 0;
+    let bytes = options.as_bytes();
+    let mut entries = Vec::new();
+    for (index, byte) in bytes.iter().enumerate() {
+        match byte {
+            b'{' => depth += 1,
+            b'}' => depth -= 1,
+            b',' if depth == 0 => {
+                entries.push(&options[start..index]);
+                start = index + 1;
+            }
+            _ => {}
+        }
+    }
+    entries.push(&options[start..]);
+    entries
+        .into_iter()
+        .find_map(|entry| {
+            let (name, value) = entry.split_once('=')?;
+            (name.trim() == key).then(|| {
+                let value = value.trim();
+                value
+                    .strip_prefix('{')
+                    .and_then(|inner| inner.strip_suffix('}'))
+                    .unwrap_or(value)
+                    .trim()
+                    .to_owned()
+            })
+        })
+        .filter(|value| !value.is_empty())
 }
 
 /// Commands that print their own name.
@@ -544,6 +609,41 @@ mod tests {
                 (9, SourceEventKind::Graphic("plot".into())),
                 (10, SourceEventKind::Bibliography("refs".into())),
                 (10, SourceEventKind::Bibliography("extra".into())),
+            ]
+        );
+    }
+
+    #[test]
+    fn context_sections_and_references_are_read() {
+        let facts = scan(
+            "\\starttext\n\\startchapter[title={Results, then more},reference=ch:res]\n\\startsubsection[reference=sub:a, title=Plain]\n\\startsection[reference=only]\n",
+        );
+        assert!(facts.document_class);
+        let events: Vec<_> = facts
+            .events
+            .into_iter()
+            .map(|event| (event.line, event.kind))
+            .collect();
+        assert_eq!(
+            events,
+            vec![
+                (
+                    2,
+                    SourceEventKind::Section {
+                        level: 1,
+                        title: "Results, then more".into()
+                    }
+                ),
+                (2, SourceEventKind::Label("ch:res".into())),
+                (
+                    3,
+                    SourceEventKind::Section {
+                        level: 3,
+                        title: "Plain".into()
+                    }
+                ),
+                (3, SourceEventKind::Label("sub:a".into())),
+                (4, SourceEventKind::Label("only".into())),
             ]
         );
     }

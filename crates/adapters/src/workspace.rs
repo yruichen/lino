@@ -511,3 +511,56 @@ impl FileWorkspace {
         Ok(())
     }
 }
+
+impl FileWorkspace {
+    /// Makes a new folder at `target` holding `files`, named by their paths inside it
+    /// with `/`; a path ending in `/` is an empty folder. The folder appears whole or not
+    /// at all, and never replaces anything.
+    pub fn create_tree(
+        &self,
+        target: &str,
+        files: &[(String, Vec<u8>)],
+    ) -> Result<PathBuf, StorageError> {
+        if target.is_empty() {
+            return Err(StorageError::Denied);
+        }
+        let destination = self.resolve(target, true)?;
+        if destination.try_exists().map_err(error)? {
+            return Err(StorageError::ChangedExternally);
+        }
+        let parent = destination.parent().ok_or(StorageError::Denied)?;
+        let staging = tempfile::tempdir_in(parent).map_err(error)?;
+        for (name, bytes) in files {
+            let inside = name.trim_end_matches('/');
+            if inside.is_empty()
+                || inside
+                    .split('/')
+                    .any(|part| part.is_empty() || part == "." || part == "..")
+            {
+                return Err(StorageError::Denied);
+            }
+            let path = staging.path().join(inside);
+            if name.ends_with('/') {
+                fs::create_dir_all(&path).map_err(error)?;
+                continue;
+            }
+            fs::create_dir_all(path.parent().ok_or(StorageError::Denied)?).map_err(error)?;
+            let mut file = OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&path)
+                .map_err(error)?;
+            std::io::Write::write_all(&mut file, bytes).map_err(error)?;
+            file.sync_all().map_err(error)?;
+        }
+        rename_noclobber(staging.path(), &destination).map_err(error)?;
+        // The staging folder is private; the project is an ordinary folder.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = fs::set_permissions(&destination, fs::Permissions::from_mode(0o755));
+        }
+        sync_directory(parent)?;
+        Ok(destination)
+    }
+}

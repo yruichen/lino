@@ -93,6 +93,22 @@ export function noteOf(state: EditorState, change: ReviewChange): string {
   return state.sliceDoc(start + 3, change.to - 3).trim();
 }
 
+/** The text a mark is about, on one line and at most `limit` characters: what it inserts,
+ * deletes or highlights, `old → new` for a replacement, and a comment's highlighted text. */
+export function excerptOf(state: EditorState, change: ReviewChange, limit = 120): string {
+  const text = state.sliceDoc(change.from, change.to);
+  let inner: string;
+  if (change.kind === 'CriticSubstitution') {
+    const [before = '', after = ''] = text.slice(3, -3).split('~>');
+    inner = `${before} → ${after}`;
+  } else if (change.kind === 'CriticComment')
+    inner =
+      change.highlight === undefined ? '' : state.sliceDoc(change.highlight + 3, change.from + text.indexOf('{>>') - 3);
+  else inner = text.slice(3, -3);
+  const line = inner.split(/\s+/).join(' ').trim();
+  return line.length > limit ? `${line.slice(0, limit - 1)}…` : line;
+}
+
 /** What the text reads once the change is accepted, or rejected. */
 export function resolved(state: EditorState, change: ReviewChange, accept: boolean): string {
   const text = state.sliceDoc(change.from, change.to);

@@ -46,6 +46,14 @@ pub fn read_selected(path: &Path) -> Result<ImageContent, StorageError> {
     })
 }
 impl FileAssets {
+    /// Images imported into `directory`, a folder under `root`, as a LaTeX project keeps
+    /// its figures in `figures/` beside the main file.
+    pub fn in_folder(root: &Path, directory: &str) -> Result<Self, StorageError> {
+        Ok(Self {
+            root: FileWorkspace::open(root)?,
+            directory: directory.to_owned(),
+        })
+    }
     pub fn for_document(path: &Path) -> Result<Self, StorageError> {
         let root = FileWorkspace::open(path.parent().ok_or(StorageError::Denied)?)?;
         let name = path

@@ -237,6 +237,76 @@ body.collapsed #sidebar {
 .row.row-group .detail {
   font-weight: 400;
 }
+/* Away from the folder, its heading is a button back to it. */
+button.section {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  text-align: left;
+  border-radius: var(--radius);
+}
+button.section:hover {
+  color: var(--text);
+}
+button.section svg {
+  flex: none;
+}
+/* The folder's sections: its LaTeX projects, its notes and its library. */
+.row.sidebar-section {
+  margin-top: 2px;
+}
+.row.project-folder.current .label {
+  font-weight: 500;
+}
+.row .tag {
+  flex: none;
+  margin-left: auto;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--selection);
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 16px;
+}
+.row.library-row .detail {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.row.library-row .dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 3.5px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.row.library-row.reading .dot {
+  background: var(--accent);
+}
+.row.library-row.to-read .dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--muted);
+}
+/* The Review page: a note with cards due today leads with a filled dot and its count. */
+.row.review-note-row .dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 3.5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.row.review-note-row.done .dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--muted);
+}
+.row.review-note-row .detail {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.row.review-note-row.done .label {
+  color: var(--muted);
+}
 /* A PDF's bookmark and contents rows end with their page number. */
 .row .page-number {
   flex: none;
@@ -274,6 +344,39 @@ body.collapsed #sidebar {
 }
 .row .issue.warning {
   background: color-mix(in srgb, #c99a2e 18%, transparent);
+  color: #a87c1b;
+}
+/* The Project page's Compile block: a dot for how the last compile went, then each
+   problem by file, its message muted to the colour of its kind. */
+.row .compile-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--muted) 45%, transparent);
+}
+.row .compile-dot.ok {
+  background: #3f9a62;
+}
+.row .compile-dot.error {
+  background: #c8553d;
+}
+.row .compile-dot.stale,
+.row .compile-dot.warned {
+  background: #c99a2e;
+}
+.row .compile-dot.busy {
+  background: var(--accent);
+  animation: preview-pulse 1s ease-in-out infinite alternate;
+}
+.row.problem-row .label {
+  font-size: 12px;
+}
+.row.problem-row.error .label {
+  color: #c8553d;
+}
+.row.problem-row.warning .label {
   color: #a87c1b;
 }
 .row-go {
@@ -352,8 +455,18 @@ body.collapsed #sidebar {
 #sidebar footer {
   flex: none;
   position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
   border-top: 1px solid var(--hairline);
   padding: 4px var(--inset);
+}
+#sidebar footer .folder {
+  flex: 1;
+  min-width: 0;
+}
+#sidebar footer .settings {
+  flex: none;
 }
 .folder {
   display: flex;
@@ -1921,32 +2034,6 @@ body.resizing * {
   color: var(--muted);
   background: var(--hover);
 }
-.status-words {
-  margin: -1px -5px;
-  padding: 1px 5px;
-  border-radius: 5px;
-  color: inherit;
-  font: inherit;
-}
-.status-words:hover {
-  background: var(--hover);
-}
-.status-goal {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.status-goal-bar {
-  width: 48px;
-  height: 4px;
-  border-radius: 2px;
-  background:
-    linear-gradient(var(--accent), var(--accent)) left / var(--share, 0%) 100% no-repeat,
-    var(--hover);
-}
-.status-goal.met {
-  color: var(--accent);
-}
 .status-mode.latex,
 .status-mode.bibliography {
   color: var(--accent);
@@ -2345,10 +2432,6 @@ body.resizing * {
   color: inherit;
 }
 
-/* A running writing sprint: the clock and the words added, in the accent colour. */
-.status-sprint.running {
-  font-variant-numeric: tabular-nums;
-}
 .reader-comment textarea {
   -webkit-user-select: text;
   user-select: text;
@@ -2407,4 +2490,126 @@ body.resizing * {
 .reader-speech .reader-speech-stop {
   color: var(--accent);
   font-weight: 600;
+}
+
+/* The inspector, at the window's right edge: Outline (or Structure, or a PDF's
+   bookmarks) and, in Markdown, Review. */
+#inspector {
+  display: none;
+}
+body.inspecting #inspector {
+  order: 5;
+  flex: none;
+  width: var(--inspector-width, 272px);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--sidebar);
+  border-left: 1px solid var(--hairline);
+}
+.inspector-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--header);
+  padding: 0 6px 0 var(--inset);
+  border-bottom: 1px solid var(--hairline);
+}
+.inspector-tab {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-weight: 500;
+}
+.inspector-tab:hover {
+  background: var(--hover);
+}
+.inspector-tab.chosen {
+  background: var(--selection);
+  color: var(--text);
+}
+.inspector-tab .count {
+  font-weight: 400;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.inspector-header .icon-button {
+  margin-left: auto;
+}
+#inspector .rows {
+  padding-top: 6px;
+}
+.row.review-row .dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 4px 0 2px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.row.review-row.comment .dot {
+  background: rgb(230 190 0);
+}
+.row.review-row .review-passage {
+  color: var(--muted);
+}
+/* Two groups of controls at the bar's right end sit side by side. */
+.toolbar-trailing:has(+ .toolbar-trailing) {
+  padding-right: 0;
+}
+.toolbar-trailing + .toolbar-trailing {
+  margin-left: 0;
+}
+
+/* Export: the formats this document can be saved as, each with what it is for. */
+.export-sheet {
+  display: flex;
+  flex-direction: column;
+  width: min(460px, calc(100vw - 48px));
+  max-height: calc(100vh - 64px);
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: 0 30px 80px rgb(0 0 0 / 0.22);
+  overflow: hidden;
+  outline: none;
+}
+.export-formats {
+  overflow-y: auto;
+  padding: 6px;
+}
+.export-format {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: var(--radius);
+  text-align: left;
+}
+.export-format svg {
+  flex: none;
+  color: var(--muted);
+}
+.export-format.chosen {
+  background: var(--selection);
+}
+.export-format .text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.export-format .name {
+  font-weight: 500;
+}
+.export-format .about {
+  color: var(--muted);
+  font-size: 12px;
 }

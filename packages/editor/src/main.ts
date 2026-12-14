@@ -30,6 +30,8 @@ import { formatError } from './localization/errors.ts';
 import { linePosition, navigateSourcePosition } from './features/navigation/line.ts';
 import { previewSources } from './features/media/model.ts';
 import { openLink } from './features/references/commands.ts';
+import { changeAt, goToChange } from './features/review/commands.ts';
+import { noteFlashcards } from './features/flashcards/notes.ts';
 import { imageSizes } from './features/media/state.ts';
 import { selectedTheme } from './themes/catalog.ts';
 import { ExportPlan, type ExportPresentation } from './export/html.ts';
@@ -270,6 +272,21 @@ const api = {
   navigateHeading(from: number, token: string): boolean {
     return editor.acceptsHeading(from, token) && navigateSourcePosition(editor.view, from);
   },
+  /** Goes to the suggestion or comment that starts at `from` in the session `owner`, with
+   * its card open, as the inspector's Review list asks. */
+  goToReview(owner: string, from: number): boolean {
+    if (!(editor instanceof MarkdownEditor) || session?.status.session_id !== owner) return false;
+    const change = changeAt(editor.view.state, from + 1);
+    if (!change || change.from !== from) return false;
+    goToChange(editor.view, change);
+    editor.view.focus();
+    return true;
+  },
+  /** How many flashcards each note's text holds, and how many are due today, for the
+   * Library's Review page. */
+  flashcardCounts(texts: string[]): { total: number; due: number }[] {
+    return noteFlashcards(texts);
+  },
   /** A LaTeX compile's errors and warnings on this document's lines, for the session `owner`. */
   setLatexDiagnostics(owner: string, items: LineDiagnostic[]): void {
     if (editor instanceof LatexEditor && session?.status.session_id === owner) editor.setDiagnostics(items);
@@ -283,7 +300,15 @@ const api = {
   insertLatexReference(owner: string, kind: 'ref' | 'cite', key: string): boolean {
     return editor instanceof LatexEditor && session?.status.session_id === owner && editor.insertReference(kind, key);
   },
+  /** Writes a figure of a project image after the cursor's line of session `owner`. */
+  insertLatexFigure(owner: string, path: string): boolean {
+    return editor instanceof LatexEditor && session?.status.session_id === owner && editor.insertFigure(path);
+  },
   /** Adds an entry a citation brings to the end of the bibliography of session `owner`. */
+  /** Names the project's engine in the main file's `% !TEX program` line, session `owner`. */
+  setLatexProgram(owner: string, engine: string): boolean {
+    return editor instanceof LatexEditor && session?.status.session_id === owner && editor.setProgram(engine);
+  },
   appendBibliography(owner: string, text: string): boolean {
     return editor instanceof BibliographyEditor && session?.status.session_id === owner && editor.appendText(text);
   },

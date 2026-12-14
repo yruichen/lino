@@ -116,6 +116,17 @@ impl Host {
             "paper-add" => self.add_paper(id, &text("entry"), &text("key")),
             "paper-cite" => self.cite_paper(id, &text("key")),
             "paper-list" => self.list_papers(id),
+            "paper-highlights" => self.list_highlights(id),
+            "card-notes" => self.list_card_notes(id),
+            "paper-open-page" => {
+                let pdf = PathBuf::from(text("path"));
+                let page = message["page"]
+                    .as_u64()
+                    .and_then(|page| u32::try_from(page).ok());
+                if self.in_folder(id, &pdf) {
+                    self.open_reading_at(pdf, false, page);
+                }
+            }
             "paper-read" => self.read_paper(id, PathBuf::from(text("path"))),
             "paper-read-text" => self.paper_read(id, PathBuf::from(text("path")), &text("text")),
             "papers-idle" => {
@@ -185,6 +196,44 @@ impl Host {
             let _ = proxy.send_event(UserEvent::Eval(
                 id,
                 format!("window.shell?.paperList({json})"),
+            ));
+        });
+    }
+
+    /// Gathers the highlights kept beside the folder's papers off the window thread, for
+    /// the Library's Highlights view.
+    pub fn list_highlights(&mut self, id: TabId) {
+        let Some(folder) = self.folder(id) else {
+            return self.shell(id, "highlightList(null)");
+        };
+        let (runtime, proxy) = (self.runtime.clone(), self.proxy.clone());
+        std::thread::spawn(move || {
+            let json = match runtime.highlight_list(&folder, &AtomicBool::new(false)) {
+                Ok(list) => serde_json::to_string(&list).unwrap_or_default(),
+                Err(_) => "null".to_owned(),
+            };
+            let _ = proxy.send_event(UserEvent::Eval(
+                id,
+                format!("window.shell?.highlightList({json})"),
+            ));
+        });
+    }
+
+    /// Reads the folder's notes that may hold flashcards off the window thread, for the
+    /// Library's Review page, which counts their cards with the editor.
+    pub fn list_card_notes(&mut self, id: TabId) {
+        let Some(folder) = self.folder(id) else {
+            return self.shell(id, "cardNotes(null)");
+        };
+        let proxy = self.proxy.clone();
+        std::thread::spawn(move || {
+            let json = match folder.card_notes(&AtomicBool::new(false)) {
+                Ok(notes) => serde_json::to_string(&notes).unwrap_or_default(),
+                Err(_) => "null".to_owned(),
+            };
+            let _ = proxy.send_event(UserEvent::Eval(
+                id,
+                format!("window.shell?.cardNotes({json})"),
             ));
         });
     }

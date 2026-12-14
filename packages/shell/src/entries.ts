@@ -102,11 +102,46 @@ async function create(folder: string, directory: boolean, x: number, y: number, 
   });
 }
 
+/** The LaTeX projects Lino starts from: each has a main file, `chapters/`, `figures/`
+ * and `refs.bib`. */
+const PROJECT_TEMPLATES: [template: string, key: string, label: string, name: string][] = [
+  ['article', 'workspace.templateArticle', 'Article', 'Paper'],
+  ['thesis', 'workspace.templateThesis', 'Thesis or Report', 'Thesis'],
+  ['slides', 'workspace.templateSlides', 'Slides (Beamer)', 'Slides'],
+];
+
+/** Asks which kind of project, then its folder's name, then makes it and opens its main file. */
+function newProject(folder: string, x: number, y: number, shown: (folder: string) => void): void {
+  showMenu(
+    PROJECT_TEMPLATES.map(([template, key, label, name]) => ({
+      label: t(key, label),
+      run: async () => {
+        const chosen = await askName(t('workspace.newLatexProject', 'New LaTeX Project'), name, x, y);
+        if (chosen === null) return;
+        shown(folder);
+        post({
+          kind: 'entry-mutate',
+          operation: 'new-latex-project',
+          source: '',
+          target: join(folder, chosen),
+          template,
+        });
+      },
+    })),
+    x,
+    y,
+  );
+}
+
 /** Items that make something new in `folder`, the root when empty. */
 export function newItems(folder: string, x: number, y: number, shown: (folder: string) => void): MenuItem[] {
   return [
     { label: `${t('workspace.newFile', 'New File')}…`, run: () => void create(folder, false, x, y, shown) },
     { label: `${t('workspace.newFolder', 'New Folder')}…`, run: () => void create(folder, true, x, y, shown) },
+    {
+      label: `${t('workspace.newLatexProject', 'New LaTeX Project')}…`,
+      run: () => newProject(folder, x, y, shown),
+    },
   ];
 }
 

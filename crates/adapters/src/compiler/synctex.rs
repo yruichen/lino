@@ -93,6 +93,31 @@ pub(super) fn parse(text: &str, source_folder: &str) -> SyncIndex {
                 });
                 open.push(Some(index.lines.len() as u32 - 1));
             }
+            // A box written whole, with nothing inside: ConTeXt writes each typeset line this
+            // way, and LaTeX an image or a rule.
+            'h' => {
+                let Some(record) = Record::parse(body) else {
+                    continue;
+                };
+                let (width, height) = (record.width, record.height + record.depth);
+                let Some(file) = files
+                    .get(&record.tag)
+                    .copied()
+                    .flatten()
+                    .filter(|_| width > 0 && height > 0)
+                else {
+                    continue;
+                };
+                index.lines.push(SyncLine {
+                    page,
+                    left: scale(record.h, unit, magnification) + x_offset,
+                    top: scale(record.v - record.height, unit, magnification) + y_offset,
+                    width: scale(width, unit, magnification),
+                    height: scale(height, unit, magnification),
+                    file,
+                    line: record.line,
+                });
+            }
             'x' | 'k' | 'g' | '$' => {
                 let (Some(within), Some(record)) =
                     (open.last().copied().flatten(), Record::parse(body))
@@ -218,5 +243,14 @@ Count:12
         let x = (2_000_000.0 + 4_736_287.0) / (65536.0 * 72.27 / 72.0);
         assert_eq!(index.source_at(1, x, y), Some(("main.tex", 3)));
         assert_eq!(index.pdf_at("chapters/one.tex", 2)[0].page, 2);
+    }
+
+    #[test]
+    fn context_lines_written_as_whole_boxes_are_kept() {
+        let text = "SyncTeX Version:1\nInput:1:/build/src/main.tex\nOutput:pdf\nMagnification:1000\nUnit:1\nX Offset:0\nY Offset:0\nContent:\n!115\n{1\n[0,0:0,0:0,0,0\nv0,0:0,55380990:39158276,55380990,0\nh1,7:4661756,10915261:14815829,655360,327680\nh1,7:20078178,10915261:0,655360,327680\n]\n}1\n";
+        let index = parse(text, "/build/src");
+        assert_eq!(index.lines.len(), 1);
+        assert_eq!((index.lines[0].page, index.lines[0].line), (1, 7));
+        assert_eq!(index.pdf_at("main.tex", 7)[0].page, 1);
     }
 }

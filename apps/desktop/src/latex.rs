@@ -64,11 +64,8 @@ impl Host {
             );
             return self.compile_state(id, json!({ "state": "failed", "message": message }));
         };
-        let profile = match self.preferences.values.latex_engine.as_str() {
-            "lualatex" => CompileProfile::LatexmkLualatex,
-            "pdflatex" => CompileProfile::LatexmkPdflatex,
-            _ => CompileProfile::LatexmkXelatex,
-        };
+        let profile = lino_runtime::profile_named(&self.preferences.values.latex_engine)
+            .unwrap_or(CompileProfile::LatexmkXelatex);
         self.call(id, "compileIdentity", vec![], move |host, id, identity| {
             let started = identity.and_then(|identity| {
                 let field = |name: &str| identity[name].as_str().unwrap_or_default().to_owned();
@@ -138,6 +135,11 @@ impl Host {
             "engine": status.profile,
             // The page offers these names wherever a label or citation key is typed.
             "symbols": job.symbols(),
+            // The Project page says when the PDF was made.
+            "finished": std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|elapsed| elapsed.as_millis() as u64)
+                .unwrap_or_default(),
         });
         // The log, as the engine wrote it, is there to read beside the PDF.
         if let Some(log) = &status.log {
@@ -168,7 +170,7 @@ impl Host {
             {
                 // Without located errors, the end of the log says what went wrong, unless
                 // there is no TeX to run: the page then explains how to get one.
-                if self.runtime.latex_available() {
+                if self.runtime.latex_available(status.profile) {
                     update["message"] = json!(log_tail(status.log.as_deref().unwrap_or_default()));
                 } else {
                     update["missing"] = json!(true);

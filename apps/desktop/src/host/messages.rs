@@ -337,6 +337,11 @@ impl Host {
             "choose-main" => {
                 self.choose_main(id, message["path"].as_str(), message["entry"].as_str())
             }
+            "set-latex-program" => {
+                if let Some(engine) = message["engine"].as_str() {
+                    self.set_latex_program(id, engine);
+                }
+            }
             "open-project-file" => self.open_project_file(
                 id,
                 message["path"].as_str().unwrap_or_default(),

@@ -19,6 +19,14 @@ import { notices } from '../features/notice/notice.ts';
 import { navigateSourcePosition } from '../features/navigation/line.ts';
 import { SourceEditor } from './source.ts';
 import { setMediaHost, type MediaHost } from '../features/media/state.ts';
+import {
+  cancelFigureDrop,
+  commitFigureDrop,
+  figureDrop,
+  insertFigures,
+  prepareFigureDrop,
+} from '../features/latex/figure-drop.ts';
+import { LATEX_PROGRAMS, programEdit } from '../features/latex/magic-program.ts';
 
 /**
  * LaTeX deliberately uses a source-only profile. It shares the document
@@ -87,6 +95,7 @@ export class LatexEditor extends SourceEditor {
         notices,
         latexTablePaste,
         visual.of([]),
+        figureDrop(() => symbols.current.labels),
       ],
       afterNumbers: [foldGutter(), bracketMatching(), latexDiagnostics],
     });
@@ -148,6 +157,31 @@ export class LatexEditor extends SourceEditor {
   setSymbols(symbols: LatexSymbols): void {
     this.symbols.current = symbols;
     this.view.dispatch({ effects: symbolsChanged.of(null) });
+  }
+  /** An image dropped from outside goes in as a figure: copied into figures/ beside the
+   * main file, with a label of its own and the caret in its caption. */
+  prepareImageDrop(x: number, y: number): boolean {
+    return prepareFigureDrop(this.view, x, y);
+  }
+  cancelImageDrop(): void {
+    cancelFigureDrop(this.view);
+  }
+  async commitImageDrop(paths: string[]): Promise<void> {
+    await commitFigureDrop(this.view, paths, this.symbols.current.labels);
+  }
+  /** Writes a figure of a project image, named from the main file's folder, after the
+   * cursor's line. */
+  /** Names the engine in the `% !TEX program` line, as a step of its own to undo. */
+  setProgram(engine: string): boolean {
+    if (this.view.state.readOnly || this.composing() || !(LATEX_PROGRAMS as readonly string[]).includes(engine))
+      return false;
+    this.view.dispatch({ changes: programEdit(this.view.state.doc.toString(), engine), userEvent: 'input.engine' });
+    return true;
+  }
+  insertFigure(path: string): boolean {
+    if (this.view.state.readOnly || this.composing()) return false;
+    insertFigures(this.view, this.view.state.selection.main.head, [path], this.symbols.current.labels);
+    return true;
   }
   /** Writes a reference to a label or a citation of a key at the cursor. */
   insertReference(kind: 'ref' | 'cite', key: string): boolean {

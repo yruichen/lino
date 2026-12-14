@@ -4,9 +4,7 @@ import { isBibliography, isLatex, isText } from './preview.ts';
 import { lino, post, state, values, type DocumentInfo } from './state.ts';
 import { t } from './i18n.ts';
 import { readingPage, readingPages, readingProblem, readingShown, readingZoom } from './reading.ts';
-import { documentKind, editorCommand } from './commands.ts';
-import { wordCountItem } from './word-goal.ts';
-import { sprintStatus } from './sprint-view.ts';
+import { documentKind } from './commands.ts';
 
 const status = document.getElementById('status')!;
 
@@ -27,8 +25,6 @@ export function renderStatus(): void {
   if (readingShown()) return renderReadingStatus();
   const items: (string | HTMLElement)[] = [];
   if (state.notice) items.push(state.notice);
-  const sprint = sprintStatus();
-  if (sprint) items.push(sprint);
   if (state.external === 'changed' || state.external === 'deleted') {
     const external = document.createElement('button');
     external.className = 'status-action';
@@ -77,21 +73,8 @@ export function renderStatus(): void {
     items.push(
       state.selection
         ? t('navigation.selectionWords', '%ld words selected', state.words.toLocaleString())
-        : wordCountItem(
-            state.words,
-            state.wordGoal,
-            documentKind() === 'markdown' ? editorCommand('set-word-goal') : null,
-          ),
+        : t('navigation.words', '%ld words', state.words.toLocaleString()),
     );
-  // Flashcards due in this note: a click starts the review.
-  if (state.cardsDue > 0 && documentKind() === 'markdown') {
-    const review = document.createElement('button');
-    review.className = 'status-action';
-    review.textContent = t('navigation.cardsDue', 'Flashcards: %ld due', state.cardsDue.toLocaleString());
-    review.title = t('writing.reviewFlashcards', 'Review Flashcards');
-    review.addEventListener('click', editorCommand('review-flashcards'));
-    items.push(review);
-  }
   // Suggest Edits changes what typing does, so it shows for as long as it is on.
   if (state.suggesting && documentKind() === 'markdown') {
     const suggesting = document.createElement('button');
@@ -100,15 +83,6 @@ export function renderStatus(): void {
     suggesting.title = t('review.suggestingHint', 'Suggest Edits is on. Click to turn it off.');
     suggesting.addEventListener('click', () => void lino()?.command('suggest-edits'));
     items.push(suggesting);
-  }
-  // Open suggestions and comments, which a reviewer works through one by one.
-  if (state.reviews > 0 && documentKind() === 'markdown') {
-    const reviews = document.createElement('button');
-    reviews.className = 'status-action';
-    reviews.textContent = t('review.count', `${state.reviews} review marks`, state.reviews.toLocaleString());
-    reviews.title = t('review.countHint', 'Go to the next suggestion or comment');
-    reviews.addEventListener('click', () => void lino()?.command('next-change'));
-    items.push(reviews);
   }
   if (state.document) {
     const saved = saveState(state.document);
@@ -141,8 +115,6 @@ function renderReadingStatus(): void {
     items.push(item);
   };
   if (state.notice) text(state.notice);
-  const sprint = sprintStatus();
-  if (sprint) items.push(sprint);
   if (readingPages()) text(t('reading.pageOf', 'Page %@ of %@', String(readingPage() + 1), String(readingPages())));
   if (Math.abs(readingZoom() - 1) > 0.001) text(`${Math.round(readingZoom() * 100)}%`);
   if (readingProblem()) text(readingProblem());
