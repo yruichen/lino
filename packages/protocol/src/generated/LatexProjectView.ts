@@ -40,4 +40,10 @@ cited: Array<string>,
  * My Library's entries whose keys the project's own `.bib` files lack; choosing one
  * copies it into the project. Empty when there is no library or the project reads it.
  */
-library: Array<LatexCitation>, };
+library: Array<LatexCitation>,
+/**
+ * The main file's preamble, up to `\begin{document}`, when this document is another
+ * file it reads in: the macros and theorem names a chapter uses are defined there.
+ * Empty when this document is the main file.
+ */
+preamble: string, };

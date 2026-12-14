@@ -60,6 +60,7 @@ const project: LatexProjectView = {
   citations: [],
   cited: [],
   library: [],
+  preamble: '',
 };
 
 function drawn(): { text: string; row: Row }[] {

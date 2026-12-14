@@ -220,6 +220,7 @@ export interface Lino {
       sites?: { name: string; file: string; line: number }[];
       current?: string;
       complete: { citations: boolean; labels: boolean };
+      preamble?: string;
     },
   ): void;
   insertLatexReference?(owner: string, kind: 'ref' | 'cite', key: string): boolean;

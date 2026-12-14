@@ -41,6 +41,9 @@ export interface LatexSymbols {
   /** Whether the lists above are the whole project, so a key they lack is undefined: every
    * `.bib` it names was read, and its main file is known. */
   complete?: { citations: boolean; labels: boolean };
+  /** The main file's preamble when this document is a file it reads in, for the macros
+   * and theorem names defined there. */
+  preamble?: string;
 }
 
 const COMMANDS: [string, string?][] = [

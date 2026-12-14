@@ -28,6 +28,11 @@ pub struct LatexProjectView {
     /// copies it into the project. Empty when there is no library or the project reads it.
     #[serde(default)]
     pub library: Vec<LatexCitation>,
+    /// The main file's preamble, up to `\begin{document}`, when this document is another
+    /// file it reads in: the macros and theorem names a chapter uses are defined there.
+    /// Empty when this document is the main file.
+    #[serde(default)]
+    pub preamble: String,
 }
 
 /// How the main file was found.

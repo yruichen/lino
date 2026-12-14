@@ -328,3 +328,60 @@ test('a figure image is looked for as graphicx looks for it, and a PDF figure sh
   const view = { requestMeasure() {} } as unknown as Parameters<InstanceType<typeof GraphicWidget>['toDOM']>[0];
   assert.equal(graphic?.toDOM(view).textContent, 'arch.pdf');
 });
+
+test('a chapter draws with the macros and theorem names its main file defines', async () => {
+  const { projectPreamble } = await import('../../packages/editor/src/features/latex/math.ts');
+  const chapter = ['Let $x \\in \\R$.', '\\begin{lemma}', 'It holds.', '\\end{lemma}', 'end'].join('\n');
+  const preamble = '\\documentclass{article}\n\\newcommand{\\R}{\\mathbb{R}}\n\\newtheorem{lemma}{Lemma}\n';
+  const drawn = (main?: string) => {
+    const state = EditorState.create({
+      doc: chapter,
+      selection: EditorSelection.cursor(chapter.length),
+      extensions: projectPreamble.of(() => main),
+    });
+    const labels: string[] = [];
+    const macros: Record<string, string>[] = [];
+    visualDecorations(state).between(0, state.doc.length, (_from, _to, decoration) => {
+      const widget = decoration.spec.widget as { text?: string; macros?: Record<string, string> } | undefined;
+      if (widget?.macros) macros.push(widget.macros);
+      else if (widget?.text) labels.push(widget.text);
+    });
+    return { labels, macros };
+  };
+  const alone = drawn();
+  assert(!alone.labels.includes('Lemma'));
+  assert.equal(alone.macros[0]?.['\\R'], undefined);
+  const read = drawn(preamble);
+  assert(read.labels.includes('Lemma'));
+  assert.equal(read.macros[0]?.['\\R'], '\\mathbb{R}');
+});
+
+test('a formula the typesetter cannot read keeps its source, and the rest of the page still draws', async () => {
+  const { EditorView } = await import('@codemirror/view');
+  const { latexVisual } = await import('../../packages/editor/src/features/latex/visual.ts');
+  const math = await import('../../packages/editor/src/renderers/math.ts');
+  const win = fixture.dom.window as unknown as { LinoMath?: typeof math };
+  win.LinoMath = math;
+  const page = ['\\section{Method}\\label{sec:m}', 'Set $\\lambda = \\num{1e-3}$ and $x^2$.', 'end'].join('\n');
+  const errors: unknown[] = [];
+  const view = new EditorView({
+    state: EditorState.create({
+      doc: page,
+      selection: EditorSelection.cursor(page.length),
+      extensions: [latexVisual(() => undefined), EditorView.exceptionSink.of(error => void errors.push(error))],
+    }),
+    parent: document.body,
+  });
+  try {
+    assert.deepEqual(errors, []);
+    const broken = view.contentDOM.querySelector<HTMLElement>('.cm-tex-formula-error');
+    assert.equal(broken?.textContent, '\\lambda = \\num{1e-3}');
+    assert.match(broken?.title ?? '', /\\num/);
+    assert(view.contentDOM.querySelector('.cm-tex-formula .katex'));
+    // The label after the heading is drawn as a chip, its source gone.
+    assert(!view.contentDOM.textContent!.includes('\\label'));
+  } finally {
+    view.destroy();
+    delete win.LinoMath;
+  }
+});

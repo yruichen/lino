@@ -218,6 +218,7 @@ export function shareSymbols(): void {
     })),
     sites: project?.labels.map(({ name, file, line }) => ({ name, file, line })),
     current: project?.current,
+    preamble: project?.preamble,
     // A key is known to be missing only when every `.bib` the project names was read,
     // and a label only when the whole project, from its main file, was.
     complete: {
