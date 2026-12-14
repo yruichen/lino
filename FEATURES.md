@@ -33,9 +33,9 @@ Compiling needs `latexmk` and a TeX distribution such as MacTeX or TeX Live, or 
 **Document** in the title bar, or **⌥⌘/**, shows a `.tex` file the way its PDF reads:
 
 - section titles as headings, `\emph` and `\textbf` as italic and bold, formulas typeset;
-- citations as authors and years from the project's `.bib`, and cross-references by what their label names (`fig:arch` reads *Figure arch*);
+- citations as authors and years from the project's `.bib`, and cross-references by what their label names (`fig:arch` reads _Figure arch_);
 - lists with their bullets and numbers, figures with their caption, label and image (PNG, JPEG or SVG, found the way graphicx finds them);
-- units such as `\si{\metre\per\second}` as *m s⁻¹*, tables as tables with their rules, alignment and merged cells;
+- units such as `\si{\metre\per\second}` as _m s⁻¹_, tables as tables with their rules, alignment and merged cells;
 - theorems and proofs as boxes named as the preamble prints them, and layout commands such as `\maketitle` and `\input{intro}` as small labels.
 
 A chapter uses the macros and theorem names its main file defines. Every other command keeps its source, drawn quietly as code. Put the cursor on a structure to edit its source. The file on disk stays exactly as you wrote it, byte for byte. **Source** shows the plain TeX again.
@@ -119,26 +119,26 @@ A chapter uses the macros and theorem names its main file defines. Every other c
 
 ## Keyboard shortcuts
 
-| Action | Shortcut |
-| --- | --- |
-| Quick Open | ⌘P |
-| Commands | ⇧⌘P |
-| New document / open file / open folder | ⌘N / ⌘O / ⇧⌘O |
-| Save / Save As | ⌘S / ⇧⌘S |
-| Find / find next | ⌘F / ⌘G |
-| Find in Folder | ⇧⌘F |
-| Next match / all matches as extra cursors | ⌘D / ⇧⌘D |
-| Add a cursor above / below (Option-drag for a column) | ⌥⌘↑ / ⌥⌘↓ |
-| Paste as plain text | ⌥⇧⌘V |
-| Visual / source (Markdown) | ⌘/ |
-| Document / source (LaTeX) | ⌥⌘/ |
-| Compile LaTeX | ⌘B |
-| Jump between source and PDF | ⌘J |
-| Inspector | ⌥⌘I |
-| Export | ⌥⌘E |
-| Copy as rich text | ⌥⌘C |
-| Suggest Edits / comment | ⇧⌘E / ⇧⌘C |
-| Settings | ⌘, |
+| Action                                                | Shortcut      |
+| ----------------------------------------------------- | ------------- |
+| Quick Open                                            | ⌘P            |
+| Commands                                              | ⇧⌘P           |
+| New document / open file / open folder                | ⌘N / ⌘O / ⇧⌘O |
+| Save / Save As                                        | ⌘S / ⇧⌘S      |
+| Find / find next                                      | ⌘F / ⌘G       |
+| Find in Folder                                        | ⇧⌘F           |
+| Next match / all matches as extra cursors             | ⌘D / ⇧⌘D      |
+| Add a cursor above / below (Option-drag for a column) | ⌥⌘↑ / ⌥⌘↓     |
+| Paste as plain text                                   | ⌥⇧⌘V          |
+| Visual / source (Markdown)                            | ⌘/            |
+| Document / source (LaTeX)                             | ⌥⌘/           |
+| Compile LaTeX                                         | ⌘B            |
+| Jump between source and PDF                           | ⌘J            |
+| Inspector                                             | ⌥⌘I           |
+| Export                                                | ⌥⌘E           |
+| Copy as rich text                                     | ⌥⌘C           |
+| Suggest Edits / comment                               | ⇧⌘E / ⇧⌘C     |
+| Settings                                              | ⌘,            |
 
 ## Files and recovery
 
