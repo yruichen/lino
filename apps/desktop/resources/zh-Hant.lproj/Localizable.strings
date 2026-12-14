@@ -937,4 +937,9 @@
 "sidebar.hide" = "隱藏側邊欄（%@）";
 "sidebar.show" = "顯示側邊欄（%@）";
 "sidebar.noFolder" = "沒有檔案夾";
+"sidebar.projects" = "專案";
+"sidebar.notes" = "筆記";
+"sidebar.library" = "資料庫";
+"sidebar.allPapers" = "全部論文";
+"sidebar.back" = "返回檔案夾";
 "titlebar.search" = "搜尋（%@）";

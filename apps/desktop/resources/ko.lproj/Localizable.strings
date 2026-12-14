@@ -937,4 +937,9 @@
 "sidebar.hide" = "사이드바 가리기(%@)";
 "sidebar.show" = "사이드바 보기(%@)";
 "sidebar.noFolder" = "폴더 없음";
+"sidebar.projects" = "프로젝트";
+"sidebar.notes" = "노트";
+"sidebar.library" = "라이브러리";
+"sidebar.allPapers" = "모든 논문";
+"sidebar.back" = "폴더로 돌아가기";
 "titlebar.search" = "검색(%@)";
