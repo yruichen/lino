@@ -757,6 +757,11 @@
 "latex.chooseMainTitle" = "Varios archivos principales incluyen este archivo. ¿Con cuál se compila?";
 "latex.setMain" = "Usar como archivo principal";
 "latex.insertFigure" = "Insertar como figura";
+"latex.compileBlock" = "Compilación";
+"latex.compiledAt" = "Compilado a las %@";
+"latex.lineNumber" = "Línea %ld";
+"latex.moreInLog" = "%ld más en el registro de compilación";
+"latex.output" = "Salida";
 "latex.alone" = "Ningún archivo principal incluye este archivo, así que se compila por sí solo.";
 "latex.missingFile" = "Archivo no encontrado";
 "latex.goToDefinition" = "Ir a la definición";

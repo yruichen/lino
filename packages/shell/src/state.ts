@@ -56,6 +56,8 @@ export interface CompileInfo {
   pdf?: string;
   /** The engine's log beside this page. */
   log?: string;
+  /** When the compile finished, in milliseconds since 1970. */
+  finished?: number;
   /** The profile the compile ran, such as `latexmk_lualatex`. */
   engine?: string;
   /** This document within its project; diagnostics name files from the main file's
