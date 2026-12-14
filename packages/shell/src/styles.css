@@ -2432,10 +2432,6 @@ body.resizing * {
   color: inherit;
 }
 
-/* A running writing sprint: the clock and the words added, in the accent colour. */
-.status-sprint.running {
-  font-variant-numeric: tabular-nums;
-}
 .reader-comment textarea {
   -webkit-user-select: text;
   user-select: text;

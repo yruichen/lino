@@ -28,8 +28,6 @@ import {
 import { findInFolder, setPage, toggleSidebar } from './presentation.ts';
 import { showInspector, toggleInspector } from './inspector.ts';
 import { exportable, showExport } from './export-dialog.ts';
-import { SPRINT_LENGTHS } from './sprint.ts';
-import { sprintRunning, startSprint, stopSprint } from './sprint-view.ts';
 import { newSnippet } from './settings/snippets.ts';
 import { pauseReading, readingAloud, readingPaused, speechAvailable, stopReading } from './reading-speech.ts';
 
@@ -541,13 +539,6 @@ const markdownCommands = (): Command[] => [
     mode: 'markdown',
     run: editorCommand('version-history'),
   },
-  // A timed stretch of writing; the status bar counts down and counts the words added.
-  ...SPRINT_LENGTHS.map(minutes => ({
-    id: `sprint-${minutes}`,
-    title: t('sprint.start', 'Start Writing Sprint (%ld Minutes)', minutes),
-    run: () => startSprint(minutes),
-  })),
-  ...(sprintRunning() ? [{ id: 'sprint-stop', title: t('sprint.stop', 'Stop Writing Sprint'), run: stopSprint }] : []),
   ...(exportable() ? [{ id: 'export', title: t('export.menu', 'Export…'), shortcut: '⌥⌘E', run: showExport }] : []),
   { id: 'export-html', title: t('export.html', 'Export HTML…'), run: hostCommand('export-html') },
   { id: 'export-docx', title: t('export.docx', 'Export Word Document…'), run: hostCommand('export-docx') },
