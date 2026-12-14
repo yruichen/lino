@@ -145,8 +145,7 @@ impl Host {
             "compile" => self.compile(id),
             "print" => self.export(id, crate::export::Format::Print),
             "quick-open" | "command-palette" | "settings" | "toggle-sidebar" | "show-files"
-            | "show-outline" | "toggle-inspector" | "show-papers" | "find-in-folder" | "export"
-            | "sprint-15" | "sprint-25" | "sprint-45" | "sprint-stop" => {
+            | "show-outline" | "toggle-inspector" | "show-papers" | "find-in-folder" | "export" => {
                 self.shell(id, &format!("command({})", script_string(menu)));
             }
             "word-count" => {
