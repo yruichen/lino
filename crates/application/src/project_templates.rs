@@ -1,6 +1,7 @@
 //! The files of a new LaTeX project: a main file that reads its chapters from
 //! `chapters/`, an empty `figures/` for the images dropped into the text, and `refs.bib`
-//! for citations. Each template compiles as it stands, with any of the three engines.
+//! for citations. Each template compiles as it stands, with XeLaTeX, LuaLaTeX or pdfLaTeX; a
+//! title in Chinese, Japanese or Korean brings ctex and names XeLaTeX as the engine.
 
 /// What a new project is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,17 +27,18 @@ impl LatexTemplate {
     /// The project's files, by their paths inside its folder; a path ending in `/` is
     /// an empty folder. The main file comes first.
     pub fn files(self, title: &str) -> Vec<(String, String)> {
+        let script = Script::of(title);
         let title = escape(title.trim());
         let mut files = match self {
             Self::Article => vec![
-                ("main.tex".into(), article(&title)),
+                ("main.tex".into(), script.wrap(article(&title))),
                 (
                     "chapters/introduction.tex".into(),
                     "\\section{Introduction}\\label{sec:introduction}\n\nWrite here. Cite a source from refs.bib like this~\\cite{knuth1984}.\n".into(),
                 ),
             ],
             Self::Thesis => vec![
-                ("main.tex".into(), thesis(&title)),
+                ("main.tex".into(), script.wrap(thesis(&title))),
                 (
                     "chapters/introduction.tex".into(),
                     "\\chapter{Introduction}\\label{chap:introduction}\n\nWrite here. Cite a source from refs.bib like this~\\cite{knuth1984}.\n".into(),
@@ -47,7 +49,7 @@ impl LatexTemplate {
                 ),
             ],
             Self::Slides => vec![
-                ("main.tex".into(), slides(&title)),
+                ("main.tex".into(), script.wrap(slides(&title))),
                 (
                     "chapters/introduction.tex".into(),
                     "\\section{Introduction}\n\n\\begin{frame}{Introduction}\n  \\begin{itemize}\n    \\item A first point, with a source~\\cite{knuth1984}\n    \\item A second point\n  \\end{itemize}\n\\end{frame}\n".into(),
@@ -140,6 +142,43 @@ fn slides(title: &str) -> String {
     )
 }
 
+/// Whether the title needs fonts beyond the Latin ones every engine has.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Script {
+    Latin,
+    /// Chinese, Japanese or Korean: the main file loads ctex, which picks the system's
+    /// CJK fonts and leaves the English layout as it is, and names XeLaTeX as its
+    /// engine, since pdfLaTeX can't set these characters.
+    Cjk,
+}
+
+impl Script {
+    fn of(title: &str) -> Self {
+        let cjk = title.chars().any(|c| {
+            matches!(c as u32,
+                0x3000..=0x30FF | 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xAC00..=0xD7AF
+                | 0xF900..=0xFAFF | 0xFF00..=0xFFEF)
+        });
+        if cjk {
+            Self::Cjk
+        } else {
+            Self::Latin
+        }
+    }
+
+    fn wrap(self, main: String) -> String {
+        match self {
+            Self::Latin => main,
+            Self::Cjk => {
+                let (class, rest) = main.split_once('\n').unwrap_or((&main, ""));
+                format!(
+                    "% !TEX program = xelatex\n{class}\n\\usepackage[scheme=plain]{{ctex}}\n{rest}"
+                )
+            }
+        }
+    }
+}
+
 /// The title as TeX typesets it: its special characters as text.
 fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -194,6 +233,25 @@ mod tests {
                 .iter()
                 .any(|(_, text)| text.contains("\\cite{knuth1984}")));
             assert!(files[files.len() - 1].1.contains("@book{knuth1984,"));
+        }
+    }
+
+    #[test]
+    fn a_cjk_title_brings_its_fonts_and_names_xelatex() {
+        for template in [
+            LatexTemplate::Article,
+            LatexTemplate::Thesis,
+            LatexTemplate::Slides,
+        ] {
+            let main = &template.files("论文 & Notes")[0].1;
+            assert!(main.starts_with("% !TEX program = xelatex\n\\documentclass"));
+            assert!(
+                main.contains("}\n\\usepackage[scheme=plain]{ctex}\n"),
+                "{main}"
+            );
+            assert!(main.contains("\\title{论文 \\& Notes}"));
+            let latin = &template.files("Notes")[0].1;
+            assert!(latin.starts_with("\\documentclass") && !latin.contains("ctex"));
         }
     }
 
