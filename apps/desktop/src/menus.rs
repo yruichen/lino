@@ -377,6 +377,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             ),
             &separator(),
             &compile,
+            &item("export", "export.menu", "Export…", alt_key(Code::KeyE)),
             &export_html,
             &export_docx,
             &export_slides,
