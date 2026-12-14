@@ -7,7 +7,9 @@ pub use lino_application::workspace::{
     note_key, note_stem, Backlink, Entry, Listing, Mutation, SearchOptions, SearchResult,
     NOTE_EXTENSIONS,
 };
-use lino_application::{ports::StorageError, workspace::Workspace};
+use lino_application::{
+    ports::StorageError, project_templates::LatexTemplate, workspace::Workspace,
+};
 use lino_protocol::{CardNote, CardNotes, ErrorCode, WireError};
 use std::{
     path::Path,
@@ -297,6 +299,36 @@ impl WorkspaceRuntime {
         self.workspace
             .mutate(operation, source, target)
             .map_err(storage_error)
+    }
+    /// Makes a new LaTeX project in the folder `target` from `template`, titled with the
+    /// folder's name, and returns its main file's path from the root.
+    pub fn new_latex_project(
+        &self,
+        docs: &DocumentRuntime,
+        target: &str,
+        template: &str,
+    ) -> Result<String, WireError> {
+        let template = LatexTemplate::parse(template).ok_or_else(|| {
+            error(
+                ErrorCode::UnsupportedOperation,
+                "Unknown project template",
+                false,
+            )
+        })?;
+        let title = target.rsplit('/').next().unwrap_or(target);
+        let files: Vec<(String, Vec<u8>)> = template
+            .files(title)
+            .into_iter()
+            .map(|(path, text)| (path, text.into_bytes()))
+            .collect();
+        let _gate = docs
+            .file_gate
+            .lock()
+            .map_err(|_| error(ErrorCode::Internal, "File gate poisoned", false))?;
+        self.files
+            .create_tree(target, &files)
+            .map_err(storage_error)?;
+        Ok(format!("{}/main.tex", target.trim_end_matches('/')))
     }
     pub fn trash(&self, docs: &DocumentRuntime, relative: &str) -> Result<(), WireError> {
         if relative.is_empty() {

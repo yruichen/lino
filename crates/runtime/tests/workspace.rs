@@ -563,3 +563,37 @@ fn card_notes_are_the_notes_that_may_hold_flashcards() {
     assert!(found.notes[0].path.ends_with("Cells.md"));
     assert_eq!(found.notes[2].text, "der Hund ::: the dog\n");
 }
+
+#[test]
+fn a_new_latex_project_is_a_folder_ready_to_compile() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir(dir.path().join("Papers")).unwrap();
+    let runtime = DocumentRuntime::default();
+    let workspace = WorkspaceRuntime::open(dir.path()).unwrap();
+    let main = workspace
+        .new_latex_project(&runtime, "Papers/Graph Search", "thesis")
+        .unwrap();
+    assert_eq!(main, "Papers/Graph Search/main.tex");
+    let project = dir.path().join("Papers/Graph Search");
+    let text = fs::read_to_string(project.join("main.tex")).unwrap();
+    assert!(text.contains("\\title{Graph Search}"));
+    assert!(text.contains("\\include{chapters/introduction}"));
+    assert!(project.join("chapters/conclusion.tex").is_file());
+    assert!(project.join("figures").is_dir());
+    assert!(fs::read_to_string(project.join("refs.bib"))
+        .unwrap()
+        .contains("@book{knuth1984,"));
+    // Nothing is ever replaced, and nothing half-made is left behind.
+    assert!(workspace
+        .new_latex_project(&runtime, "Papers/Graph Search", "article")
+        .is_err());
+    assert!(workspace
+        .new_latex_project(&runtime, "Papers/Other", "letter")
+        .is_err());
+    let mut names: Vec<String> = fs::read_dir(dir.path().join("Papers"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["Graph Search"]);
+}

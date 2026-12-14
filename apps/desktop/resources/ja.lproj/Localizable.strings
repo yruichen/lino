@@ -346,6 +346,10 @@
 "workspace.refresh" = "更新";
 "workspace.newFile" = "新規ファイル";
 "workspace.newFolder" = "新規フォルダ";
+"workspace.newLatexProject" = "新規 LaTeX プロジェクト";
+"workspace.templateArticle" = "論文";
+"workspace.templateThesis" = "学位論文・レポート";
+"workspace.templateSlides" = "スライド (Beamer)";
 "workspace.open" = "開く";
 "workspace.copy" = "コピー先…";
 "workspace.move" = "名前を変更／移動…";

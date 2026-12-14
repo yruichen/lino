@@ -346,6 +346,10 @@
 "workspace.refresh" = "重新整理";
 "workspace.newFile" = "新增檔案";
 "workspace.newFolder" = "新增檔案夾";
+"workspace.newLatexProject" = "新增 LaTeX 專案";
+"workspace.templateArticle" = "論文";
+"workspace.templateThesis" = "學位論文或報告";
+"workspace.templateSlides" = "投影片（Beamer）";
 "workspace.open" = "打開";
 "workspace.copy" = "拷貝到…";
 "workspace.move" = "重新命名／搬移到…";
