@@ -717,7 +717,7 @@
 "color.string" = "Code strings";
 "color.number" = "Code numbers";
 "settings.latexEngine" = "Engine";
-"settings.latexEngineDetail" = "XeLaTeX and LuaLaTeX use the fonts on this computer and handle Chinese, Japanese and other scripts; pdfLaTeX is the fastest for documents in Latin script. A document can choose its own with a first line such as % !TEX program = lualatex.";
+"settings.latexEngineDetail" = "New projects compile with this engine. XeLaTeX and LuaLaTeX use the fonts on this computer and handle Chinese, Japanese and other scripts; pdfLaTeX is the fastest for documents in Latin script; pLaTeX and upLaTeX are for Japanese journals. A project keeps its own engine: choose it on the Project page, which writes a first line such as % !TEX program = lualatex.";
 "settings.latexCompiling" = "Compiling";
 "settings.latexCompileOnSave" = "Compile when saving";
 "settings.latexAutoCompile" = "Compile after a pause in typing";
@@ -737,6 +737,8 @@
 "latex.missingState" = "TeX not found";
 "latex.missingTitle" = "LaTeX needs a TeX distribution";
 "latex.missingDetail" = "Lino compiles with latexmk from a TeX distribution: MacTeX on macOS, MiKTeX on Windows or TeX Live on Linux. Install one, then compile again; Lino finds it without restarting.";
+"latex.missingEngineDetail" = "This project compiles with %@, which was not found on this computer. Install it, or choose another engine in the Compile section of the Project page.";
+"latex.engineRefused" = "The engine could not be set; the main file can't be edited right now.";
 "latex.getTex" = "Download TeX…";
 "latex.compileAgain" = "Compile Again";
 "latex.notCompiled" = "Not compiled";

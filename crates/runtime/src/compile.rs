@@ -28,11 +28,52 @@ use std::{
 
 /// The engine a main file names in `% !TEX program`, else the one asked for.
 fn chosen_profile(main: &str, asked: WireProfile) -> CompileProfile {
-    CompileProfile::from_magic_comment(main).unwrap_or(match asked {
-        WireProfile::LatexmkXelatex => CompileProfile::LatexmkXelatex,
-        WireProfile::LatexmkLualatex => CompileProfile::LatexmkLualatex,
-        WireProfile::LatexmkPdflatex => CompileProfile::LatexmkPdflatex,
-    })
+    CompileProfile::from_magic_comment(main).unwrap_or(from_wire(asked))
+}
+
+const PROFILES: [(CompileProfile, WireProfile); 12] = [
+    (CompileProfile::LatexmkXelatex, WireProfile::LatexmkXelatex),
+    (
+        CompileProfile::LatexmkLualatex,
+        WireProfile::LatexmkLualatex,
+    ),
+    (
+        CompileProfile::LatexmkPdflatex,
+        WireProfile::LatexmkPdflatex,
+    ),
+    (
+        CompileProfile::LatexmkDvipdfmx,
+        WireProfile::LatexmkDvipdfmx,
+    ),
+    (CompileProfile::LatexmkDvips, WireProfile::LatexmkDvips),
+    (CompileProfile::LatexmkPlatex, WireProfile::LatexmkPlatex),
+    (CompileProfile::LatexmkUplatex, WireProfile::LatexmkUplatex),
+    (CompileProfile::LatexmkPdftex, WireProfile::LatexmkPdftex),
+    (CompileProfile::LatexmkXetex, WireProfile::LatexmkXetex),
+    (CompileProfile::LatexmkLuatex, WireProfile::LatexmkLuatex),
+    (CompileProfile::Tectonic, WireProfile::Tectonic),
+    (CompileProfile::Context, WireProfile::Context),
+];
+
+fn from_wire(wire: WireProfile) -> CompileProfile {
+    PROFILES
+        .into_iter()
+        .find(|(_, known)| *known == wire)
+        .map(|(profile, _)| profile)
+        .unwrap_or_default()
+}
+
+fn to_wire(profile: CompileProfile) -> WireProfile {
+    PROFILES
+        .into_iter()
+        .find(|(known, _)| *known == profile)
+        .map(|(_, wire)| wire)
+        .unwrap_or(WireProfile::LatexmkXelatex)
+}
+
+/// The profile a preference or `% !TEX program` names, such as "lualatex" or "context".
+pub fn profile_named(engine: &str) -> Option<WireProfile> {
+    CompileProfile::from_engine(engine).map(to_wire)
 }
 
 #[derive(Default)]
@@ -90,10 +131,10 @@ impl DocumentRuntime {
         self.compiler.configure_cache(root);
     }
 
-    /// Whether a TeX distribution with latexmk can be found now; it may be installed while
-    /// Lino runs.
-    pub fn latex_available(&self) -> bool {
-        self.compiler.is_available()
+    /// Whether the program that builds with `profile`, latexmk for most, can be found
+    /// now; it may be installed while Lino runs.
+    pub fn latex_available(&self, profile: WireProfile) -> bool {
+        self.compiler.is_available(from_wire(profile))
     }
 
     pub fn begin_compile(
@@ -492,11 +533,7 @@ impl CompileJob {
             root_file_ref: self.request.root_file.0 .0.to_string(),
             source_revision: self.request.source_revision.value().to_string(),
             project_generation: self.request.project_generation.0.to_string(),
-            profile: match self.request.profile {
-                CompileProfile::LatexmkXelatex => WireProfile::LatexmkXelatex,
-                CompileProfile::LatexmkLualatex => WireProfile::LatexmkLualatex,
-                CompileProfile::LatexmkPdflatex => WireProfile::LatexmkPdflatex,
-            },
+            profile: to_wire(self.request.profile),
             state: wire_state(state),
             artifact_ref,
             stale: !self.is_current().unwrap_or(false) || state == CompileJobState::Failed,
@@ -665,7 +702,7 @@ fn wire_diagnostic(value: CompileDiagnostic) -> lino_protocol::CompileDiagnostic
 
 fn compile_error_message(value: &CompileError) -> String {
     match value {
-        CompileError::CompilerUnavailable => "latexmk is not available".into(),
+        CompileError::CompilerUnavailable(program) => format!("{program} is not available"),
         CompileError::Cancelled => "Compilation cancelled".into(),
         CompileError::TimedOut => "Compilation timed out".into(),
         CompileError::OutputLimit => "Compilation output exceeded the limit".into(),

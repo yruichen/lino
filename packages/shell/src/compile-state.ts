@@ -2,11 +2,25 @@
 import { state } from './state.ts';
 import { t } from './i18n.ts';
 
-export const ENGINES: Record<string, string> = {
-  latexmk_xelatex: 'XeLaTeX',
-  latexmk_lualatex: 'LuaLaTeX',
-  latexmk_pdflatex: 'pdfLaTeX',
-};
+/** The engines Lino compiles with: the compile's profile, the name a preference or
+ * `% !TEX program` line gives it, and how it is shown. A rule starts each family: LaTeX,
+ * the Japanese pLaTeX and upLaTeX, plain TeX, then Tectonic and ConTeXt. */
+export const ENGINE_LIST: { profile: string; engine: string; name: string; rule?: boolean }[] = [
+  { profile: 'latexmk_xelatex', engine: 'xelatex', name: 'XeLaTeX' },
+  { profile: 'latexmk_lualatex', engine: 'lualatex', name: 'LuaLaTeX' },
+  { profile: 'latexmk_pdflatex', engine: 'pdflatex', name: 'pdfLaTeX' },
+  { profile: 'latexmk_dvipdfmx', engine: 'latex-dvipdfmx', name: 'LaTeX + dvipdfmx' },
+  { profile: 'latexmk_dvips', engine: 'latex-dvips', name: 'LaTeX + dvips' },
+  { profile: 'latexmk_platex', engine: 'platex', name: 'pLaTeX', rule: true },
+  { profile: 'latexmk_uplatex', engine: 'uplatex', name: 'upLaTeX' },
+  { profile: 'latexmk_pdftex', engine: 'pdftex', name: 'pdfTeX', rule: true },
+  { profile: 'latexmk_xetex', engine: 'xetex', name: 'XeTeX' },
+  { profile: 'latexmk_luatex', engine: 'luatex', name: 'LuaTeX' },
+  { profile: 'tectonic', engine: 'tectonic', name: 'Tectonic', rule: true },
+  { profile: 'context', engine: 'context', name: 'ConTeXt' },
+];
+
+export const ENGINES: Record<string, string> = Object.fromEntries(ENGINE_LIST.map(item => [item.profile, item.name]));
 
 export const count = (number: number, kind: 'warning' | 'error') =>
   number === 1 ? t(`latex.${kind}One`, `1 ${kind}`) : t(`latex.${kind}Many`, `%ld ${kind}s`, number.toLocaleString());

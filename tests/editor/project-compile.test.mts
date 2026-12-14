@@ -149,3 +149,21 @@ test('clicking the compile row compiles', () => {
   drawn()[1]!.row.activate!(new window.MouseEvent('click'));
   assert.deepEqual(posted.at(-1), { kind: 'menu', id: 'compile' });
 });
+
+test('the engine menu offers every engine and sets the one chosen for the project', () => {
+  state.project = project;
+  state.compile = { state: 'succeeded', stale: false, diagnostics: [], engine: 'latexmk_uplatex' } as never;
+  posted.length = 0;
+  drawn()[1]!.row.menu!(new window.MouseEvent('contextmenu', { clientX: 4, clientY: 4 }));
+  const items = [...document.querySelectorAll('.context-menu button, .context-menu [role="menuitem"]')].map(
+    item => item.textContent,
+  );
+  for (const name of ['XeLaTeX', 'pdfLaTeX', 'LaTeX + dvips', 'pLaTeX', 'XeTeX', 'Tectonic', 'ConTeXt'])
+    assert.ok(items.includes(name), `${name} in ${items.join(', ')}`);
+  assert.ok(items.includes('✓ upLaTeX'));
+  const context = [
+    ...document.querySelectorAll<HTMLElement>('.context-menu button, .context-menu [role="menuitem"]'),
+  ].find(item => item.textContent === 'ConTeXt')!;
+  context.click();
+  assert.deepEqual(posted.at(-1), { kind: 'set-latex-program', engine: 'context' });
+});

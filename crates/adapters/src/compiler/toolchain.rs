@@ -7,28 +7,28 @@ use std::{
     process::Command,
 };
 
-fn program() -> String {
-    format!("latexmk{}", std::env::consts::EXE_SUFFIX)
+fn program(name: &str) -> String {
+    format!("{name}{}", std::env::consts::EXE_SUFFIX)
 }
 
-/// `latexmk` from the found distribution, with its folder first on PATH so latexmk finds
-/// the engines and tools installed beside it. Looked up on each use, so a distribution
-/// installed while Lino runs is found on the next compile.
-pub fn latexmk() -> Option<Command> {
+/// `name`, such as `latexmk` or `context`, from the found distribution, with its folder
+/// first on PATH so it finds the engines and tools installed beside it. Looked up on each
+/// use, so a distribution installed while Lino runs is found on the next compile.
+pub fn tool(name: &str) -> Option<Command> {
     let path = std::env::var_os("PATH").unwrap_or_default();
-    command_in(&find(&path)?, &path)
+    command_in(name, &find(name, &path)?, &path)
 }
 
-fn command_in(folder: &Path, path: &OsStr) -> Option<Command> {
-    let mut command = Command::new(folder.join(program()));
+fn command_in(name: &str, folder: &Path, path: &OsStr) -> Option<Command> {
+    let mut command = Command::new(folder.join(program(name)));
     let folders = std::iter::once(folder.to_path_buf()).chain(std::env::split_paths(path));
     command.env("PATH", std::env::join_paths(folders).ok()?);
     Some(command)
 }
 
-/// The first folder holding `latexmk`: PATH, then where distributions install.
-fn find(path: &OsStr) -> Option<PathBuf> {
-    let program = program();
+/// The first folder holding `name`: PATH, then where distributions install.
+fn find(name: &str, path: &OsStr) -> Option<PathBuf> {
+    let program = program(name);
     std::env::split_paths(path)
         .chain(install_folders())
         .find(|folder| folder.join(&program).is_file())
@@ -134,13 +134,13 @@ mod tests {
     fn latexmk_on_path_is_found_and_its_folder_leads_the_child_path() {
         let empty = tempfile::tempdir().unwrap();
         let tex = tempfile::tempdir().unwrap();
-        std::fs::write(tex.path().join(program()), "").unwrap();
+        std::fs::write(tex.path().join(program("latexmk")), "").unwrap();
         let path = std::env::join_paths([empty.path(), tex.path()]).unwrap();
-        assert_eq!(find(&path).as_deref(), Some(tex.path()));
-        let command = command_in(tex.path(), &path).unwrap();
+        assert_eq!(find("latexmk", &path).as_deref(), Some(tex.path()));
+        let command = command_in("latexmk", tex.path(), &path).unwrap();
         assert_eq!(
             command.get_program(),
-            tex.path().join(program()).as_os_str()
+            tex.path().join(program("latexmk")).as_os_str()
         );
         let child_path = command
             .get_envs()

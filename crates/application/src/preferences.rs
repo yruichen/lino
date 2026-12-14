@@ -59,7 +59,8 @@ pub struct Preferences {
     pub window_layout: String,
     /// "comfortable" or "compact": how tightly native chrome such as the sidebar is spaced.
     pub interface_density: String,
-    /// "xelatex", "lualatex" or "pdflatex": the engine LaTeX documents compile with,
+    /// "xelatex", "lualatex", "pdflatex", or another engine's name such as "uplatex" or
+    /// "context" (see `CompileProfile::engine`): the engine LaTeX documents compile with,
     /// unless a document names its own with `% !TEX program`.
     pub latex_engine: String,
     /// Compile a LaTeX document after a pause in typing, without saving it.
@@ -216,7 +217,9 @@ impl Preferences {
         if !["comfortable", "compact"].contains(&self.interface_density.as_str()) {
             return Err("Unsupported interface density");
         }
-        if !["xelatex", "lualatex", "pdflatex"].contains(&self.latex_engine.as_str()) {
+        if crate::compile::CompileProfile::from_engine(&self.latex_engine)
+            .is_none_or(|profile| profile.engine() != self.latex_engine)
+        {
             return Err("Unsupported LaTeX engine");
         }
         if !["visual", "source"].contains(&self.open_mode.as_str()) {

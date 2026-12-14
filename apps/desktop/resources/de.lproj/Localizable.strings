@@ -717,7 +717,7 @@
 "color.string" = "Code-Zeichenketten";
 "color.number" = "Code-Zahlen";
 "settings.latexEngine" = "Engine";
-"settings.latexEngineDetail" = "XeLaTeX und LuaLaTeX nutzen die Schriften dieses Computers und unterstützen Chinesisch, Japanisch und andere Schriften; pdfLaTeX ist für Dokumente in lateinischer Schrift am schnellsten. Ein Dokument kann mit einer ersten Zeile wie % !TEX program = lualatex seine eigene wählen.";
+"settings.latexEngineDetail" = "Neue Projekte werden mit dieser Engine kompiliert. XeLaTeX und LuaLaTeX nutzen die Schriften dieses Computers und unterstützen Chinesisch, Japanisch und andere Schriften; pdfLaTeX ist für Dokumente in lateinischer Schrift am schnellsten; pLaTeX und upLaTeX sind für japanische Fachzeitschriften. Ein Projekt behält seine eigene Engine: Wähle sie auf der Projektseite, die eine erste Zeile wie % !TEX program = lualatex schreibt.";
 "settings.latexCompiling" = "Kompilieren";
 "settings.latexCompileOnSave" = "Beim Sichern kompilieren";
 "settings.latexAutoCompile" = "Nach einer Tipppause kompilieren";
@@ -737,6 +737,8 @@
 "latex.missingState" = "TeX nicht gefunden";
 "latex.missingTitle" = "LaTeX braucht eine TeX-Distribution";
 "latex.missingDetail" = "Lino kompiliert mit latexmk aus einer TeX-Distribution: MacTeX unter macOS, MiKTeX unter Windows oder TeX Live unter Linux. Installiere eine und kompiliere erneut – Lino findet sie ohne Neustart.";
+"latex.missingEngineDetail" = "Dieses Projekt wird mit %@ kompiliert, das auf diesem Computer nicht gefunden wurde. Installiere es oder wähle im Bereich Kompilieren der Projektseite eine andere Engine.";
+"latex.engineRefused" = "Die Engine konnte nicht festgelegt werden; die Hauptdatei kann gerade nicht bearbeitet werden.";
 "latex.getTex" = "TeX laden …";
 "latex.compileAgain" = "Erneut kompilieren";
 "latex.notCompiled" = "Nicht kompiliert";

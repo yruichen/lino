@@ -318,10 +318,18 @@ function missingTex(): HTMLElement {
   const title = document.createElement('h3');
   title.textContent = t('latex.missingTitle', 'LaTeX needs a TeX distribution');
   const detail = document.createElement('p');
-  detail.textContent = t(
-    'latex.missingDetail',
-    'Lino compiles with latexmk from a TeX distribution: MacTeX on macOS, MiKTeX on Windows or TeX Live on Linux. Install one, then compile again; Lino finds it without restarting.',
-  );
+  const engine = state.compile?.engine;
+  detail.textContent =
+    engine === 'tectonic' || engine === 'context'
+      ? t(
+          'latex.missingEngineDetail',
+          'This project compiles with %@, which was not found on this computer. Install it, or choose another engine in the Compile section of the Project page.',
+          ENGINES[engine],
+        )
+      : t(
+          'latex.missingDetail',
+          'Lino compiles with latexmk from a TeX distribution: MacTeX on macOS, MiKTeX on Windows or TeX Live on Linux. Install one, then compile again; Lino finds it without restarting.',
+        );
   const get = document.createElement('button');
   get.className = 'pill';
   get.textContent = t('latex.getTex', 'Download TeX…');

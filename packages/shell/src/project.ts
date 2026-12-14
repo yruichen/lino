@@ -3,9 +3,9 @@ import type { LatexProjectFile } from '@lino/protocol/generated/LatexProjectFile
 import { icon } from './icons.ts';
 import type { Row } from './rows.ts';
 import { showMenu } from './context.ts';
-import { baseName, lino, post, setPreference, state, type DocumentInfo } from './state.ts';
+import { baseName, lino, post, state, type DocumentInfo } from './state.ts';
 import { t } from './i18n.ts';
-import { ENGINES, stateLabel } from './compile-state.ts';
+import { ENGINE_LIST, ENGINES, stateLabel } from './compile-state.ts';
 import { previewActions } from './preview-actions.ts';
 
 // A LaTeX document's sidebar. The Project page groups what the main file reads (the main
@@ -169,17 +169,16 @@ function sectionAt(file: string, line: number | null): string | null {
   return found;
 }
 
-/** The engine choices; a main file that names its own in `% !TEX program` keeps it. */
+/** The engine choices for this project: the choice goes into the main file's
+ * `% !TEX program` line, so it travels with the files, and the project compiles again. */
 function engineMenu(event: MouseEvent): void {
   const chosen = state.compile?.engine;
   showMenu(
     [
-      ...Object.entries(ENGINES).map(([profile, name]) => ({
+      ...ENGINE_LIST.map(({ profile, engine, name, rule }) => ({
         label: profile === chosen ? `✓ ${name}` : name,
-        run: () =>
-          setPreference(next => {
-            next.latex_engine = profile.replace('latexmk_', '');
-          }),
+        rule,
+        run: () => post({ kind: 'set-latex-program', engine }),
       })),
       ...(state.compile?.log ? [{ label: t('latex.showLog', 'Show the compile log'), run: showLog, rule: true }] : []),
     ],
