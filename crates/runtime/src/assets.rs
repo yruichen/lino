@@ -103,6 +103,70 @@ impl DocumentRuntime {
             .import_image(name, bytes)
             .map_err(storage_error)
     }
+    /// Brings an image dropped into a LaTeX document into its project: copied into
+    /// `figures/` beside `main` (or beside the document when it has no main file), and
+    /// answered with its path from there, as `\includegraphics` reads it. An image already
+    /// under that folder is not copied. Only PNG and JPEG, which every engine includes.
+    pub fn import_figure(
+        &self,
+        session: &str,
+        expected_file: Option<&str>,
+        source: &Path,
+        main: Option<&Path>,
+    ) -> Result<String, WireError> {
+        let source = source
+            .canonicalize()
+            .map_err(|e| storage_error(lino_application::ports::StorageError::Io(e.to_string())))?;
+        let image = read_selected(&source).map_err(storage_error)?;
+        if !matches!(image.mime.as_str(), "image/png" | "image/jpeg") {
+            return Err(error(
+                ErrorCode::UnsupportedFile,
+                "LaTeX includes PNG and JPEG images: save this one in one of those formats first.",
+                false,
+            ));
+        }
+        let _gate = self
+            .file_gate
+            .lock()
+            .map_err(|_| error(ErrorCode::Internal, "File gate poisoned", false))?;
+        let file = self
+            .info(SessionId(number(session)?))?
+            .file
+            .ok_or_else(|| {
+                error(
+                    ErrorCode::NotSaved,
+                    "Save the document first, so the image can be copied into its project.",
+                    false,
+                )
+            })?;
+        if expected_file.map(number).transpose()? != Some(file.0) {
+            return Err(error(
+                ErrorCode::StaleRevision,
+                "The document moved; drop the image again.",
+                false,
+            ));
+        }
+        let document = self.resources.path(file).map_err(storage_error)?;
+        let base = main
+            .and_then(Path::parent)
+            .or_else(|| document.parent())
+            .ok_or_else(|| error(ErrorCode::Internal, "The document has no folder", false))?;
+        let base = base.canonicalize().unwrap_or_else(|_| base.to_path_buf());
+        if let Ok(inside) = source.strip_prefix(&base) {
+            return Ok(inside
+                .components()
+                .map(|part| part.as_os_str().to_string_lossy())
+                .collect::<Vec<_>>()
+                .join("/"));
+        }
+        let name = source
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("figure");
+        FileAssets::in_folder(&base, "figures")
+            .and_then(|assets| assets.import_image(name, &image.bytes))
+            .map_err(storage_error)
+    }
     pub fn import_image_file(
         &self,
         session: &str,

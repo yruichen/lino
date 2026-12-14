@@ -756,6 +756,7 @@
 "latex.chooseMain" = "複数のメインファイルがこのファイルを読み込んでいます。コンパイルに使うものをサイドバーで選んでください。";
 "latex.chooseMainTitle" = "複数のメインファイルがこのファイルを読み込んでいます。どれでコンパイルしますか？";
 "latex.setMain" = "メインファイルに設定";
+"latex.insertFigure" = "図として挿入";
 "latex.alone" = "このファイルを読み込むメインファイルがないため、単独でコンパイルします。";
 "latex.missingFile" = "ファイルが見つかりません";
 "latex.goToDefinition" = "定義へ移動";

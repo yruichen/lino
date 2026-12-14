@@ -756,6 +756,7 @@
 "latex.chooseMain" = "有多個主檔案引入了此檔案。請在側邊欄中選擇用來編譯的主檔案。";
 "latex.chooseMainTitle" = "有多個主檔案引入了此檔案。要用哪一個編譯？";
 "latex.setMain" = "設為主檔案";
+"latex.insertFigure" = "插入為 figure 環境";
 "latex.alone" = "沒有主檔案引入此檔案，因此它單獨編譯。";
 "latex.missingFile" = "找不到檔案";
 "latex.goToDefinition" = "前往定義";

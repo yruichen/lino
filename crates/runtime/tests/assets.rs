@@ -409,3 +409,67 @@ fn selected_images_default_to_absolute_references_without_creating_assets_or_req
     assert_eq!(copied, "note.md.assets/original.png");
     assert!(dir.path().join(&copied).is_file());
 }
+
+#[test]
+fn figures_dropped_into_a_latex_chapter_go_beside_the_main_file() {
+    let project = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    fs::create_dir_all(project.path().join("chapters")).unwrap();
+    fs::create_dir_all(project.path().join("figures")).unwrap();
+    let main = project.path().join("main.tex");
+    let chapter = project.path().join("chapters/intro.tex");
+    fs::write(&main, "\\documentclass{article}").unwrap();
+    fs::write(&chapter, "").unwrap();
+    let image = outside.path().join("System Architecture.png");
+    fs::write(&image, PNG).unwrap();
+    let runtime = DocumentRuntime::default();
+    let doc = runtime.open_file(&chapter, None).unwrap();
+    let (session, file) = (&doc.status.session_id, doc.status.file_ref.as_deref());
+
+    // Copied into figures/ beside the main file, named from the image, never over another.
+    let path = runtime
+        .import_figure(session, file, &image, Some(&main))
+        .unwrap();
+    assert_eq!(path, "figures/System Architecture.png");
+    assert_eq!(fs::read(project.path().join(&path)).unwrap(), PNG);
+    let again = runtime
+        .import_figure(session, file, &image, Some(&main))
+        .unwrap();
+    assert_eq!(again, "figures/System Architecture-1.png");
+
+    // An image already in the project is used where it is.
+    let kept = project.path().join("figures/plot.png");
+    fs::write(&kept, PNG).unwrap();
+    assert_eq!(
+        runtime
+            .import_figure(session, file, &kept, Some(&main))
+            .unwrap(),
+        "figures/plot.png"
+    );
+    // With no main file, the figure goes beside the document.
+    assert_eq!(
+        runtime.import_figure(session, file, &image, None).unwrap(),
+        "figures/System Architecture.png"
+    );
+    assert!(project
+        .path()
+        .join("chapters/figures/System Architecture.png")
+        .is_file());
+
+    // A format LaTeX can't include is refused, and nothing is copied.
+    let gif = outside.path().join("spin.gif");
+    fs::write(&gif, b"GIF89a\x01\x00\x01\x00\x00\x00\x00;").unwrap();
+    assert_eq!(
+        runtime
+            .import_figure(session, file, &gif, Some(&main))
+            .unwrap_err()
+            .code,
+        ErrorCode::UnsupportedFile
+    );
+    assert_eq!(
+        fs::read_dir(project.path().join("figures"))
+            .unwrap()
+            .count(),
+        3
+    );
+}
