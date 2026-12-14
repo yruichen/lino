@@ -355,6 +355,7 @@
 "workspace.move" = "Renommer / Déplacer vers…";
 "workspace.trash" = "Mettre à la corbeille";
 "workspace.reveal" = "Afficher dans le Finder";
+"workspace.revealFolder" = "Afficher dans le dossier";
 "workspace.properties" = "Propriétés";
 "workspace.loading" = "Recherche en cours…";
 "workspace.cancelled" = "Recherche annulée";
@@ -798,6 +799,7 @@
 "settings.openInTab" = "Des onglets";
 "settings.openInWindow" = "De nouvelles fenêtres";
 "settings.openInDetail" = "Pour Fichier ▸ Ouvrir, Ouvrir l’élément récent et le menu du Dock. Les fichiers cliqués dans la barre latérale s’ouvrent dans la même fenêtre.";
+"settings.openInDetailFiles" = "Pour Fichier ▸ Ouvrir et Ouvrir l’élément récent. Les fichiers cliqués dans la barre latérale s’ouvrent dans la même fenêtre.";
 "settings.saveAfter" = "Enregistrer après";
 "settings.highlightLine" = "Surligner la ligne actuelle";
 "settings.typing" = "Saisie";
@@ -965,6 +967,8 @@
 "palette.noCommands" = "Aucune commande correspondante";
 "palette.noMatches" = "Aucun résultat";
 "palette.typeToSearch" = "Tapez pour rechercher des fichiers";
+"palette.files" = "Fichiers";
+"palette.recent" = "Récents";
 "sidebar.hide" = "Masquer la barre latérale (%@)";
 "sidebar.show" = "Afficher la barre latérale (%@)";
 "sidebar.noFolder" = "Aucun dossier";

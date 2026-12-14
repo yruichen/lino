@@ -89,6 +89,8 @@ struct Session {
     format: TextFormat,
     kind: DocumentKind,
     saved_revision: Option<Revision>,
+    /// The text as last saved, so returning to it (by undo, say) leaves nothing to save.
+    saved_snapshot: Option<Snapshot>,
     saved_durable: bool,
     binding: Option<SaveTarget>,
     last_sequence: u64,
@@ -140,6 +142,7 @@ impl Documents {
             .ok_or(DocumentError::ResourceLimit)?;
         let id = SessionId(self.next_session);
         let saved_revision = binding.as_ref().map(|_| snapshot.revision());
+        let saved_snapshot = binding.as_ref().map(|_| snapshot.clone());
         self.sessions.insert(
             id,
             Session {
@@ -149,6 +152,7 @@ impl Documents {
                 format,
                 kind,
                 saved_revision,
+                saved_snapshot,
                 saved_durable: true,
                 binding,
                 last_sequence: 0,
@@ -227,7 +231,13 @@ impl Documents {
                 .or_else(|| session.recovered_label.clone()),
             dirty: session
                 .saved_revision
-                .map(|saved| saved != session.snapshot.revision())
+                .map(|saved| {
+                    saved != session.snapshot.revision()
+                        && session
+                            .saved_snapshot
+                            .as_ref()
+                            .is_none_or(|text| text.text() != session.snapshot.text())
+                })
                 .unwrap_or(
                     session.recovered
                         || session.snapshot.revision().value() != 0
@@ -419,6 +429,7 @@ impl Documents {
             durable,
         };
         session.saved_revision = Some(receipt.revision);
+        session.saved_snapshot = Some(ticket.request.snapshot.clone());
         session.saved_durable = durable;
         session.binding = Some(SaveTarget {
             file: ticket.request.target,
@@ -679,6 +690,47 @@ mod tests {
             .map(|_| docs.new_document(None).unwrap().id)
             .collect();
         assert!(opened.iter().all(|id| docs.info(*id).is_ok()));
+    }
+    #[test]
+    fn a_saved_document_is_clean_again_after_returning_to_its_saved_text() {
+        let mut docs = Documents::default();
+        let doc = docs.new_document(None).unwrap();
+        docs.apply(doc.id, batch(doc.epoch, 1, 0, "x")).unwrap();
+        let ticket = docs
+            .prepare_save(
+                doc.id,
+                doc.epoch,
+                1,
+                Some(SaveTarget {
+                    file: FileRef(1),
+                    expected: None,
+                    label: "a.md".into(),
+                }),
+            )
+            .unwrap();
+        assert!(docs
+            .claim_save(doc.id, doc.epoch, ticket.id)
+            .unwrap()
+            .is_ok());
+        docs.complete_save(&ticket, Ok((DiskVersion("written".into()), true)))
+            .unwrap();
+        docs.apply(doc.id, batch(doc.epoch, 2, 1, "y")).unwrap();
+        assert!(docs.info(doc.id).unwrap().dirty);
+        docs.apply(
+            doc.id,
+            ApplyBatch {
+                epoch: doc.epoch,
+                sequence: 3,
+                base_revision: 2,
+                changes: vec![TextChange {
+                    from: 0,
+                    to: 1,
+                    insert: String::new(),
+                }],
+            },
+        )
+        .unwrap();
+        assert!(!docs.info(doc.id).unwrap().dirty);
     }
     #[test]
     fn an_unsaved_document_remains_dirty_after_returning_to_empty_text() {

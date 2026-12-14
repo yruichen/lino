@@ -78,6 +78,15 @@ impl LatexCompiler {
             .map_err(|_| CompileError::OutputLimit)
     }
 
+    /// The cache folder that keeps `project`'s builds, named for its path.
+    fn cached_folder(cache: &Path, project: &Path) -> PathBuf {
+        let project = project
+            .canonicalize()
+            .unwrap_or_else(|_| project.to_owned());
+        let key = blake3::hash(project.to_string_lossy().as_bytes()).to_hex();
+        cache.join(&key.as_str()[..16])
+    }
+
     fn workspace(
         &self,
         project: &Path,
@@ -86,11 +95,7 @@ impl LatexCompiler {
         let cache = self.cache.lock().ok().and_then(|cache| cache.clone());
         let (folder, temporary) = match cache.clone() {
             Some(cache) => {
-                let project = project
-                    .canonicalize()
-                    .unwrap_or_else(|_| project.to_owned());
-                let key = blake3::hash(project.to_string_lossy().as_bytes()).to_hex();
-                let folder = cache.join(&key.as_str()[..16]);
+                let folder = Self::cached_folder(&cache, project);
                 fs::create_dir_all(&folder).map_err(map_io)?;
                 // The marker's time orders folders for pruning.
                 fs::write(folder.join("used"), []).map_err(map_io)?;
@@ -240,6 +245,18 @@ impl CompilerPort for LatexCompiler {
         if let Ok(mut cache) = self.cache.lock() {
             *cache = Some(root);
         }
+    }
+
+    fn last_pdf(&self, root: &Path, profile: CompileProfile) -> Option<(Vec<u8>, SystemTime)> {
+        let cache = self.cache.lock().ok()?.clone()?;
+        let pdf = Self::cached_folder(&cache, root.parent()?)
+            .join(format!("out-{}", profile.engine()))
+            .join(Path::new(root.file_name()?).with_extension("pdf"));
+        let written = fs::metadata(&pdf)
+            .and_then(|metadata| metadata.modified())
+            .ok()?;
+        let bytes = fs::read(&pdf).ok()?;
+        bytes.starts_with(b"%PDF-").then_some((bytes, written))
     }
 
     fn compile(

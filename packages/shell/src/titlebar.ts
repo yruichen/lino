@@ -44,7 +44,7 @@ export function renderToolbar(actions: TitleBarActions): void {
     if (state.document?.dirty) {
       const edited = document.createElement('span');
       edited.className = 'edited';
-      edited.textContent = ' — Edited';
+      edited.textContent = `— ${t('status.edited', 'Edited')}`;
       title.append(edited);
     }
     parts.push(title);

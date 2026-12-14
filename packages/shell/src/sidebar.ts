@@ -4,7 +4,7 @@ import { baseName, changed, lino, post, state, type Entry, type SidebarPage } fr
 import { showMenu } from './context.ts';
 import { entryMenu, newItems } from './entries.ts';
 import { projectNotes, projectRows, projectShown } from './project.ts';
-import { t, keys } from './i18n.ts';
+import { keys, revealLabel, t } from './i18n.ts';
 import { choosePaperFilter, paperCounts, papersControls, papersCounted, papersDrawn, papersRows } from './papers.ts';
 import { folderSearchControls, folderSearchRows } from './folder-search.ts';
 import { highlightCount, highlightsControls, highlightsDrawn, highlightsRows } from './highlights.ts';
@@ -51,7 +51,7 @@ list.element.addEventListener('contextmenu', event => {
   showMenu(
     [
       ...newItems('', event.clientX, event.clientY, expand),
-      { label: t('workspace.reveal', 'Show in Finder'), run: () => post({ kind: 'reveal-folder' }), rule: true },
+      { label: revealLabel(), run: () => post({ kind: 'reveal-folder' }), rule: true },
     ],
     event.clientX,
     event.clientY,
@@ -291,7 +291,14 @@ function folderRows(again: () => void): Row[] {
   }
   // When the folder is itself a project, its files are the project's.
   if (!projects.includes('')) {
-    const skip = (entry: Entry) => isPdf(entry) || (entry.directory && projects.includes(entry.path));
+    // A folder of papers alone belongs to the Library, which lists its PDFs.
+    const papersOnly = (entry: Entry) => {
+      request(entry.path);
+      const folder = folders.get(entry.path);
+      return Boolean(folder?.entries.length) && folder!.entries.every(item => !item.directory && isPdf(item));
+    };
+    const skip = (entry: Entry) =>
+      isPdf(entry) || (entry.directory && (projects.includes(entry.path) || papersOnly(entry)));
     rows.push(sectionRow('notes', t('sidebar.notes', 'Notes')));
     if (!closedSections.has('notes')) rows.push(...indented(treeRows('', 0, skip), 1));
   }
@@ -327,7 +334,7 @@ function folderMenu(): HTMLElement {
     menu.append(Object.assign(document.createElement('hr'), { className: 'menu-rule' }));
   for (const [label, kind] of [
     [t('workspace.openFolder', 'Open Folder…'), 'choose-folder'],
-    [t('workspace.reveal', 'Show in Finder'), 'reveal-folder'],
+    [revealLabel(), 'reveal-folder'],
   ] as const) {
     if (kind === 'reveal-folder' && !state.root) continue;
     const item = document.createElement('button');

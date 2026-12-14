@@ -26,6 +26,44 @@ use std::{
     },
 };
 
+/// A PDF left by an earlier build, found when a project is opened again.
+pub struct LastBuild {
+    pub pdf: Vec<u8>,
+    pub written: std::time::SystemTime,
+    pub stale: bool,
+    pub profile: WireProfile,
+}
+
+/// Whether a TeX source in `folder`, or a folder below it, changed after `since`.
+/// Hidden folders are skipped, and the search stops a few levels down.
+fn changed_since(folder: &Path, since: std::time::SystemTime, depth: usize) -> bool {
+    const SOURCES: [&str; 6] = ["tex", "bib", "sty", "cls", "bst", "ltx"];
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return false;
+    };
+    entries.flatten().any(|entry| {
+        let path = entry.path();
+        let hidden = entry.file_name().to_string_lossy().starts_with('.');
+        match entry.file_type() {
+            Ok(kind) if kind.is_dir() => {
+                !hidden && depth < 4 && changed_since(&path, since, depth + 1)
+            }
+            Ok(_) => {
+                path.extension()
+                    .and_then(|extension| extension.to_str())
+                    .is_some_and(|extension| {
+                        SOURCES.contains(&extension.to_ascii_lowercase().as_str())
+                    })
+                    && entry
+                        .metadata()
+                        .and_then(|metadata| metadata.modified())
+                        .is_ok_and(|modified| modified > since)
+            }
+            Err(_) => false,
+        }
+    })
+}
+
 /// The engine a main file names in `% !TEX program`, else the one asked for.
 fn chosen_profile(main: &str, asked: WireProfile) -> CompileProfile {
     CompileProfile::from_magic_comment(main).unwrap_or(from_wire(asked))
@@ -129,6 +167,24 @@ impl DocumentRuntime {
     /// Keeps LaTeX build files under `root` between compiles.
     pub fn configure_build_cache(&self, root: std::path::PathBuf) {
         self.compiler.configure_cache(root);
+    }
+
+    /// The PDF an earlier run of Lino built for the main file `main`, with the engine it
+    /// would compile with now; `stale` when a TeX source in its folder changed since.
+    pub fn last_project_pdf(&self, main: &Path, preferred: WireProfile) -> Option<LastBuild> {
+        let root = main.canonicalize().ok()?;
+        let text = lino_adapters::project_files::read_text(&root)
+            .map(|(_, text)| text)
+            .unwrap_or_default();
+        let profile = chosen_profile(&text, preferred);
+        let (pdf, written) = self.compiler.last_pdf(&root, profile)?;
+        let stale = changed_since(root.parent()?, written, 0);
+        Some(LastBuild {
+            pdf,
+            written,
+            stale,
+            profile: to_wire(profile),
+        })
     }
 
     /// Whether the program that builds with `profile`, latexmk for most, can be found

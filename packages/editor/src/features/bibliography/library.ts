@@ -463,7 +463,12 @@ export class Library {
     } else if (event.key === 'Enter' && this.selected) {
       event.preventDefault();
       this.host.cite(this.selected.key);
-    } else if (event.key === 'Backspace' && event.metaKey && this.selected && !this.host.readOnly()) {
+    } else if (
+      // ⌘⌫ on a Mac; Ctrl+Backspace or Delete elsewhere.
+      ((event.key === 'Backspace' && (event.metaKey || event.ctrlKey)) || event.key === 'Delete') &&
+      this.selected &&
+      !this.host.readOnly()
+    ) {
       event.preventDefault();
       this.removeEntry(this.selected);
     } else if (event.key.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey) {

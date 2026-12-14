@@ -355,6 +355,7 @@
 "workspace.move" = "重新命名／搬移到…";
 "workspace.trash" = "丟到垃圾桶";
 "workspace.reveal" = "在 Finder 中顯示";
+"workspace.revealFolder" = "在檔案夾中顯示";
 "workspace.properties" = "屬性";
 "workspace.loading" = "正在搜尋…";
 "workspace.cancelled" = "搜尋已取消";
@@ -798,6 +799,7 @@
 "settings.openInTab" = "標籤頁";
 "settings.openInWindow" = "新視窗";
 "settings.openInDetail" = "用於「檔案 ▸ 開啟」、「打開最近使用過的」和 Dock 選單。在側邊欄中按一下的檔案會在同一視窗中開啟。";
+"settings.openInDetailFiles" = "用於「檔案 ▸ 開啟」和「打開最近使用過的」。在側邊欄中按一下的檔案會在同一視窗中開啟。";
 "settings.saveAfter" = "儲存前等待";
 "settings.highlightLine" = "標示目前行";
 "settings.typing" = "輸入";
@@ -965,6 +967,8 @@
 "palette.noCommands" = "沒有符合的指令";
 "palette.noMatches" = "沒有符合項目";
 "palette.typeToSearch" = "輸入以搜尋檔案";
+"palette.files" = "檔案";
+"palette.recent" = "最近使用";
 "sidebar.hide" = "隱藏側邊欄（%@）";
 "sidebar.show" = "顯示側邊欄（%@）";
 "sidebar.noFolder" = "沒有檔案夾";

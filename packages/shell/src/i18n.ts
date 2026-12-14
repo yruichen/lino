@@ -9,7 +9,8 @@ export function t(key: string, fallback: string, ...values: (string | number)[])
 
 /** Whether keys are written the Mac's way. Linux and Windows pages say so in their
  * platform; anything else (a test's page included) keeps the Mac's symbols. */
-const mac = typeof navigator === 'undefined' || !/Linux|Win/.test(navigator.platform);
+/** Whether the page runs on macOS, which has a Dock and ⌘ keys. */
+export const mac = typeof navigator === 'undefined' || !/Linux|Win/.test(navigator.platform);
 
 /** Shortcuts as the platform writes them: ⇧⌘P on a Mac, Ctrl+Shift+P on Linux and
  * Windows, where the menus bind ⌘ to Ctrl. ⌘-click reads Ctrl-click. */
@@ -22,4 +23,9 @@ export function keys(text: string, onMac = mac): string {
     if (modifiers.includes('⇧')) names.push('Shift');
     return names.join('+') + (after || '+');
   });
+}
+
+/** "Show in Finder" on macOS; elsewhere the file manager has no one name. */
+export function revealLabel(): string {
+  return mac ? t('workspace.reveal', 'Show in Finder') : t('workspace.revealFolder', 'Show in Folder');
 }
