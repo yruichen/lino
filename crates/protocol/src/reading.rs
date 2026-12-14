@@ -142,6 +142,29 @@ pub struct PaperRow {
     pub status: Option<ReadingStatus>,
 }
 
+/// The highlights kept beside the PDFs under a folder, for the Library's Highlights view.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, TS)]
+pub struct HighlightList {
+    pub highlights: Vec<HighlightRow>,
+    /// Some PDFs were left out: too many, or a folder could not be read.
+    pub truncated: bool,
+}
+
+/// One highlight and the paper it was made in.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct HighlightRow {
+    /// The PDF's path.
+    pub path: String,
+    /// The PDF's file name.
+    pub name: String,
+    pub entry: Option<PaperEntry>,
+    pub id: String,
+    /// From 1.
+    pub page: u32,
+    pub text: String,
+    pub comment: Option<String>,
+}
+
 /// What reading one PDF of the list found.
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 pub struct PaperFileIdentity {

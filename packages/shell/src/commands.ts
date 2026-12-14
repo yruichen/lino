@@ -128,6 +128,7 @@ const everyCommand = (actions: CommandActions): Command[] => [
     run: toggleInspector,
   },
   { id: 'show-papers', title: t('reading.showPapers', 'Show Papers'), run: () => setPage('papers') },
+  { id: 'show-highlights', title: t('library.showHighlights', 'Show Highlights'), run: () => setPage('highlights') },
   // In a PDF's tab, Find searches the PDF unless the keyboard is in its note.
   { id: 'find', title: t('menu.find', 'Find'), shortcut: '⌘F', run: zoomCommand('find') },
   { id: 'replace', title: t('menu.replace', 'Find and Replace'), run: editorCommand('replace') },

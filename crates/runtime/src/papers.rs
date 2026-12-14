@@ -6,7 +6,7 @@
 //! lacks looks it up online only when the reader asks.
 use crate::{
     dispatch::error,
-    reading::{note_file, reading_summary},
+    reading::{load_reading_state, note_file, reading_summary},
     workspace::WorkspaceRuntime,
     DocumentRuntime,
 };
@@ -17,7 +17,10 @@ use lino_application::{
     papers::{self, LibraryIndex},
     projects::{bib_entries, BibEntry},
 };
-use lino_protocol::{ErrorCode, PaperEntry, PaperIdentity, PaperList, PaperRow, WireError};
+use lino_protocol::{
+    ErrorCode, HighlightList, HighlightRow, PaperEntry, PaperIdentity, PaperList, PaperRow,
+    WireError,
+};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
@@ -258,6 +261,38 @@ impl DocumentRuntime {
             papers,
             truncated,
             library,
+        })
+    }
+
+    /// Every highlight kept beside the folder's PDFs, paper by paper in the list's order
+    /// and page by page within a paper. A side file that cannot be read adds none.
+    pub fn highlight_list(
+        &self,
+        folder: &WorkspaceRuntime,
+        cancelled: &AtomicBool,
+    ) -> Result<HighlightList, WireError> {
+        let list = self.paper_list(folder, cancelled)?;
+        let mut highlights = Vec::new();
+        for paper in list.papers.into_iter().filter(|paper| paper.highlights > 0) {
+            let (state, problem) = load_reading_state(Path::new(&paper.path));
+            if problem.is_some() {
+                continue;
+            }
+            let mut marks = state.highlights;
+            marks.sort_by_key(|mark| mark.page);
+            highlights.extend(marks.into_iter().map(|mark| HighlightRow {
+                path: paper.path.clone(),
+                name: paper.name.clone(),
+                entry: paper.entry.clone(),
+                id: mark.id,
+                page: mark.page,
+                text: mark.text,
+                comment: mark.comment,
+            }));
+        }
+        Ok(HighlightList {
+            highlights,
+            truncated: list.truncated,
         })
     }
 

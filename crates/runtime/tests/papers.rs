@@ -58,3 +58,74 @@ fn identifications_are_remembered_until_the_pdf_changes() {
     std::fs::write(&read, b"%PDF-1.4 one, revised").unwrap();
     assert!(again.remembered_paper(&read).is_none());
 }
+
+#[test]
+fn highlights_are_gathered_from_every_paper_page_by_page() {
+    let folder = tempfile::tempdir().unwrap();
+    let root = folder.path().canonicalize().unwrap();
+    let first = root.join("first.pdf");
+    let second = root.join("second.pdf");
+    let plain = root.join("plain.pdf");
+    for pdf in [&first, &second, &plain] {
+        std::fs::write(pdf, b"%PDF-1.4").unwrap();
+    }
+    let mark =
+        |id: &str, page: u32, text: &str, comment: Option<&str>| lino_protocol::ReadingHighlight {
+            id: id.into(),
+            page,
+            rects: vec![lino_protocol::ReadingRect {
+                x: 0.1,
+                y: 0.2,
+                width: 0.3,
+                height: 0.02,
+            }],
+            text: text.into(),
+            comment: comment.map(Into::into),
+        };
+    let state = |highlights| ReadingState {
+        highlights,
+        ..Default::default()
+    };
+    reading::save_reading_state(
+        &first,
+        state(vec![
+            mark("b", 7, "Later page.", None),
+            mark("a", 2, "Earlier page.", Some("Check this.")),
+        ]),
+    )
+    .unwrap();
+    reading::save_reading_state(&second, state(vec![mark("c", 1, "Only one.", None)])).unwrap();
+    // A side file that cannot be read adds nothing.
+    std::fs::write(
+        lino_application::reading::side_file(&plain).unwrap(),
+        b"not json",
+    )
+    .unwrap();
+
+    let runtime = DocumentRuntime::default();
+    let folder_runtime = WorkspaceRuntime::open(&root).unwrap();
+    let list = runtime
+        .highlight_list(&folder_runtime, &AtomicBool::new(false))
+        .unwrap();
+    let shown: Vec<_> = list
+        .highlights
+        .iter()
+        .map(|row| {
+            (
+                row.name.as_str(),
+                row.page,
+                row.text.as_str(),
+                row.comment.as_deref(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            ("first.pdf", 2, "Earlier page.", Some("Check this.")),
+            ("first.pdf", 7, "Later page.", None),
+            ("second.pdf", 1, "Only one.", None),
+        ]
+    );
+    assert!(!list.truncated);
+}

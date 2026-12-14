@@ -912,6 +912,11 @@
 "reading.removeHighlight" = "Hervorhebung entfernen";
 "reading.showNote" = "Notiz einblenden (%@)";
 "reading.showPapers" = "Artikel anzeigen";
+"library.highlights" = "Markierungen";
+"library.showHighlights" = "Markierungen anzeigen";
+"library.copyQuotation" = "Als Zitat kopieren";
+"library.gathering" = "Markierungen werden gesammelt …";
+"library.noHighlights" = "Markieren Sie Text in einem PDF, dann erscheint er hier.";
 "reading.toggleNoteCommand" = "Notiz ein- oder ausblenden";
 "reading.truncated" = "Einige PDFs in diesem Ordner werden nicht aufgeführt.";
 "reading.unreadable" = "Dieses PDF konnte nicht angezeigt werden: %@";

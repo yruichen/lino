@@ -912,6 +912,11 @@
 "reading.removeHighlight" = "ハイライトを削除";
 "reading.showNote" = "ノートを表示（%@）";
 "reading.showPapers" = "論文を表示";
+"library.highlights" = "抜き書き";
+"library.showHighlights" = "抜き書きを表示";
+"library.copyQuotation" = "引用としてコピー";
+"library.gathering" = "抜き書きを集めています…";
+"library.noHighlights" = "PDF でテキストをハイライトすると、ここに集まります。";
 "reading.toggleNoteCommand" = "ノートの表示／非表示";
 "reading.truncated" = "このフォルダの一部の PDF は一覧に表示されていません。";
 "reading.unreadable" = "この PDF を表示できませんでした：%@";
