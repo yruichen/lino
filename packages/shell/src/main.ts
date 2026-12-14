@@ -128,7 +128,6 @@ window.addEventListener(hostEventName, event => {
     case 'statistics':
       state.words = detail.counts.words;
       state.selection = detail.selection;
-      state.wordGoal = detail.goal ?? null;
       state.cardsDue = detail.flashcards?.due ?? 0;
       state.reviews = detail.reviews ?? 0;
       sprintCounted(detail.counts.words, detail.selection);
