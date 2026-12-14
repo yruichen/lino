@@ -687,8 +687,12 @@ button.section svg {
 .tab-new svg {
   position: relative;
 }
+/* A width rather than a flex basis: WebKit sizes the strip from what each tab asks for,
+   and a basis alone left every tab at its minimum, cutting short names such as
+   "paper-ideas.md" with room to spare. */
 .tab {
-  flex: 0 1 200px;
+  flex: 0 1 auto;
+  width: 200px;
   min-width: 120px;
   height: calc(var(--titlebar) - 14px);
   display: flex;
@@ -1540,7 +1544,7 @@ body.reading.note-beside #editor {
 }
 /* Settings follow the Claude app's sheet: a title bar, a plain page list with line icons and
    hairline dividers, and pages whose rows are divided by single hairlines rather than boxed. */
-.settings {
+.settings-sheet {
   display: flex;
   flex-direction: column;
   width: min(900px, calc(100vw - 48px));
@@ -1637,7 +1641,7 @@ body.reading.note-beside #editor {
   font-size: 15px;
   font-weight: 600;
 }
-.settings [hidden] {
+.settings-sheet [hidden] {
   display: none !important;
 }
 /* A group is a heading and its rows; rows are divided by hairlines, with the label and help

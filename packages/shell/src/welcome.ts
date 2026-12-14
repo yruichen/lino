@@ -1,5 +1,5 @@
 import { icon, type IconName } from './icons.ts';
-import { t } from './i18n.ts';
+import { t, keys as platformKeys } from './i18n.ts';
 import { lino, onChange, post, state } from './state.ts';
 
 // The welcome page, drawn over the tab's untouched new document when Lino opens with
@@ -30,7 +30,7 @@ function row(symbol: IconName, label: string, detail: string, run: () => void, t
   button.className = 'welcome-row';
   button.innerHTML = `${icon(symbol, 16)}<span class="label"></span><span class="detail"></span>`;
   button.querySelector('.label')!.textContent = label;
-  button.querySelector('.detail')!.textContent = detail;
+  button.querySelector('.detail')!.textContent = platformKeys(detail);
   if (title) button.title = title;
   button.addEventListener('click', run);
   return button;
@@ -66,7 +66,7 @@ function key(keys: string, label: string, run: () => void): HTMLElement {
   const button = document.createElement('button');
   button.className = 'welcome-key';
   button.innerHTML = '<kbd></kbd><span></span>';
-  button.querySelector('kbd')!.textContent = keys;
+  button.querySelector('kbd')!.textContent = platformKeys(keys);
   button.querySelector('span')!.textContent = label;
   button.addEventListener('click', run);
   return button;

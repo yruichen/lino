@@ -282,7 +282,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         .map(|frame| frame.pages())
                         .unwrap_or_default()
                     {
-                        host.apply_preferences(page);
+                        host.follow_system_theme(page);
                     }
                 }
                 _ => {}

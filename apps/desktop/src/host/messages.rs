@@ -219,6 +219,15 @@ impl Host {
                     self.menu(Some(id), menu);
                 }
             }
+            // A key press the page left alone, which on Linux the menus never see.
+            "shortcut" => {
+                if let Some(menu) = message["keys"]
+                    .as_str()
+                    .and_then(|keys| self.menus.shortcut(keys))
+                {
+                    self.menu(Some(id), &menu);
+                }
+            }
             "presentation" => self.save_presentation(message["value"].clone()),
             "painted" => self.tab_painted(id),
             "reading-state" => self.save_reading(id, &message["state"]),

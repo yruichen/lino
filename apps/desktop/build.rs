@@ -58,6 +58,16 @@ fn main() {
     if pdfjs.is_file() {
         files.push(("licenses/PDF.js.txt".into(), pdfjs));
     }
+    // What PDF.js reads only for some PDFs (packages/shell/src/pdf.ts): CMaps for CJK
+    // text, the standard fonts a PDF may name without embedding, and image decoders.
+    let pdfjs = repo.join("node_modules/pdfjs-dist");
+    for folder in ["cmaps", "standard_fonts", "wasm", "iccs"] {
+        let dir = pdfjs.join(folder);
+        println!("cargo:rerun-if-changed={}", dir.display());
+        collect(&dir, &dir, &format!("editor/pdfjs/{folder}"), &mut files);
+    }
+    // PDF scripts stay off, so their interpreter isn't served.
+    files.retain(|(name, _)| !name.starts_with("editor/pdfjs/wasm/quickjs"));
     let index = repo.join("packages/editor/index.html");
     println!("cargo:rerun-if-changed={}", index.display());
     if index.is_file() {

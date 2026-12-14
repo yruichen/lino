@@ -18,6 +18,21 @@ function load(): Promise<Library> {
   return library;
 }
 
+/** Where PDF.js finds the data it reads only for some documents: the CMaps that CJK
+ * text needs, the standard 14 fonts that PDFs may name without embedding, and the
+ * decoders for JPEG 2000 and JBIG2 scans. The app serves them beside the page
+ * (apps/desktop/build.rs); without them such a page draws blank. */
+function resources(data: Uint8Array): Parameters<Library['getDocument']>[0] {
+  const base = (folder: string): string => new URL(`pdfjs/${folder}/`, location.href).href;
+  return {
+    data,
+    cMapUrl: base('cmaps'),
+    standardFontDataUrl: base('standard_fonts'),
+    wasmUrl: base('wasm'),
+    iccUrl: base('iccs'),
+  };
+}
+
 /** Frees a document's worker-side state. */
 function release(document: PDFDocumentProxy): void {
   void document.loadingTask.destroy();
@@ -52,7 +67,7 @@ export async function identityAt(url: string): Promise<string> {
   let pdf: PDFDocumentProxy | undefined;
   try {
     const data = new Uint8Array(await (await fetch(url)).arrayBuffer());
-    pdf = await pdfjs.getDocument({ data }).promise;
+    pdf = await pdfjs.getDocument(resources(data)).promise;
     return await identityOf(pdf);
   } catch {
     return '';
@@ -476,7 +491,7 @@ export class PdfView {
   async show(data: Uint8Array, at?: { index: number; fraction: number }): Promise<void> {
     const token = ++this.loading;
     const pdfjs = await load();
-    const next = await pdfjs.getDocument({ data }).promise;
+    const next = await pdfjs.getDocument(resources(data)).promise;
     const pages = await Promise.all(Array.from({ length: next.numPages }, (_, index) => next.getPage(index + 1)));
     if (token !== this.loading) return release(next);
     const anchor = at

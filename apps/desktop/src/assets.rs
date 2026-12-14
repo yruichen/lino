@@ -44,6 +44,8 @@ fn mime(path: &str) -> &'static str {
         "woff" => "font/woff",
         "ttf" => "font/ttf",
         "png" => "image/png",
+        // PDF.js's image decoders compile only from a WebAssembly response.
+        "wasm" => "application/wasm",
         _ => "application/octet-stream",
     }
 }
