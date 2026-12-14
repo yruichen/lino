@@ -3,10 +3,10 @@ import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemir
 import { localeFacet } from '../../localization/editor.ts';
 import { tFor, type Locale } from '../../localization/index.ts';
 import type { LatexSymbols } from './completion.ts';
-import { latexMacros, mathSpans } from './math.ts';
+import { documentMacros, mathSpans, preambleText } from './math.ts';
 import { WORDS, unitText } from './visual-text.ts';
 import { GraphicWidget, graphicCandidates, graphicWidth, graphicsPaths } from './visual-graphic.ts';
-import { TABULARS, TableWidget, parseTabular, typeset, type Table } from './visual-table.ts';
+import { TABULARS, TableWidget, parseTabular, sameMacros, typeset, type Table } from './visual-table.ts';
 import { symbolsChanged } from './references.ts';
 
 // The Document view of a TeX file: the source stays exactly as it is on disk, and the view
@@ -478,7 +478,12 @@ class FormulaWidget extends WidgetType {
     this.dark = dark;
   }
   override eq(other: FormulaWidget): boolean {
-    return other.text === this.text && other.block === this.block && other.dark === this.dark;
+    return (
+      other.text === this.text &&
+      other.block === this.block &&
+      other.dark === this.dark &&
+      sameMacros(other.macros, this.macros)
+    );
   }
   toDOM(view: EditorView): HTMLElement {
     const element = document.createElement(this.block ? 'div' : 'span');
@@ -507,6 +512,15 @@ export function citationLabel(keys: string[], symbols: LatexSymbols | undefined,
     .map(key => {
       const entry = symbols?.entries?.find(candidate => candidate.key === key);
       if (!entry?.author) return key;
+      // The project's entries arrive already short (`Child et al.`, `Knuth & Lamport`);
+      // only a BibTeX name list is shortened here.
+      const short = /^(.+?)\s+et al\.$/.exec(entry.author.trim());
+      if (short || (!/\s+and\s+/.test(entry.author) && entry.author.includes(' & '))) {
+        const who = short
+          ? tFor(locale, 'latex.citeEtAl', { name: short[1].replace(/[{}]/g, '') })
+          : entry.author.replace(/[{}]/g, '').trim();
+        return entry.year ? `${who} ${entry.year}` : who;
+      }
       const authors = entry.author.split(/\s+and\s+/);
       const name = surname(authors[0]);
       const who =
@@ -565,7 +579,8 @@ export function visualDecorations(state: EditorState): DecorationSet {
   let macros: Record<string, string> | undefined;
   const locale = state.facet(localeFacet);
   const symbols = state.facet(visualSymbols)();
-  const theorems = theoremNames(doc);
+  const preamble = preambleText(state);
+  const theorems = preamble ? new Map([...theoremNames(preamble), ...theoremNames(doc)]) : theoremNames(doc);
   const boxes: { name: string; line: number }[] = [];
   // A table drawn whole covers the structures inside it.
   let covered = -1;
@@ -578,7 +593,7 @@ export function visualDecorations(state: EditorState): DecorationSet {
         const end = doc.lineAt(item.to);
         const alone = !start.text.slice(0, item.from - start.from).trim() && !end.text.slice(item.to - end.from).trim();
         if (open || !alone) break;
-        macros ??= latexMacros(doc);
+        macros ??= documentMacros(state);
         const widget = new TableWidget(doc.sliceString(item.from, item.to), item.table, macros, dark);
         found.push(Decoration.replace({ widget, block: true }).range(start.from, end.to));
         covered = end.to;
@@ -635,7 +650,7 @@ export function visualDecorations(state: EditorState): DecorationSet {
       }
       case 'math': {
         if (open || !item.text.trim()) break;
-        macros ??= latexMacros(doc);
+        macros ??= documentMacros(state);
         const start = doc.lineAt(item.from);
         const end = doc.lineAt(item.to);
         // A display formula on lines of its own is drawn as a block in their place.
@@ -839,6 +854,7 @@ const theme = EditorView.baseTheme({
   '.cm-tex-label.cm-tex-qed': { background: 'none', color: 'inherit', float: 'right' },
   '.cm-tex-formula-block': { display: 'block', textAlign: 'center', padding: '0.4em 0' },
   '.cm-tex-formula-pending': { fontFamily: 'var(--code-font, ui-monospace, monospace)', opacity: '0.7' },
+  '.cm-tex-formula-error': { textDecoration: 'underline wavy rgba(200, 60, 40, 0.6)' },
 });
 
 /** The Document view of a TeX source, for a compartment the editor switches; `symbols`

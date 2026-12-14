@@ -355,6 +355,7 @@
 "workspace.move" = "이름 변경/이동할 위치…";
 "workspace.trash" = "휴지통으로 이동";
 "workspace.reveal" = "Finder에서 보기";
+"workspace.revealFolder" = "폴더에서 보기";
 "workspace.properties" = "속성";
 "workspace.loading" = "검색 중…";
 "workspace.cancelled" = "검색이 취소되었습니다";
@@ -798,6 +799,7 @@
 "settings.openInTab" = "탭";
 "settings.openInWindow" = "새로운 윈도우";
 "settings.openInDetail" = "파일 ▸ 열기, 최근 항목 열기 및 Dock 메뉴에 적용됩니다. 사이드바에서 클릭한 파일은 같은 윈도우에서 열립니다.";
+"settings.openInDetailFiles" = "파일 ▸ 열기 및 최근 항목 열기에 적용됩니다. 사이드바에서 클릭한 파일은 같은 윈도우에서 열립니다.";
 "settings.saveAfter" = "저장 대기 시간";
 "settings.highlightLine" = "현재 줄 강조";
 "settings.typing" = "입력";
@@ -965,6 +967,8 @@
 "palette.noCommands" = "일치하는 명령이 없습니다";
 "palette.noMatches" = "일치하는 항목이 없습니다";
 "palette.typeToSearch" = "입력하여 파일 검색";
+"palette.files" = "파일";
+"palette.recent" = "최근 항목";
 "sidebar.hide" = "사이드바 가리기(%@)";
 "sidebar.show" = "사이드바 보기(%@)";
 "sidebar.noFolder" = "폴더 없음";

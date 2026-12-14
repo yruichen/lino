@@ -1,4 +1,4 @@
-import type { Extension, Text } from '@codemirror/state';
+import { Facet, Text, type EditorState, type Extension } from '@codemirror/state';
 import { EditorView, hoverTooltip, type Tooltip } from '@codemirror/view';
 import { t } from '../../localization/index.ts';
 import { previewRenderer, type PreviewRenderer, type RenderInput } from '../../renderers/previews.ts';
@@ -160,6 +160,33 @@ function withoutNumbering(text: string): string {
 
 const macroCache = new WeakMap<Text, Record<string, string>>();
 
+/** The main file's preamble, for a chapter whose macros are defined there. */
+export const projectPreamble = Facet.define<() => string | undefined, () => string | undefined>({
+  combine: values => values[0] ?? (() => undefined),
+});
+
+const preambles = new Map<string, Text>();
+
+/** The main file's preamble as a document, kept for the last few preambles seen. */
+export function preambleText(state: EditorState): Text | undefined {
+  const preamble = state.facet(projectPreamble)();
+  if (!preamble) return undefined;
+  let text = preambles.get(preamble);
+  if (!text) {
+    if (preambles.size >= 4) preambles.clear();
+    text = Text.of(preamble.split('\n'));
+    preambles.set(preamble, text);
+  }
+  return text;
+}
+
+/** The macros a formula in this document may use: the main file's, then its own. */
+export function documentMacros(state: EditorState): Record<string, string> {
+  const preamble = preambleText(state);
+  const own = latexMacros(state.doc);
+  return preamble ? { ...latexMacros(preamble), ...own } : own;
+}
+
 /** The macros a document defines for itself, as the typesetter takes them. Definitions
  * with an optional argument, or \def with parameters, are left out: they never match. */
 export function latexMacros(doc: Text): Record<string, string> {
@@ -216,7 +243,7 @@ export function mathTooltip(
     text: span.text,
     block: span.block,
     dark: view.state.facet(EditorView.darkTheme),
-    macros: latexMacros(view.state.doc),
+    macros: documentMacros(view.state),
   };
   return {
     pos: span.from,

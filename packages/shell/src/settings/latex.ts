@@ -1,7 +1,7 @@
 // The LaTeX page: the engine, when to compile, and My Library.
 import type { EditorPreferences } from '@lino/protocol/generated/EditorPreferences';
 import { baseName, post } from '../state.ts';
-import { t } from '../i18n.ts';
+import { revealLabel, t } from '../i18n.ts';
 import { button, buttons, group, row, seconds_, segmented, select, set, switchRow } from './controls.ts';
 import { ENGINE_LIST } from '../compile-state.ts';
 
@@ -66,7 +66,7 @@ function library(value: EditorPreferences): HTMLElement {
   const actions = path
     ? buttons(
         button(t('library.open', 'Open'), () => post({ kind: 'library' })),
-        button(t('workspace.reveal', 'Show in Finder'), () => post({ kind: 'library', action: 'reveal' })),
+        button(revealLabel(), () => post({ kind: 'library', action: 'reveal' })),
         button(t('library.changeButton', 'Change…'), () => post({ kind: 'library', action: 'change' })),
       )
     : buttons(button(t('library.setUp', 'Set Up…'), () => post({ kind: 'library' })));

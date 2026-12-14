@@ -32,6 +32,7 @@ import { nativeSearchUI, searchProjection } from '../features/search/state.ts';
 import { goToLine, lineNavigation } from '../features/navigation/line.ts';
 import { multipleSelections, runSelectionCommand } from '../features/selection/cursors.ts';
 import { editorLocalization } from '../localization/editor.ts';
+import { tooltipRoom } from '../controls/contextual.ts';
 import { editorTheme, preferredAppearance, themePreferences } from '../themes/editor.ts';
 import { userSnippets } from '../features/snippets/snippets.ts';
 import { selectedTheme } from '../themes/catalog.ts';
@@ -103,6 +104,7 @@ export class SourceEditor {
           textSelection,
           multipleSelections,
           editorLocalization(),
+          tooltipRoom,
           ...profile.extensions,
           lineNumbers(),
           highlightActiveLineGutter(),

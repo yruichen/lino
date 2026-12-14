@@ -132,6 +132,21 @@ test('citations read as authors and years from the .bib, and references by what 
   assert.equal(citationLabel(['smith2020', 'lee2021'], symbols, 'en'), 'Smith et al. 2020; Lee & Chen 2021');
   assert.equal(citationLabel(['solo', 'unknown'], symbols, 'en'), 'World Health Organization; unknown');
   assert.equal(citationLabel(['smith2020'], symbols, 'zh-Hans'), 'Smith 等 2020');
+  // The project's own entries come already short, as the app reads them from the .bib.
+  const short = {
+    labels: [],
+    citations: [],
+    entries: [
+      { key: 'child', title: null, author: 'Child et al.', year: '2019', file: 'refs.bib', line: 1 },
+      { key: 'pair', title: null, author: 'Knuth & Lamport', year: '1990', file: 'refs.bib', line: 5 },
+      { key: 'one', title: null, author: 'Lamport', year: '1994', file: 'refs.bib', line: 9 },
+    ],
+  };
+  assert.equal(
+    citationLabel(['child', 'pair', 'one'], short, 'en'),
+    'Child et al. 2019; Knuth & Lamport 1990; Lamport 1994',
+  );
+  assert.equal(citationLabel(['child'], short, 'zh-Hans'), 'Child 等 2019');
   assert.equal(referenceLabel(['fig:arch', 'tab:results', 'plain'], 'en'), 'Figure arch, Table results, plain');
   assert.equal(referenceLabel(['eq:energy'], 'zh-Hans'), '式 energy');
 });
@@ -312,4 +327,61 @@ test('a figure image is looked for as graphicx looks for it, and a PDF figure sh
   assert.equal(graphic?.width, 0.5);
   const view = { requestMeasure() {} } as unknown as Parameters<InstanceType<typeof GraphicWidget>['toDOM']>[0];
   assert.equal(graphic?.toDOM(view).textContent, 'arch.pdf');
+});
+
+test('a chapter draws with the macros and theorem names its main file defines', async () => {
+  const { projectPreamble } = await import('../../packages/editor/src/features/latex/math.ts');
+  const chapter = ['Let $x \\in \\R$.', '\\begin{lemma}', 'It holds.', '\\end{lemma}', 'end'].join('\n');
+  const preamble = '\\documentclass{article}\n\\newcommand{\\R}{\\mathbb{R}}\n\\newtheorem{lemma}{Lemma}\n';
+  const drawn = (main?: string) => {
+    const state = EditorState.create({
+      doc: chapter,
+      selection: EditorSelection.cursor(chapter.length),
+      extensions: projectPreamble.of(() => main),
+    });
+    const labels: string[] = [];
+    const macros: Record<string, string>[] = [];
+    visualDecorations(state).between(0, state.doc.length, (_from, _to, decoration) => {
+      const widget = decoration.spec.widget as { text?: string; macros?: Record<string, string> } | undefined;
+      if (widget?.macros) macros.push(widget.macros);
+      else if (widget?.text) labels.push(widget.text);
+    });
+    return { labels, macros };
+  };
+  const alone = drawn();
+  assert(!alone.labels.includes('Lemma'));
+  assert.equal(alone.macros[0]?.['\\R'], undefined);
+  const read = drawn(preamble);
+  assert(read.labels.includes('Lemma'));
+  assert.equal(read.macros[0]?.['\\R'], '\\mathbb{R}');
+});
+
+test('a formula the typesetter cannot read keeps its source, and the rest of the page still draws', async () => {
+  const { EditorView } = await import('@codemirror/view');
+  const { latexVisual } = await import('../../packages/editor/src/features/latex/visual.ts');
+  const math = await import('../../packages/editor/src/renderers/math.ts');
+  const win = fixture.dom.window as unknown as { LinoMath?: typeof math };
+  win.LinoMath = math;
+  const page = ['\\section{Method}\\label{sec:m}', 'Set $\\lambda = \\num{1e-3}$ and $x^2$.', 'end'].join('\n');
+  const errors: unknown[] = [];
+  const view = new EditorView({
+    state: EditorState.create({
+      doc: page,
+      selection: EditorSelection.cursor(page.length),
+      extensions: [latexVisual(() => undefined), EditorView.exceptionSink.of(error => void errors.push(error))],
+    }),
+    parent: document.body,
+  });
+  try {
+    assert.deepEqual(errors, []);
+    const broken = view.contentDOM.querySelector<HTMLElement>('.cm-tex-formula-error');
+    assert.equal(broken?.textContent, '\\lambda = \\num{1e-3}');
+    assert.match(broken?.title ?? '', /\\num/);
+    assert(view.contentDOM.querySelector('.cm-tex-formula .katex'));
+    // The label after the heading is drawn as a chip, its source gone.
+    assert(!view.contentDOM.textContent!.includes('\\label'));
+  } finally {
+    view.destroy();
+    delete win.LinoMath;
+  }
 });

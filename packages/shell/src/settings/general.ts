@@ -1,6 +1,6 @@
 // The General page: the window, the language, what opens at launch and saving.
 import type { EditorPreferences } from '@lino/protocol/generated/EditorPreferences';
-import { t } from '../i18n.ts';
+import { mac, t } from '../i18n.ts';
 import { group, row, seconds_, segmented, select, set, switchRow } from './controls.ts';
 
 const languages: [string, string][] = [
@@ -63,10 +63,16 @@ export function general(value: EditorPreferences): HTMLElement[] {
           value.open_in,
           where => set('open_in', where),
         ),
-        t(
-          'settings.openInDetail',
-          'For File ▸ Open, Open Recent and the Dock menu. Files clicked in the sidebar open in the same window.',
-        ),
+        // Only macOS has a Dock to open files from.
+        mac
+          ? t(
+              'settings.openInDetail',
+              'For File ▸ Open, Open Recent and the Dock menu. Files clicked in the sidebar open in the same window.',
+            )
+          : t(
+              'settings.openInDetailFiles',
+              'For File ▸ Open and Open Recent. Files clicked in the sidebar open in the same window.',
+            ),
       ),
     ]),
     group(t('settings.startup', 'At launch'), [

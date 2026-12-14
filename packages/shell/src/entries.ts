@@ -1,5 +1,5 @@
 import { closeContextMenu, showMenu, type MenuItem } from './context.ts';
-import { t } from './i18n.ts';
+import { revealLabel, t } from './i18n.ts';
 import { post, type Entry } from './state.ts';
 
 // What a right click in the Files page offers for a file or folder of the window's
@@ -170,7 +170,7 @@ export function entryMenu(entry: Entry, event: MouseEvent, first: MenuItem[], sh
       { label: t('navigation.rename', 'Rename…'), run: () => void rename(), rule: true },
       { label: t('navigation.duplicate', 'Duplicate…'), run: () => void duplicate() },
       {
-        label: t('workspace.reveal', 'Show in Finder'),
+        label: revealLabel(),
         run: () => post({ kind: 'entry-reveal', path: entry.path }),
         rule: true,
       },

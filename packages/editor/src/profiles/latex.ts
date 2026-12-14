@@ -12,7 +12,7 @@ import { latexCounts } from '../features/latex/statistics.ts';
 import { latexTablePaste } from '../features/latex/paste-table.ts';
 import { sectionWords } from '../features/analysis/model.ts';
 import { latexReferences, symbolsChanged } from '../features/latex/references.ts';
-import { latexMathPreview } from '../features/latex/math.ts';
+import { latexMathPreview, projectPreamble } from '../features/latex/math.ts';
 import { latexVisual } from '../features/latex/visual.ts';
 import { environmentSync, selectEnvironment, toggleStarredEnvironment } from '../features/latex/environments.ts';
 import { notices } from '../features/notice/notice.ts';
@@ -91,6 +91,7 @@ export class LatexEditor extends SourceEditor {
         latexFolding,
         codeFolding(),
         latexMathPreview,
+        projectPreamble.of(() => symbols.current.preamble),
         environmentSync,
         notices,
         latexTablePaste,

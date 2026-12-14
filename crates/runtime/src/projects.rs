@@ -101,6 +101,20 @@ impl Reader<'_> {
         Some(facts)
     }
 
+    /// A file's text up to `\begin{document}`, where a preamble defines its macros.
+    fn preamble_at(&self, path: &Path) -> String {
+        let text = match self.open.get(path) {
+            Some(snapshot) => snapshot.text().to_string(),
+            None => project_files::read_text(path)
+                .map(|(_, text)| text)
+                .unwrap_or_default(),
+        };
+        match text.find("\\begin{document}") {
+            Some(end) => text[..end].to_string(),
+            None => String::new(),
+        }
+    }
+
     fn entries_at(&self, path: &Path) -> Arc<Vec<BibEntry>> {
         if let Some(text) = self.open.get(path) {
             return Arc::new(bib_entries(text.text()));
@@ -296,6 +310,10 @@ impl DocumentRuntime {
             })
             .collect();
         let library = self.library_citations(&folder, &graph, &citations);
+        let preamble = match &main {
+            Some(main) if *main != document => project.preamble_at(main),
+            _ => String::new(),
+        };
         let view = LatexProjectView {
             main: main.as_ref().and_then(|main| relative(&folder, main)),
             reason,
@@ -341,6 +359,7 @@ impl DocumentRuntime {
             citations,
             cited: graph.cited,
             library,
+            preamble,
         };
         Ok(LatexProject {
             folder,

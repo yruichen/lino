@@ -200,6 +200,41 @@ impl Host {
             self.compile_state(id, update.clone());
         }
     }
+    /// A project opened again shows the PDF its last build left, until it compiles anew;
+    /// it is marked out of date when a source changed since.
+    pub fn recall_build(&mut self, main: &Path) {
+        if self.builds.contains_key(main) {
+            return;
+        }
+        let profile = lino_runtime::profile_named(&self.preferences.values.latex_engine)
+            .unwrap_or(CompileProfile::LatexmkXelatex);
+        let Some(last) = self.runtime.last_project_pdf(main, profile) else {
+            return;
+        };
+        self.next_build += 1;
+        let key = self.next_build;
+        if let Ok(mut files) = self.pdfs.lock() {
+            files.insert(format!("{key}.pdf"), Arc::new(last.pdf));
+        }
+        let shown = json!({
+            "state": "succeeded",
+            "stale": last.stale,
+            "engine": last.profile,
+            "pdf": format!("compiled/{key}.pdf?job=0"),
+            "finished": last.written
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|elapsed| elapsed.as_millis() as u64)
+                .unwrap_or_default(),
+        });
+        self.builds.insert(
+            main.to_owned(),
+            ProjectBuild {
+                key,
+                job: None,
+                shown: Some(shown),
+            },
+        );
+    }
     /// What the preview of a document joining its project shows: the last result, still
     /// marked as compiling while a compile runs.
     pub fn joined_state(&self, main: Option<&Path>) -> Value {

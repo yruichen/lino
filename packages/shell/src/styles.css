@@ -605,6 +605,8 @@ button.section svg {
   text-overflow: ellipsis;
 }
 .document-title .edited {
+  /* A flex item drops a leading space, so the gap before the dash is a margin. */
+  margin-left: 0.3em;
   color: var(--muted);
   font-weight: 400;
 }
@@ -723,6 +725,10 @@ button.section svg {
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.tab-folder {
+  margin-left: 0.4em;
+  color: var(--muted);
 }
 /* Close is a 22-point target around a 12-point cross. */
 .tab-close {

@@ -80,6 +80,8 @@ export interface DocumentInfo {
 export interface TabInfo {
   id: number;
   label: string;
+  /** The folder it is in, when another tab has the same name. */
+  folder?: string | null;
   dirty: boolean;
 }
 export interface State {
@@ -218,6 +220,7 @@ export interface Lino {
       sites?: { name: string; file: string; line: number }[];
       current?: string;
       complete: { citations: boolean; labels: boolean };
+      preamble?: string;
     },
   ): void;
   insertLatexReference?(owner: string, kind: 'ref' | 'cite', key: string): boolean;

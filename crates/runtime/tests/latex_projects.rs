@@ -118,6 +118,9 @@ fn a_chapter_belongs_to_the_main_file_that_reads_it() {
         ]
     );
     assert_eq!(view.cited, ["Knuth1984"]);
+    // The chapter is drawn with the macros its main file's preamble defines.
+    assert!(view.preamble.contains("\\documentclass{book}"));
+    assert!(!view.preamble.contains("\\begin{document}"));
 
     // The main file is its own project's head.
     let own = runtime
@@ -125,6 +128,7 @@ fn a_chapter_belongs_to_the_main_file_that_reads_it() {
         .unwrap();
     assert_eq!(own.view.reason, LatexMainReason::Itself);
     assert_eq!(own.view.main.as_deref(), Some("notes.tex"));
+    assert_eq!(own.view.preamble, "");
 }
 
 #[test]

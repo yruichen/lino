@@ -44,7 +44,7 @@ export function renderToolbar(actions: TitleBarActions): void {
     if (state.document?.dirty) {
       const edited = document.createElement('span');
       edited.className = 'edited';
-      edited.textContent = ' — Edited';
+      edited.textContent = `— ${t('status.edited', 'Edited')}`;
       title.append(edited);
     }
     parts.push(title);
@@ -301,12 +301,21 @@ function renderTabs(): HTMLElement {
   const chosen = chosenTab();
   const items = state.tabs.map(tab => {
     const item = tabItem(tab.id);
-    item.title = tab.label;
+    item.title = tab.folder ? `${tab.label} — ${tab.folder}` : tab.label;
     item.setAttribute('aria-selected', String(tab.id === chosen));
     item.classList.toggle('active', tab.id === chosen);
     item.classList.toggle('dirty', tab.dirty);
     const name = item.querySelector('.tab-label')!;
-    if (name.textContent !== tab.label) name.textContent = tab.label;
+    // Two tabs of one name, such as two projects' main.tex, also show their folders.
+    if (name.textContent !== tab.label + (tab.folder ?? '')) {
+      name.textContent = tab.label;
+      if (tab.folder) {
+        const folder = document.createElement('span');
+        folder.className = 'tab-folder';
+        folder.textContent = tab.folder;
+        name.append(folder);
+      }
+    }
     const close = item.querySelector<HTMLElement>('.tab-close')!;
     close.title = t('menu.close', 'Close');
     close.setAttribute('aria-label', close.title);

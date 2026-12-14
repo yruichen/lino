@@ -1,6 +1,7 @@
 import { icon, type IconName } from './icons.ts';
 import { lino, post, state, type QuickFile } from './state.ts';
 import { t, keys } from './i18n.ts';
+import { fileFolder } from './file-folder.ts';
 
 // ⌘P opens files and this document's headings; ⇧⌘P (or a leading ">") lists commands.
 // File matching and ranking stay in the runtime; headings are filtered here.
@@ -122,8 +123,8 @@ export class Palette {
       const files = this.files.map(file => ({
         icon: 'file' as const,
         title: file.name,
-        detail: file.location,
-        section: query ? 'Files' : 'Recent',
+        detail: fileFolder(file.path, file.location || state.root || ''),
+        section: query ? t('palette.files', 'Files') : t('palette.recent', 'Recent'),
         run: () => post({ kind: 'open-file', path: file.path }),
       }));
       this.items = [...headings, ...files];

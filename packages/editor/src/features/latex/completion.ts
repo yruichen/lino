@@ -41,6 +41,9 @@ export interface LatexSymbols {
   /** Whether the lists above are the whole project, so a key they lack is undefined: every
    * `.bib` it names was read, and its main file is known. */
   complete?: { citations: boolean; labels: boolean };
+  /** The main file's preamble when this document is a file it reads in, for the macros
+   * and theorem names defined there. */
+  preamble?: string;
 }
 
 const COMMANDS: [string, string?][] = [
@@ -217,7 +220,18 @@ export function latexCompletionSource(symbols: () => LatexSymbols, fromLibrary: 
           ? [...documentKeys(text, 'label'), ...symbols().labels]
           : [...documentKeys(text, 'bibitem'), ...symbols().citations],
       );
-      const options: Completion[] = [...keys].map(key => ({ label: key, type: reference ? 'variable' : 'text' }));
+      // A key alone rarely says which paper it is: show who wrote it and when. (A title card
+      // beside the list has no room next to the PDF and would cover the other keys.)
+      const entries = new Map((citation ? (symbols().entries ?? []) : []).map(entry => [entry.key, entry]));
+      const options: Completion[] = [...keys].map(key => {
+        const entry = entries.get(key);
+        const detail = [entry?.author, entry?.year].filter(Boolean).join(' ');
+        return {
+          label: key,
+          type: reference ? 'variable' : 'text',
+          ...(detail ? { detail } : {}),
+        };
+      });
       if (citation) {
         const known = new Set([...keys].map(key => key.toLowerCase()));
         const section = { name: t('bibliography.myLibrary'), rank: 1 };

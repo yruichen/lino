@@ -355,6 +355,7 @@
 "workspace.move" = "Rename / Move to…";
 "workspace.trash" = "Move to Trash";
 "workspace.reveal" = "Show in Finder";
+"workspace.revealFolder" = "Show in Folder";
 "workspace.properties" = "Properties";
 "workspace.loading" = "Searching…";
 "workspace.cancelled" = "Search cancelled";
@@ -798,6 +799,7 @@
 "settings.openInTab" = "Tabs";
 "settings.openInWindow" = "New windows";
 "settings.openInDetail" = "For File ▸ Open, Open Recent and the Dock menu. Files clicked in the sidebar open in the same window.";
+"settings.openInDetailFiles" = "For File ▸ Open and Open Recent. Files clicked in the sidebar open in the same window.";
 "settings.saveAfter" = "Save after";
 "settings.highlightLine" = "Highlight the current line";
 "settings.typing" = "Typing";
@@ -965,6 +967,8 @@
 "palette.noCommands" = "No matching commands";
 "palette.noMatches" = "No matches";
 "palette.typeToSearch" = "Type to search files";
+"palette.files" = "Files";
+"palette.recent" = "Recent";
 "sidebar.hide" = "Hide sidebar (%@)";
 "sidebar.show" = "Show sidebar (%@)";
 "sidebar.noFolder" = "No folder";

@@ -355,6 +355,7 @@
 "workspace.move" = "名前を変更／移動…";
 "workspace.trash" = "ゴミ箱に入れる";
 "workspace.reveal" = "Finder に表示";
+"workspace.revealFolder" = "フォルダに表示";
 "workspace.properties" = "プロパティ";
 "workspace.loading" = "検索中…";
 "workspace.cancelled" = "検索をキャンセルしました";
@@ -798,6 +799,7 @@
 "settings.openInTab" = "タブ";
 "settings.openInWindow" = "新規ウインドウ";
 "settings.openInDetail" = "「ファイル ▸ 開く」、「最近使った項目を開く」、Dock メニューに適用されます。サイドバーでクリックしたファイルは同じウインドウで開きます。";
+"settings.openInDetailFiles" = "「ファイル ▸ 開く」と「最近使った項目を開く」に適用されます。サイドバーでクリックしたファイルは同じウインドウで開きます。";
 "settings.saveAfter" = "保存までの待ち時間";
 "settings.highlightLine" = "現在の行をハイライト";
 "settings.typing" = "入力";
@@ -965,6 +967,8 @@
 "palette.noCommands" = "一致するコマンドはありません";
 "palette.noMatches" = "一致する項目はありません";
 "palette.typeToSearch" = "入力してファイルを検索";
+"palette.files" = "ファイル";
+"palette.recent" = "最近使った項目";
 "sidebar.hide" = "サイドバーを隠す（%@）";
 "sidebar.show" = "サイドバーを表示（%@）";
 "sidebar.noFolder" = "フォルダなし";

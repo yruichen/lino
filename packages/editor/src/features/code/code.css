@@ -232,9 +232,14 @@
 .ot-code-input .cm-placeholder {
   color: color-mix(in srgb, var(--ot-muted) 75%, transparent);
 }
-/* Language suggestions follow the editor theme rather than CodeMirror's light default. */
+/* Suggestions follow the editor theme rather than CodeMirror's light default. The list
+   sizes to its longest suggestion wherever it sits: positioned inside the editor, its
+   width otherwise shrinks to the room left of where it opens, so it is measured too
+   narrow to be moved back in and the editor's edge cuts it off. */
 .cm-editor .cm-tooltip.cm-tooltip-autocomplete.cm-tooltip-autocomplete {
   min-width: 200px;
+  width: max-content;
+  max-width: min(32rem, calc(100vw - 24px));
   margin-top: 4px;
   padding: 4px;
   border: 1px solid color-mix(in srgb, var(--ot-border) 88%, transparent);

@@ -355,6 +355,7 @@
 "workspace.move" = "重命名／移动到…";
 "workspace.trash" = "移到废纸篓";
 "workspace.reveal" = "在访达中显示";
+"workspace.revealFolder" = "在文件夹中显示";
 "workspace.properties" = "属性";
 "workspace.loading" = "正在查询…";
 "workspace.cancelled" = "搜索已取消";
@@ -798,6 +799,7 @@
 "settings.openInTab" = "标签页";
 "settings.openInWindow" = "新窗口";
 "settings.openInDetail" = "用于“文件 ▸ 打开”、“打开最近使用”和程序坞菜单。在边栏中点按的文件会在同一窗口中打开。";
+"settings.openInDetailFiles" = "用于“文件 ▸ 打开”和“打开最近使用”。在边栏中点击的文件会在同一窗口中打开。";
 "settings.saveAfter" = "保存前等待";
 "settings.highlightLine" = "高亮当前行";
 "settings.typing" = "输入";
@@ -965,6 +967,8 @@
 "palette.noCommands" = "没有匹配的命令";
 "palette.noMatches" = "没有匹配项";
 "palette.typeToSearch" = "输入以搜索文件";
+"palette.files" = "文件";
+"palette.recent" = "最近使用";
 "sidebar.hide" = "隐藏侧栏（%@）";
 "sidebar.show" = "显示侧栏（%@）";
 "sidebar.noFolder" = "没有文件夹";
