@@ -9,15 +9,26 @@ use tao::window::Theme;
 impl Host {
     /// Native window colours, the menu check and everything the page draws from preferences.
     pub fn apply_preferences(&self, id: TabId) {
+        self.apply_preferences_as(id, true);
+    }
+    /// After the system's appearance changed: everything but the window's own theme. On
+    /// Linux, setting that theme makes GTK report a theme change, so setting it again
+    /// here would never stop, and the window would never draw.
+    pub fn follow_system_theme(&self, id: TabId) {
+        self.apply_preferences_as(id, false);
+    }
+    fn apply_preferences_as(&self, id: TabId, set_theme: bool) {
         let Some(doc) = self.tabs.get(&id) else {
             return;
         };
         let values = &self.preferences.values;
-        doc.window.set_theme(match values.theme.as_str() {
-            "dark" => Some(Theme::Dark),
-            "light" => Some(Theme::Light),
-            _ => None,
-        });
+        if set_theme {
+            doc.window.set_theme(match values.theme.as_str() {
+                "dark" => Some(Theme::Dark),
+                "light" => Some(Theme::Light),
+                _ => None,
+            });
+        }
         let palettes = theme::palettes(values);
         let colors = if self.dark_for(&doc.window) {
             &palettes.dark

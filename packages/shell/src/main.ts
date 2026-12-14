@@ -52,6 +52,7 @@ import { folderResults } from './folder-search.ts';
 import { commands, zoomPane, type CommandActions } from './commands.ts';
 import { findInFolder, savePresentation, setPage, toggleSidebar } from './presentation.ts';
 import { renderToolbar } from './titlebar.ts';
+import { forwardShortcuts } from './shortcuts.ts';
 import { renderStatus } from './status.ts';
 import './styles.css';
 
@@ -356,6 +357,7 @@ function load(): Promise<void> {
 }
 // A page starts in the background until the host chooses its tab.
 document.body.classList.add('background');
+forwardShortcuts();
 render();
 post({ kind: 'ready' });
 void load().catch(error => post({ kind: 'error', message: String(error) }));

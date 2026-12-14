@@ -1,6 +1,6 @@
 import { icon, type IconName } from './icons.ts';
 import { lino, post, state, type QuickFile } from './state.ts';
-import { t } from './i18n.ts';
+import { t, keys } from './i18n.ts';
 
 // ⌘P opens files and this document's headings; ⇧⌘P (or a leading ">") lists commands.
 // File matching and ranking stay in the runtime; headings are filtered here.
@@ -102,7 +102,7 @@ export class Palette {
         .map(command => ({
           icon: 'command' as const,
           title: command.title,
-          detail: command.shortcut ?? '',
+          detail: keys(command.shortcut ?? ''),
           section: t('workspace.commandPalette', 'Commands').replace('…', ''),
           run: command.run,
         }));

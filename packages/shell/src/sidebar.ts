@@ -4,7 +4,7 @@ import { baseName, changed, lino, post, state, type Entry, type SidebarPage } fr
 import { showMenu } from './context.ts';
 import { entryMenu, newItems } from './entries.ts';
 import { projectNotes, projectRows, projectShown } from './project.ts';
-import { t } from './i18n.ts';
+import { t, keys } from './i18n.ts';
 import { choosePaperFilter, paperCounts, papersControls, papersCounted, papersDrawn, papersRows } from './papers.ts';
 import { folderSearchControls, folderSearchRows } from './folder-search.ts';
 import { highlightCount, highlightsControls, highlightsDrawn, highlightsRows } from './highlights.ts';
@@ -72,7 +72,7 @@ function action(symbol: IconName, label: string, hint: string, chosen: boolean, 
   button.classList.toggle('chosen', chosen);
   button.innerHTML = `${icon(symbol)}<span class="label"></span><kbd></kbd>`;
   button.querySelector('.label')!.textContent = label;
-  button.querySelector('kbd')!.textContent = hint;
+  button.querySelector('kbd')!.textContent = keys(hint);
   button.addEventListener('click', run);
   return button;
 }

@@ -1,7 +1,7 @@
 import { icon, type IconName } from './icons.ts';
 import { PdfView } from './pdf.ts';
 import { changed, lino, post, state, values, type CompileInfo, type DocumentInfo } from './state.ts';
-import { t } from './i18n.ts';
+import { t, keys } from './i18n.ts';
 import { ENGINES, stateLabel } from './compile-state.ts';
 import { previewActions } from './preview-actions.ts';
 
@@ -251,7 +251,7 @@ export function renderPreview(): void {
   spacer.className = 'preview-spacer';
   const run = document.createElement('button');
   run.className = 'preview-compile';
-  run.title = `${t('latex.compile', 'Compile LaTeX')}  ⌘B`;
+  run.title = keys(`${t('latex.compile', 'Compile LaTeX')}  ⌘B`);
   run.disabled = label.tone === 'busy';
   run.innerHTML = icon('play', 11);
   const runLabel = document.createElement('span');

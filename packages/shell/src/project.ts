@@ -4,7 +4,7 @@ import { icon } from './icons.ts';
 import type { Row } from './rows.ts';
 import { showMenu } from './context.ts';
 import { baseName, lino, post, state, type DocumentInfo } from './state.ts';
-import { t } from './i18n.ts';
+import { t, keys } from './i18n.ts';
 import { ENGINE_LIST, ENGINES, stateLabel } from './compile-state.ts';
 import { previewActions } from './preview-actions.ts';
 
@@ -213,7 +213,7 @@ function compileRows(): Row[] {
         tone.className = `compile-dot ${label.tone}`;
         fill(element, label.text, [engine, finished].filter(Boolean).join(' · '));
         element.prepend(tone);
-        element.title = `${t('latex.compile', 'Compile LaTeX')}  ⌘B`;
+        element.title = keys(`${t('latex.compile', 'Compile LaTeX')}  ⌘B`);
       },
       activate: () => previewActions.compile(),
       menu: engineMenu,

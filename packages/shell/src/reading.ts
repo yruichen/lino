@@ -9,7 +9,7 @@ import { PdfView } from './pdf.ts';
 import { readingFind } from './reading-find.ts';
 import { changed, post } from './state.ts';
 import { showMenu } from './context.ts';
-import { t } from './i18n.ts';
+import { t, keys } from './i18n.ts';
 import { readAloud, speechAvailable, stopReading, type SpeechTarget } from './reading-speech.ts';
 
 // A PDF read in its own tab. The host serves the file to this page and keeps the reader's
@@ -429,7 +429,7 @@ selectionMenu.className = 'reader-selection-menu';
 selectionMenu.hidden = true;
 const highlightButton = document.createElement('button');
 highlightButton.textContent = t('reading.highlight', 'Highlight');
-highlightButton.title = `${t('reading.highlightTitle', 'Highlight and quote in the note')} (⌃⌘H)`;
+highlightButton.title = keys(`${t('reading.highlightTitle', 'Highlight and quote in the note')} (⌃⌘H)`);
 // Keeps the selection: a press on the button would otherwise clear it first.
 highlightButton.addEventListener('mousedown', event => event.preventDefault());
 highlightButton.addEventListener('click', () => highlightSelection());

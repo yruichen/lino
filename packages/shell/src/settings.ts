@@ -114,7 +114,7 @@ export class Settings {
     const searching = document.activeElement === this.search;
     const caret = [this.search.selectionStart, this.search.selectionEnd];
     const sheet = document.createElement('div');
-    sheet.className = 'settings';
+    sheet.className = 'settings-sheet';
     sheet.tabIndex = -1;
     // A title bar across the sheet, then the page list beside the page.
     const header = document.createElement('header');
