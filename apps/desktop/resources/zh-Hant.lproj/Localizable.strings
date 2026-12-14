@@ -942,4 +942,9 @@
 "sidebar.library" = "資料庫";
 "sidebar.allPapers" = "全部論文";
 "sidebar.back" = "返回檔案夾";
+"navigation.toggleInspector" = "顯示或隱藏檢查器";
+"inspector.show" = "顯示檢查器（%@）";
+"inspector.hide" = "隱藏檢查器（%@）";
+"inspector.showReview" = "顯示修訂建議與註解";
+"inspector.noReviews" = "此文件中沒有修訂建議或註解。";
 "titlebar.search" = "搜尋（%@）";

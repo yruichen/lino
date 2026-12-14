@@ -4,7 +4,15 @@ import { Palette } from './palette.ts';
 import { Settings } from './settings.ts';
 import { closeContextMenu, showContextMenu } from './context.ts';
 import { receiveBacklinks, type Backlink } from './links.ts';
-import { cursorMoved, renderSidebar, scrollToCurrentHeading, sidebarHost, type SidebarView } from './sidebar.ts';
+import { renderSidebar, sidebarHost, type SidebarView } from './sidebar.ts';
+import {
+  cursorMoved,
+  outlineWanted,
+  renderInspector,
+  scrollToCurrentHeading,
+  showInspector,
+  toggleInspector,
+} from './inspector.ts';
 import { projectEdited, projectShown } from './project.ts';
 import { compileLatex, documentChanged, highlightPdf, isBibliography, renderPreview, shareSymbols } from './preview.ts';
 import {
@@ -58,9 +66,9 @@ const overlays: CommandActions = {
 
 let outlineShown = false;
 let outlineOwner: string | undefined;
-/** The editor publishes headings only while something shows them: the Outline page or Quick Open. */
+/** The editor publishes headings only while something shows them: the inspector's Outline or Quick Open. */
 function syncOutline(): void {
-  const wanted = (!state.collapsed && state.page === 'outline') || palette.open;
+  const wanted = outlineWanted() || palette.open;
   const owner = state.document?.sessionId;
   if (!owner || !lino() || (wanted === outlineShown && owner === outlineOwner)) return;
   outlineShown = wanted;
@@ -97,6 +105,7 @@ function render(): void {
   renderToolbar(overlays);
   renderStatus();
   renderPreview();
+  renderInspector();
   settings.refresh();
   palette.refresh();
   syncOutline();
@@ -130,8 +139,10 @@ window.addEventListener(hostEventName, event => {
       state.selection = detail.selection;
       state.cardsDue = detail.flashcards?.due ?? 0;
       state.reviews = detail.reviews ?? 0;
+      state.reviewItems = detail.reviewItems ?? [];
       sprintCounted(detail.counts.words, detail.selection);
       renderStatus();
+      if (outlineWanted() || state.inspectorTab === 'review') renderInspector();
       break;
     case 'status': {
       const switched = state.mode !== detail.status.mode;
@@ -150,7 +161,7 @@ window.addEventListener(hostEventName, event => {
       state.headingToken = detail.token;
       state.currentHeading = detail.current;
       if (detail.entries) state.headings = detail.entries;
-      if (detail.entries || state.page === 'outline') renderSidebar({ quickOpen: () => palette.show(false), setPage });
+      if (outlineWanted()) renderInspector();
       scrollToCurrentHeading();
       palette.refresh();
       break;
@@ -204,8 +215,15 @@ Object.assign(window, {
       if (partial.presentation) {
         const remembered = partial.presentation;
         if (remembered.width) state.sidebarWidth = Math.min(420, Math.max(200, remembered.width));
-        if (remembered.page) state.page = remembered.page;
+        // The Outline page became the inspector's first tab.
+        if (remembered.page === 'outline') {
+          state.page = 'files';
+          state.inspector = true;
+          state.inspectorTab = 'outline';
+        } else if (remembered.page) state.page = remembered.page;
         if (typeof remembered.collapsed === 'boolean') state.collapsed = remembered.collapsed;
+        if (typeof remembered.inspector === 'boolean') state.inspector = remembered.inspector;
+        if (remembered.inspectorTab) state.inspectorTab = remembered.inspectorTab;
       }
       if (partial.notice) {
         clearTimeout(noticeTimer);
@@ -266,7 +284,8 @@ Object.assign(window, {
       else if (id.startsWith('settings')) settings.show(id.split(':')[1]);
       else if (id === 'toggle-sidebar') toggleSidebar();
       else if (id === 'show-files') setPage('files');
-      else if (id === 'show-outline') setPage('outline');
+      else if (id === 'show-outline') showInspector('outline');
+      else if (id === 'toggle-inspector') toggleInspector();
       else if (id === 'show-papers') setPage('papers');
       else if (id === 'find-in-folder') findInFolder();
       else if (id === 'compile') compileLatex();
@@ -308,8 +327,7 @@ Object.assign(window, {
       sidebarHost.listing(relative, entries, truncated),
     refresh: () => sidebarHost.refresh(),
     backlinks: (session: string, links: Backlink[]) => {
-      if (receiveBacklinks(session, links) && state.page === 'outline')
-        renderSidebar({ quickOpen: () => palette.show(false), setPage });
+      if (receiveBacklinks(session, links) && outlineWanted()) renderInspector();
     },
     highlightPdf,
     results: (id: number, files: QuickFile[]) => palette.results(id, files),

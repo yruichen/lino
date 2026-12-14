@@ -6,7 +6,20 @@ import { compositionState } from '../source-mode/state.ts';
 import { nativeAnalysisUI, analysisEmitter } from './capabilities.ts';
 import { writingOptions } from '../writing/state.ts';
 import { flashcardSummary } from '../flashcards/review.ts';
-import { mayHaveReviewMarks, reviewChanges } from '../review/commands.ts';
+import { excerptOf, mayHaveReviewMarks, noteOf, reviewChanges } from '../review/commands.ts';
+import type { ReviewItem } from '@lino/protocol/editor-host';
+import { localeFacet } from '../../localization/editor.ts';
+import { tFor } from '../../localization/index.ts';
+
+/** The most review marks the inspector lists; the count still covers them all. */
+const REVIEW_ITEMS = 300;
+const reviewLabel = {
+  CriticAddition: 'review.insertion',
+  CriticDeletion: 'review.deletion',
+  CriticSubstitution: 'review.replacement',
+  CriticHighlight: 'review.highlight',
+  CriticComment: 'review.comment',
+} as const;
 let nextInstance = 0;
 export const nativeAnalysisView = ViewPlugin.fromClass(
   class {
@@ -23,7 +36,13 @@ export const nativeAnalysisView = ViewPlugin.fromClass(
     private lastDoc?: import('@codemirror/state').Text;
     private lastTree?: ReturnType<typeof syntaxTree>;
     private result?: ReturnType<typeof headings>;
-    private reviews?: { doc: import('@codemirror/state').Text; tree: ReturnType<typeof syntaxTree>; count: number };
+    private reviews?: {
+      doc: import('@codemirror/state').Text;
+      tree: ReturnType<typeof syntaxTree>;
+      locale: string;
+      count: number;
+      items: ReviewItem[];
+    };
     private words: number[] = [];
     private identities: (import('./model.ts').Heading & { id: string })[] = [];
     private nextHeading = 0;
@@ -77,8 +96,18 @@ export const nativeAnalysisView = ViewPlugin.fromClass(
         counts = selected ?? state.field(statistics).total;
       const { total, due } = flashcardSummary(state);
       const tree = syntaxTree(state);
-      if (this.reviews?.doc !== state.doc || this.reviews.tree !== tree)
-        this.reviews = { doc: state.doc, tree, count: mayHaveReviewMarks(state) ? reviewChanges(state).length : 0 };
+      const locale = state.facet(localeFacet);
+      if (this.reviews?.doc !== state.doc || this.reviews.tree !== tree || this.reviews.locale !== locale) {
+        const changes = mayHaveReviewMarks(state) ? reviewChanges(state) : [];
+        const items = changes.slice(0, REVIEW_ITEMS).map(change => ({
+          from: change.from,
+          kind: change.kind === 'CriticComment' ? ('comment' as const) : ('edit' as const),
+          label: tFor(locale, reviewLabel[change.kind]),
+          text: excerptOf(state, change),
+          note: noteOf(state, change).split(/\s+/).join(' ').slice(0, 200),
+        }));
+        this.reviews = { doc: state.doc, tree, locale, count: changes.length, items };
+      }
       emit?.({
         kind: 'statistics',
         counts,
@@ -86,6 +115,7 @@ export const nativeAnalysisView = ViewPlugin.fromClass(
         visible: state.field(writingOptions).statistics,
         flashcards: { total, due },
         reviews: this.reviews.count,
+        reviewItems: this.reviews.items,
       });
       if (!state.field(writingOptions).outline) return;
       if (!this.result || this.lastDoc !== state.doc || this.lastTree !== tree) {

@@ -26,6 +26,7 @@ import {
   toggleBookmark,
 } from './reading.ts';
 import { findInFolder, setPage, toggleSidebar } from './presentation.ts';
+import { showInspector, toggleInspector } from './inspector.ts';
 import { SPRINT_LENGTHS } from './sprint.ts';
 import { sprintRunning, startSprint, stopSprint } from './sprint-view.ts';
 import { newSnippet } from './settings/snippets.ts';
@@ -112,7 +113,19 @@ const everyCommand = (actions: CommandActions): Command[] => [
     run: () => toggleSidebar(),
   },
   { id: 'show-files', title: t('navigation.files', 'Show Files'), run: () => setPage('files') },
-  { id: 'show-outline', title: t('writing.outline', 'Show Outline'), run: () => setPage('outline') },
+  { id: 'show-outline', title: t('writing.outline', 'Show Outline'), run: () => showInspector('outline') },
+  {
+    id: 'show-review',
+    title: t('inspector.showReview', 'Show Suggestions and Comments'),
+    mode: 'markdown',
+    run: () => showInspector('review'),
+  },
+  {
+    id: 'toggle-inspector',
+    title: t('navigation.toggleInspector', 'Toggle Inspector'),
+    shortcut: '⌥⌘I',
+    run: toggleInspector,
+  },
   { id: 'show-papers', title: t('reading.showPapers', 'Show Papers'), run: () => setPage('papers') },
   // In a PDF's tab, Find searches the PDF unless the keyboard is in its note.
   { id: 'find', title: t('menu.find', 'Find'), shortcut: '⌘F', run: zoomCommand('find') },

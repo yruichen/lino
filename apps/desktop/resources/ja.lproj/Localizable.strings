@@ -942,4 +942,9 @@
 "sidebar.library" = "ライブラリ";
 "sidebar.allPapers" = "すべての論文";
 "sidebar.back" = "フォルダに戻る";
+"navigation.toggleInspector" = "インスペクタを表示/非表示";
+"inspector.show" = "インスペクタを表示（%@）";
+"inspector.hide" = "インスペクタを隠す（%@）";
+"inspector.showReview" = "提案とコメントを表示";
+"inspector.noReviews" = "この書類には提案やコメントはありません。";
 "titlebar.search" = "検索（%@）";

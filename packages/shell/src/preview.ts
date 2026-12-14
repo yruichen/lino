@@ -106,7 +106,8 @@ export function documentChanged(document: DocumentInfo): void {
 
 function applyWidth(): void {
   // Half the panes by default; the editor keeps at least a readable column.
-  const total = panes.clientWidth;
+  const inspector = document.getElementById('inspector');
+  const total = panes.clientWidth - (inspector?.offsetWidth ?? 0);
   const chosen = width || total / 2;
   const clamped = Math.round(Math.min(Math.max(chosen, 240), Math.max(240, total - 320)));
   preview.style.width = `${clamped}px`;
