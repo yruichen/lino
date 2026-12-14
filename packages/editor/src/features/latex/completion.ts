@@ -217,7 +217,18 @@ export function latexCompletionSource(symbols: () => LatexSymbols, fromLibrary: 
           ? [...documentKeys(text, 'label'), ...symbols().labels]
           : [...documentKeys(text, 'bibitem'), ...symbols().citations],
       );
-      const options: Completion[] = [...keys].map(key => ({ label: key, type: reference ? 'variable' : 'text' }));
+      // A key alone rarely says which paper it is: show who wrote it and when. (A title card
+      // beside the list has no room next to the PDF and would cover the other keys.)
+      const entries = new Map((citation ? (symbols().entries ?? []) : []).map(entry => [entry.key, entry]));
+      const options: Completion[] = [...keys].map(key => {
+        const entry = entries.get(key);
+        const detail = [entry?.author, entry?.year].filter(Boolean).join(' ');
+        return {
+          label: key,
+          type: reference ? 'variable' : 'text',
+          ...(detail ? { detail } : {}),
+        };
+      });
       if (citation) {
         const known = new Set([...keys].map(key => key.toLowerCase()));
         const section = { name: t('bibliography.myLibrary'), rank: 1 };

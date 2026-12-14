@@ -166,6 +166,28 @@ test('LaTeX completion offers commands, environments, the open \\end, labels and
   assert.equal(complete('plain text').labels.length, 0);
 });
 
+test('a citation suggestion says who wrote the paper and when', () => {
+  const text = 'As in \\cite{';
+  const state = EditorState.create({ doc: text });
+  const result = latexCompletionSource(() => ({
+    labels: [],
+    citations: ['child2019sparse', 'bare'],
+    entries: [
+      {
+        key: 'child2019sparse',
+        title: 'Generating Long Sequences with Sparse Transformers',
+        author: 'Child et al.',
+        year: '2019',
+        file: 'refs.bib',
+        line: 1,
+      },
+    ],
+  }))(new CompletionContext(state, text.length, false)) as CompletionResult;
+  const [child, bare] = result.options;
+  assert.equal(child.detail, 'Child et al. 2019');
+  assert.equal(bare.detail, undefined);
+});
+
 test('citations also offer My Library entries the project lacks, and choosing one asks for its entry', () => {
   withEditor('As in \\cite{sm', (editor, events) => {
     editor.setSymbols({

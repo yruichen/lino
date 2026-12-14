@@ -46,3 +46,17 @@ test('a project opened again shows the PDF its last build left', () => {
   assert.match(read('apps/desktop/src/projects.rs'), /self\.recall_build\(main\)/);
   assert.match(read('crates/adapters/src/compiler.rs'), /fn last_pdf\(/);
 });
+
+test('two tabs of one name also show their folders', () => {
+  const host = read('apps/desktop/src/host/tabs.rs');
+  assert.match(host, /"folder": folder/);
+  assert.match(host, /labels\.iter\(\)\.filter\(\|\(_, other\)\| other == label\)\.count\(\) > 1/);
+  const titlebar = read('packages/shell/src/titlebar.ts');
+  assert.match(titlebar, /folder\.className = 'tab-folder'/);
+  assert.match(read('packages/shell/src/styles.css'), /\.tab-folder \{/);
+});
+
+test('suggestions in a source document stay inside the editor, beside the PDF', () => {
+  assert.match(read('packages/editor/src/profiles/source.ts'), /tooltipRoom,/);
+  assert.match(read('packages/editor/src/features/code/code.css'), /width: max-content;/);
+});

@@ -159,13 +159,29 @@ impl Host {
             .get(&frame)
             .map(|entry| entry.tabs.as_slice())
             .unwrap_or_default();
+        let labels: Vec<(TabId, String)> = tabs
+            .iter()
+            .filter_map(|id| Some((*id, self.tab_label(self.tabs.get(id)?))))
+            .collect();
         Value::Array(
-            tabs.iter()
-                .filter_map(|id| {
+            labels
+                .iter()
+                .filter_map(|(id, label)| {
                     let tab = self.tabs.get(id)?;
+                    // Projects each have a main.tex: two tabs of one name also say which
+                    // folder each is in.
+                    let shared = labels.iter().filter(|(_, other)| other == label).count() > 1;
+                    let folder =
+                        shared
+                            .then(|| self.document_file(*id))
+                            .flatten()
+                            .and_then(|path| {
+                                Some(path.parent()?.file_name()?.to_string_lossy().into_owned())
+                            });
                     Some(json!({
                         "id": id,
-                        "label": self.tab_label(tab),
+                        "label": label,
+                        "folder": folder,
                         "dirty": tab.document.dirty,
                     }))
                 })

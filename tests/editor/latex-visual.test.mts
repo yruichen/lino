@@ -132,6 +132,21 @@ test('citations read as authors and years from the .bib, and references by what 
   assert.equal(citationLabel(['smith2020', 'lee2021'], symbols, 'en'), 'Smith et al. 2020; Lee & Chen 2021');
   assert.equal(citationLabel(['solo', 'unknown'], symbols, 'en'), 'World Health Organization; unknown');
   assert.equal(citationLabel(['smith2020'], symbols, 'zh-Hans'), 'Smith 等 2020');
+  // The project's own entries come already short, as the app reads them from the .bib.
+  const short = {
+    labels: [],
+    citations: [],
+    entries: [
+      { key: 'child', title: null, author: 'Child et al.', year: '2019', file: 'refs.bib', line: 1 },
+      { key: 'pair', title: null, author: 'Knuth & Lamport', year: '1990', file: 'refs.bib', line: 5 },
+      { key: 'one', title: null, author: 'Lamport', year: '1994', file: 'refs.bib', line: 9 },
+    ],
+  };
+  assert.equal(
+    citationLabel(['child', 'pair', 'one'], short, 'en'),
+    'Child et al. 2019; Knuth & Lamport 1990; Lamport 1994',
+  );
+  assert.equal(citationLabel(['child'], short, 'zh-Hans'), 'Child 等 2019');
   assert.equal(referenceLabel(['fig:arch', 'tab:results', 'plain'], 'en'), 'Figure arch, Table results, plain');
   assert.equal(referenceLabel(['eq:energy'], 'zh-Hans'), '式 energy');
 });

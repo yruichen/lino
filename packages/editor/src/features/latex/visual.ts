@@ -507,6 +507,15 @@ export function citationLabel(keys: string[], symbols: LatexSymbols | undefined,
     .map(key => {
       const entry = symbols?.entries?.find(candidate => candidate.key === key);
       if (!entry?.author) return key;
+      // The project's entries arrive already short (`Child et al.`, `Knuth & Lamport`);
+      // only a BibTeX name list is shortened here.
+      const short = /^(.+?)\s+et al\.$/.exec(entry.author.trim());
+      if (short || (!/\s+and\s+/.test(entry.author) && entry.author.includes(' & '))) {
+        const who = short
+          ? tFor(locale, 'latex.citeEtAl', { name: short[1].replace(/[{}]/g, '') })
+          : entry.author.replace(/[{}]/g, '').trim();
+        return entry.year ? `${who} ${entry.year}` : who;
+      }
       const authors = entry.author.split(/\s+and\s+/);
       const name = surname(authors[0]);
       const who =

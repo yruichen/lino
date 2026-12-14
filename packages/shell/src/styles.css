@@ -726,6 +726,10 @@ button.section svg {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.tab-folder {
+  margin-left: 0.4em;
+  color: var(--muted);
+}
 /* Close is a 22-point target around a 12-point cross. */
 .tab-close {
   flex: none;

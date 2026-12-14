@@ -80,6 +80,8 @@ export interface DocumentInfo {
 export interface TabInfo {
   id: number;
   label: string;
+  /** The folder it is in, when another tab has the same name. */
+  folder?: string | null;
   dirty: boolean;
 }
 export interface State {
