@@ -4,7 +4,7 @@ import { isBibliography, isLatex, isText } from './preview.ts';
 import { lino, post, state, values, type DocumentInfo } from './state.ts';
 import { t } from './i18n.ts';
 import { readingPage, readingPages, readingProblem, readingShown, readingZoom } from './reading.ts';
-import { documentKind, editorCommand } from './commands.ts';
+import { documentKind } from './commands.ts';
 import { sprintStatus } from './sprint-view.ts';
 
 const status = document.getElementById('status')!;
@@ -78,15 +78,6 @@ export function renderStatus(): void {
         ? t('navigation.selectionWords', '%ld words selected', state.words.toLocaleString())
         : t('navigation.words', '%ld words', state.words.toLocaleString()),
     );
-  // Flashcards due in this note: a click starts the review.
-  if (state.cardsDue > 0 && documentKind() === 'markdown') {
-    const review = document.createElement('button');
-    review.className = 'status-action';
-    review.textContent = t('navigation.cardsDue', 'Flashcards: %ld due', state.cardsDue.toLocaleString());
-    review.title = t('writing.reviewFlashcards', 'Review Flashcards');
-    review.addEventListener('click', editorCommand('review-flashcards'));
-    items.push(review);
-  }
   // Suggest Edits changes what typing does, so it shows for as long as it is on.
   if (state.suggesting && documentKind() === 'markdown') {
     const suggesting = document.createElement('button');

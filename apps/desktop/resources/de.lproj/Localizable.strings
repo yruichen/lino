@@ -464,7 +464,6 @@
 "navigation.copied" = "Kopie erstellt";
 "navigation.moved" = "Datei bewegt";
 "navigation.words" = "%ld Wörter";
-"navigation.cardsDue" = "Karteikarten: %ld fällig";
 "navigation.position" = "Z. %ld, Sp. %ld";
 "navigation.positionAccessibility" = "Cursorposition";
 "navigation.selectionWords" = "%ld Wörter ausgewählt";
@@ -917,6 +916,15 @@
 "library.copyQuotation" = "Als Zitat kopieren";
 "library.gathering" = "Markierungen werden gesammelt …";
 "library.noHighlights" = "Markieren Sie Text in einem PDF, dann erscheint er hier.";
+"library.review" = "Wiederholen";
+"library.showReview" = "Fällige Karteikarten anzeigen";
+"library.cardsDue" = "%ld fällig";
+"library.cardsInNote" = "%1$ld Karten, %2$ld heute fällig";
+"library.counting" = "Karten werden gezählt …";
+"library.dueToday" = "Heute sind %ld Karten fällig. Wählen Sie eine Notiz zum Wiederholen.";
+"library.nothingDue" = "Heute ist nichts fällig.";
+"library.notesLeftOut" = "Einige Notizen in diesem Ordner wurden nicht gelesen.";
+"library.noCards" = "Schreiben Sie eine Karte als Begriff :: Definition in eine Notiz, dann erscheint sie hier, wenn sie fällig ist.";
 "reading.toggleNoteCommand" = "Notiz ein- oder ausblenden";
 "reading.truncated" = "Einige PDFs in diesem Ordner werden nicht aufgeführt.";
 "reading.unreadable" = "Dieses PDF konnte nicht angezeigt werden: %@";

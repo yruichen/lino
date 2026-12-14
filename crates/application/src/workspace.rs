@@ -158,6 +158,38 @@ pub fn note_key(name: &str) -> Option<String> {
 /// The most notes a note link's suggestions offer.
 pub const MAX_NOTES: usize = 5_000;
 
+/// The most notes the Library's Review page reads cards from.
+pub const MAX_CARD_NOTES: usize = 1_000;
+
+/// Whether Markdown `text` may hold a flashcard, as the editor writes one: `front :: back`
+/// or `:::` with space on both sides, a line holding only `?` or `??`, or a cloze
+/// `{{c1::…}}`. A quick check that may let through text with none: the editor reads
+/// the cards.
+pub fn may_hold_cards(text: &str) -> bool {
+    if text.contains("{{c") {
+        return true;
+    }
+    text.lines().any(|line| {
+        let trimmed = line.trim();
+        if trimmed == "?" || trimmed == "??" {
+            return true;
+        }
+        let bytes = line.as_bytes();
+        bytes.windows(2).enumerate().any(|(at, pair)| {
+            // A line's ends count as space: the editor reads its separator across lines.
+            if pair != b"::" || (at > 0 && !bytes[at - 1].is_ascii_whitespace()) {
+                return false;
+            }
+            let after = if bytes.get(at + 2) == Some(&b':') {
+                at + 3
+            } else {
+                at + 2
+            };
+            bytes.get(after).is_none_or(u8::is_ascii_whitespace)
+        })
+    })
+}
+
 /// The most PDFs a folder's paper list holds.
 pub const MAX_PAPERS: usize = 10_000;
 
@@ -385,6 +417,47 @@ impl Workspace {
             }
         }
         found.sort_by_key(|link| link.path.to_lowercase());
+        Ok((found, truncated))
+    }
+    /// The notes that may hold flashcards, with their text, for the Library's Review page:
+    /// those `may_hold_cards` lets through, at most `MAX_CARD_NOTES` of them and 16 MB of
+    /// text, sorted by path. The editor reads the cards themselves. True when some notes
+    /// were left out.
+    pub fn card_notes(
+        &self,
+        cancelled: &AtomicBool,
+    ) -> Result<(Vec<(String, String)>, bool), StorageError> {
+        let mut notes = Vec::new();
+        let mut truncated = self.each_note(cancelled, |path, _| {
+            notes.push(path);
+            notes.len() < MAX_NOTES
+        })?;
+        let mut found = Vec::new();
+        let (mut read_bytes, mut kept_bytes) = (0usize, 0usize);
+        for path in notes {
+            if cancelled.load(Ordering::Relaxed) {
+                return Ok((found, true));
+            }
+            let Ok(text) = self.port.read(&path) else {
+                truncated = true;
+                continue;
+            };
+            read_bytes += text.len();
+            if read_bytes > 64 * 1024 * 1024 {
+                truncated = true;
+                break;
+            }
+            if !may_hold_cards(&text) {
+                continue;
+            }
+            kept_bytes += text.len();
+            if kept_bytes > 16 * 1024 * 1024 || found.len() >= MAX_CARD_NOTES {
+                truncated = true;
+                break;
+            }
+            found.push((path, text));
+        }
+        found.sort_by_key(|(path, _)| path.to_lowercase());
         Ok((found, truncated))
     }
     pub fn search(

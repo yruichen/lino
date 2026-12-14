@@ -529,3 +529,37 @@ fn a_missing_note_is_made_where_its_link_points() {
     }
     assert!(!dir.path().parent().unwrap().join("Escape.md").exists());
 }
+
+#[test]
+fn card_notes_are_the_notes_that_may_hold_flashcards() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir_all(dir.path().join("Biology")).unwrap();
+    for (file, text) in [
+        ("Biology/Cells.md", "Mitochondria :: the powerhouse\n"),
+        ("German.md", "der Hund ::: the dog\n"),
+        ("Cloze.md", "The {{c1::heart}} pumps blood\n"),
+        ("Question.md", "What is 2 + 2?\n?\nFour\n"),
+        ("Plain.md", "Nothing here: just a colon, and C++::std\n"),
+        ("Cards.txt", "Not a note :: at all\n"),
+    ] {
+        fs::write(dir.path().join(file), text).unwrap();
+    }
+    let workspace = WorkspaceRuntime::open(dir.path()).unwrap();
+    let found = workspace.card_notes(&AtomicBool::new(false)).unwrap();
+    assert!(!found.truncated);
+    assert_eq!(
+        found
+            .notes
+            .iter()
+            .map(|note| (note.relative.as_str(), note.name.as_str()))
+            .collect::<Vec<_>>(),
+        vec![
+            ("Biology/Cells.md", "Cells.md"),
+            ("Cloze.md", "Cloze.md"),
+            ("German.md", "German.md"),
+            ("Question.md", "Question.md"),
+        ]
+    );
+    assert!(found.notes[0].path.ends_with("Cells.md"));
+    assert_eq!(found.notes[2].text, "der Hund ::: the dog\n");
+}

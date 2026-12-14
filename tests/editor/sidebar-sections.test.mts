@@ -117,6 +117,7 @@ test('the folder shows as its LaTeX projects, its notes and its library', async 
     'To Read1',
     'Finished1',
     'Highlights',
+    'Review',
   ]);
 
   row('surveyLaTeX').click();
@@ -124,7 +125,7 @@ test('the folder shows as its LaTeX projects, its notes and its library', async 
 
   // A section closes to its heading.
   row('Notes').click();
-  assert.deepEqual(rows().slice(-7), [
+  assert.deepEqual(rows().slice(-8), [
     'Notes',
     'Library',
     'All Papers3',
@@ -132,6 +133,7 @@ test('the folder shows as its LaTeX projects, its notes and its library', async 
     'To Read1',
     'Finished1',
     'Highlights',
+    'Review',
   ]);
 });
 
@@ -161,6 +163,7 @@ test('a folder that has a TeX file at its top is itself the one project', async 
     'To Read0',
     'Finished0',
     'Highlights',
+    'Review',
   ]);
 });
 

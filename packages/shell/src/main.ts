@@ -47,6 +47,7 @@ import {
 } from './reading.ts';
 import { paperFileIdentified, paperFileReady, paperList, paperStatusFailed } from './papers.ts';
 import { highlightList } from './highlights.ts';
+import { cardNotes, reviewCounted } from './review.ts';
 import { folderResults } from './folder-search.ts';
 import { commands, zoomPane, type CommandActions } from './commands.ts';
 import { findInFolder, savePresentation, setPage, toggleSidebar } from './presentation.ts';
@@ -138,10 +139,10 @@ window.addEventListener(hostEventName, event => {
     case 'statistics':
       state.words = detail.counts.words;
       state.selection = detail.selection;
-      state.cardsDue = detail.flashcards?.due ?? 0;
       state.reviews = detail.reviews ?? 0;
       state.reviewItems = detail.reviewItems ?? [];
       sprintCounted(detail.counts.words, detail.selection);
+      reviewCounted(detail.flashcards);
       renderStatus();
       if (outlineWanted() || state.inspectorTab === 'review') renderInspector();
       break;
@@ -263,6 +264,7 @@ Object.assign(window, {
     paperLookedUp,
     paperList,
     highlightList,
+    cardNotes,
     paperStatusFailed,
     setReadingStatus,
     paperFileReady,

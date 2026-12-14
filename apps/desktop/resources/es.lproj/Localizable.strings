@@ -464,7 +464,6 @@
 "navigation.copied" = "Copia creada";
 "navigation.moved" = "Archivo movido";
 "navigation.words" = "%ld palabras";
-"navigation.cardsDue" = "Tarjetas: %ld pendientes";
 "navigation.position" = "Lín. %ld, col. %ld";
 "navigation.positionAccessibility" = "Posición del cursor";
 "navigation.selectionWords" = "%ld palabras seleccionadas";
@@ -917,6 +916,15 @@
 "library.copyQuotation" = "Copiar como cita";
 "library.gathering" = "Reuniendo destacados…";
 "library.noHighlights" = "Resalta texto en un PDF y se reunirá aquí.";
+"library.review" = "Repaso";
+"library.showReview" = "Mostrar tarjetas pendientes";
+"library.cardsDue" = "%ld pendientes";
+"library.cardsInNote" = "%1$ld tarjetas, %2$ld pendientes hoy";
+"library.counting" = "Contando tarjetas…";
+"library.dueToday" = "Hoy tocan %ld tarjetas. Elige una nota para repasarla.";
+"library.nothingDue" = "Hoy no toca repasar nada.";
+"library.notesLeftOut" = "Algunas notas de esta carpeta no se leyeron.";
+"library.noCards" = "Escribe una tarjeta en una nota como Término :: definición y aparecerá aquí cuando toque repasarla.";
 "reading.toggleNoteCommand" = "Mostrar u ocultar nota";
 "reading.truncated" = "Algunos PDF de esta carpeta no aparecen en la lista.";
 "reading.unreadable" = "No se pudo mostrar este PDF: %@";

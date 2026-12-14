@@ -464,7 +464,6 @@
 "navigation.copied" = "Copy created";
 "navigation.moved" = "File moved";
 "navigation.words" = "%ld words";
-"navigation.cardsDue" = "Flashcards: %ld due";
 "navigation.position" = "Ln %ld, Col %ld";
 "navigation.positionAccessibility" = "Cursor position";
 "navigation.selectionWords" = "%ld words selected";
@@ -917,6 +916,15 @@
 "library.copyQuotation" = "Copy as Quotation";
 "library.gathering" = "Gathering highlights…";
 "library.noHighlights" = "Highlight text in a PDF and it gathers here.";
+"library.review" = "Review";
+"library.showReview" = "Show Flashcards Due";
+"library.cardsDue" = "%ld due";
+"library.cardsInNote" = "%1$ld cards, %2$ld due today";
+"library.counting" = "Counting flashcards…";
+"library.dueToday" = "%ld cards due today. Choose a note to review it.";
+"library.nothingDue" = "Nothing is due today.";
+"library.notesLeftOut" = "Some notes in this folder were not read.";
+"library.noCards" = "Write a card in a note as Term :: definition, and it shows here when it is due.";
 "reading.toggleNoteCommand" = "Show or Hide Note";
 "reading.truncated" = "Some PDFs in this folder are not listed.";
 "reading.unreadable" = "This PDF could not be shown: %@";

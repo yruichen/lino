@@ -464,7 +464,6 @@
 "navigation.copied" = "Copie créée";
 "navigation.moved" = "Fichier déplacé";
 "navigation.words" = "%ld mots";
-"navigation.cardsDue" = "Cartes : %ld à réviser";
 "navigation.position" = "Ln %ld, col %ld";
 "navigation.positionAccessibility" = "Position du curseur";
 "navigation.selectionWords" = "%ld mots sélectionnés";
@@ -917,6 +916,15 @@
 "library.copyQuotation" = "Copier comme citation";
 "library.gathering" = "Rassemblement des surlignages…";
 "library.noHighlights" = "Surlignez du texte dans un PDF et il se rassemble ici.";
+"library.review" = "Révision";
+"library.showReview" = "Afficher les cartes à réviser";
+"library.cardsDue" = "%ld à réviser";
+"library.cardsInNote" = "%1$ld cartes, %2$ld à réviser aujourd’hui";
+"library.counting" = "Comptage des cartes…";
+"library.dueToday" = "%ld cartes à réviser aujourd’hui. Choisissez une note pour la réviser.";
+"library.nothingDue" = "Rien à réviser aujourd’hui.";
+"library.notesLeftOut" = "Certaines notes de ce dossier n’ont pas été lues.";
+"library.noCards" = "Écrivez une carte dans une note sous la forme Terme :: définition ; elle apparaîtra ici le jour de sa révision.";
 "reading.toggleNoteCommand" = "Afficher ou masquer la note";
 "reading.truncated" = "Certains PDF de ce dossier ne sont pas listés.";
 "reading.unreadable" = "Impossible d’afficher ce PDF : %@";
