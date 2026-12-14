@@ -11,27 +11,29 @@ import { onSnippetDraft, snippets } from './settings/snippets.ts';
 
 // Settings change the shared preferences through the runtime, which validates
 // and saves them; the page redraws from the snapshot the host sends back.
-type Page = 'general' | 'appearance' | 'writing' | 'editing' | 'snippets' | 'latex' | 'files';
+type Page = 'general' | 'appearance' | 'writing' | 'latex';
 const pages: [Page, string, string, IconName][] = [
   ['general', 'settings.general', 'General', 'sliders'],
   ['appearance', 'settings.appearance', 'Appearance', 'palette'],
   ['writing', 'settings.writing', 'Writing', 'pen'],
-  ['editing', 'settings.editing', 'Editing', 'text'],
-  ['snippets', 'settings.snippets', 'Snippets', 'braces'],
   ['latex', 'settings.latex', 'LaTeX', 'sigma'],
-  ['files', 'settings.files', 'Files', 'folder'],
 ];
-// The navigation draws a hairline after these pages: the app, the text, the files.
-const groupEnds = new Set<Page>(['appearance', 'latex']);
+// Pages that were folded into another, for menu items and links that still name them.
+const movedPages: Record<string, Page> = { editing: 'writing', snippets: 'writing', files: 'general' };
+// The navigation draws a hairline after these pages: the app, then the text.
+const groupEnds = new Set<Page>(['appearance']);
 
 const builders: Record<Page, (value: EditorPreferences) => HTMLElement[]> = {
-  general,
+  // The window, launch and saving, then the folders, the sidebar and images.
+  general: value => [...general(value), ...files(value)],
   appearance,
-  writing,
-  editing,
-  snippets,
+  // How text looks and which modes it opens in, how typing behaves, then the user's snippets.
+  writing: value => {
+    const yours = snippets(value);
+    yours[0].dataset.section = 'snippets';
+    return [...writing(value), ...editing(value), ...yours];
+  },
   latex,
-  files,
 };
 
 /** Shows only the rows that mention the query; a group whose title or note matches keeps all
@@ -58,6 +60,7 @@ export class Settings {
   private readonly search = document.createElement('input');
   private readonly searchField = document.createElement('label');
   private page: Page = 'general';
+  private section = '';
   private visible = false;
   constructor() {
     this.backdrop.className = 'settings-backdrop';
@@ -86,6 +89,9 @@ export class Settings {
     return this.visible;
   }
   show(page?: string): void {
+    // A page that moved into another opens there, scrolled to its part.
+    this.section = page && page in movedPages ? page : '';
+    if (page && page in movedPages) page = movedPages[page];
     if (pages.some(([name]) => name === page)) {
       this.page = page as Page;
       this.search.value = '';
@@ -175,6 +181,9 @@ export class Settings {
     const scroll = this.backdrop.querySelector('.settings-content')?.scrollTop ?? 0;
     this.backdrop.replaceChildren(sheet);
     content.scrollTop = scroll;
+    const section = this.section && content.querySelector(`[data-section="${this.section}"]`);
+    this.section = '';
+    if (section) section.scrollIntoView?.({ block: 'start' });
     if (searching) {
       this.search.focus();
       this.search.setSelectionRange(caret[0], caret[1]);
