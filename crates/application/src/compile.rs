@@ -13,26 +13,112 @@ pub enum CompileProfile {
     LatexmkXelatex,
     LatexmkLualatex,
     LatexmkPdflatex,
+    /// LaTeX to DVI, then dvipdfmx.
+    LatexmkDvipdfmx,
+    /// LaTeX to DVI, then dvips and ps2pdf.
+    LatexmkDvips,
+    /// Japanese pLaTeX to DVI, then dvipdfmx, with pbibtex and mendex.
+    LatexmkPlatex,
+    /// Unicode upLaTeX to DVI, then dvipdfmx, with upbibtex and upmendex.
+    LatexmkUplatex,
+    /// Plain TeX documents, which end in `\bye`.
+    LatexmkPdftex,
+    LatexmkXetex,
+    LatexmkLuatex,
+    /// Tectonic, which fetches the packages a document needs and reruns by itself.
+    Tectonic,
+    /// ConTeXt (LuaMetaTeX), whose documents use `\starttext`.
+    Context,
 }
 
 impl CompileProfile {
-    /// The TeX engine latexmk runs.
+    pub const ALL: [Self; 12] = [
+        Self::LatexmkXelatex,
+        Self::LatexmkLualatex,
+        Self::LatexmkPdflatex,
+        Self::LatexmkDvipdfmx,
+        Self::LatexmkDvips,
+        Self::LatexmkPlatex,
+        Self::LatexmkUplatex,
+        Self::LatexmkPdftex,
+        Self::LatexmkXetex,
+        Self::LatexmkLuatex,
+        Self::Tectonic,
+        Self::Context,
+    ];
+
+    /// The name a preference or `% !TEX program` gives this profile.
     pub fn engine(self) -> &'static str {
         match self {
             Self::LatexmkXelatex => "xelatex",
             Self::LatexmkLualatex => "lualatex",
             Self::LatexmkPdflatex => "pdflatex",
+            Self::LatexmkDvipdfmx => "latex-dvipdfmx",
+            Self::LatexmkDvips => "latex-dvips",
+            Self::LatexmkPlatex => "platex",
+            Self::LatexmkUplatex => "uplatex",
+            Self::LatexmkPdftex => "pdftex",
+            Self::LatexmkXetex => "xetex",
+            Self::LatexmkLuatex => "luatex",
+            Self::Tectonic => "tectonic",
+            Self::Context => "context",
+        }
+    }
+
+    /// The program that runs the build: latexmk, or the engine that reruns by itself.
+    pub fn driver(self) -> &'static str {
+        match self {
+            Self::Tectonic => "tectonic",
+            Self::Context => "context",
+            _ => "latexmk",
         }
     }
 
     pub fn from_engine(name: &str) -> Option<Self> {
-        match name.trim().to_ascii_lowercase().as_str() {
-            "xelatex" => Some(Self::LatexmkXelatex),
-            "lualatex" => Some(Self::LatexmkLualatex),
-            // Plain `latex` names the DVI route; PDF output means pdfLaTeX.
-            "pdflatex" | "latex" => Some(Self::LatexmkPdflatex),
-            _ => None,
+        let name = name.trim().to_ascii_lowercase();
+        match name.as_str() {
+            // Plain `latex` names the DVI route in some editors and pdfLaTeX in others;
+            // PDF output means pdfLaTeX, as Lino has always read it.
+            "latex" => Some(Self::LatexmkPdflatex),
+            "dvipdfmx" | "latex+dvipdfmx" => Some(Self::LatexmkDvipdfmx),
+            "dvips" | "latex+dvips" => Some(Self::LatexmkDvips),
+            "mkiv" | "lmtx" | "contextmkiv" => Some(Self::Context),
+            name => Self::ALL
+                .into_iter()
+                .find(|profile| profile.engine() == name),
         }
+    }
+
+    /// `text` with its `% !TEX program` line naming `engine`: the line it has among its
+    /// leading comments is rewritten, or one is added at the top.
+    pub fn with_program(text: &str, engine: &str) -> String {
+        let line = format!("% !TEX program = {engine}");
+        let mut offset = 0;
+        for (index, current) in text.split_inclusive('\n').enumerate() {
+            if index >= 32 {
+                break;
+            }
+            let trimmed = current.trim();
+            if !trimmed.is_empty() {
+                let Some(comment) = trimmed.strip_prefix('%') else {
+                    break;
+                };
+                let comment = comment.trim_start().to_ascii_lowercase();
+                if let Some(rest) = comment.strip_prefix("!tex") {
+                    let rest = rest.trim_start();
+                    if rest.starts_with("ts-program") || rest.starts_with("program") {
+                        let ending = &current[current.trim_end_matches(['\r', '\n']).len()..];
+                        return format!(
+                            "{}{line}{ending}{}",
+                            &text[..offset],
+                            &text[offset + current.len()..]
+                        );
+                    }
+                }
+            }
+            offset += current.len();
+        }
+        format!("{line}\n{text}")
     }
 
     /// The engine a document names for itself with `% !TEX program = …` (or the
@@ -312,7 +398,8 @@ pub enum CompileOutcome {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum CompileError {
-    CompilerUnavailable,
+    /// The program the profile builds with, such as latexmk, was not found.
+    CompilerUnavailable(&'static str),
     Cancelled,
     TimedOut,
     OutputLimit,
@@ -365,12 +452,56 @@ mod tests {
             named("% notes\n% !TEX program = XeLaTeX\n"),
             Some(CompileProfile::LatexmkXelatex)
         );
-        assert_eq!(named("% !TEX program = context\n"), None);
+        assert_eq!(
+            named("% !TEX program = context\n"),
+            Some(CompileProfile::Context)
+        );
+        assert_eq!(
+            named("% !TEX program = upLaTeX\n"),
+            Some(CompileProfile::LatexmkUplatex)
+        );
+        assert_eq!(named("% !TEX program = troff\n"), None);
         assert_eq!(
             named("\\documentclass{article}\n% !TEX program = lualatex\n"),
             None
         );
         assert_eq!(named("% !TEX root = main.tex\n"), None);
+    }
+
+    #[test]
+    fn choosing_an_engine_rewrites_or_adds_the_program_line() {
+        let with = CompileProfile::with_program;
+        assert_eq!(
+            with("\\documentclass{article}\n", "lualatex"),
+            "% !TEX program = lualatex\n\\documentclass{article}\n"
+        );
+        assert_eq!(
+            with(
+                "% Paper\r\n%!TeX TS-program=pdflatex\r\n\\documentclass{article}\r\n",
+                "uplatex"
+            ),
+            "% Paper\r\n% !TEX program = uplatex\r\n\\documentclass{article}\r\n"
+        );
+        // A program line after the preamble starts is not the document's own.
+        assert_eq!(
+            with(
+                "\\documentclass{article}\n% !TEX program = xelatex\n",
+                "context"
+            ),
+            "% !TEX program = context\n\\documentclass{article}\n% !TEX program = xelatex\n"
+        );
+        let chosen = with("% !TEX root = main.tex\n", "xetex");
+        assert_eq!(
+            CompileProfile::from_magic_comment(&chosen),
+            Some(CompileProfile::LatexmkXetex)
+        );
+    }
+
+    #[test]
+    fn every_engine_reads_back_from_its_own_name() {
+        for profile in CompileProfile::ALL {
+            assert_eq!(CompileProfile::from_engine(profile.engine()), Some(profile));
+        }
     }
 
     fn index() -> SyncIndex {

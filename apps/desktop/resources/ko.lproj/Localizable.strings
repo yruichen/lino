@@ -717,7 +717,7 @@
 "color.string" = "코드 문자열";
 "color.number" = "코드 숫자";
 "settings.latexEngine" = "엔진";
-"settings.latexEngineDetail" = "XeLaTeX와 LuaLaTeX는 이 컴퓨터의 서체를 사용하며 한국어, 중국어, 일본어 등의 문자를 처리합니다. pdfLaTeX는 라틴 문자 문서에서 가장 빠릅니다. 문서는 % !TEX program = lualatex 같은 첫 줄로 자체 엔진을 지정할 수 있습니다.";
+"settings.latexEngineDetail" = "새 프로젝트는 이 엔진으로 컴파일합니다. XeLaTeX와 LuaLaTeX는 이 컴퓨터의 서체를 사용하며 한국어, 중국어, 일본어 등의 문자를 처리합니다. pdfLaTeX는 라틴 문자 문서에서 가장 빠르고, pLaTeX와 upLaTeX는 일본어 학술지용입니다. 프로젝트는 자체 엔진을 가질 수 있습니다. 프로젝트 페이지에서 선택하면 % !TEX program = lualatex 같은 첫 줄이 기록됩니다.";
 "settings.latexCompiling" = "컴파일";
 "settings.latexCompileOnSave" = "저장할 때 컴파일";
 "settings.latexAutoCompile" = "입력이 멈추면 컴파일";
@@ -737,6 +737,8 @@
 "latex.missingState" = "TeX를 찾을 수 없음";
 "latex.missingTitle" = "LaTeX에는 TeX 배포판이 필요합니다";
 "latex.missingDetail" = "Lino는 TeX 배포판의 latexmk로 컴파일합니다. macOS에서는 MacTeX, Windows에서는 MiKTeX, Linux에서는 TeX Live를 사용합니다. 설치한 후 다시 컴파일하십시오. Lino를 재시작할 필요는 없습니다.";
+"latex.missingEngineDetail" = "이 프로젝트는 %@(으)로 컴파일하지만 이 컴퓨터에서 찾을 수 없습니다. 설치하거나 프로젝트 페이지의 컴파일 영역에서 다른 엔진을 선택하세요.";
+"latex.engineRefused" = "엔진을 설정할 수 없습니다. 지금은 메인 파일을 편집할 수 없습니다.";
 "latex.getTex" = "TeX 다운로드…";
 "latex.compileAgain" = "다시 컴파일";
 "latex.notCompiled" = "컴파일 안 됨";

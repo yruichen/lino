@@ -7,6 +7,15 @@ pub enum CompileProfile {
     LatexmkXelatex,
     LatexmkLualatex,
     LatexmkPdflatex,
+    LatexmkDvipdfmx,
+    LatexmkDvips,
+    LatexmkPlatex,
+    LatexmkUplatex,
+    LatexmkPdftex,
+    LatexmkXetex,
+    LatexmkLuatex,
+    Tectonic,
+    Context,
 }
 
 /// A rectangle on a PDF page in PDF points from the page's top-left corner.

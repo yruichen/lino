@@ -717,7 +717,7 @@
 "color.string" = "Cadenas del código";
 "color.number" = "Números del código";
 "settings.latexEngine" = "Motor";
-"settings.latexEngineDetail" = "XeLaTeX y LuaLaTeX usan las fuentes de este ordenador y admiten chino, japonés y otras escrituras; pdfLaTeX es el más rápido para documentos en alfabeto latino. Un documento puede elegir el suyo con una primera línea como % !TEX program = lualatex.";
+"settings.latexEngineDetail" = "Los proyectos nuevos se compilan con este motor. XeLaTeX y LuaLaTeX usan las fuentes de este ordenador y admiten chino, japonés y otras escrituras; pdfLaTeX es el más rápido para documentos en alfabeto latino; pLaTeX y upLaTeX son para revistas japonesas. Cada proyecto conserva su propio motor: elígelo en la página del proyecto, que escribe una primera línea como % !TEX program = lualatex.";
 "settings.latexCompiling" = "Compilación";
 "settings.latexCompileOnSave" = "Compilar al guardar";
 "settings.latexAutoCompile" = "Compilar tras una pausa al escribir";
@@ -737,6 +737,8 @@
 "latex.missingState" = "No se encontró TeX";
 "latex.missingTitle" = "LaTeX necesita una distribución de TeX";
 "latex.missingDetail" = "Lino compila con latexmk de una distribución de TeX: MacTeX en macOS, MiKTeX en Windows o TeX Live en Linux. Instala una y vuelve a compilar; Lino la encuentra sin reiniciar.";
+"latex.missingEngineDetail" = "Este proyecto se compila con %@, que no se encontró en este ordenador. Instálalo o elige otro motor en la sección Compilar de la página del proyecto.";
+"latex.engineRefused" = "No se pudo cambiar el motor; el archivo principal no se puede editar ahora.";
 "latex.getTex" = "Descargar TeX…";
 "latex.compileAgain" = "Volver a compilar";
 "latex.notCompiled" = "Sin compilar";

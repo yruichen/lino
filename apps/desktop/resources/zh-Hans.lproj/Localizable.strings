@@ -717,7 +717,7 @@
 "color.string" = "代码字符串";
 "color.number" = "代码数字";
 "settings.latexEngine" = "引擎";
-"settings.latexEngineDetail" = "XeLaTeX 和 LuaLaTeX 使用本机字体，支持中文、日文等文字；pdfLaTeX 编译拉丁字母文档最快。文档可以用首行注释指定自己的引擎，例如 % !TEX program = lualatex。";
+"settings.latexEngineDetail" = "新项目用这个引擎编译。XeLaTeX 与 LuaLaTeX 使用本机字体，支持中文、日文等文字；pdfLaTeX 编译拉丁字母文档最快；pLaTeX 与 upLaTeX 用于日文期刊。项目可以有自己的引擎：在项目页选择，Lino 会写入首行注释，例如 % !TEX program = lualatex。";
 "settings.latexCompiling" = "编译";
 "settings.latexCompileOnSave" = "保存时编译";
 "settings.latexAutoCompile" = "输入停顿后编译";
@@ -737,6 +737,8 @@
 "latex.missingState" = "未找到 TeX";
 "latex.missingTitle" = "LaTeX 需要安装 TeX 发行版";
 "latex.missingDetail" = "Lino 使用 TeX 发行版中的 latexmk 编译：macOS 上为 MacTeX，Windows 上为 MiKTeX，Linux 上为 TeX Live。安装后再次编译即可，无需重启 Lino。";
+"latex.missingEngineDetail" = "这个项目用 %@ 编译，但本机没有找到它。请安装它，或在项目页的“编译”区块改用其他引擎。";
+"latex.engineRefused" = "无法设置引擎：主文件现在不能编辑。";
 "latex.getTex" = "下载 TeX…";
 "latex.compileAgain" = "重新编译";
 "latex.notCompiled" = "尚未编译";

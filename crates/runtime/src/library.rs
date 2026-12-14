@@ -53,6 +53,22 @@ impl DocumentRuntime {
             })
     }
 
+    /// Names `engine`, such as "uplatex", in the `% !TEX program` line of a main file no
+    /// document has open, so the project compiles with it wherever it is opened.
+    pub fn set_latex_program(&self, path: &Path, engine: &str) -> Result<(), WireError> {
+        use lino_application::compile::CompileProfile;
+        let Some(profile) = CompileProfile::from_engine(engine) else {
+            return Err(error(
+                ErrorCode::InvalidMessage,
+                "Unsupported LaTeX engine",
+                false,
+            ));
+        };
+        self.rewrite_closed_file(path, |text| {
+            CompileProfile::with_program(text, profile.engine())
+        })
+    }
+
     /// Adds `text` to the end of a `.bib` that no document has open, with the same
     /// version-checked atomic replacement a save uses. An open `.bib` is changed through
     /// its editor instead, so the change joins its undo history and unsaved state.
@@ -61,12 +77,21 @@ impl DocumentRuntime {
     }
 
     /// Adds what `addition` makes of the current text to the end of a file no document
-    /// has open, keeping its byte order mark, with a save's version-checked atomic
-    /// replacement.
+    /// has open.
     pub(crate) fn append_to_closed_file(
         &self,
         path: &Path,
         addition: impl FnOnce(&str) -> String,
+    ) -> Result<(), WireError> {
+        self.rewrite_closed_file(path, |text| format!("{text}{}", addition(text)))
+    }
+
+    /// Replaces the text of a file no document has open with what `change` makes of it,
+    /// keeping its byte order mark, with a save's version-checked atomic replacement.
+    pub(crate) fn rewrite_closed_file(
+        &self,
+        path: &Path,
+        change: impl FnOnce(&str) -> String,
     ) -> Result<(), WireError> {
         let _gate = self
             .file_gate
@@ -82,12 +107,11 @@ impl DocumentRuntime {
                 ));
             }
             let loaded = self.resources.load(file).map_err(storage_error)?;
-            let text = addition(&loaded.text);
-            let mut bytes = Vec::with_capacity(loaded.text.len() + text.len() + 3);
+            let text = change(&loaded.text);
+            let mut bytes = Vec::with_capacity(text.len() + 3);
             if loaded.format.utf8_bom {
                 bytes.extend_from_slice(&[0xef, 0xbb, 0xbf]);
             }
-            bytes.extend_from_slice(loaded.text.as_bytes());
             bytes.extend_from_slice(text.as_bytes());
             self.resources
                 .commit_bytes(file, Some(loaded.version), &bytes)

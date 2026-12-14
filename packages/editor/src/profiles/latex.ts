@@ -24,6 +24,7 @@ import {
   insertFigures,
   prepareFigureDrop,
 } from '../features/latex/figure-drop.ts';
+import { LATEX_PROGRAMS, programEdit } from '../features/latex/magic-program.ts';
 
 /**
  * LaTeX deliberately uses a source-only profile. It shares the document
@@ -152,6 +153,13 @@ export class LatexEditor extends SourceEditor {
   }
   /** Writes a figure of a project image, named from the main file's folder, after the
    * cursor's line. */
+  /** Names the engine in the `% !TEX program` line, as a step of its own to undo. */
+  setProgram(engine: string): boolean {
+    if (this.view.state.readOnly || this.composing() || !(LATEX_PROGRAMS as readonly string[]).includes(engine))
+      return false;
+    this.view.dispatch({ changes: programEdit(this.view.state.doc.toString(), engine), userEvent: 'input.engine' });
+    return true;
+  }
   insertFigure(path: string): boolean {
     if (this.view.state.readOnly || this.composing()) return false;
     insertFigures(this.view, this.view.state.selection.main.head, [path], this.symbols.current.labels);

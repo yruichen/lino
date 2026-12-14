@@ -717,7 +717,7 @@
 "color.string" = "Chaînes du code";
 "color.number" = "Nombres du code";
 "settings.latexEngine" = "Moteur";
-"settings.latexEngineDetail" = "XeLaTeX et LuaLaTeX utilisent les polices de cet ordinateur et gèrent le chinois, le japonais et d’autres écritures ; pdfLaTeX est le plus rapide pour les documents en alphabet latin. Un document peut choisir le sien avec une première ligne comme % !TEX program = lualatex.";
+"settings.latexEngineDetail" = "Les nouveaux projets se compilent avec ce moteur. XeLaTeX et LuaLaTeX utilisent les polices de cet ordinateur et gèrent le chinois, le japonais et d’autres écritures ; pdfLaTeX est le plus rapide pour les documents en alphabet latin ; pLaTeX et upLaTeX servent aux revues japonaises. Chaque projet garde son propre moteur : choisissez-le dans la page du projet, qui écrit une première ligne comme % !TEX program = lualatex.";
 "settings.latexCompiling" = "Compilation";
 "settings.latexCompileOnSave" = "Compiler à l’enregistrement";
 "settings.latexAutoCompile" = "Compiler après une pause dans la saisie";
@@ -737,6 +737,8 @@
 "latex.missingState" = "TeX introuvable";
 "latex.missingTitle" = "LaTeX nécessite une distribution TeX";
 "latex.missingDetail" = "Lino compile avec latexmk d’une distribution TeX : MacTeX sur macOS, MiKTeX sur Windows ou TeX Live sur Linux. Installez-en une, puis compilez à nouveau ; Lino la trouve sans redémarrer.";
+"latex.missingEngineDetail" = "Ce projet se compile avec %@, introuvable sur cet ordinateur. Installez-le ou choisissez un autre moteur dans la section Compiler de la page du projet.";
+"latex.engineRefused" = "Le moteur n’a pas pu être changé ; le fichier principal ne peut pas être modifié pour l’instant.";
 "latex.getTex" = "Télécharger TeX…";
 "latex.compileAgain" = "Compiler à nouveau";
 "latex.notCompiled" = "Non compilé";

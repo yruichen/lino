@@ -1,4 +1,5 @@
-//! LaTeX compiles with latexmk and the engine the user chose. Each project builds in a
+//! LaTeX compiles with latexmk and the engine the user chose, or with Tectonic or
+//! ConTeXt, which rerun by themselves. Each project builds in a
 //! copy of its folder, never in the folder itself; with a cache configured, the copy and
 //! the engine's output are kept per project, so a recompile copies only changed files and
 //! latexmk reruns only what they affect. The build also yields SyncTeX positions and the
@@ -165,13 +166,62 @@ impl LatexCompiler {
     }
 }
 
+/// What latexmk is told for each engine. The DVI routes and the plain TeX engines reuse
+/// latexmk's own rules with the engine's command in place of LaTeX's; pLaTeX and upLaTeX
+/// also take the bibliography and index programs made for Japanese.
+fn latexmk_arguments(profile: CompileProfile) -> &'static [&'static str] {
+    match profile {
+        CompileProfile::LatexmkLualatex => &["-lualatex"],
+        CompileProfile::LatexmkPdflatex => &["-pdf"],
+        CompileProfile::LatexmkDvipdfmx => &["-pdfdvi"],
+        CompileProfile::LatexmkDvips => &["-pdfps"],
+        CompileProfile::LatexmkPlatex => &[
+            "-pdfdvi",
+            "-latex=platex %O %S",
+            "-e",
+            "$bibtex = q/pbibtex %O %S/; $makeindex = q/mendex %O -o %D %S/",
+        ],
+        CompileProfile::LatexmkUplatex => &[
+            "-pdfdvi",
+            "-latex=uplatex %O %S",
+            "-e",
+            "$bibtex = q/upbibtex %O %S/; $makeindex = q/upmendex %O -o %D %S/",
+        ],
+        CompileProfile::LatexmkPdftex => &["-pdf", "-pdflatex=pdftex %O %S"],
+        CompileProfile::LatexmkXetex => &["-xelatex", "-xelatex=xetex %O %S"],
+        CompileProfile::LatexmkLuatex => &["-lualatex", "-lualatex=luatex %O %S"],
+        CompileProfile::LatexmkXelatex | CompileProfile::Tectonic | CompileProfile::Context => {
+            &["-xelatex"]
+        }
+    }
+}
+
+/// Tectonic keeps its log and SyncTeX file; `--untrusted` turns shell escape off.
+fn tectonic_arguments() -> [&'static str; 5] {
+    [
+        "--synctex",
+        "--keep-logs",
+        "--untrusted",
+        "--chatter",
+        "minimal",
+    ]
+}
+
+fn context_arguments() -> [&'static str; 2] {
+    ["--nonstopmode", "--synctex=-1"]
+}
+
 impl CompilerPort for LatexCompiler {
-    fn is_available(&self) -> bool {
-        let Some(mut command) = toolchain::latexmk() else {
+    fn is_available(&self, profile: CompileProfile) -> bool {
+        let Some(mut command) = toolchain::tool(profile.driver()) else {
             return false;
         };
         command
-            .arg("-version")
+            .arg(if profile == CompileProfile::Context {
+                "--version"
+            } else {
+                "-version"
+            })
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status()
@@ -242,26 +292,44 @@ impl CompilerPort for LatexCompiler {
         let console_path = workspace.output.join("lino-latexmk.log");
         let console = File::create(&console_path).map_err(map_io)?;
         let console_errors = console.try_clone().map_err(map_io)?;
-        let engine = match request.profile {
-            CompileProfile::LatexmkXelatex => "-xelatex",
-            CompileProfile::LatexmkLualatex => "-lualatex",
-            CompileProfile::LatexmkPdflatex => "-pdf",
-        };
         let root_name = root_name.to_string_lossy().into_owned();
         let started = SystemTime::now();
-        let mut child = toolchain::latexmk()
-            .ok_or(CompileError::CompilerUnavailable)?
-            .args([
-                engine,
-                "-synctex=-1",
-                "-interaction=nonstopmode",
-                "-halt-on-error",
-                "-file-line-error",
-                "-no-shell-escape",
-            ])
-            .arg(format!("-outdir={}", workspace.output.display()))
-            .arg(&root_name)
-            .current_dir(&workspace.source)
+        let driver = request.profile.driver();
+        let mut command =
+            toolchain::tool(driver).ok_or(CompileError::CompilerUnavailable(driver))?;
+        match request.profile {
+            CompileProfile::Tectonic => {
+                command
+                    .args(tectonic_arguments())
+                    .arg("--outdir")
+                    .arg(&workspace.output)
+                    .arg(&root_name)
+                    .current_dir(&workspace.source);
+            }
+            CompileProfile::Context => {
+                // ConTeXt writes beside where it runs and finds the file only by its full path.
+                command
+                    .args(context_arguments())
+                    .arg(format!("--path={}", workspace.source.display()))
+                    .arg(workspace.source.join(&root_name))
+                    .current_dir(&workspace.output);
+            }
+            profile => {
+                command
+                    .args(latexmk_arguments(profile))
+                    .args([
+                        "-synctex=-1",
+                        "-interaction=nonstopmode",
+                        "-halt-on-error",
+                        "-file-line-error",
+                        "-no-shell-escape",
+                    ])
+                    .arg(format!("-outdir={}", workspace.output.display()))
+                    .arg(&root_name)
+                    .current_dir(&workspace.source);
+            }
+        }
+        let mut child = command
             // Unwrapped log lines keep each message whole for the diagnostics.
             .env("max_print_line", "10000")
             .env("error_line", "254")
@@ -271,7 +339,7 @@ impl CompilerPort for LatexCompiler {
             .stderr(Stdio::from(console_errors))
             .spawn()
             .map_err(|error| match error.kind() {
-                io::ErrorKind::NotFound => CompileError::CompilerUnavailable,
+                io::ErrorKind::NotFound => CompileError::CompilerUnavailable(driver),
                 _ => map_io(error),
             })?;
 
@@ -307,7 +375,16 @@ impl CompilerPort for LatexCompiler {
             &console_path
         })
         .or_else(|_| read_log(&console_path))?;
-        let diagnostics = log::parse(&log);
+        let mut diagnostics = log::parse(&log);
+        // ConTeXt names files by their full path in the build copy; the project names them
+        // from its own folder.
+        for diagnostic in &mut diagnostics {
+            if let Some(file) = &diagnostic.file {
+                if let Ok(relative) = Path::new(file).strip_prefix(&workspace.source) {
+                    diagnostic.file = Some(format!("./{}", relative.display()));
+                }
+            }
+        }
         let symbols = symbols::collect(&workspace.output, &copied.bibliographies);
         let pdf = fs::read(output("pdf")).ok();
         let valid_pdf = pdf
@@ -331,7 +408,10 @@ impl CompilerPort for LatexCompiler {
             pdf: pdf.expect("validated PDF is present"),
             log,
             diagnostics,
-            compiler: format!("latexmk + {}", request.profile.engine()),
+            compiler: match request.profile.driver() {
+                "latexmk" => format!("latexmk + {}", request.profile.engine()),
+                driver => driver.to_owned(),
+            },
             sync,
             symbols,
         }))
@@ -462,6 +542,7 @@ fn remove_stale(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use lino_application::compile::CompileDiagnosticSeverity;
 
     #[test]
     fn a_build_cache_inside_the_project_is_not_mirrored_into_itself() {
@@ -480,5 +561,131 @@ mod tests {
         assert!(source.join("data").is_dir());
         assert!(!source.join("data/LaTeX Builds").exists());
         assert_eq!(copied.files, 2);
+    }
+
+    /// The programs each profile needs beyond its driver; a computer without them skips it.
+    fn programs(profile: CompileProfile) -> &'static [&'static str] {
+        match profile {
+            CompileProfile::LatexmkXelatex => &["xelatex"],
+            CompileProfile::LatexmkLualatex => &["lualatex"],
+            CompileProfile::LatexmkPdflatex => &["pdflatex"],
+            CompileProfile::LatexmkDvipdfmx => &["latex", "dvipdfmx"],
+            CompileProfile::LatexmkDvips => &["latex", "dvips", "ps2pdf"],
+            CompileProfile::LatexmkPlatex => &["platex", "pbibtex", "dvipdfmx"],
+            CompileProfile::LatexmkUplatex => &["uplatex", "upbibtex", "dvipdfmx"],
+            CompileProfile::LatexmkPdftex => &["pdftex"],
+            CompileProfile::LatexmkXetex => &["xetex"],
+            CompileProfile::LatexmkLuatex => &["luatex"],
+            CompileProfile::Tectonic | CompileProfile::Context => &[],
+        }
+    }
+
+    /// A small document in each family's own form, and one with an error on line 3.
+    fn documents(profile: CompileProfile) -> (&'static str, &'static str) {
+        match profile {
+            CompileProfile::LatexmkPlatex | CompileProfile::LatexmkUplatex => (
+                "\\documentclass{jsarticle}\n\\begin{document}\n日本語の文書 \\cite{k}。\n\\bibliographystyle{jplain}\n\\bibliography{refs}\n\\end{document}\n",
+                "\\documentclass{jsarticle}\n\\begin{document}\n\\undefinedthing\n\\end{document}\n",
+            ),
+            CompileProfile::LatexmkPdftex
+            | CompileProfile::LatexmkXetex
+            | CompileProfile::LatexmkLuatex => (
+                "Hello plain \\TeX.\n\n\\input chapter\n\\bye\n",
+                "Hello.\n\n\\undefinedthing\n\\bye\n",
+            ),
+            CompileProfile::Context => (
+                "\\starttext\n\\startsection[title=Hello]\nHello Con\\TeX t.\n\\stopsection\n\\stoptext\n",
+                "\\starttext\nHello.\n\\undefinedthing\n\\stoptext\n",
+            ),
+            _ => (
+                "\\documentclass{article}\n\\begin{document}\nHello \\cite{k}, see \\ref{s}.\n\\section{One}\\label{s}\n\\input{chapter}\n\\bibliographystyle{plain}\n\\bibliography{refs}\n\\end{document}\n",
+                "\\documentclass{article}\n\\begin{document}\n\\undefinedthing\n\\end{document}\n",
+            ),
+        }
+    }
+
+    fn compile_with(
+        compiler: &LatexCompiler,
+        folder: &Path,
+        profile: CompileProfile,
+        text: &str,
+    ) -> CompileOutcome {
+        use lino_application::{
+            compile::CompilePlace,
+            jobs::JobId,
+            projects::{ProjectGeneration, ProjectId, RootFileRef},
+        };
+        use lino_document::{EditorEpoch, FileRef, SessionId, Snapshot};
+        let root = folder.join("main.tex");
+        fs::write(&root, text).unwrap();
+        let request = CompileRequest::fixed_snapshot(
+            JobId(1),
+            SessionId(1),
+            EditorEpoch(1),
+            FileRef(1),
+            ProjectId(1),
+            RootFileRef(FileRef(1)),
+            ProjectGeneration(1),
+            profile,
+            Snapshot::new(text.to_owned()).unwrap(),
+            CompilePlace {
+                root,
+                source_path: "main.tex".into(),
+                overlays: vec![],
+            },
+        );
+        compiler
+            .compile(&request, &AtomicBool::new(false))
+            .unwrap_or_else(|error| panic!("{profile:?}: {error:?}"))
+    }
+
+    /// Each engine whose programs this computer has compiles a document of its own kind
+    /// to a PDF with SyncTeX positions, and places an error on its file and line.
+    #[test]
+    fn every_installed_engine_compiles_and_places_its_errors() {
+        let cache = tempfile::tempdir().unwrap();
+        let compiler = LatexCompiler::new();
+        compiler.configure_cache(cache.path().to_path_buf());
+        for profile in CompileProfile::ALL {
+            let installed = compiler.is_available(profile)
+                && programs(profile)
+                    .iter()
+                    .all(|program| toolchain::tool(program).is_some());
+            if !installed {
+                eprintln!("skipped {profile:?}: not installed");
+                continue;
+            }
+            let project = tempfile::tempdir().unwrap();
+            fs::write(project.path().join("chapter.tex"), "A chapter.\n").unwrap();
+            fs::write(
+                project.path().join("refs.bib"),
+                "@book{k, author={Knuth, Donald}, title={The TeXbook}, year={1984}, publisher={Addison-Wesley}}\n",
+            )
+            .unwrap();
+            let (good, bad) = documents(profile);
+            match compile_with(&compiler, project.path(), profile, good) {
+                CompileOutcome::Succeeded(output) => {
+                    assert!(output.pdf.starts_with(b"%PDF-"), "{profile:?}");
+                    assert!(output.sync.is_some(), "{profile:?} wrote no SyncTeX");
+                }
+                CompileOutcome::Failed { log, .. } => {
+                    panic!(
+                        "{profile:?} failed:\n{}",
+                        &log[log.len().saturating_sub(3000)..]
+                    )
+                }
+            }
+            match compile_with(&compiler, project.path(), profile, bad) {
+                CompileOutcome::Failed { diagnostics, .. } => {
+                    let error = diagnostics
+                        .iter()
+                        .find(|item| item.severity == CompileDiagnosticSeverity::Error)
+                        .unwrap_or_else(|| panic!("{profile:?}: no error in {diagnostics:?}"));
+                    assert_eq!(error.file.as_deref(), Some("./main.tex"), "{profile:?}");
+                    assert_eq!(error.line, Some(3), "{profile:?}");
+                }
+                CompileOutcome::Succeeded(_) => panic!("{profile:?} compiled an error"),
+            }
+        }
     }
 }

@@ -14,6 +14,11 @@ pub(super) fn parse(log: &str) -> Vec<CompileDiagnostic> {
         r"^(?:LaTeX|(?:Package|Class) (?P<package>[\w.-]+)|LaTeX (?P<kind>\w+)) Warning: (?P<message>.*)$",
     )
     .expect("static warning expression");
+    // ConTeXt: `tex error       > tex error on line 2 in file /…/main.tex: Undefined …`.
+    let context_error = Regex::new(
+        r"^tex error\s*> tex error on line (?P<line>[0-9]+) in file (?P<file>.+?): (?P<message>.*)$",
+    )
+    .expect("static ConTeXt error expression");
     let input_line =
         Regex::new(r"(?:on|at) input line (?P<line>[0-9]+)").expect("static line expression");
     let box_lines =
@@ -41,6 +46,17 @@ pub(super) fn parse(log: &str) -> Vec<CompileDiagnostic> {
                     message,
                 );
             }
+            continue;
+        }
+        if let Some(captures) = context_error.captures(line) {
+            push(
+                &mut found,
+                &mut seen,
+                Some(captures["file"].to_owned()),
+                captures["line"].parse().ok(),
+                CompileDiagnosticSeverity::Error,
+                captures["message"].trim(),
+            );
             continue;
         }
         if let Some(captures) = warning.captures(line) {
@@ -235,5 +251,16 @@ LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.
                 (None, None, Warning, "There were undefined references"),
             ]
         );
+    }
+
+    #[test]
+    fn a_context_error_names_its_file_and_line() {
+        let log = "fonts           > 'fallback modern rm 12pt' is loaded\ntex error       > tex error on line 2 in file /build/main.tex: Undefined control sequence\n";
+        let found = parse(log);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].file.as_deref(), Some("/build/main.tex"));
+        assert_eq!(found[0].line, Some(2));
+        assert_eq!(found[0].severity, CompileDiagnosticSeverity::Error);
+        assert_eq!(found[0].message, "Undefined control sequence");
     }
 }

@@ -305,6 +305,10 @@ const api = {
     return editor instanceof LatexEditor && session?.status.session_id === owner && editor.insertFigure(path);
   },
   /** Adds an entry a citation brings to the end of the bibliography of session `owner`. */
+  /** Names the project's engine in the main file's `% !TEX program` line, session `owner`. */
+  setLatexProgram(owner: string, engine: string): boolean {
+    return editor instanceof LatexEditor && session?.status.session_id === owner && editor.setProgram(engine);
+  },
   appendBibliography(owner: string, text: string): boolean {
     return editor instanceof BibliographyEditor && session?.status.session_id === owner && editor.appendText(text);
   },

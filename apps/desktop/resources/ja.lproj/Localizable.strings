@@ -717,7 +717,7 @@
 "color.string" = "コードの文字列";
 "color.number" = "コードの数値";
 "settings.latexEngine" = "エンジン";
-"settings.latexEngineDetail" = "XeLaTeX と LuaLaTeX はこのコンピュータのフォントを使い、日本語や中国語などの文字を扱えます。pdfLaTeX はラテン文字の書類で最も高速です。書類は % !TEX program = lualatex のような1行目で独自のエンジンを指定できます。";
+"settings.latexEngineDetail" = "新しいプロジェクトはこのエンジンでコンパイルします。XeLaTeX と LuaLaTeX はこのコンピュータのフォントを使い、日本語や中国語などの文字を扱えます。pdfLaTeX はラテン文字の書類で最も高速です。pLaTeX と upLaTeX は和文誌向けです。プロジェクトは独自のエンジンを持てます。プロジェクトページで選ぶと、% !TEX program = lualatex のような1行目が書き込まれます。";
 "settings.latexCompiling" = "コンパイル";
 "settings.latexCompileOnSave" = "保存時にコンパイル";
 "settings.latexAutoCompile" = "入力が止まったらコンパイル";
@@ -737,6 +737,8 @@
 "latex.missingState" = "TeX が見つかりません";
 "latex.missingTitle" = "LaTeX には TeX ディストリビューションが必要です";
 "latex.missingDetail" = "Lino は TeX ディストリビューションの latexmk でコンパイルします（macOS では MacTeX、Windows では MiKTeX、Linux では TeX Live）。インストール後にもう一度コンパイルしてください。Lino を再起動する必要はありません。";
+"latex.missingEngineDetail" = "このプロジェクトは %@ でコンパイルしますが、このコンピュータに見つかりません。インストールするか、プロジェクトページの「コンパイル」で別のエンジンを選んでください。";
+"latex.engineRefused" = "エンジンを設定できませんでした。メインファイルは今は編集できません。";
 "latex.getTex" = "TeX をダウンロード…";
 "latex.compileAgain" = "再コンパイル";
 "latex.notCompiled" = "未コンパイル";
