@@ -6,6 +6,7 @@ import { foldable } from '@codemirror/language';
 import { EditorSelection, EditorState } from '@codemirror/state';
 import { LatexEditor } from '../../packages/editor/src/profiles/latex.ts';
 import { latexMarkup, latexMarkupCommands } from '../../packages/editor/src/features/latex/markup.ts';
+import { latexHeadings } from '../../packages/editor/src/features/latex/structure.ts';
 import { latexCounts } from '../../packages/editor/src/features/latex/statistics.ts';
 import { latexCompletionSource, referenceInsertion } from '../../packages/editor/src/features/latex/completion.ts';
 import { lineKeys } from '../../packages/editor/src/features/latex/references.ts';
@@ -92,6 +93,35 @@ test('LaTeX sections and environments fold up to their end', () => {
     assert.deepEqual(foldable(state, line(7).from, line(7).to), { from: line(7).to, to: line(8).to });
     assert.deepEqual(foldable(state, line(10).from, line(10).to), { from: line(10).to, to: line(11).to });
     assert.equal(foldable(state, line(4).from, line(4).to), null);
+  });
+});
+
+test('ConTeXt sections are outlined, and \\start … \\stop pairs fold', () => {
+  const context = [
+    '\\starttext', // 1
+    '\\startchapter[title={Results, {\\em first}},reference=ch:res]', // 2
+    '\\startsection[reference=sec:a, title=Plain]', // 3
+    'Text.', // 4
+    '\\stopsection', // 5
+    '\\startformula', // 6
+    '  E = mc^2', // 7
+    '\\stopformula', // 8
+    '\\stopchapter', // 9
+    '\\stoptext', // 10
+  ].join('\n');
+  withEditor(context, editor => {
+    const state = editor.view.state;
+    const line = (number: number) => state.doc.line(number);
+    assert.deepEqual(
+      latexHeadings(state.doc).map(heading => [heading.level, heading.title]),
+      [
+        [1, 'Results, first'],
+        [2, 'Plain'],
+      ],
+    );
+    assert.deepEqual(foldable(state, line(3).from, line(3).to), { from: line(3).to, to: line(4).to });
+    assert.deepEqual(foldable(state, line(6).from, line(6).to), { from: line(6).to, to: line(7).to });
+    assert.deepEqual(foldable(state, line(2).from, line(2).to), { from: line(2).to, to: line(8).to });
   });
 });
 

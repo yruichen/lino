@@ -166,6 +166,10 @@ impl LatexCompiler {
     }
 }
 
+/// latexmk's `-pdfdvi` runs `dvipdf`, Ghostscript's, which can't place the images
+/// graphicx's dvipdfmx driver writes; dvipdfmx itself can.
+const DVIPDFMX: &str = "$dvipdf = q/dvipdfmx %O -o %D %S/";
+
 /// What latexmk is told for each engine. The DVI routes and the plain TeX engines reuse
 /// latexmk's own rules with the engine's command in place of LaTeX's; pLaTeX and upLaTeX
 /// also take the bibliography and index programs made for Japanese.
@@ -173,17 +177,21 @@ fn latexmk_arguments(profile: CompileProfile) -> &'static [&'static str] {
     match profile {
         CompileProfile::LatexmkLualatex => &["-lualatex"],
         CompileProfile::LatexmkPdflatex => &["-pdf"],
-        CompileProfile::LatexmkDvipdfmx => &["-pdfdvi"],
+        CompileProfile::LatexmkDvipdfmx => &["-pdfdvi", "-e", DVIPDFMX],
         CompileProfile::LatexmkDvips => &["-pdfps"],
         CompileProfile::LatexmkPlatex => &[
             "-pdfdvi",
             "-latex=platex %O %S",
+            "-e",
+            DVIPDFMX,
             "-e",
             "$bibtex = q/pbibtex %O %S/; $makeindex = q/mendex %O -o %D %S/",
         ],
         CompileProfile::LatexmkUplatex => &[
             "-pdfdvi",
             "-latex=uplatex %O %S",
+            "-e",
+            DVIPDFMX,
             "-e",
             "$bibtex = q/upbibtex %O %S/; $makeindex = q/upmendex %O -o %D %S/",
         ],
@@ -277,6 +285,9 @@ impl CompilerPort for LatexCompiler {
         )
         .map_err(map_io)?;
         remove_stale(&workspace.source, Path::new(""), &copied.seen).map_err(map_io)?;
+        // `\include{chapters/one}` writes `chapters/one.aux` in the output folder, which
+        // TeX can't do unless the folder is there.
+        mirror_folders(&workspace.source, &workspace.output, Path::new("")).map_err(map_io)?;
         // Open documents compile as they are in the editor, saved or not.
         let place = &request.place;
         for (relative, text) in std::iter::once((&place.source_path, &request.source))
@@ -322,7 +333,9 @@ impl CompilerPort for LatexCompiler {
                         "-interaction=nonstopmode",
                         "-halt-on-error",
                         "-file-line-error",
-                        "-no-shell-escape",
+                        // The distribution's short list of safe programs only, such as
+                        // the ones that convert EPS figures or measure PNGs for dvipdfmx.
+                        "-shell-restricted",
                     ])
                     .arg(format!("-outdir={}", workspace.output.display()))
                     .arg(&root_name)
@@ -463,6 +476,19 @@ fn inside(relative: &str) -> Result<&Path, CompileError> {
 /// time changed. Hidden folders such as `.git` are left out; TeX never reads them. So is
 /// the build cache when it sits inside the project, or the copy would hold itself.
 /// `source` and `builds` are canonical.
+/// Makes each folder under `source` under `target` too.
+fn mirror_folders(source: &Path, target: &Path, relative: &Path) -> io::Result<()> {
+    for entry in fs::read_dir(source.join(relative))? {
+        let entry = entry?;
+        if entry.file_type()?.is_dir() {
+            let path = relative.join(entry.file_name());
+            fs::create_dir_all(target.join(&path))?;
+            mirror_folders(source, target, &path)?;
+        }
+    }
+    Ok(())
+}
+
 fn mirror(
     source: &Path,
     target: &Path,
@@ -563,6 +589,15 @@ mod tests {
         assert_eq!(copied.files, 2);
     }
 
+    /// A one-pixel PNG.
+    const DOT_PNG: &[u8] = &[
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f,
+        0x15, 0xc4, 0x89, 0x00, 0x00, 0x00, 0x0b, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x60,
+        0x00, 0x02, 0x00, 0x00, 0x05, 0x00, 0x01, 0x7a, 0x5e, 0xab, 0x3f, 0x00, 0x00, 0x00, 0x00,
+        0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+    ];
+
     /// The programs each profile needs beyond its driver; a computer without them skips it.
     fn programs(profile: CompileProfile) -> &'static [&'static str] {
         match profile {
@@ -584,7 +619,7 @@ mod tests {
     fn documents(profile: CompileProfile) -> (&'static str, &'static str) {
         match profile {
             CompileProfile::LatexmkPlatex | CompileProfile::LatexmkUplatex => (
-                "\\documentclass{jsarticle}\n\\begin{document}\n日本語の文書 \\cite{k}。\n\\bibliographystyle{jplain}\n\\bibliography{refs}\n\\end{document}\n",
+                "\\documentclass[dvipdfmx]{jsarticle}\n\\usepackage{graphicx}\n\\begin{document}\n日本語の文書 \\cite{k}。\\includegraphics{figures/dot.png}\n\\include{chapters/one}\n\\bibliographystyle{jplain}\n\\bibliography{refs}\n\\end{document}\n",
                 "\\documentclass{jsarticle}\n\\begin{document}\n\\undefinedthing\n\\end{document}\n",
             ),
             CompileProfile::LatexmkPdftex
@@ -597,8 +632,17 @@ mod tests {
                 "\\starttext\n\\startsection[title=Hello]\nHello Con\\TeX t.\n\\stopsection\n\\stoptext\n",
                 "\\starttext\nHello.\n\\undefinedthing\n\\stoptext\n",
             ),
+            // dvips places EPS figures, not PNGs; dvipdfmx needs its graphicx driver named.
+            CompileProfile::LatexmkDvips => (
+                "\\documentclass{article}\n\\begin{document}\nHello \\cite{k}, see \\ref{s}.\n\\section{One}\\label{s}\n\\input{chapter}\n\\include{chapters/one}\n\\bibliographystyle{plain}\n\\bibliography{refs}\n\\end{document}\n",
+                "\\documentclass{article}\n\\begin{document}\n\\undefinedthing\n\\end{document}\n",
+            ),
+            CompileProfile::LatexmkDvipdfmx => (
+                "\\documentclass[dvipdfmx]{article}\n\\usepackage{graphicx}\n\\begin{document}\nHello \\cite{k}, see \\ref{s}.\n\\section{One}\\label{s}\n\\input{chapter}\n\\include{chapters/one}\n\\includegraphics{figures/dot.png}\n\\bibliographystyle{plain}\n\\bibliography{refs}\n\\end{document}\n",
+                "\\documentclass{article}\n\\begin{document}\n\\undefinedthing\n\\end{document}\n",
+            ),
             _ => (
-                "\\documentclass{article}\n\\begin{document}\nHello \\cite{k}, see \\ref{s}.\n\\section{One}\\label{s}\n\\input{chapter}\n\\bibliographystyle{plain}\n\\bibliography{refs}\n\\end{document}\n",
+                "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\nHello \\cite{k}, see \\ref{s}.\n\\section{One}\\label{s}\n\\input{chapter}\n\\include{chapters/one}\n\\includegraphics{figures/dot.png}\n\\bibliographystyle{plain}\n\\bibliography{refs}\n\\end{document}\n",
                 "\\documentclass{article}\n\\begin{document}\n\\undefinedthing\n\\end{document}\n",
             ),
         }
@@ -657,6 +701,11 @@ mod tests {
             }
             let project = tempfile::tempdir().unwrap();
             fs::write(project.path().join("chapter.tex"), "A chapter.\n").unwrap();
+            // An \include in a folder, and a PNG that the DVI routes must measure.
+            fs::create_dir_all(project.path().join("chapters")).unwrap();
+            fs::write(project.path().join("chapters/one.tex"), "Chapter one.\n").unwrap();
+            fs::create_dir_all(project.path().join("figures")).unwrap();
+            fs::write(project.path().join("figures/dot.png"), DOT_PNG).unwrap();
             fs::write(
                 project.path().join("refs.bib"),
                 "@book{k, author={Knuth, Donald}, title={The TeXbook}, year={1984}, publisher={Addison-Wesley}}\n",

@@ -36,7 +36,10 @@ pub(super) fn parse(log: &str) -> Vec<CompileDiagnostic> {
         if let Some(captures) = error.captures(line) {
             let message = captures["message"].trim();
             // The stop that follows an error repeats it without saying more.
-            if !message.is_empty() && !message.starts_with("Emergency stop") {
+            if !message.is_empty()
+                && !message.starts_with("Emergency stop")
+                && !message.starts_with("==> Fatal error occurred")
+            {
                 push(
                     &mut found,
                     &mut seen,
