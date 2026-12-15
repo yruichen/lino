@@ -441,6 +441,9 @@ button.section svg {
   margin: 6px calc(var(--inset) + var(--edge));
   color: var(--muted);
 }
+.note.head {
+  flex: none;
+}
 .pill {
   display: block;
   margin-top: 10px;

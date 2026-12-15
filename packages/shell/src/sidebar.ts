@@ -356,6 +356,14 @@ function note(text: string): HTMLElement {
   return element;
 }
 
+/** A line above a page's list, like a count of the matches: it keeps its own height, so
+ * the list under it has the rest of the sidebar. */
+function headNote(text: string): HTMLElement {
+  const element = note(text);
+  element.classList.add('head');
+  return element;
+}
+
 /** A note that says why the page is empty, with Open Folder… to fill it. */
 function openFolderNote(text: string): HTMLElement {
   const empty = note(text);
@@ -426,25 +434,25 @@ export function renderSidebar(next: SidebarActions): void {
   if (state.page === 'search') {
     body.push(...folderSearchControls(again));
     const { rows, notes, empty } = folderSearchRows();
-    body.push(...notes.map(text => note(text)));
+    body.push(...notes.map(text => headNote(text)));
     list.set(rows, rowHeight());
     body.push(rows.length ? list.element : state.root ? note(empty) : openFolderNote(empty));
   } else if (state.page === 'papers' && state.root) {
     papersDrawn(again);
     const { rows, empty, notes } = papersRows();
-    body.push(...papersControls(), ...notes.map(text => note(text)));
+    body.push(...papersControls(), ...notes.map(text => headNote(text)));
     list.set(rows, rowHeight());
     body.push(rows.length ? list.element : note(empty));
   } else if (state.page === 'highlights' && state.root) {
     highlightsDrawn(again);
     const { rows, empty, notes } = highlightsRows();
-    body.push(...highlightsControls(), ...notes.map(text => note(text)));
+    body.push(...highlightsControls(), ...notes.map(text => headNote(text)));
     list.set(rows, rowHeight());
     body.push(rows.length ? list.element : note(empty));
   } else if (state.page === 'review' && state.root) {
     reviewDrawn(again);
     const { rows, empty, notes } = reviewRows();
-    body.push(...notes.map(text => note(text)));
+    body.push(...notes.map(text => headNote(text)));
     list.set(rows, rowHeight());
     body.push(rows.length ? list.element : note(empty));
   } else if (state.root) {
