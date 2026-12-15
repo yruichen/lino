@@ -66,6 +66,7 @@ const editing = new Set([
   'save-as',
   'find',
   'replace',
+  'goto-line',
   'undo',
   'redo',
   'sort-lines',
@@ -131,6 +132,7 @@ const everyCommand = (actions: CommandActions): Command[] => [
   // In a PDF's tab, Find searches the PDF unless the keyboard is in its note.
   { id: 'find', title: t('menu.find', 'Find'), shortcut: '⌘F', run: zoomCommand('find') },
   { id: 'replace', title: t('menu.replace', 'Find and Replace'), run: editorCommand('replace') },
+  { id: 'goto-line', title: t('menu.goToLine', 'Go to Line…'), shortcut: '⌥⌘G', run: editorCommand('goto-line') },
   {
     id: 'find-in-folder',
     title: t('search.findInFolder', 'Find in Folder…'),

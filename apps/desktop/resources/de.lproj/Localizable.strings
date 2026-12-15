@@ -130,6 +130,7 @@
 "menu.readAloud" = "Vorlesen";
 "menu.stopReading" = "Vorlesen beenden";
 "menu.replace" = "Suchen und Ersetzen …";
+"menu.goToLine" = "Gehe zu Zeile …";
 "menu.findNext" = "Nächstes suchen";
 "menu.findPrevious" = "Vorheriges suchen";
 "menu.gotoLine" = "Gehe zu Zeile …";
@@ -304,6 +305,7 @@
 "writing.typewriter" = "Schreibmaschinenmodus";
 "compare.show" = "Änderungen seit dem Sichern zeigen";
 "compare.changes" = "%ld Änderungen";
+"compare.changeOne" = "1 Änderung";
 "compare.noChanges" = "Keine Änderungen";
 "compare.nextHint" = "Zur nächsten Änderung seit dem letzten Sichern";
 "compare.next" = "Nächste Änderung seit dem Sichern";

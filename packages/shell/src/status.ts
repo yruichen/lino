@@ -57,7 +57,9 @@ export function renderStatus(): void {
     const changes = document.createElement('button');
     changes.className = 'status-action status-changes';
     changes.textContent = state.changes
-      ? t('compare.changes', '%ld changes', state.changes.toLocaleString())
+      ? state.changes === 1
+        ? t('compare.changeOne', '1 change')
+        : t('compare.changes', '%ld changes', state.changes.toLocaleString())
       : t('compare.noChanges', 'No changes');
     changes.title = t('compare.nextHint', 'Go to the next change since you last saved');
     changes.disabled = !state.changes;

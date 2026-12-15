@@ -130,6 +130,7 @@
 "menu.readAloud" = "Read Aloud";
 "menu.stopReading" = "Stop Reading Aloud";
 "menu.replace" = "Find and Replace…";
+"menu.goToLine" = "Go to Line…";
 "menu.findNext" = "Find Next";
 "menu.findPrevious" = "Find Previous";
 "menu.gotoLine" = "Go to Line…";
@@ -304,6 +305,7 @@
 "writing.typewriter" = "Typewriter Mode";
 "compare.show" = "Show Changes Since Saved";
 "compare.changes" = "%ld changes";
+"compare.changeOne" = "1 change";
 "compare.noChanges" = "No changes";
 "compare.nextHint" = "Go to the next change since you last saved";
 "compare.next" = "Next Change Since Saved";

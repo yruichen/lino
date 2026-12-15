@@ -16,9 +16,42 @@
 }
 .ot-goto-line input {
   width: 6em;
+  height: 30px;
+  box-sizing: border-box;
+  border: 1px solid var(--ot-border);
+  border-radius: 8px;
+  padding: 0 10px;
+  background-color: var(--ot-input);
+  color: var(--ot-text);
+  font: inherit;
 }
 .ot-goto-line input[aria-invalid='true'] {
-  outline: 1px solid var(--ot-error);
+  border-color: var(--ot-error);
+}
+.ot-goto-line button {
+  height: 30px;
+  border: 1px solid var(--ot-border);
+  border-radius: 8px;
+  padding: 0 12px;
+  font: inherit;
+  white-space: nowrap;
+  color: var(--ot-text);
+  background-color: transparent;
+  cursor: pointer;
+}
+.ot-goto-line button[type='button'] {
+  border-color: transparent;
+  font-weight: 600;
+  color: var(--ot-focus);
+}
+.ot-goto-line button:hover {
+  background-color: var(--ot-active);
+}
+.ot-goto-line input:focus-visible,
+.ot-goto-line button:focus-visible {
+  outline: none;
+  border-color: var(--ot-focus);
+  box-shadow: var(--ot-focus-ring);
 }
 .ot-goto-line output {
   flex-basis: 100%;
