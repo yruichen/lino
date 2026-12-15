@@ -8,13 +8,14 @@ const fixture = setupDOM();
 const { MarkdownEditor } = await import('../../packages/editor/src/engine/editor.ts');
 after(() => fixture.dom.window.close());
 
-test('Enter on an empty continued list item exits the list instead of inserting an unexpected blank item', () => {
+test('Enter on an empty continued list item exits the list, with a blank line under a list at the margin', () => {
   for (const [raw, continued, exited] of [
-    ['- item', '- item\n- ', '- item\n'],
-    ['1. item', '1. item\n2. ', '1. item\n'],
-    ['- [x] item', '- [x] item\n- [ ] ', '- [x] item\n'],
+    // A blank line ends the list, so what is typed next isn't more of the last item.
+    ['- item', '- item\n- ', '- item\n\n'],
+    ['1. item', '1. item\n2. ', '1. item\n\n'],
+    ['- [x] item', '- [x] item\n- [ ] ', '- [x] item\n\n'],
     ['> - item', '> - item\n> - ', '> - item\n> '],
-    ['- item\r\n- second', '- item\r\n- second\r\n- ', '- item\r\n- second\r\n'],
+    ['- item\r\n- second', '- item\r\n- second\r\n- ', '- item\r\n- second\r\n\r\n'],
   ]) {
     const mount = fixture.mount(),
       editor = new MarkdownEditor(mount, raw, () => {});

@@ -472,6 +472,8 @@
 "navigation.position" = "Ln %ld, col %ld";
 "navigation.positionAccessibility" = "Position du curseur";
 "navigation.selectionWords" = "%ld mots sélectionnés";
+"navigation.projectWords" = "%ld mots dans le projet";
+"navigation.projectWordsHint" = "Compté sur le fichier principal et tous les fichiers qu’il inclut";
 "navigation.countDetails" = "%ld mots · %ld caractères · %ld lignes";
 "analysis.untitled" = "Titre sans nom";
 "analysis.parsing" = "Chargement de titres supplémentaires…";

@@ -289,6 +289,9 @@ impl SyncIndex {
 pub struct ProjectSymbols {
     pub labels: Vec<String>,
     pub citations: Vec<String>,
+    /// What each label printed as in the last compile, like `3.1` for a table: a
+    /// reference reads as its number. Labels whose number is not plain text are left out.
+    pub numbers: Vec<(String, String)>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]

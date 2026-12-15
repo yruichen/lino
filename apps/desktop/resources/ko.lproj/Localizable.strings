@@ -472,6 +472,8 @@
 "navigation.position" = "%ld행, %ld열";
 "navigation.positionAccessibility" = "커서 위치";
 "navigation.selectionWords" = "%ld단어 선택됨";
+"navigation.projectWords" = "프로젝트 전체 %ld단어";
+"navigation.projectWordsHint" = "메인 파일과 그 파일이 불러오는 모든 파일을 셉니다";
 "navigation.countDetails" = "%ld단어 · %ld자 · %ld행";
 "analysis.untitled" = "제목 없는 헤딩";
 "analysis.parsing" = "헤딩을 더 불러오는 중…";

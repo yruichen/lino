@@ -121,6 +121,24 @@ fn a_chapter_belongs_to_the_main_file_that_reads_it() {
     // The chapter is drawn with the macros its main file's preamble defines.
     assert!(view.preamble.contains("\\documentclass{book}"));
     assert!(!view.preamble.contains("\\begin{document}"));
+    // A chapter counts its own words; only the main file carries the others' text.
+    assert!(view.included.is_empty());
+
+    // The main file carries the text of what it reads in, so its count is the whole paper's.
+    let head = runtime
+        .latex_project(&folder.path().join("thesis.tex"), Some(folder.path()))
+        .unwrap();
+    assert_eq!(
+        head.view
+            .included
+            .iter()
+            .map(|file| (file.path.as_str(), file.text.as_str()))
+            .collect::<Vec<_>>(),
+        [(
+            "chapters/intro.tex",
+            "\\chapter{Intro}\\label{ch:intro}\n\\section{Why} \\cite{Knuth1984}\n"
+        )]
+    );
 
     // The main file is its own project's head.
     let own = runtime

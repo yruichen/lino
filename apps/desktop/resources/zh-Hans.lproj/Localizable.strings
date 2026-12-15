@@ -472,6 +472,8 @@
 "navigation.position" = "第 %ld 行，第 %ld 列";
 "navigation.positionAccessibility" = "光标位置";
 "navigation.selectionWords" = "已选 %ld 字词";
+"navigation.projectWords" = "全项目 %ld 字词";
+"navigation.projectWordsHint" = "统计主文件和它读入的所有文件";
 "navigation.countDetails" = "%ld 字词 · %ld 字符 · %ld 行";
 "analysis.untitled" = "无标题内容";
 "analysis.parsing" = "正在加载更多标题…";

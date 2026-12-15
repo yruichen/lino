@@ -460,6 +460,7 @@ export class PdfView {
     } catch {
       // A page whose text cannot be read is still drawn; it only cannot be selected.
     }
+    steadySelection(layer);
   }
 
   /** Brings the first rectangle into view and marks them for a moment. */
@@ -717,4 +718,87 @@ export class PdfView {
         if (slot.drawn !== this.scale) void this.draw(slot);
     }, SETTLE);
   }
+}
+
+// Dragging across the gaps between runs of text would otherwise land on the page itself,
+// and the selection would leap to the text before it: from the start of a line to the
+// heading above. PDF.js's own viewer keeps a block at the end of each page's text that,
+// while one selects, fills the page under the text and follows the selection's moving
+// end, so a drag over a gap keeps to where it is. This is that, for these pages.
+const textLayers = new Map<HTMLElement, HTMLElement>();
+
+function steadySelection(layer: HTMLElement): void {
+  const end = document.createElement('div');
+  end.className = 'endOfContent';
+  layer.append(end);
+  layer.addEventListener('mousedown', () => layer.classList.add('selecting'));
+  textLayers.set(layer, end);
+  watchSelection();
+}
+
+let watching = false;
+function watchSelection(): void {
+  if (watching) return;
+  watching = true;
+  const reset = (end: HTMLElement, layer: HTMLElement) => {
+    if (!layer.isConnected) return void textLayers.delete(layer);
+    layer.append(end);
+    end.style.width = '';
+    end.style.height = '';
+    end.style.userSelect = '';
+    layer.classList.remove('selecting');
+  };
+  const resetAll = () => textLayers.forEach(reset);
+  let pointerDown = false;
+  let previous: Range | undefined;
+  document.addEventListener('pointerdown', () => (pointerDown = true));
+  document.addEventListener('pointerup', () => {
+    pointerDown = false;
+    resetAll();
+  });
+  window.addEventListener('blur', () => {
+    pointerDown = false;
+    resetAll();
+  });
+  document.addEventListener('keyup', () => {
+    if (!pointerDown) resetAll();
+  });
+  document.addEventListener('selectionchange', () => {
+    const selection = document.getSelection();
+    if (!selection || selection.rangeCount === 0) return resetAll();
+    const active = new Set<HTMLElement>();
+    for (let index = 0; index < selection.rangeCount; index++) {
+      const range = selection.getRangeAt(index);
+      if (range.collapsed && !pointerDown) continue;
+      for (const layer of textLayers.keys()) if (range.intersectsNode(layer)) active.add(layer);
+    }
+    for (const [layer, end] of textLayers) {
+      if (active.has(layer)) layer.classList.add('selecting');
+      else reset(end, layer);
+    }
+    if (!active.size) return;
+    const range = selection.getRangeAt(0);
+    const fromStart =
+      !!previous &&
+      (range.compareBoundaryPoints(Range.END_TO_END, previous) === 0 ||
+        range.compareBoundaryPoints(Range.START_TO_END, previous) === 0);
+    let anchor: Node | null = fromStart ? range.startContainer : range.endContainer;
+    if (anchor?.nodeType === Node.TEXT_NODE) anchor = anchor.parentNode;
+    if (!fromStart && range.endOffset === 0 && anchor) {
+      do {
+        while (anchor && !anchor.previousSibling) anchor = anchor.parentNode;
+        anchor = anchor?.previousSibling ?? null;
+      } while (anchor && !anchor.childNodes.length);
+    }
+    const parent = anchor?.parentElement;
+    const layer = parent?.closest<HTMLElement>('.textLayer');
+    const end = layer ? textLayers.get(layer) : undefined;
+    if (anchor && parent && layer && end && anchor !== end) {
+      end.style.width = layer.style.width;
+      end.style.height = layer.style.height;
+      end.style.userSelect = 'text';
+      parent.insertBefore(end, fromStart ? anchor : anchor.nextSibling);
+    }
+    previous = range.cloneRange();
+  });
 }

@@ -43,6 +43,16 @@ pub struct SourcePosition {
 pub struct CompileSymbols {
     pub labels: Vec<String>,
     pub citations: Vec<String>,
+    /// What each label printed as, like `3.1`.
+    #[serde(default)]
+    pub numbers: Vec<LabelNumber>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct LabelNumber {
+    pub label: String,
+    pub number: String,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize, TS)]

@@ -4,7 +4,7 @@ import { EditorSelection, EditorState, Text } from '@codemirror/state';
 import { setupDOM } from './dom.mts';
 const fixture = setupDOM();
 after(() => fixture.dom.window.close());
-const { citationLabel, referenceLabel, visualDecorations, visualItems } = await import(
+const { citationLabel, inputFile, referenceLabel, visualDecorations, visualItems } = await import(
   '../../packages/editor/src/features/latex/visual.ts'
 );
 
@@ -149,6 +149,13 @@ test('citations read as authors and years from the .bib, and references by what 
   assert.equal(citationLabel(['child'], short, 'zh-Hans'), 'Child 等 2019');
   assert.equal(referenceLabel(['fig:arch', 'tab:results', 'plain'], 'en'), 'Figure arch, Table results, plain');
   assert.equal(referenceLabel(['eq:energy'], 'zh-Hans'), '式 energy');
+  // Once compiled, a reference reads as the PDF prints it.
+  const numbers = { 'tab:results': '3.1', 'eq:energy': '2' };
+  assert.equal(referenceLabel(['tab:results'], 'en', numbers), '3.1');
+  assert.equal(referenceLabel(['eq:energy'], 'en', numbers, 'eqref'), '(2)');
+  assert.equal(referenceLabel(['tab:results'], 'zh-Hans', numbers, 'autoref'), '表 3.1');
+  assert.equal(referenceLabel(['tab:results', 'fig:new'], 'en', numbers), '3.1, Figure new');
+  assert.equal(referenceLabel(['tab:results'], 'en', numbers, 'pageref'), 'Table results');
 });
 
 test('a figure draws as its environment, caption, label and image, with its edges hidden', () => {
@@ -178,10 +185,11 @@ test('a figure draws as its environment, caption, label and image, with its edge
 
 test('layout, included files, units, colours, signs, table rules and references read as what they print', () => {
   const page = [
+    '\\frontmatter',
     '\\maketitle',
     '\\tableofcontents \\newpage',
     '\\input{sections/intro}',
-    'Speed \\SI{343}{\\metre\\per\\second}, \\si{\\kilo\\metre}, \\num{6371} and \\si{\\furlong}.',
+    'Speed \\SI{343}{\\metre\\per\\second}, \\si{\\kilo\\metre}, \\num{6371}, \\num{1e-3} and \\si{\\furlong}.',
     'Typeset in \\LaTeX{} \\ldots\\ \\textcolor{teal}{coloured}, \\textcolor{brand}{custom}.',
     '\\vspace{1em}',
     '\\toprule',
@@ -194,6 +202,7 @@ test('layout, included files, units, colours, signs, table rules and references 
   const state = EditorState.create({ doc: page + '\n', selection: EditorSelection.cursor(page.length + 1) });
   const items = visualItems(state.doc).map(item => `${item.kind}:${page.slice(item.from, item.to)}`);
   for (const expected of [
+    'layout:\\frontmatter',
     'layout:\\maketitle',
     'layout:\\tableofcontents',
     'layout:\\newpage',
@@ -215,13 +224,23 @@ test('layout, included files, units, colours, signs, table rules and references 
   assert(items.includes('command:\\si'));
   assert(items.includes('command:\\textcolor'));
   const texts = visualItems(state.doc).flatMap(item => (item.kind === 'text' ? [item.text] : []));
-  assert.deepEqual(texts, ['343\u2009m\u2009s⁻¹', 'km', '6371', 'LaTeX', '…']);
+  assert.deepEqual(texts, ['343\u2009m\u2009s⁻¹', 'km', '6371', '1\u2009×\u200910⁻³', 'LaTeX', '…']);
   const widgets: string[] = [];
   visualDecorations(state).between(0, state.doc.length, (_from, _to, decoration) => {
     const widget = decoration.spec.widget as { text?: string } | undefined;
     if (widget?.text) widgets.push(widget.text);
   });
-  for (const label of ['Title', 'Contents', 'Page break', 'sections/intro', '↕ 1em', '[1]', '[KL]', 'References'])
+  for (const label of [
+    'Front matter',
+    'Title',
+    'Contents',
+    'Page break',
+    'sections/intro',
+    '↕ 1em',
+    '[1]',
+    '[KL]',
+    'References',
+  ])
     assert(widgets.includes(label), label);
 });
 
@@ -302,12 +321,22 @@ test('a table draws whole away from the cursor, and theorems draw as boxes with 
 });
 
 test('a figure image is looked for as graphicx looks for it, and a PDF figure shows as its path', async () => {
-  const { GraphicWidget, graphicCandidates, graphicWidth, graphicsPaths } = await import(
+  const { GraphicWidget, graphicCandidates, graphicWidth, graphicsPaths, mainFolder } = await import(
     '../../packages/editor/src/features/latex/visual-graphic.ts'
   );
   assert.deepEqual(graphicsPaths(Text.of(['\\graphicspath{{figures/}{ img }}'])), ['figures/', 'img/']);
   assert.deepEqual(graphicCandidates('arch.png', ['figures/']), ['arch.png', 'figures/arch.png']);
   assert.deepEqual(graphicCandidates('arch.pdf', ['figures/']), []);
+  // A chapter in its own folder finds figures where TeX does: from the main file's folder.
+  assert.equal(mainFolder('chapters/method.tex'), '../');
+  assert.equal(mainFolder('main.tex'), '');
+  assert.equal(mainFolder('../other/x.tex'), '');
+  assert.deepEqual(graphicCandidates('figures/cost.png', ['img/'], mainFolder('chapters/method.tex')), [
+    '../figures/cost.png',
+    '../img/figures/cost.png',
+    'figures/cost.png',
+    'img/figures/cost.png',
+  ]);
   assert.deepEqual(graphicCandidates('plots/v1.2/loss', []).slice(0, 2), [
     'plots/v1.2/loss.png',
     'plots/v1.2/loss.jpg',
@@ -362,7 +391,11 @@ test('a formula the typesetter cannot read keeps its source, and the rest of the
   const math = await import('../../packages/editor/src/renderers/math.ts');
   const win = fixture.dom.window as unknown as { LinoMath?: typeof math };
   win.LinoMath = math;
-  const page = ['\\section{Method}\\label{sec:m}', 'Set $\\lambda = \\num{1e-3}$ and $x^2$.', 'end'].join('\n');
+  const page = [
+    '\\section{Method}\\label{sec:m}',
+    'Set $\\lambda = \\frobnicate{3}$, $\\eta = \\num{1e-3}$, $v = \\SI{343}{\\metre\\per\\second}$ and $x^2$.',
+    'end',
+  ].join('\n');
   const errors: unknown[] = [];
   const view = new EditorView({
     state: EditorState.create({
@@ -375,8 +408,12 @@ test('a formula the typesetter cannot read keeps its source, and the rest of the
   try {
     assert.deepEqual(errors, []);
     const broken = view.contentDOM.querySelector<HTMLElement>('.cm-tex-formula-error');
-    assert.equal(broken?.textContent, '\\lambda = \\num{1e-3}');
-    assert.match(broken?.title ?? '', /\\num/);
+    assert.equal(broken?.textContent, '\\lambda = \\frobnicate{3}');
+    assert.match(broken?.title ?? '', /\\frobnicate/);
+    // siunitx, which the typesetter lacks, is written out for it: 1 × 10⁻³ and m s⁻¹.
+    assert.equal(view.contentDOM.querySelectorAll('.cm-tex-formula-error').length, 1);
+    assert.match(view.contentDOM.textContent!, /×/);
+    assert.match(view.contentDOM.textContent!, /m\u2009s⁻¹/);
     assert(view.contentDOM.querySelector('.cm-tex-formula .katex'));
     // The label after the heading is drawn as a chip, its source gone.
     assert(!view.contentDOM.textContent!.includes('\\label'));
@@ -384,4 +421,22 @@ test('a formula the typesetter cannot read keeps its source, and the rest of the
     view.destroy();
     delete win.LinoMath;
   }
+});
+
+test('an included file opens as TeX reads it: .tex added to a name without an extension', () => {
+  assert.equal(inputFile('sections/method'), 'sections/method.tex');
+  assert.equal(inputFile(' ./sections/method.tex '), 'sections/method.tex');
+  assert.equal(inputFile('appendix.v2/table.csv'), 'appendix.v2/table.csv');
+  assert.equal(inputFile('appendix.v2/notes'), 'appendix.v2/notes.tex');
+});
+
+test("a Beamer slide's title reads as a title", () => {
+  const slides = String.raw`\begin{frame}{The problem}
+\frametitle{Results}
+\end{frame}`;
+  const items = visualItems(Text.of(slides.split('\n'))).map(
+    item => `${item.kind}:${slides.slice(item.from, item.to)}`,
+  );
+  assert.deepEqual(items.slice(0, 2), ['env:\\begin{frame}', 'style:{The problem}']);
+  assert(items.includes('heading:\\frametitle{Results}'));
 });

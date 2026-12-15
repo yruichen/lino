@@ -33,6 +33,17 @@ pub struct LatexProjectView {
     /// Empty when this document is the main file.
     #[serde(default)]
     pub preamble: String,
+    /// The text of each file the main file reads in, when this document is the main
+    /// file: the paper's words are counted across them. Empty otherwise.
+    #[serde(default)]
+    pub included: Vec<LatexIncludedText>,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct LatexIncludedText {
+    pub path: String,
+    pub text: String,
 }
 
 /// How the main file was found.

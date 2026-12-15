@@ -61,6 +61,7 @@ const project: LatexProjectView = {
   cited: [],
   library: [],
   preamble: '',
+  included: [],
 };
 
 function drawn(): { text: string; row: Row }[] {

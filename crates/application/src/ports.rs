@@ -58,6 +58,16 @@ pub trait CompilerPort: Send + Sync {
         None
     }
 
+    /// The labels, and what each printed as, that the same cached build left, so a
+    /// reopened project's references read as numbers before it recompiles.
+    fn last_symbols(
+        &self,
+        _root: &std::path::Path,
+        _profile: crate::compile::CompileProfile,
+    ) -> crate::compile::ProjectSymbols {
+        crate::compile::ProjectSymbols::default()
+    }
+
     fn compile(
         &self,
         request: &CompileRequest,

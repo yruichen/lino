@@ -472,6 +472,8 @@
 "navigation.position" = "Lín. %ld, col. %ld";
 "navigation.positionAccessibility" = "Posición del cursor";
 "navigation.selectionWords" = "%ld palabras seleccionadas";
+"navigation.projectWords" = "%ld palabras en el proyecto";
+"navigation.projectWordsHint" = "Contadas en el archivo principal y todos los archivos que incluye";
 "navigation.countDetails" = "%ld palabras · %ld caracteres · %ld líneas";
 "analysis.untitled" = "Encabezado sin título";
 "analysis.parsing" = "Cargando más encabezados…";

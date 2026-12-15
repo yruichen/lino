@@ -6,7 +6,7 @@ use lino_application::ports::DiskVersion;
 use lino_application::{
     compile::{
         CompileDiagnostic, CompileError, CompileOutcome, CompilePlace, CompileProfile,
-        CompileRequest, SyncIndex,
+        CompileRequest, ProjectSymbols, SyncIndex,
     },
     document_types::DocumentKind,
     jobs::{CompileJobLifecycle, CompileJobState, JobId},
@@ -15,7 +15,8 @@ use lino_application::{
 use lino_document::{EditorEpoch, FileRef, SessionId, Snapshot};
 use lino_protocol::{
     CompileDiagnosticSeverity, CompileJobState as WireState, CompileProfile as WireProfile,
-    CompileStatus, CompileSymbols, ErrorCode, PdfRect, SaveTarget, SourcePosition, WireError,
+    CompileStatus, CompileSymbols, ErrorCode, LabelNumber, PdfRect, SaveTarget, SourcePosition,
+    WireError,
 };
 use std::{
     collections::HashMap,
@@ -32,6 +33,7 @@ pub struct LastBuild {
     pub written: std::time::SystemTime,
     pub stale: bool,
     pub profile: WireProfile,
+    pub symbols: CompileSymbols,
 }
 
 /// Whether a TeX source in `folder`, or a folder below it, changed after `since`.
@@ -179,11 +181,13 @@ impl DocumentRuntime {
         let profile = chosen_profile(&text, preferred);
         let (pdf, written) = self.compiler.last_pdf(&root, profile)?;
         let stale = changed_since(root.parent()?, written, 0);
+        let symbols = self.compiler.last_symbols(&root, profile);
         Some(LastBuild {
             pdf,
             written,
             stale,
             profile: to_wire(profile),
+            symbols: wire_symbols(&symbols),
         })
     }
 
@@ -675,12 +679,7 @@ impl CompileJob {
             Some(Some(CompileOutcome::Failed { symbols, .. })) => Some(symbols),
             _ => None,
         };
-        symbols
-            .map(|symbols| CompileSymbols {
-                labels: symbols.labels.clone(),
-                citations: symbols.citations.clone(),
-            })
-            .unwrap_or_default()
+        symbols.map(wire_symbols).unwrap_or_default()
     }
 
     /// Writes the project's last successful PDF to a target the user chose. Like an
@@ -763,5 +762,20 @@ fn compile_error_message(value: &CompileError) -> String {
         CompileError::TimedOut => "Compilation timed out".into(),
         CompileError::OutputLimit => "Compilation output exceeded the limit".into(),
         CompileError::Io(message) => message.clone(),
+    }
+}
+
+fn wire_symbols(symbols: &ProjectSymbols) -> CompileSymbols {
+    CompileSymbols {
+        labels: symbols.labels.clone(),
+        citations: symbols.citations.clone(),
+        numbers: symbols
+            .numbers
+            .iter()
+            .map(|(label, number)| LabelNumber {
+                label: label.clone(),
+                number: number.clone(),
+            })
+            .collect(),
     }
 }

@@ -1,5 +1,5 @@
 import { EditorView } from '@codemirror/view';
-import { editorCommands, type EditorCommand } from '@lino/protocol/editor-host';
+import { editorCommands, type EditorCommand, type EditorHostEvent } from '@lino/protocol/editor-host';
 import { hostGeneration, notifyHost } from '@lino/protocol/webkit';
 import { DocumentClient } from '@lino/protocol/documents';
 import { ClipboardClient } from '@lino/protocol/clipboard';
@@ -18,6 +18,7 @@ import { TextEditor } from './profiles/text.ts';
 import type { LatexSymbols } from './features/latex/completion.ts';
 import type { LineDiagnostic } from './features/latex/diagnostics.ts';
 import { DocumentSession } from './session/document.ts';
+import { rememberViewMode, rememberedViewMode, type ViewMode } from './session/view-modes.ts';
 import { verifyDocumentEdit, verifyEditor } from './verification.ts';
 import { verifySearch } from './features/search/verification.ts';
 import { verifyMarkdown } from './features/markdown/verification.ts';
@@ -62,6 +63,21 @@ let viewportSequence = -1n;
 // The macOS host draws its own find field; a host that leaves it to the page uses the editor's panel.
 const nativeSearch = (window as Window & { __linoNativeSearch?: boolean }).__linoNativeSearch !== false;
 type EditorProfile = MarkdownEditor | LatexEditor | BibliographyEditor | TextEditor;
+/** The view the open document shows once it is attached; a change after that is the writer's, kept for the file. */
+let shownMode: ViewMode | undefined;
+let shownKey: string | null = null;
+function notifyEditor(event: EditorHostEvent): void {
+  if (
+    event.kind === 'status' &&
+    shownMode !== undefined &&
+    !event.status.pendingMode &&
+    event.status.mode !== shownMode
+  ) {
+    shownMode = event.status.mode;
+    rememberViewMode(shownKey, shownMode);
+  }
+  notifyHost(event);
+}
 let editor: EditorProfile = new MarkdownEditor(
   root,
   '',
@@ -398,37 +414,40 @@ const api = {
     publish();
   },
   transportError: (id: string, message: string) => client.fail(id, message),
-  async attachDocument(json: string): Promise<void> {
+  /** `key` names the document's file, by which its view is remembered; null for none. */
+  async attachDocument(json: string, key: string | null = null): Promise<void> {
     const opened: OpenedDocument = JSON.parse(json);
     if (opened.protocol_version !== PROTOCOL_VERSION || opened.resource_version !== RESOURCE_VERSION)
       throw new Error(t('document.protocolMismatch'));
     const holder = document.createElement('div');
     assets.invalidate();
     assets.setDocument(opened.status.session_id, opened.status.file_ref);
+    shownMode = undefined;
+    shownKey = key;
     const changed = (docChanged: boolean) => session?.changed(docChanged);
     const next: EditorProfile =
       opened.status.document_kind === 'latex'
-        ? new LatexEditor(holder, opened.text, notifyHost, changed, {
+        ? new LatexEditor(holder, opened.text, notifyEditor, changed, {
             assets,
             copy: (text, html) => clipboard.write(text, html),
           })
         : opened.status.document_kind === 'bibliography'
-          ? new BibliographyEditor(holder, opened.text, notifyHost, changed)
+          ? new BibliographyEditor(holder, opened.text, notifyEditor, changed)
           : opened.status.document_kind === 'text'
             ? isTableFile(opened.status.label)
               ? new CsvEditor(
                   holder,
                   opened.text,
                   opened.status.label,
-                  notifyHost,
+                  notifyEditor,
                   changed,
                   text => void clipboard.write(text).catch(error => report(formatError(error))),
                 )
-              : new TextEditor(holder, opened.text, opened.status.label, notifyHost, changed)
+              : new TextEditor(holder, opened.text, opened.status.label, notifyEditor, changed)
             : new MarkdownEditor(
                 holder,
                 opened.text,
-                notifyHost,
+                notifyEditor,
                 changed,
                 (text, html) => clipboard.write(text, html),
                 assets,
@@ -444,6 +463,13 @@ const api = {
     if (preferences) {
       applyBackground();
       await editor.applyPreferences(preferences.values);
+    }
+    if (editor === next) {
+      const remembered = rememberedViewMode(key);
+      if (remembered && next.snapshot().mode !== remembered) next.command(remembered);
+      shownMode = next.snapshot().mode;
+      // The view it opens in is the one it was last left in, for the next new file too.
+      if (remembered && (shownMode === 'visual' || shownMode === 'source')) rememberViewMode(key, shownMode);
     }
     session.persistence.setAutosave(autosave, autosaveDelay());
     publish();

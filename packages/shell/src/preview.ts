@@ -157,7 +157,7 @@ function button(
 ): HTMLButtonElement {
   const element = document.createElement('button');
   element.className = 'icon-button';
-  element.title = options.shortcut ? `${label}  ${options.shortcut}` : label;
+  element.title = options.shortcut ? keys(`${label}  ${options.shortcut}`) : label;
   element.setAttribute('aria-label', label);
   if (options.pressed !== undefined) element.setAttribute('aria-pressed', String(options.pressed));
   element.disabled = options.enabled === false;
@@ -219,6 +219,8 @@ export function shareSymbols(): void {
     sites: project?.labels.map(({ name, file, line }) => ({ name, file, line })),
     current: project?.current,
     preamble: project?.preamble,
+    included: project?.included,
+    numbers: Object.fromEntries((forwarded?.symbols?.numbers ?? []).map(({ label, number }) => [label, number])),
     // A key is known to be missing only when every `.bib` the project names was read,
     // and a label only when the whole project, from its main file, was.
     complete: {

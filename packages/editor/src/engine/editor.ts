@@ -162,8 +162,38 @@ import '../features/compare/history.css';
 // Enter on an empty continued item exits its list level. The library default
 // instead expands a two-item tight list by inserting an extra blank line.
 const continuingMarkdownKeymap = markdownKeymap.map(binding =>
-  binding.key === 'Enter' ? { ...binding, run: insertNewlineContinueMarkupCommand({ nonTightLists: false }) } : binding,
+  binding.key === 'Enter'
+    ? {
+        ...binding,
+        run: (view: EditorView) =>
+          leaveList(view) || insertNewlineContinueMarkupCommand({ nonTightLists: false })(view),
+      }
+    : binding,
 );
+
+/** Enter on the empty last item of a list that starts at the margin leaves the list with
+ * a blank line under it. Without one, the paragraph typed next would belong to the last
+ * item: Markdown reads a line right under an item as more of that item, as every other
+ * app showing the note (and its export) would. */
+function leaveList(view: EditorView): boolean {
+  const { state } = view;
+  const selection = state.selection.main;
+  if (state.selection.ranges.length > 1 || !selection.empty || state.readOnly) return false;
+  const line = state.doc.lineAt(selection.head);
+  if (selection.head !== line.to || line.number === 1) return false;
+  if (!/^(?:[-*+]|\d{1,9}[.)])(?: \[[ xX]\])?[ \t]*$/.test(line.text)) return false;
+  if (!state.doc.line(line.number - 1).text.trim()) return false;
+  if (line.number < state.doc.lines && /^\s*(?:[-*+]|\d{1,9}[.)])(?:\s|$)/.test(state.doc.line(line.number + 1).text))
+    return false;
+  const lineBreak = state.lineBreak;
+  view.dispatch({
+    changes: { from: line.from, to: line.to, insert: lineBreak },
+    selection: { anchor: line.from + lineBreak.length },
+    scrollIntoView: true,
+    userEvent: 'input',
+  });
+  return true;
+}
 
 function acceptsRichText(state: EditorState): boolean {
   try {

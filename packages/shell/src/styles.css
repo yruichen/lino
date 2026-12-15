@@ -898,6 +898,9 @@ body.reading.note-beside #editor {
   -webkit-user-select: none;
   user-select: none;
 }
+.pdf-page .textLayer.selecting .endOfContent {
+  top: 0;
+}
 
 /* Highlights sit over the drawing and under the text, like a highlighter's ink. */
 .pdf-marks {

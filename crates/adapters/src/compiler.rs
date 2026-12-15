@@ -10,7 +10,9 @@ mod synctex;
 mod toolchain;
 
 use lino_application::{
-    compile::{CompileError, CompileOutcome, CompileOutput, CompileProfile, CompileRequest},
+    compile::{
+        CompileError, CompileOutcome, CompileOutput, CompileProfile, CompileRequest, ProjectSymbols,
+    },
     ports::CompilerPort,
 };
 use std::{
@@ -18,7 +20,7 @@ use std::{
     fs::{self, File},
     io::{self, Read},
     path::{Path, PathBuf},
-    process::Stdio,
+    process::{Child, Stdio},
     sync::{
         atomic::{AtomicBool, AtomicU64, Ordering},
         Arc, Mutex, TryLockError,
@@ -175,6 +177,25 @@ impl LatexCompiler {
 /// graphicx's dvipdfmx driver writes; dvipdfmx itself can.
 const DVIPDFMX: &str = "$dvipdf = q/dvipdfmx %O -o %D %S/";
 
+/// Stops a compile and every program it started (the engine, BibTeX, the PDF driver).
+fn stop(child: &mut Child) {
+    #[cfg(unix)]
+    if let Ok(group) = i32::try_from(child.id()) {
+        // The compile leads its own group (see where it starts), so the group is its id.
+        unsafe { libc::kill(-group, libc::SIGKILL) };
+    }
+    #[cfg(windows)]
+    {
+        let _ = std::process::Command::new("taskkill")
+            .args(["/T", "/F", "/PID", &child.id().to_string()])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
 /// What latexmk is told for each engine. The DVI routes and the plain TeX engines reuse
 /// latexmk's own rules with the engine's command in place of LaTeX's; pLaTeX and upLaTeX
 /// also take the bibliography and index programs made for Japanese.
@@ -257,6 +278,17 @@ impl CompilerPort for LatexCompiler {
             .ok()?;
         let bytes = fs::read(&pdf).ok()?;
         bytes.starts_with(b"%PDF-").then_some((bytes, written))
+    }
+
+    fn last_symbols(&self, root: &Path, profile: CompileProfile) -> ProjectSymbols {
+        let Some(cache) = self.cache.lock().ok().and_then(|cache| cache.clone()) else {
+            return ProjectSymbols::default();
+        };
+        let Some(folder) = root.parent() else {
+            return ProjectSymbols::default();
+        };
+        let output = Self::cached_folder(&cache, folder).join(format!("out-{}", profile.engine()));
+        symbols::collect(&output, &[])
     }
 
     fn compile(
@@ -359,6 +391,11 @@ impl CompilerPort for LatexCompiler {
                     .current_dir(&workspace.source);
             }
         }
+        // latexmk runs the engine as a process of its own: the compile gets a group of its
+        // own, so stopping it stops the engine too, not just latexmk, and an engine left
+        // behind can't write into the folder the next compile uses.
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::process_group(&mut command, 0);
         let mut child = command
             // Unwrapped log lines keep each message whole for the diagnostics.
             .env("max_print_line", "10000")
@@ -376,13 +413,11 @@ impl CompilerPort for LatexCompiler {
         let clock = Instant::now();
         loop {
             if cancelled.load(Ordering::Relaxed) {
-                let _ = child.kill();
-                let _ = child.wait();
+                stop(&mut child);
                 return Err(CompileError::Cancelled);
             }
             if clock.elapsed() >= MAX_COMPILE_TIME {
-                let _ = child.kill();
-                let _ = child.wait();
+                stop(&mut child);
                 return Err(CompileError::TimedOut);
             }
             if child.try_wait().map_err(map_io)?.is_some() {
@@ -586,6 +621,33 @@ fn remove_stale(
 mod tests {
     use super::*;
     use lino_application::compile::CompileDiagnosticSeverity;
+
+    #[test]
+    fn a_reopened_project_finds_its_last_pdf_and_label_numbers() {
+        let project = tempfile::tempdir().unwrap();
+        let cache = tempfile::tempdir().unwrap();
+        let main = project.path().join("main.tex");
+        fs::write(&main, "x").unwrap();
+        let compiler = LatexCompiler::new();
+        compiler.configure_cache(cache.path().to_owned());
+        assert!(compiler
+            .last_pdf(&main, CompileProfile::LatexmkXelatex)
+            .is_none());
+        let output = LatexCompiler::cached_folder(cache.path(), project.path()).join("out-xelatex");
+        fs::create_dir_all(output.join("chapters")).unwrap();
+        fs::write(output.join("main.pdf"), b"%PDF-1.7").unwrap();
+        fs::write(
+            output.join("chapters/one.aux"),
+            "\\newlabel{tab:one}{{3.1}{5}{Caption}{table.3.1}{}}\n",
+        )
+        .unwrap();
+        let (pdf, _) = compiler
+            .last_pdf(&main, CompileProfile::LatexmkXelatex)
+            .unwrap();
+        assert_eq!(pdf, b"%PDF-1.7");
+        let symbols = compiler.last_symbols(&main, CompileProfile::LatexmkXelatex);
+        assert_eq!(symbols.numbers, [("tab:one".to_owned(), "3.1".to_owned())]);
+    }
 
     #[test]
     fn a_build_cache_inside_the_project_is_not_mirrored_into_itself() {
