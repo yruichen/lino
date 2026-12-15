@@ -240,7 +240,8 @@ impl Host {
             }
             "open-note" => self.toggle_note(id),
             "note-shown" => self.note_visibility(id, message["shown"] == json!(true)),
-            kind if kind.starts_with("paper-") => {
+            // The Review page's notes are read with the papers' lists.
+            kind if kind.starts_with("paper-") || kind == "card-notes" => {
                 self.paper_message(id, kind, message);
             }
             "drawn" => {
@@ -298,6 +299,11 @@ impl Host {
             "open-file" => {
                 if let Some(path) = message["path"].as_str() {
                     self.open_here(id, PathBuf::from(path));
+                }
+            }
+            "open-review" => {
+                if let Some(path) = message["path"].as_str() {
+                    self.open_review(id, PathBuf::from(path));
                 }
             }
             "open-entry" => self.open_entry(id, message["path"].as_str().unwrap_or_default()),

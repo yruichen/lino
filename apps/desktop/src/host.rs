@@ -219,6 +219,8 @@ pub struct Host {
     /// A file asked for at a line (from the PDF or the project's structure): the line is
     /// shown once the file opens.
     pub arrival: Option<(PathBuf, u32)>,
+    /// A note opened from the Review page: its review starts once it opens.
+    pub review_arrival: Option<PathBuf>,
     pub print_requests: Vec<crate::print::PrintRequest>,
     /// Reading state writes beside PDFs, one at a time, latest first.
     pub reading_writes: crate::reading::ReadingWrites,

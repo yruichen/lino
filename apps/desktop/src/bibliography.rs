@@ -30,10 +30,18 @@ impl Host {
         };
         // The paper or note last shown, else the last one in this window's strip.
         let frame = self.tabs.get(&from).map(|doc| doc.frame);
-        let target = self.latex_recent.filter(|id| writing(self, id)).or_else(|| {
-            let frame = self.frames.get(&frame?)?;
-            frame.tabs.iter().rev().copied().find(|id| writing(self, id))
-        });
+        let target = self
+            .latex_recent
+            .filter(|id| writing(self, id))
+            .or_else(|| {
+                let frame = self.frames.get(&frame?)?;
+                frame
+                    .tabs
+                    .iter()
+                    .rev()
+                    .copied()
+                    .find(|id| writing(self, id))
+            });
         let citation = format!("\\cite{{{key}}}");
         let Some((target, session, latex)) = target.and_then(|id| {
             let doc = self.tabs.get(&id)?;
@@ -67,29 +75,28 @@ impl Host {
             let arguments = vec![json!(session), json!("cite"), json!(key)];
             (citation, "insertLatexReference", arguments)
         } else {
-            (format!("[@{key}]"), "insertCitation", vec![json!(session), json!(key)])
+            (
+                format!("[@{key}]"),
+                "insertCitation",
+                vec![json!(session), json!(key)],
+            )
         };
-        self.call(
-            target,
-            method,
-            arguments,
-            move |host, target, result| {
-                // A read-only document, or one in the middle of typing a character, waits.
-                if !matches!(result, Ok(Value::Bool(true))) {
-                    let notice = host.text(
-                        "bibliography.citeRefused",
-                        "%@ could not be written here; this document can't be edited right now.",
-                        &[&citation],
-                    );
-                    return host.notice(target, &notice);
-                }
-                // A note reads My Library and the files its front matter names; only a
-                // paper takes the entry into a .bib of its own.
-                if let Some(source) = source.filter(|_| latex) {
-                    host.bring_entry(target, &source, &key);
-                }
-            },
-        );
+        self.call(target, method, arguments, move |host, target, result| {
+            // A read-only document, or one in the middle of typing a character, waits.
+            if !matches!(result, Ok(Value::Bool(true))) {
+                let notice = host.text(
+                    "bibliography.citeRefused",
+                    "%@ could not be written here; this document can't be edited right now.",
+                    &[&citation],
+                );
+                return host.notice(target, &notice);
+            }
+            // A note reads My Library and the files its front matter names; only a
+            // paper takes the entry into a .bib of its own.
+            if let Some(source) = source.filter(|_| latex) {
+                host.bring_entry(target, &source, &key);
+            }
+        });
     }
 
     /// A key typed from My Library's suggestions in a LaTeX document.
