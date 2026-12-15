@@ -39,6 +39,7 @@ import {
   toggleNote,
   readingCommand,
   readingFailed,
+  readingKept,
   readingNotKept,
   readingShown,
   noteFocused,
@@ -255,6 +256,7 @@ Object.assign(window, {
       if (command.startsWith('zoom-') || command === 'find') zoomPane(command);
       else readingCommand(command);
     },
+    readingKept,
     readingNotKept,
     focusReader,
     noteAttached,

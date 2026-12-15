@@ -398,7 +398,7 @@ export const fr: Messages = {
   'latex.layoutBackMatter': 'Pièces annexes',
   'latex.layoutCentered': 'Centré',
   'latex.layoutNoIndent': 'Sans retrait',
-  'bibliography.citeHint': 'Citer cette entrée dans le dernier document LaTeX modifié',
+  'bibliography.citeHint': 'Citer cette entrée dans le dernier article ou la dernière note modifiés',
   'bibliography.duplicate': 'Dupliquer',
   'bibliography.delete': 'Supprimer',
   'bibliography.showSource': 'Afficher dans la source',

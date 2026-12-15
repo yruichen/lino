@@ -378,7 +378,7 @@ export const ja: Messages = {
   'latex.layoutBackMatter': '後付け',
   'latex.layoutCentered': '中央揃え',
   'latex.layoutNoIndent': '字下げなし',
-  'bibliography.citeHint': '最後に編集した LaTeX 文書でこのエントリを引用',
+  'bibliography.citeHint': '最後に編集した論文やノートでこのエントリを引用',
   'bibliography.duplicate': '複製',
   'bibliography.delete': '削除',
   'bibliography.showSource': 'ソースで表示',

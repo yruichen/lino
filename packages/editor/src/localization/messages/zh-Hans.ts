@@ -362,7 +362,7 @@ export const zhHans: Messages = {
   'latex.layoutBackMatter': '后记部分',
   'latex.layoutCentered': '居中',
   'latex.layoutNoIndent': '不缩进',
-  'bibliography.citeHint': '在最近编辑的 LaTeX 文档中引用此条目',
+  'bibliography.citeHint': '在最近编辑的论文或笔记中引用此条目',
   'bibliography.duplicate': '复制',
   'bibliography.delete': '删除',
   'bibliography.showSource': '在源码中显示',

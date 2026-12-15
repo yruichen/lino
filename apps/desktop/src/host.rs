@@ -193,7 +193,8 @@ pub struct Host {
     pub next_tab: TabId,
     /// The shown tab of the focused window.
     pub active: Option<TabId>,
-    /// The LaTeX document last shown, in any window: a bibliography's Cite writes there.
+    /// The paper (LaTeX) or note (Markdown) last shown, in any window: a bibliography's
+    /// Cite writes there.
     pub latex_recent: Option<TabId>,
     /// Windows closing tab by tab; cancelling any tab's close keeps the rest.
     pub closing: HashSet<WindowId>,

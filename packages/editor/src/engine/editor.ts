@@ -115,7 +115,7 @@ import { settleImports, prepareImageDrop, commitImageDrop, cancelImageDrop } fro
 import { referenceSyntax } from '../features/references/syntax.ts';
 import { reviewSyntax } from '../features/review/syntax.ts';
 import { citationSyntax } from '../features/citations/syntax.ts';
-import { citationExtension } from '../features/citations/citations.ts';
+import { citationExtension, citationInsertion } from '../features/citations/citations.ts';
 import { crossrefSyntax } from '../features/crossrefs/syntax.ts';
 import { crossrefExtension } from '../features/crossrefs/crossrefs.ts';
 import { referenceIndex } from '../features/references/model.ts';
@@ -594,8 +594,6 @@ export class MarkdownEditor {
   composing(): boolean {
     return this.view.composing || this.view.state.field(compositionState);
   }
-  /** Adds a block to the end as a paragraph of its own (a blank line before it), as one
-   * undoable edit that leaves the cursor and view where they are. */
   /** Paste as Plain Text: the clipboard's text as it is, with no conversion from HTML. */
   pastePlain(text: string): boolean {
     if (this.view.state.readOnly || this.composing() || this.disposed || !text) return false;
@@ -603,6 +601,15 @@ export class MarkdownEditor {
     this.view.focus();
     return true;
   }
+  /** A bibliography's Cite: the key cited at the cursor, as one undoable edit. */
+  insertCitation(key: string): boolean {
+    if (this.view.state.readOnly || this.composing() || this.disposed) return false;
+    this.view.dispatch({ ...citationInsertion(this.view.state, key), scrollIntoView: true, userEvent: 'input' });
+    this.view.focus();
+    return true;
+  }
+  /** Adds a block to the end as a paragraph of its own (a blank line before it), as one
+   * undoable edit that leaves the cursor and view where they are. */
   appendBlock(text: string): boolean {
     if (this.view.state.readOnly || this.composing() || this.disposed) return false;
     const doc = this.view.state.doc;

@@ -9,7 +9,14 @@ import {
   type CompletionResult,
 } from '@codemirror/autocomplete';
 import { syntaxTree } from '@codemirror/language';
-import { EditorState, RangeSetBuilder, StateEffect, StateField, type Extension } from '@codemirror/state';
+import {
+  EditorState,
+  RangeSetBuilder,
+  StateEffect,
+  StateField,
+  type Extension,
+  type TransactionSpec,
+} from '@codemirror/state';
 import {
   Decoration,
   EditorView,
@@ -320,3 +327,22 @@ export const citationExtension: Extension = [
   EditorState.languageData.of(() => [{ autocomplete: citationCompletionSource }]),
   autocompletion({ icons: false }),
 ];
+
+/** Cite from a bibliography: `[@key]` at the cursor, a space before it when it would touch
+ * a word or stop, or the key added to the citation the cursor is already in (`[@a` takes
+ * `; @key`, a bare `[@` takes `key`). */
+export function citationInsertion(state: EditorState, key: string): TransactionSpec {
+  const range = state.selection.main;
+  const line = state.doc.lineAt(range.from);
+  const before = line.text.slice(0, range.from - line.from);
+  const open = /\[([^[\]\n]*)$/.exec(before);
+  const insert = open?.[1].includes('@')
+    ? before.endsWith('@')
+      ? key
+      : `; @${key}`
+    : `${/[^\s([{]$/.test(before) ? ' ' : ''}[@${key}]`;
+  return {
+    changes: { from: range.from, to: range.to, insert },
+    selection: { anchor: range.from + insert.length },
+  };
+}

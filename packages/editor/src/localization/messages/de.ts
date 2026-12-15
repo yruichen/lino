@@ -402,7 +402,7 @@ export const de: Messages = {
   'latex.layoutBackMatter': 'Nachspann',
   'latex.layoutCentered': 'Zentriert',
   'latex.layoutNoIndent': 'Kein Einzug',
-  'bibliography.citeHint': 'Diesen Eintrag im zuletzt bearbeiteten LaTeX-Dokument zitieren',
+  'bibliography.citeHint': 'Diesen Eintrag im zuletzt bearbeiteten Paper oder in der Notiz zitieren',
   'bibliography.duplicate': 'Duplizieren',
   'bibliography.delete': 'Löschen',
   'bibliography.showSource': 'Im Quelltext zeigen',

@@ -372,7 +372,7 @@ export const ko: Messages = {
   'latex.layoutBackMatter': '뒷부분',
   'latex.layoutCentered': '가운데 정렬',
   'latex.layoutNoIndent': '들여쓰기 없음',
-  'bibliography.citeHint': '마지막으로 편집한 LaTeX 문서에서 이 항목을 인용',
+  'bibliography.citeHint': '마지막으로 편집한 논문이나 노트에서 이 항목을 인용',
   'bibliography.duplicate': '복제',
   'bibliography.delete': '삭제',
   'bibliography.showSource': '소스에서 보기',

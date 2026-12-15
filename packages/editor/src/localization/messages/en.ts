@@ -373,7 +373,7 @@ export const en = {
   'latex.layoutBackMatter': 'Back matter',
   'latex.layoutCentered': 'Centered',
   'latex.layoutNoIndent': 'No indent',
-  'bibliography.citeHint': 'Cite this entry in the LaTeX document you last edited',
+  'bibliography.citeHint': 'Cite this entry in the paper or note you last edited',
   'bibliography.duplicate': 'Duplicate',
   'bibliography.delete': 'Delete',
   'bibliography.showSource': 'Show in Source',

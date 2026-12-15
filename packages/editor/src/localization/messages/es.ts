@@ -390,7 +390,7 @@ export const es: Messages = {
   'latex.layoutBackMatter': 'Material final',
   'latex.layoutCentered': 'Centrado',
   'latex.layoutNoIndent': 'Sin sangría',
-  'bibliography.citeHint': 'Citar esta entrada en el último documento LaTeX que editaste',
+  'bibliography.citeHint': 'Citar esta entrada en el último artículo o nota que editaste',
   'bibliography.duplicate': 'Duplicar',
   'bibliography.delete': 'Eliminar',
   'bibliography.showSource': 'Mostrar en el código',
