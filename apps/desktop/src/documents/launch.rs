@@ -81,7 +81,7 @@ impl Host {
         let automated = self.options.verifying || self.options.snapshot.is_some();
         let requested = !files.is_empty() || !self.pending.is_empty();
         for file in files {
-            self.open_at_launch(file);
+            self.open_at_launch(new_file(file));
         }
         if !automated {
             if !requested {
@@ -122,4 +122,27 @@ impl Host {
         };
         self.pending.push((placement, Initial::Open(path)));
     }
+}
+
+/// A file named on the command line that does not exist yet is one the writer means to
+/// start, as `lino draft.md` does in a terminal: it is made empty, in a folder that exists,
+/// so it opens under its own name rather than as an untitled document. Anything else is
+/// passed on as given, and opening it reports why it cannot open.
+fn new_file(path: PathBuf) -> PathBuf {
+    let folder = match path.parent() {
+        Some(parent) if parent.as_os_str().is_empty() => std::path::Path::new("."),
+        Some(parent) => parent,
+        None => return path,
+    };
+    if path.exists() || !folder.is_dir() || !lino_runtime::DocumentRuntime::edits(&path) {
+        return path;
+    }
+    if let Err(error) = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&path)
+    {
+        eprintln!("new file {}: {error}", path.display());
+    }
+    path
 }
