@@ -1,4 +1,19 @@
-use std::{fs::File, io};
+use std::{fs::File, io, path::Path};
+
+/// A temporary file beside a document the writer will see, to be renamed into place.
+/// `tempfile` makes its files readable by their owner alone, which suits scratch files
+/// but not a saved note, an export or a pasted image: those get the mode any new file of
+/// the writer's gets (0666 less their umask), so a web page or a picture stays readable
+/// to a web server, a shared folder or another account, as one saved by any other app.
+pub(crate) fn new_file_in(directory: &Path) -> io::Result<tempfile::NamedTempFile> {
+    let mut builder = tempfile::Builder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        builder.permissions(std::fs::Permissions::from_mode(0o666));
+    }
+    builder.tempfile_in(directory)
+}
 
 pub(crate) fn preserve_metadata(source: &File, target: &File) -> io::Result<()> {
     target.set_permissions(source.metadata()?.permissions())?;
