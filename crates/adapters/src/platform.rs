@@ -6,13 +6,17 @@ use std::{fs::File, io, path::Path};
 /// the writer's gets (0666 less their umask), so a web page or a picture stays readable
 /// to a web server, a shared folder or another account, as one saved by any other app.
 pub(crate) fn new_file_in(directory: &Path) -> io::Result<tempfile::NamedTempFile> {
-    let mut builder = tempfile::Builder::new();
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        builder.permissions(std::fs::Permissions::from_mode(0o666));
+        tempfile::Builder::new()
+            .permissions(std::fs::Permissions::from_mode(0o666))
+            .tempfile_in(directory)
     }
-    builder.tempfile_in(directory)
+    #[cfg(not(unix))]
+    {
+        tempfile::Builder::new().tempfile_in(directory)
+    }
 }
 
 pub(crate) fn preserve_metadata(source: &File, target: &File) -> io::Result<()> {
