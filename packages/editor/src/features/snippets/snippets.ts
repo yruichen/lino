@@ -216,8 +216,10 @@ export function chooseSnippet(view: EditorView): boolean {
 /** Snippets in Markdown: a language-data source beside the others (citations, notes,
  * maths), the list, and Tab. */
 export function markdownSnippetExtension(list: SnippetList = snippetsFor('markdown', markdownSnippets)): Extension {
+  // The same source on every lookup, as autocompletion tells sources apart by identity.
+  const source = snippetSource(list);
   return [
-    EditorState.languageData.of(() => [{ autocomplete: snippetSource(list) }]),
+    EditorState.languageData.of(() => [{ autocomplete: source }]),
     autocompletion({ icons: false }),
     Prec.high(keymap.of([{ key: 'Tab', run: view => expandSnippet(view, list) }])),
   ];

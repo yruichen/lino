@@ -166,7 +166,7 @@ const continuingMarkdownKeymap = markdownKeymap.map(binding =>
     ? {
         ...binding,
         run: (view: EditorView) =>
-          leaveList(view) || insertNewlineContinueMarkupCommand({ nonTightLists: false })(view),
+          leaveList(view) || leaveQuote(view) || insertNewlineContinueMarkupCommand({ nonTightLists: false })(view),
       }
     : binding,
 );
@@ -185,6 +185,28 @@ function leaveList(view: EditorView): boolean {
   if (!state.doc.line(line.number - 1).text.trim()) return false;
   if (line.number < state.doc.lines && /^\s*(?:[-*+]|\d{1,9}[.)])(?:\s|$)/.test(state.doc.line(line.number + 1).text))
     return false;
+  const lineBreak = state.lineBreak;
+  view.dispatch({
+    changes: { from: line.from, to: line.to, insert: lineBreak },
+    selection: { anchor: line.from + lineBreak.length },
+    scrollIntoView: true,
+    userEvent: 'input',
+  });
+  return true;
+}
+
+/** Enter on an empty `>` line that ends a quote or callout at the margin leaves it, the way
+ * Enter on an empty list item leaves a list: the bare `>` becomes a blank line, which ends
+ * the quote, and the cursor goes to the line under it. Without this the quote went on
+ * growing `>` lines until a second empty one, which no writer expects. */
+function leaveQuote(view: EditorView): boolean {
+  const { state } = view;
+  const selection = state.selection.main;
+  if (state.selection.ranges.length > 1 || !selection.empty || state.readOnly) return false;
+  const line = state.doc.lineAt(selection.head);
+  if (selection.head !== line.to || line.number === 1 || !/^>[ \t]*$/.test(line.text)) return false;
+  if (!/^>.*\S/.test(state.doc.line(line.number - 1).text)) return false;
+  if (line.number < state.doc.lines && /^\s*>/.test(state.doc.line(line.number + 1).text)) return false;
   const lineBreak = state.lineBreak;
   view.dispatch({
     changes: { from: line.from, to: line.to, insert: lineBreak },

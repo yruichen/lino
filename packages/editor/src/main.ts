@@ -588,7 +588,12 @@ const api = {
   verifyMediaLayout,
 };
 Object.assign(window, { lino: api });
-window.addEventListener('error', event => report(event.message));
+// `onerror` rather than an `error` listener: CodeMirror hands the errors it catches in
+// extensions (a completion source, a plugin) to `window.onerror`, so they reach the log too.
+window.onerror = (message, _source, _line, _column, error) => {
+  report(error ? formatError(error) : String(message));
+  return true;
+};
 window.addEventListener('unhandledrejection', event => report(formatError(event.reason)));
 window.addEventListener(
   'pagehide',

@@ -505,6 +505,8 @@ export const zhHans: Messages = {
   'citations.missing': '没有键为 {key} 的参考文献条目。',
   'citations.unknown': 'Lino 能读取的参考文献中没有 {key}。',
   'citations.library': '来自我的文献库',
+  'citations.none': '还没有可引用的文献',
+  'citations.noneHint': '在开头的 bibliography: 里写上 .bib 文件，或在笔记旁放一个 .bib，或在设置里选择我的文献库。',
   'citations.inFile': '{file}，第 {line} 行',
   'citations.references': '参考文献',
   'crossrefs.fig': '图 {number}',

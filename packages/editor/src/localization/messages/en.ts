@@ -516,6 +516,9 @@ export const en = {
   'citations.missing': 'No bibliography entry has the key {key}.',
   'citations.unknown': '{key} is not in the bibliographies Lino could read.',
   'citations.library': 'From My Library',
+  'citations.none': 'No references to cite yet',
+  'citations.noneHint':
+    'Name a .bib file under bibliography: in the front matter, put one beside this note, or choose My Library in Settings.',
   'citations.inFile': '{file}, line {line}',
   'citations.references': 'References',
   'crossrefs.fig': 'Figure {number}',

@@ -546,6 +546,9 @@ export const de: Messages = {
   'citations.missing': 'Kein Literatureintrag hat den Schlüssel {key}.',
   'citations.unknown': '{key} steht in keiner Bibliografie, die Lino lesen konnte.',
   'citations.library': 'Aus Meine Bibliothek',
+  'citations.none': 'Noch keine Quellen zum Zitieren',
+  'citations.noneHint':
+    'Nenne eine .bib-Datei unter bibliography: im Vorspann, lege eine neben diese Notiz oder wähle in den Einstellungen Meine Bibliothek.',
   'citations.inFile': '{file}, Zeile {line}',
   'citations.references': 'Literatur',
   'crossrefs.fig': 'Abbildung {number}',

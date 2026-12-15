@@ -521,6 +521,9 @@ export const ja: Messages = {
   'citations.missing': 'キー {key} の文献エントリはありません。',
   'citations.unknown': '{key} は Lino が読み込めた文献リストにありません。',
   'citations.library': 'マイライブラリから',
+  'citations.none': '引用できる文献はまだありません',
+  'citations.noneHint':
+    '前付けの bibliography: に .bib ファイルを書くか、このノートの横に .bib を置くか、設定でマイライブラリを選んでください。',
   'citations.inFile': '{file}、{line} 行目',
   'citations.references': '参考文献',
   'crossrefs.fig': '図 {number}',

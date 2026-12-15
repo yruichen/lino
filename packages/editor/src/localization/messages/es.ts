@@ -533,6 +533,9 @@ export const es: Messages = {
   'citations.missing': 'Ninguna entrada bibliográfica tiene la clave {key}.',
   'citations.unknown': '{key} no está en las bibliografías que Lino pudo leer.',
   'citations.library': 'De Mi biblioteca',
+  'citations.none': 'Aún no hay referencias que citar',
+  'citations.noneHint':
+    'Indica un archivo .bib en bibliography: del encabezado, pon uno junto a esta nota o elige Mi biblioteca en Ajustes.',
   'citations.inFile': '{file}, línea {line}',
   'citations.references': 'Referencias',
   'crossrefs.fig': 'Figura {number}',

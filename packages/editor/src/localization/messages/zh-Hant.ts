@@ -505,6 +505,8 @@ export const zhHant: Messages = {
   'citations.missing': '沒有鍵為 {key} 的參考文獻條目。',
   'citations.unknown': 'Lino 能讀取的參考文獻中沒有 {key}。',
   'citations.library': '來自我的文獻庫',
+  'citations.none': '還沒有可引用的文獻',
+  'citations.noneHint': '在開頭的 bibliography: 裡寫上 .bib 檔案，或在筆記旁放一個 .bib，或在設定裡選擇我的文獻庫。',
   'citations.inFile': '{file}，第 {line} 行',
   'citations.references': '參考文獻',
   'crossrefs.fig': '圖 {number}',
