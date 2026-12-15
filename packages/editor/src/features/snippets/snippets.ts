@@ -2,7 +2,10 @@ import { EditorState, Facet, Prec, type Extension } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { syntaxTree } from '@codemirror/language';
 import {
+  acceptCompletion,
   autocompletion,
+  completionStatus,
+  selectedCompletion,
   snippet,
   startCompletion,
   type Completion,
@@ -12,6 +15,8 @@ import {
 import { localeFacet } from '../../localization/editor.ts';
 import { tFor, type MessageKey } from '../../localization/index.ts';
 import type { UserSnippet } from '@lino/protocol/generated/UserSnippet';
+import { insertionTransaction } from '../tables/controls.ts';
+import { restoreCellFocus, tableCellFocus } from '../tables/state.ts';
 
 // Snippets: type ; and a short name, then Tab (or pick it from the list that opens), and
 // the name becomes a piece of text with fields to fill in: a table, a code block, a LaTeX
@@ -25,6 +30,26 @@ export interface Snippet {
   template: string | (() => string);
   /** The message that says what it inserts, or the words themselves for the user's own. */
   detail: SnippetKey | { text: string };
+  /** Puts the snippet in some other way, in place of ;name between from and to; false
+   * leaves it to the template. */
+  insert?: (view: EditorView, from: number, to: number) => boolean;
+}
+
+/** A Markdown table is drawn as a grid, which hides a template's fields: ;table puts in
+ * the grid itself with its first cell ready to type in, as Insert ▸ Table does. */
+function insertTable(view: EditorView, from: number, to: number): boolean {
+  const without = view.state.update({ changes: { from, to }, selection: { anchor: from } }).state;
+  let spec;
+  try {
+    spec = insertionTransaction(without, 1, 2, tFor(view.state.facet(localeFacet), 'table.newColumn'));
+  } catch {
+    return false;
+  }
+  view.dispatch({ changes: { from, to }, selection: { anchor: from }, userEvent: 'input.complete' });
+  view.dispatch(spec);
+  const focus = view.state.field(tableCellFocus, false);
+  if (focus) restoreCellFocus(view, focus);
+  return true;
 }
 
 const pad = (value: number) => String(value).padStart(2, '0');
@@ -51,6 +76,7 @@ export const markdownSnippets: readonly Snippet[] = [
     name: 'table',
     template: '| ${1:Column} | ${2:Column} |\n| --- | --- |\n| ${3} | ${4} |\n${}',
     detail: 'snippet.table',
+    insert: insertTable,
   },
   { name: 'code', template: '```${1:language}\n${2}\n```\n${}', detail: 'snippet.code' },
   { name: 'link', template: '[${1:text}](${2:https://})${}', detail: 'snippet.link' },
@@ -174,7 +200,10 @@ function option(state: EditorState, item: Snippet): Completion {
     label: `;${item.name}`,
     detail: detailOf(state, item),
     type: 'text',
-    apply: (view, completion, from, to) => snippet(templateOf(item))(view, completion, from, to),
+    apply: (view, completion, from, to) => {
+      if (item.insert?.(view, from, to)) return;
+      snippet(templateOf(item))(view, completion, from, to);
+    },
   };
 }
 
@@ -194,9 +223,17 @@ export function expandSnippet(view: EditorView, list: SnippetList, literal = lit
   const range = state.selection.main;
   if (!range.empty || state.selection.ranges.length > 1 || state.readOnly) return false;
   const found = typed(state, range.head);
-  if (!found || !found.name || literal(state, found.from)) return false;
-  const item = list(state).find(candidate => candidate.name.toLowerCase() === found.name.toLowerCase());
-  if (!item) return false;
+  if (!found || literal(state, found.from)) return false;
+  const item = found.name && list(state).find(candidate => candidate.name.toLowerCase() === found.name.toLowerCase());
+  // Part of a name with the list open: Tab takes the one picked there, as it would
+  // anywhere else that completes; it would otherwise leave the editor.
+  if (!item)
+    return (
+      completionStatus(state) === 'active' &&
+      !!selectedCompletion(state)?.label.startsWith(';') &&
+      acceptCompletion(view)
+    );
+  if (item.insert?.(view, found.from, range.head)) return true;
   snippet(templateOf(item))(view, option(state, item), found.from, range.head);
   return true;
 }

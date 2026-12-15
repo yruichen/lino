@@ -105,8 +105,9 @@ function annotateSource(math: Element): void {
   if (!source) return;
   const document = math.ownerDocument;
   const semantics = document.createElementNS(MATHML, 'semantics');
-  const presentation = math.childNodes.length === 1 ? math.firstChild! : document.createElementNS(MATHML, 'mrow');
-  if (presentation !== math.firstChild) presentation.append(...math.childNodes);
+  const only = math.childNodes.length === 1 ? math.firstElementChild : null;
+  const presentation = only ?? document.createElementNS(MATHML, 'mrow');
+  if (!only) presentation.append(...math.childNodes);
   semantics.append(presentation);
   const annotation = document.createElementNS(MATHML, 'annotation');
   annotation.setAttribute('encoding', 'application/x-tex');
