@@ -126,6 +126,7 @@ impl Host {
                 }
                 if result.is_ok() {
                     host.check_external(id);
+                    host.lists_changed(id);
                 }
                 then(host, id, result.map(|_| true));
             },

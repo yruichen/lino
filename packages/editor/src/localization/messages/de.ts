@@ -402,7 +402,7 @@ export const de: Messages = {
   'latex.layoutBackMatter': 'Nachspann',
   'latex.layoutCentered': 'Zentriert',
   'latex.layoutNoIndent': 'Kein Einzug',
-  'bibliography.citeHint': 'Diesen Eintrag im zuletzt bearbeiteten LaTeX-Dokument zitieren',
+  'bibliography.citeHint': 'Diesen Eintrag im zuletzt bearbeiteten Paper oder in der Notiz zitieren',
   'bibliography.duplicate': 'Duplizieren',
   'bibliography.delete': 'Löschen',
   'bibliography.showSource': 'Im Quelltext zeigen',
@@ -546,6 +546,9 @@ export const de: Messages = {
   'citations.missing': 'Kein Literatureintrag hat den Schlüssel {key}.',
   'citations.unknown': '{key} steht in keiner Bibliografie, die Lino lesen konnte.',
   'citations.library': 'Aus Meine Bibliothek',
+  'citations.none': 'Noch keine Quellen zum Zitieren',
+  'citations.noneHint':
+    'Nenne eine .bib-Datei unter bibliography: im Vorspann, lege eine neben diese Notiz oder wähle in den Einstellungen Meine Bibliothek.',
   'citations.inFile': '{file}, Zeile {line}',
   'citations.references': 'Literatur',
   'crossrefs.fig': 'Abbildung {number}',

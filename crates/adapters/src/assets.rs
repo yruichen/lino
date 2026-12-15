@@ -145,7 +145,7 @@ impl FileAssets {
                     return Err(StorageError::ChangedExternally);
                 }
                 let parent = destination.parent().ok_or(StorageError::Denied)?;
-                let mut temp = tempfile::NamedTempFile::new_in(parent).map_err(io)?;
+                let mut temp = crate::platform::new_file_in(parent).map_err(io)?;
                 temp.write_all(&image.bytes).map_err(io)?;
                 temp.as_file().sync_all().map_err(io)?;
                 match temp.persist_noclobber(&destination) {
@@ -311,7 +311,7 @@ impl AssetPort for FileAssets {
             Err(e) => return Err(io(e)),
         }
         let directory = self.root.resolve(&self.directory, false)?;
-        let mut temporary = tempfile::NamedTempFile::new_in(&directory).map_err(io)?;
+        let mut temporary = crate::platform::new_file_in(&directory).map_err(io)?;
         temporary.write_all(bytes).map_err(io)?;
         temporary.as_file().sync_all().map_err(io)?;
         for suffix in 0..10_000 {

@@ -4,7 +4,7 @@ import { EditorSelection, EditorState, Text } from '@codemirror/state';
 import { setupDOM } from './dom.mts';
 const fixture = setupDOM();
 after(() => fixture.dom.window.close());
-const { citationLabel, inputFile, referenceLabel, visualDecorations, visualItems } = await import(
+const { citationLabel, inputFile, latexVisual, referenceLabel, visualDecorations, visualItems } = await import(
   '../../packages/editor/src/features/latex/visual.ts'
 );
 
@@ -109,6 +109,15 @@ test('list items draw as bullets, numbers and terms, counted per list', () => {
       item => item.kind === 'item' && `${item.list}:${item.number}:${item.term}:${list.slice(item.from, item.to)}`,
     ),
     ['number:1::\\item ', 'bullet:1::\\item ', 'number:2::\\item ', 'term:1:Term:\\item[Term] '],
+  );
+});
+
+test('a Beamer overlay on an item reads as the item itself', () => {
+  const list = ['\\begin{itemize}', '\\item<2-> Later', '\\item<3>[Then] Last', '\\end{itemize}'].join('\n');
+  const items = visualItems(Text.of(list.split('\n'))).filter(item => item.kind === 'item');
+  assert.deepEqual(
+    items.map(item => item.kind === 'item' && `${item.term}:${list.slice(item.from, item.to)}`),
+    [':\\item<2-> ', 'Then:\\item<3>[Then] '],
   );
 });
 
@@ -439,4 +448,12 @@ test("a Beamer slide's title reads as a title", () => {
   );
   assert.deepEqual(items.slice(0, 2), ['env:\\begin{frame}', 'style:{The problem}']);
   assert(items.includes('heading:\\frametitle{Results}'));
+});
+
+test('a file opened with the cursor at its start shows its first heading typeset until the writer moves', () => {
+  const page = '\\section{Introduction}\nText.\n';
+  const opened = EditorState.create({ doc: page, extensions: latexVisual() });
+  assert(hiddenRanges(opened).includes('\\section{'));
+  const clicked = opened.update({ selection: { anchor: 3 }, userEvent: 'select.pointer' }).state;
+  assert(!hiddenRanges(clicked).includes('\\section{'));
 });

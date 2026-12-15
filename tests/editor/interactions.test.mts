@@ -8,6 +8,37 @@ const fixture = setupDOM();
 const { MarkdownEditor } = await import('../../packages/editor/src/engine/editor.ts');
 after(() => fixture.dom.window.close());
 
+test('Enter on an empty quote line leaves the quote or callout with a blank line', () => {
+  for (const [raw, continued, exited] of [
+    ['> quoted', '> quoted\n> ', '> quoted\n\n'],
+    [
+      '> [!NOTE]\n> Routing is learned.',
+      '> [!NOTE]\n> Routing is learned.\n> ',
+      '> [!NOTE]\n> Routing is learned.\n\n',
+    ],
+  ]) {
+    const mount = fixture.mount(),
+      editor = new MarkdownEditor(mount, raw, () => {});
+    try {
+      editor.select(editor.view.state.doc.length);
+      const enter = () =>
+        editor.view.contentDOM.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }),
+        );
+      enter();
+      assert.equal(editor.read(), continued);
+      enter();
+      assert.equal(editor.read(), exited);
+      assert.equal(editor.view.state.selection.main.head, editor.view.state.doc.length);
+      assert(editor.command('undo'));
+      assert.equal(editor.read(), continued);
+    } finally {
+      editor.destroy();
+      mount.remove();
+    }
+  }
+});
+
 test('Enter on an empty continued list item exits the list, with a blank line under a list at the margin', () => {
   for (const [raw, continued, exited] of [
     // A blank line ends the list, so what is typed next isn't more of the last item.

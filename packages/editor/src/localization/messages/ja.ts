@@ -378,7 +378,7 @@ export const ja: Messages = {
   'latex.layoutBackMatter': '後付け',
   'latex.layoutCentered': '中央揃え',
   'latex.layoutNoIndent': '字下げなし',
-  'bibliography.citeHint': '最後に編集した LaTeX 文書でこのエントリを引用',
+  'bibliography.citeHint': '最後に編集した論文やノートでこのエントリを引用',
   'bibliography.duplicate': '複製',
   'bibliography.delete': '削除',
   'bibliography.showSource': 'ソースで表示',
@@ -521,6 +521,9 @@ export const ja: Messages = {
   'citations.missing': 'キー {key} の文献エントリはありません。',
   'citations.unknown': '{key} は Lino が読み込めた文献リストにありません。',
   'citations.library': 'マイライブラリから',
+  'citations.none': '引用できる文献はまだありません',
+  'citations.noneHint':
+    '前付けの bibliography: に .bib ファイルを書くか、このノートの横に .bib を置くか、設定でマイライブラリを選んでください。',
   'citations.inFile': '{file}、{line} 行目',
   'citations.references': '参考文献',
   'crossrefs.fig': '図 {number}',

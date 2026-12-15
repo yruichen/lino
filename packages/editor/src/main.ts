@@ -316,6 +316,11 @@ const api = {
   insertLatexReference(owner: string, kind: 'ref' | 'cite', key: string): boolean {
     return editor instanceof LatexEditor && session?.status.session_id === owner && editor.insertReference(kind, key);
   },
+  /** Writes `[@key]` at the cursor of the Markdown session `owner`, or adds the key to the
+   * citation the cursor is in. */
+  insertCitation(owner: string, key: string): boolean {
+    return editor instanceof MarkdownEditor && session?.status.session_id === owner && editor.insertCitation(key);
+  },
   /** Writes a figure of a project image after the cursor's line of session `owner`. */
   insertLatexFigure(owner: string, path: string): boolean {
     return editor instanceof LatexEditor && session?.status.session_id === owner && editor.insertFigure(path);
@@ -588,7 +593,12 @@ const api = {
   verifyMediaLayout,
 };
 Object.assign(window, { lino: api });
-window.addEventListener('error', event => report(event.message));
+// `onerror` rather than an `error` listener: CodeMirror hands the errors it catches in
+// extensions (a completion source, a plugin) to `window.onerror`, so they reach the log too.
+window.onerror = (message, _source, _line, _column, error) => {
+  report(error ? formatError(error) : String(message));
+  return true;
+};
 window.addEventListener('unhandledrejection', event => report(formatError(event.reason)));
 window.addEventListener(
   'pagehide',

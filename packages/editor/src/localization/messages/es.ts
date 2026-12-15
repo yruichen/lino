@@ -390,7 +390,7 @@ export const es: Messages = {
   'latex.layoutBackMatter': 'Material final',
   'latex.layoutCentered': 'Centrado',
   'latex.layoutNoIndent': 'Sin sangría',
-  'bibliography.citeHint': 'Citar esta entrada en el último documento LaTeX que editaste',
+  'bibliography.citeHint': 'Citar esta entrada en el último artículo o nota que editaste',
   'bibliography.duplicate': 'Duplicar',
   'bibliography.delete': 'Eliminar',
   'bibliography.showSource': 'Mostrar en el código',
@@ -533,6 +533,9 @@ export const es: Messages = {
   'citations.missing': 'Ninguna entrada bibliográfica tiene la clave {key}.',
   'citations.unknown': '{key} no está en las bibliografías que Lino pudo leer.',
   'citations.library': 'De Mi biblioteca',
+  'citations.none': 'Aún no hay referencias que citar',
+  'citations.noneHint':
+    'Indica un archivo .bib en bibliography: del encabezado, pon uno junto a esta nota o elige Mi biblioteca en Ajustes.',
   'citations.inFile': '{file}, línea {line}',
   'citations.references': 'Referencias',
   'crossrefs.fig': 'Figura {number}',

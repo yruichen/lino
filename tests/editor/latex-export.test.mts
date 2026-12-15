@@ -119,6 +119,17 @@ test('a document that opens with its only top heading takes it as the title', ()
   assert.match(latex('# One\n\n# Two'), /\\section\{One\}[\s\S]*\\section\{Two\}/);
   assert.doesNotMatch(latex('# One\n\n# Two'), /\\maketitle/);
   assert.match(latex('# One {#sec:one}\n\nText'), /\\section\{One\}\\label\{sec:one\}/);
+  // A heading that repeats the front matter's title isn't a section under that title too;
+  // a different one is.
+  const repeated = latex('---\ntitle: Sparse routing\n---\n\n# Sparse  Routing\n\nText.');
+  assert.match(repeated, /\\title\{Sparse routing\}/);
+  assert.doesNotMatch(repeated, /\\section/);
+  assert.match(latex('---\ntitle: Paper\n---\n\n# Introduction\n\nText.'), /\\section\{Introduction\}/);
+  // A link to another note reads as its words.
+  assert.equal(
+    body('See [[sparse-attention]] and [[notes/a|the note]] and [[#Method]].'),
+    'See sparse-attention and the note and Method.',
+  );
 });
 
 test('the front matter gives the title block and abstract', () => {

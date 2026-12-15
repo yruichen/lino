@@ -373,7 +373,7 @@ export const en = {
   'latex.layoutBackMatter': 'Back matter',
   'latex.layoutCentered': 'Centered',
   'latex.layoutNoIndent': 'No indent',
-  'bibliography.citeHint': 'Cite this entry in the LaTeX document you last edited',
+  'bibliography.citeHint': 'Cite this entry in the paper or note you last edited',
   'bibliography.duplicate': 'Duplicate',
   'bibliography.delete': 'Delete',
   'bibliography.showSource': 'Show in Source',
@@ -516,6 +516,9 @@ export const en = {
   'citations.missing': 'No bibliography entry has the key {key}.',
   'citations.unknown': '{key} is not in the bibliographies Lino could read.',
   'citations.library': 'From My Library',
+  'citations.none': 'No references to cite yet',
+  'citations.noneHint':
+    'Name a .bib file under bibliography: in the front matter, put one beside this note, or choose My Library in Settings.',
   'citations.inFile': '{file}, line {line}',
   'citations.references': 'References',
   'crossrefs.fig': 'Figure {number}',

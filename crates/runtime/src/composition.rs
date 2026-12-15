@@ -143,6 +143,12 @@ impl DocumentRuntime {
         self.release_unused(previous);
         Ok(to_opened(info))
     }
+    /// Whether `path` names a kind of document Lino edits, whether or not it exists yet.
+    pub fn edits(path: &Path) -> bool {
+        path.extension()
+            .and_then(|value| value.to_str())
+            .is_some_and(DocumentKind::supports_extension)
+    }
     pub fn validate_document_file(&self, path: &Path) -> Result<(), WireError> {
         let extension = path
             .extension()

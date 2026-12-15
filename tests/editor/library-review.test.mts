@@ -84,13 +84,16 @@ test('the Review page lists notes by cards due, and opens one with its review st
   assert.deepEqual(notes, ['2 cards due today. Choose a note to review it.']);
   assert.equal(page.cardsDueCount(), 2);
 
-  // Choosing a note opens it; its review starts once the editor has counted its cards.
+  // Choosing a note with cards due opens it with its review started; the host starts it once the note is in.
   rows[0]?.activate?.(new window.MouseEvent('click'));
-  assert.deepEqual(posted.at(-1), { channel: 'shell', kind: 'open-file', path: '/notes/Biology/Cells.md' });
+  assert.deepEqual(posted.at(-1), { channel: 'shell', kind: 'open-review', path: '/notes/Biology/Cells.md' });
   assert.deepEqual(commands, []);
   state.current = 'Biology/Cells.md';
   state.document = { documentKind: 'markdown', dirty: false, saving: false, hasFile: true, label: null };
   page.reviewCounted({ total: 9, due: 2 });
+  assert.deepEqual(commands, []);
+  // Choosing the note that is already open starts its review there.
+  page.reviewRows().rows[0]?.activate?.(new window.MouseEvent('click'));
   assert.deepEqual(commands, ['review-flashcards']);
 
   // Rating the cards brings the note's count down, and the review is not started again.

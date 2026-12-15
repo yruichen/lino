@@ -1,6 +1,6 @@
-//! A bibliography's Cite: `\cite{key}` goes to the LaTeX document last shown, in any
-//! window, which comes forward with the citation at its cursor. With no LaTeX document
-//! open, the citation goes to the clipboard instead.
+//! A bibliography's Cite: `\cite{key}` goes to the LaTeX document last shown, or
+//! `[@key]` to the Markdown note, in any window, which comes forward with the citation
+//! at its cursor. With neither open, `\cite{key}` goes to the clipboard instead.
 //!
 //! A key cited from a `.bib` the paper does not read (My Library, or another paper's)
 //! brings its entry along: it is added to the paper's own `.bib`, so the paper compiles
@@ -18,21 +18,34 @@ impl Host {
 
     /// Cites `key`, an entry of the `.bib` at `source`, as Cite does from that library.
     pub fn cite_from(&mut self, from: TabId, key: &str, source: Option<std::path::PathBuf>) {
-        let latex = |host: &Host, id: &TabId| {
-            host.tabs
-                .get(id)
-                .is_some_and(|doc| doc.document.latex && doc.document.session.is_some())
+        // A paper or a note in a tab of its own: not a bibliography, a plain text file or
+        // a PDF with its note beside it.
+        let writing = |host: &Host, id: &TabId| {
+            host.tabs.get(id).is_some_and(|doc| {
+                let document = &doc.document;
+                document.session.is_some()
+                    && doc.reading.is_none()
+                    && (document.latex || !(document.bibliography || document.text))
+            })
         };
-        // The LaTeX document last shown, else the last one in this window's strip.
+        // The paper or note last shown, else the last one in this window's strip.
         let frame = self.tabs.get(&from).map(|doc| doc.frame);
-        let target = self.latex_recent.filter(|id| latex(self, id)).or_else(|| {
-            let frame = self.frames.get(&frame?)?;
-            frame.tabs.iter().rev().copied().find(|id| latex(self, id))
-        });
+        let target = self
+            .latex_recent
+            .filter(|id| writing(self, id))
+            .or_else(|| {
+                let frame = self.frames.get(&frame?)?;
+                frame
+                    .tabs
+                    .iter()
+                    .rev()
+                    .copied()
+                    .find(|id| writing(self, id))
+            });
         let citation = format!("\\cite{{{key}}}");
-        let Some((target, session)) = target.and_then(|id| {
+        let Some((target, session, latex)) = target.and_then(|id| {
             let doc = self.tabs.get(&id)?;
-            Some((id, doc.document.session.clone()?))
+            Some((id, doc.document.session.clone()?, doc.document.latex))
         }) else {
             let copied = arboard::Clipboard::new()
                 .and_then(|mut clipboard| clipboard.set_text(citation.clone()))
@@ -58,25 +71,32 @@ impl Host {
         self.select_tab(target);
         self.focus_editor(target);
         let key = key.to_owned();
-        self.call(
-            target,
-            "insertLatexReference",
-            vec![json!(session), json!("cite"), json!(key)],
-            move |host, target, result| {
-                // A read-only document, or one in the middle of typing a character, waits.
-                if !matches!(result, Ok(Value::Bool(true))) {
-                    let notice = host.text(
-                        "bibliography.citeRefused",
-                        "%@ could not be written here; this document can't be edited right now.",
-                        &[&citation],
-                    );
-                    return host.notice(target, &notice);
-                }
-                if let Some(source) = source {
-                    host.bring_entry(target, &source, &key);
-                }
-            },
-        );
+        let (citation, method, arguments) = if latex {
+            let arguments = vec![json!(session), json!("cite"), json!(key)];
+            (citation, "insertLatexReference", arguments)
+        } else {
+            (
+                format!("[@{key}]"),
+                "insertCitation",
+                vec![json!(session), json!(key)],
+            )
+        };
+        self.call(target, method, arguments, move |host, target, result| {
+            // A read-only document, or one in the middle of typing a character, waits.
+            if !matches!(result, Ok(Value::Bool(true))) {
+                let notice = host.text(
+                    "bibliography.citeRefused",
+                    "%@ could not be written here; this document can't be edited right now.",
+                    &[&citation],
+                );
+                return host.notice(target, &notice);
+            }
+            // A note reads My Library and the files its front matter names; only a
+            // paper takes the entry into a .bib of its own.
+            if let Some(source) = source.filter(|_| latex) {
+                host.bring_entry(target, &source, &key);
+            }
+        });
     }
 
     /// A key typed from My Library's suggestions in a LaTeX document.

@@ -1,7 +1,7 @@
 // The Library's Review page: the flashcards due today across the folder's notes. The host
 // reads the notes that may hold cards; the editor counts their cards the way a review
-// shows them. A note opens with its review started, and the counts follow along as its
-// cards are rated.
+// shows them. A note with cards due opens with its review started, and the counts follow
+// along as its cards are rated.
 import type { CardNotes } from '@lino/protocol/generated/CardNotes';
 import { t } from './i18n.ts';
 import type { Row } from './rows.ts';
@@ -23,8 +23,6 @@ let truncated = false;
 let listedRoot: string | null | undefined;
 let requested = false;
 let rerender: () => void = () => {};
-/** A note opened from the page, whose review starts once its cards are counted. */
-let pending: string | null = null;
 
 function ensureListed(): void {
   if (listedRoot !== state.root) {
@@ -78,15 +76,10 @@ export function cardNotes(next: CardNotes | null): void {
   rerender();
 }
 
-/** The open note's cards were counted again, as after a rating: its row follows, and a
- * review asked for from the page starts. */
+/** The open note's cards were counted again, as after a rating: its row follows. */
 export function reviewCounted(flashcards: { total: number; due: number } | undefined): void {
   const current = state.current;
   if (!current || state.document?.documentKind !== 'markdown') return;
-  if (pending === current) {
-    pending = null;
-    if (flashcards?.due) void lino()?.command('review-flashcards');
-  }
   if (!notes || !flashcards) return;
   const index = notes.findIndex(note => note.relative === current);
   const was = notes[index];
@@ -123,8 +116,8 @@ function noteRow(note: Counted): Row {
         if (note.due) void lino()?.command('review-flashcards');
         return;
       }
-      pending = note.due ? note.relative : null;
-      post({ kind: 'open-file', path: note.path });
+      // The note opens in a tab of its own; the host starts its review once it is in.
+      post(note.due ? { kind: 'open-review', path: note.path } : { kind: 'open-file', path: note.path });
     },
   };
 }

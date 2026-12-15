@@ -47,7 +47,7 @@ export function versionTime(locale: Locale, saved: number, now = new Date()): st
 
 function versionSize(locale: Locale, bytes: number): string {
   return bytes < 1024
-    ? new Intl.NumberFormat(locale, { style: 'unit', unit: 'byte', unitDisplay: 'short' }).format(bytes)
+    ? new Intl.NumberFormat(locale, { style: 'unit', unit: 'byte', unitDisplay: 'long' }).format(bytes)
     : new Intl.NumberFormat(locale, {
         style: 'unit',
         unit: 'kilobyte',
@@ -188,15 +188,12 @@ function createHistoryPanel(view: EditorView): Panel {
   dom.setAttribute('role', 'region');
   const title = dom.appendChild(document.createElement('strong'));
   const select = dom.appendChild(document.createElement('select'));
-  select.className = 'cm-textfield';
   const note = dom.appendChild(document.createElement('output'));
   note.setAttribute('aria-live', 'polite');
   const restore = dom.appendChild(document.createElement('button'));
   restore.type = 'button';
-  restore.className = 'cm-button';
   const done = dom.appendChild(document.createElement('button'));
   done.type = 'button';
-  done.className = 'cm-button';
   let shown: { state: HistoryState | null; locale: Locale } | undefined;
   const render = () => {
     const state = view.state.field(historyPanel, false) ?? null;

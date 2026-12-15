@@ -517,6 +517,11 @@ impl Workspace {
                     }
                     continue;
                 }
+                // PDFs, pictures and archives aren't text to search, nor files that couldn't
+                // be read: they pass without a word.
+                if binary(&entry.path) {
+                    continue;
+                }
                 if entry.bytes > 4 * 1024 * 1024 {
                     result.skipped += 1;
                     continue;
@@ -535,6 +540,8 @@ impl Workspace {
                 };
                 let text = match self.port.read(&entry.path) {
                     Ok(text) => text,
+                    // Not UTF-8 text: a binary file without a telling extension.
+                    Err(StorageError::UnsupportedEncoding) => continue,
                     Err(_) => {
                         result.skipped += 1;
                         continue;
@@ -569,6 +576,60 @@ impl Workspace {
         }
         Ok(result)
     }
+}
+
+/// Files a text search passes over by their extension: documents, pictures, sound, video,
+/// archives, fonts and TeX's binary output.
+fn binary(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path).to_ascii_lowercase();
+    let Some((_, extension)) = name.rsplit_once('.') else {
+        return false;
+    };
+    matches!(
+        extension,
+        "pdf"
+            | "png"
+            | "jpg"
+            | "jpeg"
+            | "gif"
+            | "webp"
+            | "tif"
+            | "tiff"
+            | "bmp"
+            | "ico"
+            | "heic"
+            | "psd"
+            | "mp3"
+            | "m4a"
+            | "wav"
+            | "flac"
+            | "ogg"
+            | "mp4"
+            | "mov"
+            | "m4v"
+            | "webm"
+            | "avi"
+            | "zip"
+            | "gz"
+            | "tgz"
+            | "bz2"
+            | "xz"
+            | "7z"
+            | "rar"
+            | "epub"
+            | "docx"
+            | "xlsx"
+            | "pptx"
+            | "odt"
+            | "ttf"
+            | "otf"
+            | "woff"
+            | "woff2"
+            | "dvi"
+            | "xdv"
+            | "sqlite"
+            | "db"
+    )
 }
 
 #[cfg(test)]

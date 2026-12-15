@@ -246,6 +246,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         builds: HashMap::new(),
         next_build: 0,
         arrival: None,
+        review_arrival: None,
         print_requests: Vec::new(),
         reading_writes: Default::default(),
         next_reading_write: 0,

@@ -698,6 +698,22 @@ mod tests {
     }
 
     #[test]
+    fn bib_names_keep_letters_written_as_commands() {
+        let entries = bib_entries(concat!(
+            "@article{one, author = {Kaiser, {\\L}ukasz and Dvo\\v{r}\\'{a}k, Anton\\'{\\i}n and Gau\\ss, Carl}}\n",
+            "@article{two, author = {Erd\\H{o}s, Paul and S\\o{}rensen, Kim and Fran\\c{c}ois, Jean}}\n",
+        ));
+        let names: Vec<_> = entries.iter().map(|entry| entry.names.as_deref()).collect();
+        assert_eq!(
+            names,
+            vec![
+                Some("Kaiser, Łukasz, Antoni\u{301}n Dvor\u{30C}a\u{301}k, and Carl Gauß"),
+                Some("Erdo\u{30B}s, Paul, Kim Sørensen, and Jean Franc\u{327}ois"),
+            ]
+        );
+    }
+
+    #[test]
     fn bib_entries_find_where_the_work_appeared() {
         let entries = bib_entries(concat!(
             "@article{a, journal = {J. {ACM}}, publisher = {ACM}}\n",

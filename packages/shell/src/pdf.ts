@@ -731,9 +731,76 @@ function steadySelection(layer: HTMLElement): void {
   const end = document.createElement('div');
   end.className = 'endOfContent';
   layer.append(end);
-  layer.addEventListener('mousedown', () => layer.classList.add('selecting'));
+  layer.addEventListener('mousedown', event => {
+    layer.classList.add('selecting');
+    if (event.target === layer || event.target === end) selectFromGap(event, layer);
+  });
   textLayers.set(layer, end);
   watchSelection();
+}
+
+interface Caret {
+  node: Node;
+  offset: number;
+}
+
+/** The text position nearest a point on a page: in the run of text level with it, at the
+ * run's start when the point is before it and its end when after, else on the nearest line. */
+function caretNear(layer: HTMLElement, x: number, y: number): Caret | undefined {
+  let best: { node: Text; rect: DOMRect; score: number } | undefined;
+  const walker = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+    const rect = node.parentElement?.getBoundingClientRect();
+    if (!rect || !node.data.trim() || rect.height === 0) continue;
+    const across = x < rect.left ? rect.left - x : x > rect.right ? x - rect.right : 0;
+    const down = y < rect.top ? rect.top - y : y > rect.bottom ? y - rect.bottom : 0;
+    // Another line counts far more than the same line's distance across.
+    const score = down * 1000 + across;
+    if (!best || score < best.score) best = { node, rect, score };
+  }
+  if (!best) return undefined;
+  const { node, rect } = best;
+  if (x <= rect.left) return { node, offset: 0 };
+  if (x >= rect.right) return { node, offset: node.length };
+  const range = document.caretRangeFromPoint?.(x, rect.top + rect.height / 2);
+  if (range && range.startContainer === node) return { node, offset: range.startOffset };
+  return { node, offset: x - rect.left < rect.right - x ? 0 : node.length };
+}
+
+/** Where a moving pointer selects to: the text under it, else the nearest text on the page
+ * under it, else nowhere new. */
+function caretAt(x: number, y: number, fallback: HTMLElement): Caret | undefined {
+  const layer = document.elementFromPoint(x, y)?.closest<HTMLElement>('.textLayer') ?? fallback;
+  const range = document.caretRangeFromPoint?.(x, y);
+  const end = textLayers.get(layer);
+  if (range && layer.contains(range.startContainer) && range.startContainer.nodeType === Node.TEXT_NODE) {
+    if (!end?.contains(range.startContainer)) return { node: range.startContainer, offset: range.startOffset };
+  }
+  return caretNear(layer, x, y);
+}
+
+// A drag that starts in the blank space beside a line, rather than on its letters, would
+// begin at the end of the page's text, so selecting a heading from just left of it took in
+// everything after it. Such a drag starts at the nearest letter instead, and the selection
+// follows the pointer from there.
+function selectFromGap(event: MouseEvent, layer: HTMLElement): void {
+  if (event.button !== 0 || event.detail > 1 || event.shiftKey) return;
+  const start = caretNear(layer, event.clientX, event.clientY);
+  const selection = document.getSelection();
+  if (!start || !selection) return;
+  event.preventDefault();
+  selection.collapse(start.node, start.offset);
+  const move = (next: MouseEvent) => {
+    if (!(next.buttons & 1)) return stop();
+    const focus = caretAt(next.clientX, next.clientY, layer);
+    if (focus) selection.setBaseAndExtent(start.node, start.offset, focus.node, focus.offset);
+  };
+  const stop = () => {
+    document.removeEventListener('mousemove', move);
+    document.removeEventListener('mouseup', stop);
+  };
+  document.addEventListener('mousemove', move);
+  document.addEventListener('mouseup', stop);
 }
 
 let watching = false;
