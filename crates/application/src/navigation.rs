@@ -109,11 +109,30 @@ pub fn file_score(query: &str, name: &str, _title: &str, path: &str) -> Option<u
     // All filename matches outrank paths. A filename without its extension is
     // also an exact match when people type the document's name.
     let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
-    quality(&query, name)
-        .into_iter()
-        .chain(quality(&query, stem))
-        .min()
-        .or_else(|| quality(&query, path).map(|quality| 4 + quality))
+    let score = |query: &str| {
+        quality(query, name)
+            .into_iter()
+            .chain(quality(query, stem))
+            .min()
+            .or_else(|| quality(query, path).map(|quality| 4 + quality))
+    };
+    // Words typed apart, such as a folder and then a name ("thesis intro"), each find
+    // their own place in the path; the file ranks by its weakest word, after any file
+    // that matches the words as typed.
+    score(&query).or_else(|| {
+        let words: Vec<&str> = query.split_whitespace().collect();
+        if words.len() < 2 {
+            return None;
+        }
+        words
+            .iter()
+            // A word scattered across the path (7) finds nearly any file; apart, each
+            // word has to be in the name or whole in the path.
+            .map(|word| score(word).filter(|score| *score < 7))
+            .collect::<Option<Vec<_>>>()
+            .and_then(|scores| scores.into_iter().max())
+            .map(|weakest| 8 + weakest)
+    })
 }
 
 /// First Markdown heading in a bounded file prefix; code fences and front matter are skipped.
@@ -180,6 +199,34 @@ mod tests {
         )
         .is_some());
         assert_eq!(file_score("missing", "Ideas.md", "", "Ideas.md"), None);
+    }
+    #[test]
+    fn words_typed_apart_each_match() {
+        let main = file_score("ieee main", "main.tex", "", "ieee-conference/main.tex");
+        assert!(main.is_some());
+        assert_eq!(
+            file_score(
+                "ieee main",
+                "intro.tex",
+                "",
+                "templates/article/chapters/intro.tex"
+            ),
+            None
+        );
+        assert_eq!(
+            file_score(
+                "ieee main",
+                "method.tex",
+                "",
+                "ieee-conference/sections/method.tex"
+            ),
+            None
+        );
+        // A name with the words together still ranks first.
+        assert!(
+            file_score("ideas old", "Ideas old.md", "", "Ideas old.md")
+                < file_score("ideas old", "old.md", "", "Ideas/old.md")
+        );
     }
     #[test]
     fn title_excludes_code_and_metadata() {
