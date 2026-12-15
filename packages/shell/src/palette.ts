@@ -99,7 +99,9 @@ export class Palette {
     const matches = (text: string) => !query || text.toLowerCase().includes(query);
     if (this.commandMode) {
       this.items = this.commands()
-        .filter(command => matches(command.title))
+        // A command's id is its English name (suggest-edits), so the English words find
+        // it whatever language the titles are in.
+        .filter(command => matches(command.title) || matches(command.id.replace(/-/g, ' ')))
         .map(command => ({
           icon: 'command' as const,
           title: command.title,

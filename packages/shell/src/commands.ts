@@ -128,7 +128,7 @@ const everyCommand = (actions: CommandActions): Command[] => [
   },
   { id: 'show-papers', title: t('reading.showPapers', 'Show Papers'), run: () => setPage('papers') },
   { id: 'show-highlights', title: t('library.showHighlights', 'Show Highlights'), run: () => setPage('highlights') },
-  { id: 'show-review', title: t('library.showReview', 'Show Flashcards Due'), run: () => setPage('review') },
+  { id: 'show-flashcards-due', title: t('library.showReview', 'Show Flashcards Due'), run: () => setPage('review') },
   // In a PDF's tab, Find searches the PDF unless the keyboard is in its note.
   { id: 'find', title: t('menu.find', 'Find'), shortcut: '⌘F', run: zoomCommand('find') },
   { id: 'replace', title: t('menu.replace', 'Find and Replace'), run: editorCommand('replace') },
@@ -356,6 +356,20 @@ const markdownCommands = (): Command[] => [
   { id: 'highlight', title: t('format.highlight', 'Highlight'), run: editorCommand('highlight') },
   { id: 'inline-code', title: t('format.inlineCode', 'Inline Code'), run: editorCommand('inline-code') },
   { id: 'link', title: t('format.link', 'Link'), run: editorCommand('link') },
+  // Linux has no menu bar: what the Format and Review menus hold elsewhere is here too.
+  {
+    id: 'superscript',
+    title: t('format.superscript', 'Superscript'),
+    shortcut: '⌃⌘=',
+    run: editorCommand('superscript'),
+  },
+  { id: 'subscript', title: t('format.subscript', 'Subscript'), shortcut: '⌃⌘-', run: editorCommand('subscript') },
+  {
+    id: 'math-inline',
+    title: t('format.mathInline', 'Inline Formula'),
+    shortcut: '⌃⌘M',
+    run: editorCommand('math-inline'),
+  },
   ...[1, 2, 3, 4, 5, 6].map(level => ({
     id: `heading-${level}`,
     title: t('format.headingLevel', `Heading ${level}`, level),
@@ -365,11 +379,25 @@ const markdownCommands = (): Command[] => [
   { id: 'bullet-list', title: t('format.bulletList', 'Bulleted List'), run: editorCommand('bullet-list') },
   { id: 'ordered-list', title: t('format.orderedList', 'Numbered List'), run: editorCommand('ordered-list') },
   { id: 'task-list', title: t('format.taskList', 'Task List'), run: editorCommand('task-list') },
+  {
+    id: 'toggle-task',
+    title: t('format.toggleTask', 'Toggle Task Completion'),
+    shortcut: '⇧⌘L',
+    run: editorCommand('toggle-task'),
+  },
+  { id: 'indent', title: t('format.indent', 'Increase Indent'), shortcut: '⌘]', run: editorCommand('indent') },
+  { id: 'outdent', title: t('format.outdent', 'Decrease Indent'), shortcut: '⌘[', run: editorCommand('outdent') },
   { id: 'blockquote', title: t('format.blockquote', 'Quote'), run: editorCommand('blockquote') },
   { id: 'code-block', title: t('format.codeBlock', 'Code Block'), run: editorCommand('code-block') },
   { id: 'insert-table', title: t('format.insertTable', 'Insert Table'), run: editorCommand('insert-table') },
   { id: 'math-block', title: t('format.mathBlock', 'Math Block'), run: editorCommand('math-block') },
   { id: 'insert-diagram', title: t('format.diagram', 'Diagram'), run: editorCommand('insert-diagram') },
+  {
+    id: 'image-import',
+    title: t('format.imageImport', 'Import Image File…'),
+    shortcut: '⇧⌘I',
+    run: editorCommand('image-import'),
+  },
   { id: 'horizontal-rule', title: t('format.rule', 'Horizontal Rule'), run: editorCommand('horizontal-rule') },
   { id: 'insert-footnote', title: t('format.footnote', 'Footnote'), run: editorCommand('insert-footnote') },
   { id: 'insert-toc', title: t('format.toc', 'Table of Contents'), run: editorCommand('insert-toc') },
@@ -382,6 +410,13 @@ const markdownCommands = (): Command[] => [
     run: editorCommand('review-flashcards'),
   },
   // Review: suggestions and comments written as review marks.
+  {
+    id: 'suggest-edits',
+    title: t('review.suggest', 'Suggest Edits'),
+    shortcut: '⇧⌘E',
+    mode: 'markdown',
+    run: editorCommand('suggest-edits'),
+  },
   {
     id: 'add-comment',
     title: t('review.addComment', 'Add Comment'),
@@ -555,6 +590,7 @@ const markdownCommands = (): Command[] => [
   { id: 'export-epub', title: t('export.epub', 'Export EPUB…'), run: hostCommand('export-epub') },
   { id: 'export-pdf', title: t('export.pdf', 'Export PDF…'), run: hostCommand('export-pdf') },
   { id: 'export-latex', title: t('export.latex', 'Export LaTeX…'), run: hostCommand('export-latex') },
+  { id: 'print', title: t('export.print', 'Print…'), shortcut: '⌥⌘P', run: hostCommand('print') },
 ];
 
 /** Read Aloud in the PDF reader, where the system has a voice: each offered when it applies. */
