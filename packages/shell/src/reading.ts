@@ -73,6 +73,8 @@ export function readingKept(): void {
   if (stale.has('papers')) relistPapers();
   stale.clear();
   changed();
+  // Other tabs list them again when they come into view.
+  post({ kind: 'lists-changed' });
 }
 
 /** Marks are kept at once; the place once scrolling pauses. */

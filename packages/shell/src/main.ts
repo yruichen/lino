@@ -46,9 +46,9 @@ import {
   toggleBookmark,
   setReadingStatus,
 } from './reading.ts';
-import { paperFileIdentified, paperFileReady, paperList, paperStatusFailed } from './papers.ts';
-import { highlightList } from './highlights.ts';
-import { cardNotes, reviewCounted } from './review.ts';
+import { paperFileIdentified, paperFileReady, paperList, paperStatusFailed, relistPapers } from './papers.ts';
+import { highlightList, relistHighlights } from './highlights.ts';
+import { cardNotes, relistReview, reviewCounted } from './review.ts';
 import { folderResults } from './folder-search.ts';
 import { commands, zoomPane, type CommandActions } from './commands.ts';
 import { findInFolder, savePresentation, setPage, toggleSidebar } from './presentation.ts';
@@ -185,6 +185,8 @@ document.addEventListener('mousedown', event => {
 });
 
 let layoutApplied: string | undefined;
+/** Another tab saved something the Library lists; this tab reads it again when shown. */
+let listsStale = false;
 Object.assign(window, {
   shell: {
     update({ sidebarView, ...partial }: Partial<typeof state> & { sidebarView?: SidebarView | null }): void {
@@ -200,9 +202,17 @@ Object.assign(window, {
       // it pauses animations meanwhile. A chosen tab comes into view transparent and
       // tells the host once a frame has drawn, so the window swaps it in already painted.
       const shown = state.tab !== null && state.activeTab === state.tab;
+      let relisted = false;
       if (shown === document.body.classList.contains('background')) {
         document.body.classList.toggle('background', !shown);
         if (shown) requestAnimationFrame(() => requestAnimationFrame(() => post({ kind: 'painted' })));
+        if (shown && listsStale) {
+          listsStale = false;
+          relisted = true;
+          relistPapers();
+          relistHighlights();
+          relistReview();
+        }
       }
       // The window layout is a preset: choosing it shows or hides the sidebar.
       const layout = values()?.window_layout;
@@ -241,7 +251,7 @@ Object.assign(window, {
       if (light && shape() === before) {
         // The Project page counts each file's errors and warnings from the compile.
         const counts = 'compile' in partial && projectShown() && state.page === 'files';
-        if (sidebarView || counts) renderSidebar({ quickOpen: () => palette.show(false), setPage });
+        if (sidebarView || counts || relisted) renderSidebar({ quickOpen: () => palette.show(false), setPage });
         renderToolbar(overlays);
         if ('compile' in partial) renderPreview();
         return;
@@ -258,6 +268,9 @@ Object.assign(window, {
     },
     readingKept,
     readingNotKept,
+    listsChanged(): void {
+      listsStale = true;
+    },
     focusReader,
     noteAttached,
     toggleNote,

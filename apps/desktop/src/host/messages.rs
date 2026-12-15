@@ -41,6 +41,14 @@ impl Host {
             });
         }
     }
+    /// A save changed what the Library lists, such as a note's flashcards or a PDF's
+    /// highlights. Every other tab has its own copy of those lists; each reads them again
+    /// when it next comes into view.
+    pub fn lists_changed(&self, from: TabId) {
+        for id in self.tabs.keys().copied().filter(|id| *id != from) {
+            self.shell(id, "listsChanged()");
+        }
+    }
     pub fn eval(&self, id: TabId, script: &str) {
         if let Some(doc) = self.tabs.get(&id) {
             let _ = doc.page.evaluate_script(script);
@@ -301,6 +309,7 @@ impl Host {
                     self.open_here(id, PathBuf::from(path));
                 }
             }
+            "lists-changed" => self.lists_changed(id),
             "open-review" => {
                 if let Some(path) = message["path"].as_str() {
                     self.open_review(id, PathBuf::from(path));
