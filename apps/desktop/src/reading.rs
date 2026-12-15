@@ -331,10 +331,11 @@ impl Host {
         };
         self.notes_attaching.insert(id);
         self.notes_hidden.remove(&id);
+        let key = self.view_key(&json);
         self.call(
             id,
             "attachDocument",
-            vec![json!(json)],
+            vec![json!(json), key],
             move |host, id, result| {
                 host.notes_attaching.remove(&id);
                 if let Err(error) = result {

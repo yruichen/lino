@@ -136,7 +136,7 @@ function treeRows(relative = '', depth = 0, skip: (entry: Entry) => boolean = no
               ? entry.name
               : entry.name.replace(/\.[^.]+$/, '');
           element.querySelector('.label')!.textContent = shown;
-          element.title = entry.path;
+          element.title = entry.path === shown ? '' : entry.path;
         },
         activate() {
           if (!entry.directory) return post({ kind: 'open-entry', path: entry.path });
@@ -226,7 +226,10 @@ function projectRow(folder: string, open: boolean, active: boolean): Row {
       element.style.paddingLeft = 'calc(var(--edge) + 14px)';
       element.innerHTML = `<i class="chevron">${icon(open ? 'chevronDown' : 'chevronRight', 12)}</i>${icon('folder', 14)}<span class="label"></span><span class="tag">LaTeX</span>`;
       element.querySelector('.label')!.textContent = name;
-      element.title = folder || state.root || '';
+      // Where the project is, when its name alone doesn't say: a tooltip that only
+      // repeats the row's own name covers the row below it.
+      const where = folder || state.root || '';
+      element.title = where === name ? '' : where;
     },
     activate() {
       projectsOpen.set(folder, !open);

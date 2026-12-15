@@ -190,6 +190,7 @@ test("the open document's project starts open, with its files by role", () => {
     cited: [],
     library: [],
     preamble: '',
+    included: [],
   } as unknown as typeof state.project;
   renderSidebar(actions);
   assert.deepEqual(rows().slice(0, 11), [

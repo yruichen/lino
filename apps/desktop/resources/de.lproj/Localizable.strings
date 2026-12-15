@@ -472,6 +472,8 @@
 "navigation.position" = "Z. %ld, Sp. %ld";
 "navigation.positionAccessibility" = "Cursorposition";
 "navigation.selectionWords" = "%ld Wörter ausgewählt";
+"navigation.projectWords" = "%ld Wörter im Projekt";
+"navigation.projectWordsHint" = "Gezählt über die Hauptdatei und alle Dateien, die sie einliest";
 "navigation.countDetails" = "%ld Wörter · %ld Zeichen · %ld Zeilen";
 "analysis.untitled" = "Überschrift ohne Titel";
 "analysis.parsing" = "Weitere Überschriften werden geladen …";

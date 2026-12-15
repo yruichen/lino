@@ -221,6 +221,7 @@ impl Host {
             "stale": last.stale,
             "engine": last.profile,
             "pdf": format!("compiled/{key}.pdf?job=0"),
+            "symbols": last.symbols,
             "finished": last.written
                 .duration_since(std::time::UNIX_EPOCH)
                 .map(|elapsed| elapsed.as_millis() as u64)

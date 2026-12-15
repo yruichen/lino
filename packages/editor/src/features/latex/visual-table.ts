@@ -1,7 +1,7 @@
 import { EditorView, WidgetType } from '@codemirror/view';
 import { previewRenderer } from '../../renderers/previews.ts';
 import { t } from '../../localization/index.ts';
-import { WORDS, unitText } from './visual-text.ts';
+import { WORDS, siunitxMath, unitText } from './visual-text.ts';
 
 // A tabular in the Document view: read into rows and cells and drawn as a table, with its
 // rules and column alignment. Only what is read with certainty is drawn: a column type or
@@ -182,7 +182,7 @@ export function typeset(
   input: { text: string; block: boolean; macros: Record<string, string>; dark: boolean },
   view: EditorView | null,
 ): void {
-  const request = { kind: 'math' as const, ...input };
+  const request = { kind: 'math' as const, ...input, text: siunitxMath(input.text) };
   let ready;
   try {
     ready = previewRenderer.cached(request) ?? previewRenderer.immediate(request);

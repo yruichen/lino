@@ -35,7 +35,7 @@ import { editorLocalization } from '../localization/editor.ts';
 import { tooltipRoom } from '../controls/contextual.ts';
 import { editorTheme, preferredAppearance, themePreferences } from '../themes/editor.ts';
 import { userSnippets } from '../features/snippets/snippets.ts';
-import { selectedTheme } from '../themes/catalog.ts';
+import { bodyFont, selectedTheme } from '../themes/catalog.ts';
 import { textSelection } from '../view/selection/text-selection.ts';
 import { t } from '../localization/index.ts';
 
@@ -150,6 +150,9 @@ export class SourceEditor {
         '& > .cm-scroller': { justifyContent: 'flex-start', overflowY: 'scroll' },
         '& > .cm-scroller > .cm-content': {
           fontFamily: values?.body_font ? `${JSON.stringify(values.body_font)}, ${SOURCE_FONT}` : SOURCE_FONT,
+          // A view that draws the source as prose (TeX's Document view) reads in the font
+          // Markdown would use.
+          '--lino-prose-font': bodyFont(values),
           fontSize,
           lineHeight,
           maxWidth: 'none',

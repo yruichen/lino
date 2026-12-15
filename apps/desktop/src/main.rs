@@ -93,6 +93,19 @@ const DATA_FOLDER: &str = match option_env!("LINO_RELEASE") {
     None => "Lino Dev",
 };
 
+/// The sidebar a launch starts with: its width and whether it shows, on the folder's
+/// page, where the open document's project is. The Library, Find in Folder and the other
+/// pages are for the moment; the windows and tabs opened while Lino runs keep them. (The
+/// Outline page moved to the inspector, so it still says to show that.)
+fn fresh_launch(mut presentation: serde_json::Value) -> serde_json::Value {
+    if let Some(fields) = presentation.as_object_mut() {
+        if fields.get("page").and_then(|page| page.as_str()) != Some("outline") {
+            fields.remove("page");
+        }
+    }
+    presentation
+}
+
 fn option(arguments: &[String], name: &str) -> Option<PathBuf> {
     arguments
         .windows(2)
@@ -145,7 +158,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     runtime.configure_papers(&data.join("papers.json"));
     let presentation = std::fs::read(data.join("window.json"))
         .ok()
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+        .map(fresh_launch)
         .unwrap_or_default();
 
     let verifying = arguments.iter().any(|argument| argument == "--verify");

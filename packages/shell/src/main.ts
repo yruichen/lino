@@ -137,6 +137,7 @@ window.addEventListener(hostEventName, event => {
     case 'statistics':
       state.words = detail.counts.words;
       state.selection = detail.selection;
+      state.projectWords = !!detail.project;
       state.reviews = detail.reviews ?? 0;
       state.reviewItems = detail.reviewItems ?? [];
       reviewCounted(detail.flashcards);
@@ -214,7 +215,8 @@ Object.assign(window, {
       if (partial.presentation) {
         const remembered = partial.presentation;
         if (remembered.width) state.sidebarWidth = Math.min(420, Math.max(200, remembered.width));
-        // The Outline page became the inspector's first tab.
+        // The Outline page became the inspector's first tab. A new window or tab keeps the
+        // page one is on; the host forgets it between launches (see where it reads it).
         if (remembered.page === 'outline') {
           state.page = 'files';
           state.inspector = true;

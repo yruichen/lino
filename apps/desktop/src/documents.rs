@@ -379,6 +379,18 @@ impl Host {
             }
         });
     }
+    /// The file an opened document reads, by which the page keeps the view each file was
+    /// last shown in. Null for a document with no file.
+    pub fn view_key(&self, opened: &str) -> serde_json::Value {
+        serde_json::from_str::<serde_json::Value>(opened)
+            .ok()
+            .and_then(|opened| {
+                let session = opened["status"]["session_id"].as_str()?.to_string();
+                self.runtime.document_path(&session).ok()?
+            })
+            .map_or(serde_json::Value::Null, serde_json::Value::String)
+    }
+
     pub fn attach(
         &mut self,
         id: TabId,
@@ -398,10 +410,11 @@ impl Host {
                     .arrival
                     .take_if(|(wanted, _)| Some(&*wanted) == canonical.as_ref())
                     .map(|(_, line)| line);
+                let key = self.view_key(&json);
                 self.call(
                     id,
                     "attachDocument",
-                    vec![json!(json)],
+                    vec![json!(json), key],
                     move |host, id, result| {
                         if let Err(error) = result {
                             host.report(id, &error);

@@ -4,8 +4,8 @@ import { localeFacet } from '../../localization/editor.ts';
 import { tFor, type Locale } from '../../localization/index.ts';
 import type { LatexSymbols } from './completion.ts';
 import { documentMacros, mathSpans, preambleText } from './math.ts';
-import { WORDS, unitText } from './visual-text.ts';
-import { GraphicWidget, graphicCandidates, graphicWidth, graphicsPaths } from './visual-graphic.ts';
+import { WORDS, numberText, unitText } from './visual-text.ts';
+import { GraphicWidget, graphicCandidates, graphicWidth, graphicsPaths, mainFolder } from './visual-graphic.ts';
 import { TABULARS, TableWidget, parseTabular, sameMacros, typeset, type Table } from './visual-table.ts';
 import { symbolsChanged } from './references.ts';
 
@@ -43,6 +43,8 @@ const LEVELS: Record<string, number> = {
   subsubsection: 4,
   paragraph: 5,
   subparagraph: 6,
+  // A Beamer slide's title.
+  frametitle: 3,
 };
 const STYLES: Record<string, TextStyle> = {
   emph: 'italic',
@@ -71,6 +73,9 @@ const LAYOUTS = {
   printbibliography: 'latex.layoutReferences',
   bibliography: 'latex.layoutReferences',
   appendix: 'latex.layoutAppendix',
+  frontmatter: 'latex.layoutFrontMatter',
+  mainmatter: 'latex.layoutMainMatter',
+  backmatter: 'latex.layoutBackMatter',
   centering: 'latex.layoutCentered',
   noindent: 'latex.layoutNoIndent',
 } as const;
@@ -304,10 +309,8 @@ function scan(source: string, math: { from: number; to: number; text: string; bl
       const secondClose = second === -1 ? -1 : closing(source, second);
       const unit =
         command === 'num' ? '' : unitText(pair ? source.slice(second + 1, Math.max(secondClose, second)) : first);
-      const number = pair || command === 'num' ? first : '';
-      const valid =
-        (command === 'num' && /^[-+]?[\d.,]+(e[-+]?\d+)?$/i.test(first)) ||
-        (unit !== null && (!pair || (secondClose !== -1 && /^[-+]?[\d.,]+$/.test(first))));
+      const number = pair || command === 'num' ? numberText(first) : '';
+      const valid = number !== null && (command === 'num' || (unit !== null && (!pair || secondClose !== -1)));
       if (valid) {
         const text = [number, unit].filter(Boolean).join('\u2009');
         const end = pair ? secondClose + 1 : close + 1;
@@ -389,6 +392,14 @@ function scan(source: string, math: { from: number; to: number; text: string; bl
         if (command === 'begin' && TABULARS.has(name)) tabular(source, name, end, index, items);
         items.push({ kind: 'env', edge: command, name, title, from: index, to: end });
         index = end;
+        // A Beamer slide's title, \begin{frame}{Title}, reads as its title, in bold.
+        const slide =
+          command === 'begin' && name === 'frame' ? /^\{([^{}\n]*)\}/.exec(source.slice(end, end + 200)) : null;
+        if (slide) {
+          const close = end + slide[0].length;
+          items.push({ kind: 'style', style: 'bold', from: end, to: close, innerFrom: end + 1, innerTo: close - 1 });
+          index = close;
+        }
         continue;
       }
     }
@@ -444,20 +455,26 @@ class LabelWidget extends WidgetType {
   readonly kind: string;
   readonly text: string;
   readonly title: string;
-  constructor(kind: string, text: string, title = '') {
+  /** A file the label opens when clicked: `\input`'s, as TeX reads it from the main file. */
+  readonly path: string;
+  constructor(kind: string, text: string, title = '', path = '') {
     super();
     this.kind = kind;
     this.text = text;
     this.title = title;
+    this.path = path;
   }
   override eq(other: LabelWidget): boolean {
-    return other.kind === this.kind && other.text === this.text && other.title === this.title;
+    return (
+      other.kind === this.kind && other.text === this.text && other.title === this.title && other.path === this.path
+    );
   }
   toDOM(): HTMLElement {
     const label = document.createElement('span');
     label.className = `cm-tex-label cm-tex-${this.kind}`;
     label.textContent = this.text;
     if (this.title) label.title = this.title;
+    if (this.path) label.dataset.path = this.path;
     return label;
   }
   override ignoreEvent(): boolean {
@@ -534,8 +551,15 @@ export function citationLabel(keys: string[], symbols: LatexSymbols | undefined,
     .join('; ');
 }
 
-/** A cross-reference by what its label names: `fig:arch` reads as Figure arch. */
-export function referenceLabel(keys: string[], locale: Locale): string {
+/** A cross-reference as the PDF prints it, from the last compile's numbers: \ref reads 3.1
+ * and \eqref (3.1), and \autoref and \cref add the kind, Table 3.1. A label the compile
+ * hasn't numbered reads by what it names: `fig:arch` as Figure arch. */
+export function referenceLabel(
+  keys: string[],
+  locale: Locale,
+  numbers: Record<string, string> = {},
+  command = 'ref',
+): string {
   const kinds = {
     fig: 'latex.refFigure',
     tab: 'latex.refTable',
@@ -546,9 +570,26 @@ export function referenceLabel(keys: string[], locale: Locale): string {
     .map(key => {
       const [prefix, ...rest] = key.split(':');
       const kind = kinds[prefix as keyof typeof kinds];
+      const number = Object.hasOwn(numbers, key) ? numbers[key] : undefined;
+      if (number !== undefined) {
+        if (command === 'eqref') return `(${number})`;
+        if (/^(?:autoref|cref|Cref)$/.test(command) && kind) return tFor(locale, kind, { name: number });
+        if (command !== 'pageref') return number;
+      }
       return kind && rest.length ? tFor(locale, kind, { name: rest.join(':') }) : key;
     })
     .join(', ');
+}
+
+/** Opens a project file by its path from the project's folder. */
+const visualOpen = Facet.define<(path: string) => void, (path: string) => void>({
+  combine: values => values[0] ?? (() => {}),
+});
+
+/** The file `\input{path}` reads: TeX adds `.tex` to a name without an extension. */
+export function inputFile(path: string): string {
+  const file = path.trim().replace(/^\.\//, '');
+  return /\.[A-Za-z0-9]+$/.test(file.split('/').at(-1) ?? '') ? file : `${file}.tex`;
 }
 
 /** The project's labels and citations, as the last compile and the .bib files give them. */
@@ -623,7 +664,9 @@ export function visualDecorations(state: EditorState): DecorationSet {
           break;
         }
         const text =
-          item.kind === 'cite' ? citationLabel(item.keys, symbols, locale) : referenceLabel(item.keys, locale);
+          item.kind === 'cite'
+            ? citationLabel(item.keys, symbols, locale)
+            : referenceLabel(item.keys, locale, symbols?.numbers, item.command);
         const widget = new LabelWidget(item.kind, text, item.keys.join(', '));
         found.push(Decoration.replace({ widget }).range(item.from, item.to));
         break;
@@ -703,7 +746,8 @@ export function visualDecorations(state: EditorState): DecorationSet {
         if (open) found.push(marks.command.range(item.from, item.to));
         else if (item.tag === 'graphic' && alone) {
           // A figure's image alone on its line draws in its place.
-          const candidates = graphicCandidates(item.text, graphicsPaths(doc));
+          const folders = preamble ? [...graphicsPaths(preamble), ...graphicsPaths(doc)] : graphicsPaths(doc);
+          const candidates = graphicCandidates(item.text, folders, mainFolder(symbols?.current));
           const widget = new GraphicWidget(item.text, candidates, graphicWidth(item.options));
           found.push(Decoration.replace({ widget, block: true }).range(line.from, line.to));
         } else
@@ -748,7 +792,14 @@ export function visualDecorations(state: EditorState): DecorationSet {
         if (open) found.push(marks.command.range(item.from, item.to));
         else
           found.push(
-            Decoration.replace({ widget: new LabelWidget('file', item.path, item.path) }).range(item.from, item.to),
+            Decoration.replace({
+              widget: new LabelWidget(
+                'file',
+                item.path,
+                tFor(locale, 'latex.openFile', { file: item.path }),
+                item.path,
+              ),
+            }).range(item.from, item.to),
           );
         break;
       case 'layout': {
@@ -782,6 +833,10 @@ const field = StateField.define<DecorationSet>({
 });
 
 const theme = EditorView.baseTheme({
+  // Prose reads in a text face, as in the PDF; commands left as source stay code (below).
+  '& > .cm-scroller > .cm-content.cm-tex-document': {
+    fontFamily: 'var(--lino-prose-font, -apple-system, BlinkMacSystemFont, system-ui, sans-serif)',
+  },
   '.cm-tex-heading': { fontWeight: '650', lineHeight: '1.35' },
   '.cm-tex-h1': { fontSize: '1.6em', paddingTop: '0.6em' },
   '.cm-tex-h2': { fontSize: '1.35em', paddingTop: '0.5em' },
@@ -824,6 +879,7 @@ const theme = EditorView.baseTheme({
   },
   '.cm-tex-rule': { fontSize: '0.4em', lineHeight: '1', boxShadow: 'inset 0 -1px currentColor', opacity: '0.5' },
   '.cm-tex-label.cm-tex-file::before': { content: '"↳ "' },
+  '.cm-tex-label.cm-tex-file': { cursor: 'pointer' },
   '.cm-tex-label.cm-tex-layout': { opacity: '0.62', fontSize: '0.78em', letterSpacing: '0.02em' },
   '&light .cm-tex-label.cm-tex-layout': { background: 'rgba(0, 0, 0, 0.05)', color: 'inherit' },
   '&dark .cm-tex-label.cm-tex-layout': { background: 'rgba(255, 255, 255, 0.07)', color: 'inherit' },
@@ -859,6 +915,28 @@ const theme = EditorView.baseTheme({
 
 /** The Document view of a TeX source, for a compartment the editor switches; `symbols`
  * names citations by their authors and years. */
-export function latexVisual(symbols: () => LatexSymbols | undefined = () => undefined): Extension {
-  return [visualSymbols.of(symbols), field, theme];
+export function latexVisual(
+  symbols: () => LatexSymbols | undefined = () => undefined,
+  open: (path: string) => void = () => {},
+): Extension {
+  return [
+    visualSymbols.of(symbols),
+    visualOpen.of(open),
+    field,
+    theme,
+    EditorView.contentAttributes.of({ class: 'cm-tex-document' }),
+    // An included file's label reads as a link, so a click opens the file; its source
+    // is a click beside it, or the arrow keys, away.
+    EditorView.domEventHandlers({
+      mousedown(event, view) {
+        if (event.button !== 0 || event.shiftKey || event.altKey) return false;
+        const target = event.target instanceof Element ? event.target.closest<HTMLElement>('.cm-tex-file') : null;
+        const path = target?.dataset.path;
+        if (!path) return false;
+        event.preventDefault();
+        view.state.facet(visualOpen)(inputFile(path));
+        return true;
+      },
+    }),
+  ];
 }

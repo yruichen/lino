@@ -69,12 +69,15 @@ export function renderStatus(): void {
   }
   if (Math.abs(state.zoom - 1) > 0.001) items.push(`${Math.round(state.zoom * 100)}%`);
   // A bibliography counts entries in its library, not words.
-  if (state.words !== null && !isBibliography() && values()?.show_word_count !== false)
-    items.push(
-      state.selection
-        ? t('navigation.selectionWords', '%ld words selected', state.words.toLocaleString())
-        : t('navigation.words', '%ld words', state.words.toLocaleString()),
-    );
+  if (state.words !== null && !isBibliography() && values()?.show_word_count !== false) {
+    if (state.selection) items.push(t('navigation.selectionWords', '%ld words selected', state.words.toLocaleString()));
+    else if (state.projectWords) {
+      const words = document.createElement('span');
+      words.textContent = t('navigation.projectWords', '%ld words in project', state.words.toLocaleString());
+      words.title = t('navigation.projectWordsHint', 'Counted across the main file and the files it reads in');
+      items.push(words);
+    } else items.push(t('navigation.words', '%ld words', state.words.toLocaleString()));
+  }
   // Suggest Edits changes what typing does, so it shows for as long as it is on.
   if (state.suggesting && documentKind() === 'markdown') {
     const suggesting = document.createElement('button');

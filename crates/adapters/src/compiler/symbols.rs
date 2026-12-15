@@ -10,10 +10,13 @@ const MAX_FILES: usize = 64;
 const MAX_KEYS: usize = 10_000;
 
 pub(super) fn collect(build: &Path, bibliographies: &[std::path::PathBuf]) -> ProjectSymbols {
-    let label = Regex::new(r"\\newlabel\{([^{}]+)\}").expect("static label expression");
+    // `\newlabel{key}{{number}{page}…}`: the number is the first group.
+    let label =
+        Regex::new(r"\\newlabel\{([^{}]+)\}(?:\{\{([^{}]*)\})?").expect("static label expression");
     let entry =
         Regex::new(r"@\s*([A-Za-z]+)\s*[{(]\s*([^,\s{}()]+)\s*,").expect("static entry expression");
     let mut labels = BTreeSet::new();
+    let mut numbers = std::collections::BTreeMap::new();
     let mut auxiliary = Vec::new();
     find_aux(build, &mut auxiliary, 0);
     for path in auxiliary.iter().take(MAX_FILES) {
@@ -22,6 +25,12 @@ pub(super) fn collect(build: &Path, bibliographies: &[std::path::PathBuf]) -> Pr
             // cleveref and hyperref add shadow labels beside each real one.
             if !key.ends_with("@cref") && !key.starts_with("tocindent") && labels.len() < MAX_KEYS {
                 labels.insert(key.to_owned());
+                // A number written with commands, as some classes do, isn't shown.
+                if let Some(number) = captures.get(2).map(|number| number.as_str().trim()) {
+                    if !number.is_empty() && !number.contains('\\') {
+                        numbers.insert(key.to_owned(), number.to_owned());
+                    }
+                }
             }
         }
     }
@@ -39,6 +48,7 @@ pub(super) fn collect(build: &Path, bibliographies: &[std::path::PathBuf]) -> Pr
     ProjectSymbols {
         labels: labels.into_iter().collect(),
         citations: citations.into_iter().collect(),
+        numbers: numbers.into_iter().collect(),
     }
 }
 
@@ -84,7 +94,7 @@ mod tests {
         fs::create_dir(folder.path().join("chapters")).unwrap();
         fs::write(
             folder.path().join("chapters/one.aux"),
-            "\\newlabel{eq:one}{{1}{2}}\n",
+            "\\newlabel{eq:one}{{1}{2}}\n\\newlabel{tab:x}{{\\relax 2}{3}}\n",
         )
         .unwrap();
         let bib = folder.path().join("refs.bib");
@@ -94,7 +104,14 @@ mod tests {
         )
         .unwrap();
         let symbols = collect(folder.path(), &[bib]);
-        assert_eq!(symbols.labels, vec!["eq:one", "sec:intro"]);
+        assert_eq!(symbols.labels, vec!["eq:one", "sec:intro", "tab:x"]);
+        assert_eq!(
+            symbols.numbers,
+            vec![
+                ("eq:one".to_owned(), "1".to_owned()),
+                ("sec:intro".to_owned(), "1".to_owned())
+            ]
+        );
         assert_eq!(symbols.citations, vec!["knuth1984", "lamport94"]);
     }
 }

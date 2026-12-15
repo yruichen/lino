@@ -11,8 +11,8 @@ use lino_application::projects::{
 };
 use lino_document::{SessionId, Snapshot};
 use lino_protocol::{
-    ErrorCode, LatexCitation, LatexFileRole, LatexMainReason, LatexProjectFile, LatexProjectLabel,
-    LatexProjectSection, LatexProjectView, WireError,
+    ErrorCode, LatexCitation, LatexFileRole, LatexIncludedText, LatexMainReason, LatexProjectFile,
+    LatexProjectLabel, LatexProjectSection, LatexProjectView, WireError,
 };
 use std::{
     collections::HashMap,
@@ -101,14 +101,19 @@ impl Reader<'_> {
         Some(facts)
     }
 
-    /// A file's text up to `\begin{document}`, where a preamble defines its macros.
-    fn preamble_at(&self, path: &Path) -> String {
-        let text = match self.open.get(path) {
+    /// A file's text, unsaved changes included.
+    fn text_at(&self, path: &Path) -> String {
+        match self.open.get(path) {
             Some(snapshot) => snapshot.text().to_string(),
             None => project_files::read_text(path)
                 .map(|(_, text)| text)
                 .unwrap_or_default(),
-        };
+        }
+    }
+
+    /// A file's text up to `\begin{document}`, where a preamble defines its macros.
+    fn preamble_at(&self, path: &Path) -> String {
+        let text = self.text_at(path);
         match text.find("\\begin{document}") {
             Some(end) => text[..end].to_string(),
             None => String::new(),
@@ -314,6 +319,18 @@ impl DocumentRuntime {
             Some(main) if *main != document => project.preamble_at(main),
             _ => String::new(),
         };
+        let included = match &main {
+            Some(main) if *main == document => graph
+                .files
+                .iter()
+                .filter(|file| file.role == FileRole::Source && !file.missing)
+                .map(|file| LatexIncludedText {
+                    path: file.path.clone(),
+                    text: project.text_at(&folder.join(&file.path)),
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
         let view = LatexProjectView {
             main: main.as_ref().and_then(|main| relative(&folder, main)),
             reason,
@@ -360,6 +377,7 @@ impl DocumentRuntime {
             cited: graph.cited,
             library,
             preamble,
+            included,
         };
         Ok(LatexProject {
             folder,
