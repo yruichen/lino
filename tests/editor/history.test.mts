@@ -9,7 +9,8 @@ test('Version History lists earlier saves, compares one and restores it as one u
   const hour = 60 * 60 * 1000;
   const now = Date.now();
   const versions: Record<string, string> = {
-    [now - hour]: 'The dog sat.\n',
+    // Seconds ago, so the save is still today's just after midnight.
+    [now - 1000]: 'The dog sat.\n',
     [now - 3 * 24 * hour]: 'A cat sat.\n',
   };
   const asked: string[] = [];
@@ -87,7 +88,7 @@ test('Version History lists earlier saves, compares one and restores it as one u
     await settleDOM();
     await settleDOM();
     const again = panel()!.querySelector('select')!;
-    again.value = String(now - hour);
+    again.value = String(now - 1000);
     again.dispatchEvent(new fixture.dom.window.Event('change'));
     await settleDOM();
     await settleDOM();
