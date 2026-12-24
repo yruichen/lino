@@ -1,4 +1,4 @@
-import { icon, type IconName } from './icons.ts';
+import { fileIcon, icon, type IconName } from './icons.ts';
 import { RowList, type Row } from './rows.ts';
 import { baseName, changed, lino, post, state, type Entry, type SidebarPage } from './state.ts';
 import { showMenu } from './context.ts';
@@ -92,6 +92,10 @@ function expand(folder: string): void {
   shareView();
 }
 
+/** How far each level sits in: the width of a row's leading icon and its gap, so a
+ * folder's files line up under its name. */
+const STEP = 22;
+
 const none = () => false;
 const isTex = (entry: Entry) => !entry.directory && /\.tex$/i.test(entry.name);
 const isPdf = (entry: Entry) => !entry.directory && /\.pdf$/i.test(entry.name);
@@ -120,7 +124,6 @@ function treeRows(relative = '', depth = 0, skip: (entry: Entry) => boolean = no
   const visit = (relative: string, depth: number, top: boolean) => {
     const folder = folders.get(relative);
     if (!folder) return;
-    const opens = folder.entries.some(entry => entry.directory);
     for (const entry of folder.entries) {
       if (top ? skip(entry) : skip !== none && isPdf(entry)) continue;
       const open = entry.directory && expanded.has(entry.path);
@@ -128,9 +131,11 @@ function treeRows(relative = '', depth = 0, skip: (entry: Entry) => boolean = no
         key: entry.path,
         render(element) {
           element.classList.toggle('selected', entry.path === state.current);
-          element.style.paddingLeft = `calc(var(--edge) + ${depth * 14}px)`;
-          const chevron = entry.directory ? icon(open ? 'chevronDown' : 'chevronRight', 12) : '';
-          element.innerHTML = `${opens ? `<i class="chevron">${chevron}</i>` : ''}<span class="label"></span>`;
+          element.style.paddingLeft = `calc(var(--edge) + ${depth * STEP}px)`;
+          const symbol = entry.directory
+            ? icon(open ? 'chevronDown' : 'chevronRight', 12)
+            : icon(fileIcon(entry.name), 15);
+          element.innerHTML = `<i class="lead">${symbol}</i><span class="label"></span>`;
           const shown =
             entry.directory || state.navigation?.values.show_extensions !== false
               ? entry.name
@@ -193,7 +198,7 @@ function indented(rows: Row[], steps: number): Row[] {
     ...row,
     render(element) {
       row.render(element);
-      element.style.paddingLeft = `calc(${element.style.paddingLeft || 'var(--edge)'} + ${steps * 14}px)`;
+      element.style.paddingLeft = `calc(${element.style.paddingLeft || 'var(--edge)'} + ${steps * STEP}px)`;
     },
   }));
 }
@@ -202,10 +207,12 @@ function sectionRow(key: string, title: string): Row {
   const open = !closedSections.has(key);
   return {
     key: `section:${key}`,
+    opens: true,
     render(element) {
       element.classList.add('row-group', 'toggles', 'sidebar-section');
       element.style.paddingLeft = 'var(--edge)';
-      element.innerHTML = `<i class="chevron">${icon(open ? 'chevronDown' : 'chevronRight', 12)}</i><span class="label"></span>`;
+      element.classList.toggle('closed', !open);
+      element.innerHTML = `<span class="label"></span><i class="chevron">${icon(open ? 'chevronDown' : 'chevronRight', 12)}</i>`;
       element.querySelector('.label')!.textContent = title;
     },
     activate() {
@@ -223,8 +230,8 @@ function projectRow(folder: string, open: boolean, active: boolean): Row {
     render(element) {
       element.classList.add('project-folder');
       element.classList.toggle('current', active);
-      element.style.paddingLeft = 'calc(var(--edge) + 14px)';
-      element.innerHTML = `<i class="chevron">${icon(open ? 'chevronDown' : 'chevronRight', 12)}</i>${icon('folder', 14)}<span class="label"></span><span class="tag">LaTeX</span>`;
+      element.style.paddingLeft = 'var(--edge)';
+      element.innerHTML = `<i class="lead">${icon(open ? 'chevronDown' : 'chevronRight', 12)}</i><span class="label"></span><span class="tag">LaTeX</span>`;
       element.querySelector('.label')!.textContent = name;
       // Where the project is, when its name alone doesn't say: a tooltip that only
       // repeats the row's own name covers the row below it.
@@ -247,18 +254,19 @@ function libraryRow(
     key: `library:${kind}`,
     render(element) {
       element.classList.add('library-row', kind);
-      element.style.paddingLeft = 'calc(var(--edge) + 14px)';
+      element.style.paddingLeft = 'var(--edge)';
       const symbol =
         kind === 'all'
-          ? icon('library', 14)
+          ? icon('library', 15)
           : kind === 'highlights'
-            ? icon('pen', 14)
+            ? icon('pen', 15)
             : kind === 'review'
-              ? icon('cards', 14)
+              ? icon('cards', 15)
               : '<span class="dot"></span>';
-      element.innerHTML = `${symbol}<span class="label"></span><span class="detail"></span>`;
+      element.innerHTML = `<i class="lead">${symbol}</i><span class="label"></span><span class="detail"></span>`;
       element.querySelector('.label')!.textContent = title;
-      element.querySelector('.detail')!.textContent = count === null ? '' : count.toLocaleString();
+      // A count says something is there; an empty list says so by having none.
+      element.querySelector('.detail')!.textContent = count ? count.toLocaleString() : '';
     },
     activate() {
       if (kind === 'highlights' || kind === 'review') return actions.setPage(kind);
@@ -285,11 +293,11 @@ function folderRows(again: () => void): Row[] {
         if (folder === active)
           rows.push(
             ...indented(
-              projectRows(() => indented(treeRows(folder, 0), 1), again),
-              2,
+              projectRows(() => treeRows(folder, 0), again),
+              1,
             ),
           );
-        else rows.push(...indented(treeRows(folder, 0), 2));
+        else rows.push(...indented(treeRows(folder, 0), 1));
       }
   }
   // When the folder is itself a project, its files are the project's.
@@ -303,7 +311,7 @@ function folderRows(again: () => void): Row[] {
     const skip = (entry: Entry) =>
       isPdf(entry) || (entry.directory && (projects.includes(entry.path) || papersOnly(entry)));
     rows.push(sectionRow('notes', t('sidebar.notes', 'Notes')));
-    if (!closedSections.has('notes')) rows.push(...indented(treeRows('', 0, skip), 1));
+    if (!closedSections.has('notes')) rows.push(...treeRows('', 0, skip));
   }
   papersCounted(again);
   reviewDrawn(again);
@@ -403,25 +411,20 @@ export function renderSidebar(next: SidebarActions): void {
     action('findText', t('search.inFiles', 'Find in Folder'), '⇧⌘F', state.page === 'search', page('search')),
   );
   // Away from the folder's sections, the heading leads back to them.
-  const section = document.createElement(state.page === 'files' ? 'div' : 'button');
-  section.className = 'section';
+  const section = document.createElement('button');
+  section.className = 'section back';
   const heading =
     state.page === 'papers' || state.page === 'highlights' || state.page === 'review'
       ? t('sidebar.library', 'Library')
       : state.page === 'search' && state.root
         ? t('search.in', 'Search in %@', baseName(state.root))
-        : state.root
-          ? baseName(state.root)
-          : '';
-  if (state.page === 'files') section.textContent = heading;
-  else {
-    section.classList.add('back');
-    section.innerHTML = `${icon('chevronLeft', 13)}<span class="label"></span>`;
-    section.querySelector('.label')!.textContent = heading;
-    section.title = t('sidebar.back', 'Back to the folder');
-    section.addEventListener('click', () => actions.setPage('files'));
-  }
-  const body: HTMLElement[] = [header, nav, section];
+        : '';
+  section.innerHTML = `${icon('chevronLeft', 13)}<span class="label"></span>`;
+  section.querySelector('.label')!.textContent = heading;
+  section.title = t('sidebar.back', 'Back to the folder');
+  section.addEventListener('click', () => actions.setPage('files'));
+  // The folder's own page needs no heading: its name is at the foot, where it is switched.
+  const body: HTMLElement[] = state.page === 'files' ? [header, nav] : [header, nav, section];
   const again = () => renderSidebar(actions);
   if (state.page === 'search') {
     body.push(...folderSearchControls(again));

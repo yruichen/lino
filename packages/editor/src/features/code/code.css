@@ -67,22 +67,18 @@
 .ot-code-tools output[data-error='true'] {
   color: var(--ot-error);
 }
-.cm-line.ot-code-framed {
-  border-inline: 1px solid var(--ot-border);
-}
+/* Code is set on a plain grey ground; an outline as well would frame it twice. */
 .cm-editor .cm-line.ot-code-first {
-  border-top: 1px solid var(--ot-border);
-  border-radius: 10px 10px 0 0;
-  padding-top: 8px;
+  border-radius: 8px 8px 0 0;
+  padding-top: 10px;
   padding-inline-end: 7em;
 }
 .cm-editor .cm-line.ot-code-last {
-  border-bottom: 1px solid var(--ot-border);
-  border-radius: 0 0 10px 10px;
-  padding-bottom: 8px;
+  border-radius: 0 0 8px 8px;
+  padding-bottom: 10px;
 }
 .cm-line.ot-code-first.ot-code-last {
-  border-radius: 10px;
+  border-radius: 8px;
 }
 .ot-code-language-anchor {
   position: relative;

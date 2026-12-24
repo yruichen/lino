@@ -755,8 +755,6 @@
 "latex.project" = "项目";
 "latex.structure" = "结构";
 "latex.mainFile" = "主文件";
-"latex.included" = "引入的文件";
-"latex.bibliography" = "参考文献";
 "latex.figures" = "图片";
 "latex.allFiles" = "所有文件";
 "latex.labels" = "标签";
@@ -766,11 +764,9 @@
 "latex.chooseMainTitle" = "有多个主文件引入了此文件。要用哪一个编译？";
 "latex.setMain" = "设为主文件";
 "latex.insertFigure" = "插入为 figure 环境";
-"latex.compileBlock" = "编译";
 "latex.compiledAt" = "%@ 编译";
 "latex.lineNumber" = "第 %ld 行";
 "latex.moreInLog" = "另有 %ld 条在编译日志中";
-"latex.output" = "输出";
 "latex.alone" = "没有主文件引入此文件，因此它单独编译。";
 "latex.missingFile" = "找不到文件";
 "latex.goToDefinition" = "前往定义";

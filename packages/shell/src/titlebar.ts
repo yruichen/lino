@@ -34,7 +34,7 @@ export function renderToolbar(actions: TitleBarActions): void {
     : (state.document?.label ??
       state.tabs.find(tab => tab.id === state.tab)?.label ??
       t('document.untitled', 'Untitled'));
-  // One document keeps a quiet centred title; a second tab brings up the strip.
+  // One document keeps a quiet title beside the controls; a second tab brings up the strip.
   if (state.tabs.length > 1) parts.push(renderTabs());
   else {
     const title = document.createElement('div');

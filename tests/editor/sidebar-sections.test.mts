@@ -158,13 +158,18 @@ test('a folder that has a TeX file at its top is itself the one project', async 
     'Projects',
     'paperLaTeX',
     'Library',
-    'All Papers0',
-    'Reading0',
-    'To Read0',
-    'Finished0',
+    'All Papers',
+    'Reading',
+    'To Read',
+    'Finished',
     'Highlights',
     'Review',
   ]);
+  // A section after the first is set off from the rows above it by more than a row.
+  const top = (text: string) => Number(row(text).style.transform.match(/translateY\((\d+)px\)/)![1]);
+  const step = top('paperLaTeX') - top('Projects');
+  assert.ok(top('Library') - top('paperLaTeX') > step);
+  assert.equal(top('All Papers') - top('Library'), step);
 });
 
 test("the open document's project starts open, with its files by role", () => {
@@ -193,16 +198,11 @@ test("the open document's project starts open, with its files by role", () => {
     included: [],
   } as unknown as typeof state.project;
   renderSidebar(actions);
-  assert.deepEqual(rows().slice(0, 11), [
+  assert.deepEqual(rows().slice(0, 6), [
     'Projects',
     'surveyLaTeX',
-    'Compile',
     'Not compiled',
-    'Output',
-    'main.pdfNot compiled',
-    'Main File',
-    'main.tex',
-    'Bibliography',
+    'main.texMain File',
     'refs.bib',
     'All Files',
   ]);

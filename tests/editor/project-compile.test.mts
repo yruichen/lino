@@ -80,7 +80,8 @@ test('the Project page opens with how the last compile went and the PDF it made'
   state.project = project;
   state.compile = null;
   const texts = drawn().map(row => row.text);
-  assert.deepEqual(texts.slice(0, 4), ['Compile', 'Not compiled', 'Output', 'main.pdfNot compiled']);
+  // Before a first compile there is no PDF to list, and one row says so.
+  assert.deepEqual(texts.slice(0, 2), ['Not compiled', 'main.texMain File']);
   state.compile = {
     state: 'succeeded',
     engine: 'latexmk_lualatex',
@@ -88,9 +89,12 @@ test('the Project page opens with how the last compile went and the PDF it made'
     pdf: 'compiled/1.pdf',
     diagnostics: [],
   };
-  const [, compiled, , output] = drawn().map(row => row.text);
+  const [compiled, output] = drawn().map(row => row.text);
   assert.match(compiled!, /^Up to dateLuaLaTeX · Compiled at /);
-  assert.equal(output, 'main.pdfUp to date');
+  assert.equal(output, 'main.pdf');
+  // After a failure the PDF is the last one that worked.
+  state.compile = { ...state.compile, state: 'failed' };
+  assert.equal(drawn()[1]!.text, 'main.pdfOut of date');
 });
 
 test('errors and warnings are grouped by file, named by chapter, and go to their lines', () => {
@@ -114,8 +118,8 @@ test('errors and warnings are grouped by file, named by chapter, and go to their
   };
   const rows = drawn();
   const texts = rows.map(row => row.text);
-  assert.equal(texts[1], '2 errorsXeLaTeX');
-  assert.deepEqual(texts.slice(2, 7), [
+  assert.equal(texts[0], '2 errorsXeLaTeX');
+  assert.deepEqual(texts.slice(1, 6), [
     'Introductionintro.tex',
     'Undefined control sequenceLine 7',
     'Methodmethod.tex',
@@ -123,7 +127,7 @@ test('errors and warnings are grouped by file, named by chapter, and go to their
     'Reference fig:arch undefinedArchitecture · Line 42',
   ]);
   posted.length = 0;
-  rows[6]!.row.activate!(new window.MouseEvent('click'));
+  rows[5]!.row.activate!(new window.MouseEvent('click'));
   assert.deepEqual(posted, [{ kind: 'open-project-file', path: 'chapters/method.tex', line: 42 }]);
 });
 
@@ -148,7 +152,7 @@ test('clicking the compile row compiles', () => {
   state.project = project;
   state.compile = null;
   posted.length = 0;
-  drawn()[1]!.row.activate!(new window.MouseEvent('click'));
+  drawn()[0]!.row.activate!(new window.MouseEvent('click'));
   assert.deepEqual(posted.at(-1), { kind: 'menu', id: 'compile' });
 });
 
@@ -156,7 +160,7 @@ test('the engine menu offers every engine and sets the one chosen for the projec
   state.project = project;
   state.compile = { state: 'succeeded', stale: false, diagnostics: [], engine: 'latexmk_uplatex' } as never;
   posted.length = 0;
-  drawn()[1]!.row.menu!(new window.MouseEvent('contextmenu', { clientX: 4, clientY: 4 }));
+  drawn()[0]!.row.menu!(new window.MouseEvent('contextmenu', { clientX: 4, clientY: 4 }));
   const items = [...document.querySelectorAll('.context-menu button, .context-menu [role="menuitem"]')].map(
     item => item.textContent,
   );

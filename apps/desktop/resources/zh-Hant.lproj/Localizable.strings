@@ -755,8 +755,6 @@
 "latex.project" = "專案";
 "latex.structure" = "結構";
 "latex.mainFile" = "主檔案";
-"latex.included" = "引入的檔案";
-"latex.bibliography" = "參考文獻";
 "latex.figures" = "圖片";
 "latex.allFiles" = "所有檔案";
 "latex.labels" = "標籤";
@@ -766,11 +764,9 @@
 "latex.chooseMainTitle" = "有多個主檔案引入了此檔案。要用哪一個編譯？";
 "latex.setMain" = "設為主檔案";
 "latex.insertFigure" = "插入為 figure 環境";
-"latex.compileBlock" = "編譯";
 "latex.compiledAt" = "%@ 編譯";
 "latex.lineNumber" = "第 %ld 行";
 "latex.moreInLog" = "另有 %ld 條在編譯日誌中";
-"latex.output" = "輸出";
 "latex.alone" = "沒有主檔案引入此檔案，因此它單獨編譯。";
 "latex.missingFile" = "找不到檔案";
 "latex.goToDefinition" = "前往定義";

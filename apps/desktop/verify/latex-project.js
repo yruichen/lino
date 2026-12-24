@@ -82,22 +82,14 @@
     );
     const byRole = () => {
       const all = labels();
-      return all.slice(all.indexOf('Main File'), all.indexOf('Main File') + 7);
+      return all.slice(all.indexOf('thesis.tex'), all.indexOf('thesis.tex') + 4);
     };
     check(
       'project-lists-files-by-role',
       await wait(
         () =>
-          JSON.stringify(byRole()) ===
-          JSON.stringify([
-            'Main File',
-            'thesis.tex',
-            'Included Files',
-            'intro.tex',
-            'method.tex',
-            'Bibliography',
-            'refs.bib',
-          ]),
+          JSON.stringify(byRole()) === JSON.stringify(['thesis.tex', 'intro.tex', 'method.tex', 'refs.bib']) &&
+          row('thesis.tex').querySelector('.detail').textContent === 'Main File',
       ),
     );
     check('project-marks-this-file', row('method.tex')?.classList.contains('selected'));

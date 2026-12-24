@@ -755,8 +755,6 @@
 "latex.project" = "Projekt";
 "latex.structure" = "Gliederung";
 "latex.mainFile" = "Hauptdatei";
-"latex.included" = "Eingebundene Dateien";
-"latex.bibliography" = "Literatur";
 "latex.figures" = "Abbildungen";
 "latex.allFiles" = "Alle Dateien";
 "latex.labels" = "Labels";
@@ -766,11 +764,9 @@
 "latex.chooseMainTitle" = "Mehrere Hauptdateien binden diese Datei ein. Mit welcher wird sie kompiliert?";
 "latex.setMain" = "Als Hauptdatei festlegen";
 "latex.insertFigure" = "Als Abbildung einfügen";
-"latex.compileBlock" = "Kompilieren";
 "latex.compiledAt" = "Kompiliert um %@";
 "latex.lineNumber" = "Zeile %ld";
 "latex.moreInLog" = "%ld weitere im Kompilierprotokoll";
-"latex.output" = "Ausgabe";
 "latex.alone" = "Keine Hauptdatei bindet diese Datei ein, daher wird sie allein kompiliert.";
 "latex.missingFile" = "Datei nicht gefunden";
 "latex.goToDefinition" = "Zur Definition";
