@@ -30,10 +30,13 @@
   const pages = () => [...document.querySelectorAll('.pdf-page')];
   const drawn = () => pages().length > 0 && !!pages()[0].querySelector('canvas');
   const content = () => document.querySelector('.cm-content');
-  const action = text => [...document.querySelectorAll('#sidebar .action')].find(item => item.textContent === text);
+  // The project's files are in the sidebar's Projects section; its structure is the
+  // inspector's first tab.
   const labels = () => [...document.querySelectorAll('#sidebar .row .label')].map(item => item.textContent);
-  const row = text =>
-    [...document.querySelectorAll('#sidebar .row')].find(item => item.querySelector('.label')?.textContent === text);
+  const rowIn = (where, text) =>
+    [...document.querySelectorAll(`${where} .row`)].find(item => item.querySelector('.label')?.textContent === text);
+  const row = text => rowIn('#sidebar', text);
+  const structure = text => rowIn('#inspector', text);
   const primary = navigator.platform.startsWith('Mac') ? { metaKey: true } : { ctrlKey: true };
   const key = (name, target = document.activeElement) =>
     target.dispatchEvent(new KeyboardEvent('keydown', { key: name, ...primary, bubbles: true, cancelable: true }));
@@ -58,18 +61,34 @@
     }
     return false;
   };
+  /** Rests the pointer on `text` until `shown`; a hover opens only once the pointer has
+   * stayed still a moment, and one synthetic move can land while the view is redrawing. */
+  const hover = async (text, shown) => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      pointAt('mousemove', text);
+      if (await wait(shown, 1500)) return true;
+    }
+    return false;
+  };
   const tabNamed = prefix =>
     [...document.querySelectorAll('#toolbar .tab-label')].some(item => item.textContent.startsWith(prefix));
   try {
     await wait(() => window.lino && content());
-    check('sidebar-offers-project-and-structure', await wait(() => action('Project') && action('Structure')));
-
-    action('Project').click();
+    // A new profile opens in the Focus layout; showing the folder brings the sidebar back.
+    window.shell.command('show-files');
+    check(
+      'sidebar-lists-the-project',
+      await wait(() => document.querySelector('#sidebar .project-folder.current .label')?.textContent === 'Thesis'),
+    );
+    const byRole = () => {
+      const all = labels();
+      return all.slice(all.indexOf('Main File'), all.indexOf('Main File') + 7);
+    };
     check(
       'project-lists-files-by-role',
       await wait(
         () =>
-          JSON.stringify(labels().slice(0, 7)) ===
+          JSON.stringify(byRole()) ===
           JSON.stringify([
             'Main File',
             'thesis.tex',
@@ -82,10 +101,6 @@
       ),
     );
     check('project-marks-this-file', row('method.tex')?.classList.contains('selected'));
-    check(
-      'project-is-named-after-its-main-file',
-      document.querySelector('#sidebar .section')?.textContent === 'thesis.tex',
-    );
 
     // ⌘B in a chapter typesets the main file, with every chapter in it.
     content().focus();
@@ -109,40 +124,48 @@
     key('j');
     check('show-in-pdf-works-from-a-chapter', await wait(() => document.querySelector('.pdf-highlight')));
 
-    action('Structure').click();
+    window.shell.command('show-outline');
+    check(
+      'structure-replaces-outline',
+      await wait(() => document.querySelector('#inspector .inspector-tab')?.textContent === 'Structure'),
+    );
     check(
       'structure-spans-the-project',
-      await wait(() => ['Introduction', 'Method', 'Steps'].every(title => row(title))),
+      await wait(() => ['Introduction', 'Method', 'Steps'].every(title => structure(title))),
     );
-    check('structure-names-the-other-file', row('Introduction')?.querySelector('.detail')?.textContent === 'intro.tex');
-    row('Steps')?.click();
+    check(
+      'structure-names-the-other-file',
+      structure('Introduction')?.querySelector('.detail')?.textContent === 'intro.tex',
+    );
+    structure('Steps')?.click();
     check('structure-click-moves-within-this-file', await wait(() => status().includes('Ln 3')));
-    check('structure-marks-the-cursors-section', await wait(() => row('Steps')?.classList.contains('selected')));
-    check('structure-lists-labels', await wait(() => row('sec:intro') && row('sec:method')));
+    check('structure-marks-the-cursors-section', await wait(() => structure('Steps')?.classList.contains('selected')));
+    check('structure-lists-labels', await wait(() => structure('sec:intro') && structure('sec:method')));
     check(
       'structure-lists-citations-with-titles',
-      row('knuth1984')?.querySelector('.detail')?.textContent === 'The TeXbook',
+      structure('knuth1984')?.querySelector('.detail')?.textContent === 'The TeXbook',
     );
-    check('a-cited-entry-is-not-dimmed', !row('knuth1984')?.classList.contains('uncited'));
+    check('a-cited-entry-is-not-dimmed', !structure('knuth1984')?.classList.contains('uncited'));
 
     // Keys are checked against the project as it is read, before any compile is needed.
     check('only-the-undefined-reference-is-underlined', await wait(() => undefinedKeys().join() === 'verify:missing'));
-    pointAt('mousemove', 'sec:intro');
-    check('hovering-a-reference-says-where-it-is', await wait(() => card().includes('chapters/intro.tex'), 3000));
+    check(
+      'hovering-a-reference-says-where-it-is',
+      await hover('sec:intro', () => card().includes('chapters/intro.tex')),
+    );
 
-    // A label or citation clicked in the sidebar is written at the cursor.
+    // A label or citation clicked in the structure is written at the cursor.
     window.lino.navigateLine(4);
-    row('sec:intro')?.click();
+    structure('sec:intro')?.click();
     check('clicking-a-label-writes-a-reference', await wait(() => line(4).startsWith('\\ref{sec:intro}The method')));
     await window.lino.command('undo');
     window.lino.navigateLine(4);
-    row('knuth1984')?.click();
+    structure('knuth1984')?.click();
     check('clicking-a-citation-writes-it', await wait(() => line(4).startsWith('\\cite{knuth1984}The method')));
     window.lino.navigateLine(1);
-    pointAt('mousemove', 'knuth1984');
     check(
       'hovering-a-citation-shows-its-entry',
-      await wait(() => card().includes('The TeXbook') && card().includes('Knuth · 1984'), 3000),
+      await hover('knuth1984', () => card().includes('The TeXbook') && card().includes('Knuth · 1984')),
     );
     // ⌘-click goes to the entry in its `.bib`, in a tab of its own.
     pointAt('mousedown', 'knuth1984', primary);
@@ -156,30 +179,32 @@
     }
     await window.lino.command('undo');
 
-    const filter = document.querySelector('#sidebar .sidebar-filter');
+    const filter = document.querySelector('#inspector .sidebar-filter');
     filter?.focus();
     filter.value = 'meth';
     filter?.dispatchEvent(new Event('input', { bubbles: true }));
     check(
       'filter-narrows-the-structure',
-      await wait(() => row('Method') && row('sec:method') && !row('Introduction') && !row('knuth1984')),
+      await wait(
+        () => structure('Method') && structure('sec:method') && !structure('Introduction') && !structure('knuth1984'),
+      ),
     );
     check('filter-keeps-the-keyboard', document.activeElement === filter);
     filter?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    check('escape-clears-the-filter', await wait(() => row('Introduction') && filter.value === ''));
+    check('escape-clears-the-filter', await wait(() => structure('Introduction') && filter.value === ''));
 
     // The structure follows the source as it is typed, before any save.
     window.lino.navigateLine(4);
     document.execCommand('insertText', false, '\\subsection{Results}\n');
-    check('structure-follows-unsaved-edits', await wait(() => row('Results'), 8000));
+    check('structure-follows-unsaved-edits', await wait(() => structure('Results'), 8000));
     await window.lino.command('undo');
-    check('structure-drops-undone-sections', await wait(() => !row('Results'), 8000));
+    check('structure-drops-undone-sections', await wait(() => !structure('Results'), 8000));
 
     shell({ kind: 'menu', id: 'export-pdf' });
     check('pdf-saves', await wait(() => status().includes('PDF saved'), 10000));
 
     // A section of another chapter opens that chapter in its own tab.
-    row('Introduction')?.click();
+    structure('Introduction')?.click();
     check(
       'another-chapters-section-opens-it',
       await wait(

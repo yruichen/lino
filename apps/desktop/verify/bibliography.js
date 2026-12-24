@@ -186,6 +186,13 @@
     // Cite writes into the LaTeX document last shown, which comes forward.
     const sidebarFile = name =>
       [...document.querySelectorAll('#sidebar .row')].find(row => row.querySelector('.label')?.textContent === name);
+    // A new profile opens in the Focus layout; showing the folder brings the sidebar back.
+    // The folder is itself a LaTeX project (paper.tex), listed closed while this
+    // bibliography is in front; opening it lists its files.
+    window.shell.command('show-files');
+    await wait(() => document.querySelector('#sidebar .project-folder'));
+    if (!sidebarFile('paper.tex')) document.querySelector('#sidebar .project-folder')?.click();
+    check('project-opens-to-its-files', await wait(() => sidebarFile('paper.tex')));
     sidebarFile('paper.tex')?.click();
     check('latex-document-opens-beside', await wait(() => document.body.classList.contains('background'), 10000));
     await sleep(1500);

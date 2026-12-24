@@ -1,9 +1,12 @@
 // `--verify` on a PDF: drives the real window through reading. The PDF opens in a tab of
-// its own; the sidebar's Outline lists the PDF's contents and an entry leads to its page;
+// its own; the inspector lists the PDF's contents and an entry leads to its page;
 // ⌘D bookmarks the page in view under its section's name; zoom follows the menu; Save does
 // nothing. The host then checks the place and bookmark were kept beside the PDF and the PDF
 // itself is unchanged. Run it again on the same copy: the PDF reopens where reading stopped.
-// Uses a PDF with sections Introduction, Method and Results (a copy, never personal files).
+// Uses a PDF with sections Introduction, Method and Results (a copy, never personal files):
+// paper.pdf from tests/fixtures/reading/paper.tex typeset twice with pdfLaTeX, in a folder
+// that also holds Preprints/ with preprint.pdf from preprint.tex; My Library (the
+// `library_path` setting) is a copy of tests/fixtures/reading/library.bib.
 (async () => {
   const passed = [];
   const failed = [];
@@ -24,7 +27,8 @@
   const indicator = () => document.querySelector('.page-indicator')?.textContent ?? '';
   const pageInView = () => Number(indicator().split('/')[0]);
   const marked = () => document.querySelector('#toolbar .icon-button.marked') !== null;
-  const rows = () => [...document.querySelectorAll('#sidebar .row')];
+  // The PDF's contents, bookmarks and highlights are the inspector's first tab.
+  const rows = () => [...document.querySelectorAll('#inspector .row')];
   const paper = () => document.querySelector('.reader-paper:not([hidden])')?.textContent ?? '';
   const paperButton = name =>
     [...document.querySelectorAll('.reader-paper button')].find(button => button.textContent === name);
@@ -58,14 +62,18 @@
       const paperRows = () => [...document.querySelectorAll('#sidebar .row.paper-row')];
       const paperRow = text => paperRows().find(row => row.querySelector('.label')?.textContent.includes(text));
       check('papers-lists-the-folders-pdfs', await wait(() => paperRows().length === 2));
-      const read = paperRow('A Synthetic Paper');
+      // Rows are listed by file name first; each takes its entry's title once identified.
+      const read = () => paperRow('A Synthetic Paper');
       check(
         'papers-shows-entry-place-note-and-highlights',
-        Boolean(read) &&
-          read.querySelector('.paper-who')?.textContent === 'Test 2024' &&
-          /p\. \d+/.test(read.querySelector('.paper-marks')?.textContent ?? '') &&
-          read.querySelector('.paper-highlights') !== null &&
-          read.querySelector('.paper-marks svg') !== null,
+        await wait(
+          () =>
+            read().querySelector('.paper-who')?.textContent === 'Test 2024' &&
+            /p\. \d+/.test(read().querySelector('.paper-marks')?.textContent ?? '') &&
+            read().querySelector('.paper-highlights') !== null &&
+            read().querySelector('.paper-marks svg') !== null,
+          10000,
+        ),
       );
       check(
         'papers-identifies-the-unread-pdf',

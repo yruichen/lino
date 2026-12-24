@@ -12,6 +12,9 @@ registerHooks({
 export function setupDOM() {
   const dom = new JSDOM('<!doctype html><body></body>', { pretendToBeVisual: true });
   const win = dom.window;
+  // Modules imported before this call (CodeMirror reads it at load to pick ⌘ or Ctrl)
+  // saw Node's navigator; jsdom's reports no platform, so it reports the same one.
+  Object.defineProperty(win.navigator, 'platform', { value: globalThis.navigator?.platform ?? '' });
   for (const name of [
     'window',
     'Window',
