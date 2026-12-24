@@ -23,9 +23,7 @@
   position: absolute;
   inset: 0;
   z-index: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(320px, 38%, 480px);
-  grid-template-rows: auto minmax(0, 1fr);
+  container: library / inline-size;
   background: var(--ot-background);
   color: var(--ot-text);
   font:
@@ -38,6 +36,12 @@
 }
 .ot-library[hidden] {
   display: none;
+}
+.ot-library-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 38%, 480px);
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
 }
 .ot-library svg {
   flex: none;
@@ -101,17 +105,22 @@
 .ot-library-tools {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
-  /* Takes the room the heading leaves; the search narrows before the tools wrap. */
-  flex: 1 1 0;
+  /* All on the heading's line with the search at its narrowest, else on a line of their
+     own; they wrap only when that is too little too. */
+  flex: 1 1 auto;
+  min-width: 0;
   justify-content: flex-end;
 }
 .ot-library-find {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex: 0 1 260px;
-  min-width: 120px;
+  box-sizing: border-box;
+  flex: 1 1 140px;
+  min-width: 140px;
+  max-width: 280px;
   contain: inline-size;
   height: 30px;
   padding: 0 10px;
@@ -623,7 +632,7 @@
 /* One property a line, set apart by hairlines. */
 .ot-library-property {
   display: grid;
-  grid-template-columns: minmax(96px, 34%) minmax(0, 1fr) 26px;
+  grid-template-columns: minmax(112px, 34%) minmax(0, 1fr) 26px;
   align-items: start;
   padding: 5px 0;
   border-bottom: 1px solid var(--lib-line);
@@ -730,14 +739,32 @@
   background: none;
 }
 
-/* A narrow window stacks the panel under the table and drops the type column. */
-@media (max-width: 760px) {
-  .ot-library {
+/* The sidebar and inspector narrow the library while the window stays wide, so these
+   follow the pane. First the type column goes, which the panel also shows. */
+@container library (max-width: 890px) {
+  .ot-library-header,
+  .ot-library-row {
+    grid-template-columns: minmax(84px, 1fr) minmax(90px, 1.25fr) minmax(140px, 3fr) 84px;
+  }
+  .ot-library-cell.type {
+    display: none !important;
+  }
+}
+/* Then the panel moves under the table. */
+@container library (max-width: 780px) {
+  .ot-library-page {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
   }
+  .ot-library-detail {
+    grid-column: 1;
+    grid-row: 3;
+    border-left: 0;
+    border-top: 1px solid var(--lib-line);
+  }
+}
+@container library (max-width: 480px) {
   .ot-library-top {
-    flex-wrap: wrap;
     padding: 20px 16px 12px;
   }
   .ot-library-header,
@@ -750,14 +777,5 @@
   .ot-library-header,
   .ot-library-row {
     grid-template-columns: minmax(70px, 1fr) minmax(70px, 1fr) minmax(100px, 2.4fr) 56px;
-  }
-  .ot-library-cell.type {
-    display: none !important;
-  }
-  .ot-library-detail {
-    grid-column: 1;
-    grid-row: 3;
-    border-left: 0;
-    border-top: 1px solid var(--lib-line);
   }
 }

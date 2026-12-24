@@ -209,7 +209,10 @@ export class Library {
     this.notice.hidden = true;
     const list = element('div', 'ot-library-list');
     list.append(...(this.lookup ? [this.lookup.element] : []), this.notice, table);
-    this.element.append(top, list, this.detail);
+    // The page is laid out by the pane's width, which the side panels change.
+    const page = element('div', 'ot-library-page');
+    page.append(top, list, this.detail);
+    this.element.append(page);
     parent.append(this.element);
     new ResizeObserver(() => this.schedule()).observe(this.body);
     this.label();
