@@ -41,6 +41,13 @@ const paths = {
 };
 export type IconName = keyof typeof paths;
 
+/** The icon of a file in a list, by what kind of document it is. */
+export function fileIcon(name: string): IconName {
+  if (/\.(tex|ltx|sty|cls)$/i.test(name)) return 'sigma';
+  if (/\.bib$/i.test(name)) return 'library';
+  return 'file';
+}
+
 export function icon(name: IconName, size = 16): string {
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]}</svg>`;
 }

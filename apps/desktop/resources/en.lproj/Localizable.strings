@@ -130,6 +130,7 @@
 "menu.readAloud" = "Read Aloud";
 "menu.stopReading" = "Stop Reading Aloud";
 "menu.replace" = "Find and Replace…";
+"menu.goToLine" = "Go to Line…";
 "menu.findNext" = "Find Next";
 "menu.findPrevious" = "Find Previous";
 "menu.gotoLine" = "Go to Line…";
@@ -304,6 +305,7 @@
 "writing.typewriter" = "Typewriter Mode";
 "compare.show" = "Show Changes Since Saved";
 "compare.changes" = "%ld changes";
+"compare.changeOne" = "1 change";
 "compare.noChanges" = "No changes";
 "compare.nextHint" = "Go to the next change since you last saved";
 "compare.next" = "Next Change Since Saved";
@@ -355,6 +357,7 @@
 "workspace.move" = "Rename / Move to…";
 "workspace.trash" = "Move to Trash";
 "workspace.reveal" = "Show in Finder";
+"workspace.revealFolder" = "Show in Folder";
 "workspace.properties" = "Properties";
 "workspace.loading" = "Searching…";
 "workspace.cancelled" = "Search cancelled";
@@ -471,6 +474,8 @@
 "navigation.position" = "Ln %ld, Col %ld";
 "navigation.positionAccessibility" = "Cursor position";
 "navigation.selectionWords" = "%ld words selected";
+"navigation.projectWords" = "%ld words in project";
+"navigation.projectWordsHint" = "Counted across the main file and the files it reads in";
 "navigation.countDetails" = "%ld words · %ld characters · %ld lines";
 "analysis.untitled" = "Untitled heading";
 "analysis.parsing" = "Loading more headings…";
@@ -737,7 +742,22 @@
 "latex.missingState" = "TeX not found";
 "latex.missingTitle" = "LaTeX needs a TeX distribution";
 "latex.missingDetail" = "Lino compiles with latexmk from a TeX distribution: MacTeX on macOS, MiKTeX on Windows or TeX Live on Linux. Install one, then compile again; Lino finds it without restarting.";
-"latex.missingEngineDetail" = "This project compiles with %@, which was not found on this computer. Install it, or choose another engine in the Compile section of the Project page.";
+"latex.missingEngineDetail" = "This project compiles with %@, which was not found on this computer. Install it, or click its name above to choose another engine.";
+"latex.chooseEngine" = "Choose the engine";
+"latex.unknownCommand" = "Unknown command %@";
+"latex.unknownEnvironment" = "Unknown environment “%@”";
+"latex.mismatchedEnd" = "\\begin{%@} is closed by \\end{%@}";
+"latex.fileNotFound" = "File “%@” not found";
+"latex.missingDollar" = "Math outside $…$: a $ is missing";
+"latex.missingBrace" = "A { or } is missing";
+"latex.extraBrace" = "There is a } without its {";
+"latex.unclosedArgument" = "%@ is missing its closing }";
+"latex.extraColumn" = "This row has more & than the table has columns";
+"latex.strayAmpersand" = "& only works in a table; write \\& for the character";
+"latex.unknownCitation" = "Citation “%@” is not in the bibliography";
+"latex.unknownLabel" = "No \\label is named “%@”";
+"latex.repeatedLabel" = "More than one \\label is named “%@”";
+"latex.pastMargin" = "Text runs %@ pt past the margin";
 "latex.engineRefused" = "The engine could not be set; the main file can't be edited right now.";
 "latex.getTex" = "Download TeX…";
 "latex.compileAgain" = "Compile Again";
@@ -752,8 +772,6 @@
 "latex.project" = "Project";
 "latex.structure" = "Structure";
 "latex.mainFile" = "Main File";
-"latex.included" = "Included Files";
-"latex.bibliography" = "Bibliography";
 "latex.figures" = "Figures";
 "latex.allFiles" = "All Files";
 "latex.labels" = "Labels";
@@ -763,11 +781,9 @@
 "latex.chooseMainTitle" = "Several main files include this file. Which one compiles it?";
 "latex.setMain" = "Set as Main File";
 "latex.insertFigure" = "Insert as Figure";
-"latex.compileBlock" = "Compile";
 "latex.compiledAt" = "Compiled at %@";
 "latex.lineNumber" = "Line %ld";
 "latex.moreInLog" = "%ld more in the compile log";
-"latex.output" = "Output";
 "latex.alone" = "No main file includes this file, so it compiles on its own.";
 "latex.missingFile" = "File not found";
 "latex.goToDefinition" = "Go to Definition";
@@ -798,6 +814,7 @@
 "settings.openInTab" = "Tabs";
 "settings.openInWindow" = "New windows";
 "settings.openInDetail" = "For File ▸ Open, Open Recent and the Dock menu. Files clicked in the sidebar open in the same window.";
+"settings.openInDetailFiles" = "For File ▸ Open and Open Recent. Files clicked in the sidebar open in the same window.";
 "settings.saveAfter" = "Save after";
 "settings.highlightLine" = "Highlight the current line";
 "settings.typing" = "Typing";
@@ -965,6 +982,8 @@
 "palette.noCommands" = "No matching commands";
 "palette.noMatches" = "No matches";
 "palette.typeToSearch" = "Type to search files";
+"palette.files" = "Files";
+"palette.recent" = "Recent";
 "sidebar.hide" = "Hide sidebar (%@)";
 "sidebar.show" = "Show sidebar (%@)";
 "sidebar.noFolder" = "No folder";

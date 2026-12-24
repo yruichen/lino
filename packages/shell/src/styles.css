@@ -1,19 +1,22 @@
 /* Window chrome. Colours come from the theme palette the host sends (--bg, --sidebar, --text,
    --muted, --border, --accent); hover and selection are neutral overlays of the text colour. */
 :root {
-  --bg: #fcfcfa;
-  --sidebar: #f2f3f0;
-  --text: #262a2d;
-  --muted: #59666b;
-  --border: #dadfda;
-  --accent: #426e7b;
+  --bg: #ffffff;
+  --sidebar: #f8f7f6;
+  --text: #302d2b;
+  --muted: #716d69;
+  --border: #e5e2e0;
+  --accent: #2b65a8;
+  /* Names in lists: quieter than the document's text, louder than notes about them. Where
+     macOS sets all text bold, colour is what still tells these apart. */
+  --label: color-mix(in srgb, var(--text) 82%, transparent);
   --hover: color-mix(in srgb, var(--text) 5%, transparent);
   --selection: color-mix(in srgb, var(--text) 8%, transparent);
   --hairline: color-mix(in srgb, var(--border) 85%, transparent);
   --inset: 8px;
-  --edge: 10px;
-  --row: 32px;
-  --radius: 8px;
+  --edge: 8px;
+  --row: 30px;
+  --radius: 6px;
   --font: 13.5px;
   --section: 12px;
   --titlebar: 44px;
@@ -22,7 +25,7 @@
   --menu-row: 26px;
   --menu-font: 13px;
   /* Every fixed height in the window comes from these, so Compact reaches all of it. */
-  --row-step: 34px;
+  --row-step: 30px;
   --control: 26px;
   --field: 28px;
   --status: 26px;
@@ -130,20 +133,21 @@ body.collapsed #sidebar {
   flex: none;
   display: flex;
   flex-direction: column;
-  padding: 2px var(--inset) 0;
+  padding: 2px var(--inset) 10px;
 }
 .action {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   height: var(--row);
   padding: 0 var(--edge);
   border-radius: var(--radius);
   text-align: left;
+  color: var(--label);
 }
 .action svg {
   flex: none;
-  color: color-mix(in srgb, var(--text) 80%, transparent);
+  color: var(--muted);
 }
 .action .label {
   flex: 1;
@@ -165,16 +169,13 @@ body.collapsed #sidebar {
 }
 .section {
   flex: none;
-  margin: 20px calc(var(--inset) + var(--edge)) 4px;
+  margin: 6px calc(var(--inset) + var(--edge)) 6px;
   font-size: var(--section);
   font-weight: 500;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-:root[data-density='compact'] .section {
-  margin-top: 14px;
 }
 .rows {
   flex: 1;
@@ -195,15 +196,31 @@ body.collapsed #sidebar {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding-right: var(--edge);
+  padding: 0 var(--edge);
   border-radius: var(--radius);
   white-space: nowrap;
+  color: var(--label);
 }
 .row:hover {
   background: var(--hover);
 }
 .row.selected {
   background: var(--selection);
+  color: var(--text);
+}
+/* What a row opens with, a file's icon, a folder's chevron or a dot, in one column down
+   the list, so every name starts at the same place. */
+.row .lead {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+.row .lead .dot,
+.row .lead .compile-dot {
+  margin: 0;
 }
 .row.heading-top .label {
   font-weight: 500;
@@ -253,7 +270,16 @@ button.section svg {
 }
 /* The folder's sections: its LaTeX projects, its notes and its library. */
 .row.sidebar-section {
-  margin-top: 2px;
+  gap: 4px;
+}
+.row.sidebar-section:hover {
+  background: none;
+  color: var(--text);
+}
+/* An open section needs no arrow until it is pointed at; a closed one shows why its files
+   are not there. */
+.row.sidebar-section:not(:hover, .closed) .chevron {
+  opacity: 0;
 }
 .row.project-folder.current .label {
   font-weight: 500;
@@ -261,12 +287,8 @@ button.section svg {
 .row .tag {
   flex: none;
   margin-left: auto;
-  padding: 0 5px;
-  border-radius: 4px;
-  background: var(--selection);
   color: var(--muted);
-  font-size: 10px;
-  line-height: 16px;
+  font-size: 11px;
 }
 .row.library-row .detail {
   text-align: right;
@@ -400,11 +422,11 @@ button.section svg {
   flex: none;
   box-sizing: border-box;
   height: var(--field);
-  margin: 2px calc(var(--inset) + 2px) 6px;
+  margin: 2px var(--inset) 8px;
   padding: 0 8px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--bg);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: var(--hover);
   color: var(--text);
   font: inherit;
 }
@@ -440,6 +462,9 @@ button.section svg {
   flex: 1;
   margin: 6px calc(var(--inset) + var(--edge));
   color: var(--muted);
+}
+.note.head {
+  flex: none;
 }
 .pill {
   display: block;
@@ -592,19 +617,20 @@ button.section svg {
   padding: 2px 10px;
 }
 .document-title {
-  position: absolute;
-  inset: 0;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 0 120px;
-  font-weight: 500;
-  color: color-mix(in srgb, var(--text) 85%, transparent);
+  padding-left: 14px;
+  color: var(--label);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .document-title .edited {
+  /* A flex item drops a leading space, so the gap before the dash is a margin. */
+  margin-left: 0.3em;
   color: var(--muted);
   font-weight: 400;
 }
@@ -644,7 +670,7 @@ button.section svg {
 .tab-row.more-before.more-after {
   mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
 }
-/* New is fixed at the title bar's right end: after the strip or the centred title, and
+/* New is fixed at the title bar's right end: after the strip or the title, and
    before the controls a kind of document adds, which then need no space of their own. */
 .tab-new {
   flex: none;
@@ -687,8 +713,12 @@ button.section svg {
 .tab-new svg {
   position: relative;
 }
+/* A width rather than a flex basis: WebKit sizes the strip from what each tab asks for,
+   and a basis alone left every tab at its minimum, cutting short names such as
+   "paper-ideas.md" with room to spare. */
 .tab {
-  flex: 0 1 200px;
+  flex: 0 1 auto;
+  width: 200px;
   min-width: 120px;
   height: calc(var(--titlebar) - 14px);
   display: flex;
@@ -719,6 +749,10 @@ button.section svg {
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.tab-folder {
+  margin-left: 0.4em;
+  color: var(--muted);
 }
 /* Close is a 22-point target around a 12-point cross. */
 .tab-close {
@@ -887,6 +921,9 @@ body.reading.note-beside #editor {
   cursor: default;
   -webkit-user-select: none;
   user-select: none;
+}
+.pdf-page .textLayer.selecting .endOfContent {
+  top: 0;
 }
 
 /* Highlights sit over the drawing and under the text, like a highlighter's ink. */
@@ -1222,11 +1259,31 @@ body.reading.note-beside #editor {
   margin-left: 8px;
   padding: 1px 6px;
   border-radius: 4px;
-  background: var(--hover);
+  font: inherit;
   font-size: 11px;
+  color: var(--muted);
 }
-.preview-engine:empty {
+.preview-engine:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.preview-engine[hidden] {
   display: none;
+}
+/* How the compile went stays readable in a narrow pane: the engine's name goes first,
+ * then the word beside the Compile button's icon. */
+#preview {
+  container: preview / inline-size;
+}
+@container preview (max-width: 380px) {
+  .preview-engine {
+    display: none;
+  }
+}
+@container preview (max-width: 300px) {
+  .preview-compile span {
+    display: none;
+  }
 }
 .preview-state::before {
   content: '';
@@ -1282,14 +1339,13 @@ body.reading.note-beside #editor {
   height: 24px;
   margin-left: 6px;
   padding: 0 10px 0 8px;
+  border: 1px solid color-mix(in srgb, var(--text) 16%, transparent);
   border-radius: 6px;
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  color: var(--accent);
+  color: var(--text);
   font: inherit;
-  font-weight: 600;
 }
 .preview-compile:hover {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  background: var(--hover);
 }
 .preview-compile:disabled {
   opacity: 0.5;
@@ -1315,19 +1371,16 @@ body.reading.note-beside #editor {
 }
 .preview-line {
   flex: none;
-  min-width: 2.5em;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.preview-problem.error .preview-line {
-  color: #c8553d;
-}
-.preview-problem.warning .preview-line {
-  color: #b08422;
-}
 .preview-message {
+  flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.preview-problem.error .preview-message {
+  color: #c8553d;
 }
 .preview-log {
   margin: 0;
@@ -1540,7 +1593,7 @@ body.reading.note-beside #editor {
 }
 /* Settings follow the Claude app's sheet: a title bar, a plain page list with line icons and
    hairline dividers, and pages whose rows are divided by single hairlines rather than boxed. */
-.settings {
+.settings-sheet {
   display: flex;
   flex-direction: column;
   width: min(900px, calc(100vw - 48px));
@@ -1637,7 +1690,7 @@ body.reading.note-beside #editor {
   font-size: 15px;
   font-weight: 600;
 }
-.settings [hidden] {
+.settings-sheet [hidden] {
   display: none !important;
 }
 /* A group is a heading and its rows; rows are divided by hairlines, with the label and help
@@ -2026,18 +2079,6 @@ body.resizing * {
 }
 .status-mode {
   margin-right: auto;
-  padding: 1px 7px;
-  border-radius: 5px;
-  font-size: 11px;
-  font-weight: 550;
-  letter-spacing: 0.02em;
-  color: var(--muted);
-  background: var(--hover);
-}
-.status-mode.latex,
-.status-mode.bibliography {
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 .context-menu {
   position: fixed;
@@ -2312,24 +2353,23 @@ body.resizing * {
 .paper-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  margin: 0 var(--edge) 6px;
+  gap: 2px;
+  margin: 0 var(--inset) 10px;
 }
 .paper-filters button {
-  padding: 1px 8px;
-  border: 1px solid var(--hairline);
-  border-radius: 999px;
+  padding: 3px 8px;
+  border-radius: var(--radius);
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 11.5px;
+  font-size: 12px;
   cursor: default;
 }
 .paper-filters button:hover {
   background: var(--hover);
 }
 .paper-filters button[aria-pressed='true'] {
-  border-color: var(--text);
+  background: var(--selection);
   color: var(--text);
 }
 .row.paper-row svg {

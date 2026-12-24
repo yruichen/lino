@@ -115,7 +115,7 @@ import { settleImports, prepareImageDrop, commitImageDrop, cancelImageDrop } fro
 import { referenceSyntax } from '../features/references/syntax.ts';
 import { reviewSyntax } from '../features/review/syntax.ts';
 import { citationSyntax } from '../features/citations/syntax.ts';
-import { citationExtension } from '../features/citations/citations.ts';
+import { citationExtension, citationInsertion } from '../features/citations/citations.ts';
 import { crossrefSyntax } from '../features/crossrefs/syntax.ts';
 import { crossrefExtension } from '../features/crossrefs/crossrefs.ts';
 import { referenceIndex } from '../features/references/model.ts';
@@ -162,8 +162,60 @@ import '../features/compare/history.css';
 // Enter on an empty continued item exits its list level. The library default
 // instead expands a two-item tight list by inserting an extra blank line.
 const continuingMarkdownKeymap = markdownKeymap.map(binding =>
-  binding.key === 'Enter' ? { ...binding, run: insertNewlineContinueMarkupCommand({ nonTightLists: false }) } : binding,
+  binding.key === 'Enter'
+    ? {
+        ...binding,
+        run: (view: EditorView) =>
+          leaveList(view) || leaveQuote(view) || insertNewlineContinueMarkupCommand({ nonTightLists: false })(view),
+      }
+    : binding,
 );
+
+/** Enter on the empty last item of a list that starts at the margin leaves the list with
+ * a blank line under it. Without one, the paragraph typed next would belong to the last
+ * item: Markdown reads a line right under an item as more of that item, as every other
+ * app showing the note (and its export) would. */
+function leaveList(view: EditorView): boolean {
+  const { state } = view;
+  const selection = state.selection.main;
+  if (state.selection.ranges.length > 1 || !selection.empty || state.readOnly) return false;
+  const line = state.doc.lineAt(selection.head);
+  if (selection.head !== line.to || line.number === 1) return false;
+  if (!/^(?:[-*+]|\d{1,9}[.)])(?: \[[ xX]\])?[ \t]*$/.test(line.text)) return false;
+  if (!state.doc.line(line.number - 1).text.trim()) return false;
+  if (line.number < state.doc.lines && /^\s*(?:[-*+]|\d{1,9}[.)])(?:\s|$)/.test(state.doc.line(line.number + 1).text))
+    return false;
+  const lineBreak = state.lineBreak;
+  view.dispatch({
+    changes: { from: line.from, to: line.to, insert: lineBreak },
+    selection: { anchor: line.from + lineBreak.length },
+    scrollIntoView: true,
+    userEvent: 'input',
+  });
+  return true;
+}
+
+/** Enter on an empty `>` line that ends a quote or callout at the margin leaves it, the way
+ * Enter on an empty list item leaves a list: the bare `>` becomes a blank line, which ends
+ * the quote, and the cursor goes to the line under it. Without this the quote went on
+ * growing `>` lines until a second empty one, which no writer expects. */
+function leaveQuote(view: EditorView): boolean {
+  const { state } = view;
+  const selection = state.selection.main;
+  if (state.selection.ranges.length > 1 || !selection.empty || state.readOnly) return false;
+  const line = state.doc.lineAt(selection.head);
+  if (selection.head !== line.to || line.number === 1 || !/^>[ \t]*$/.test(line.text)) return false;
+  if (!/^>.*\S/.test(state.doc.line(line.number - 1).text)) return false;
+  if (line.number < state.doc.lines && /^\s*>/.test(state.doc.line(line.number + 1).text)) return false;
+  const lineBreak = state.lineBreak;
+  view.dispatch({
+    changes: { from: line.from, to: line.to, insert: lineBreak },
+    selection: { anchor: line.from + lineBreak.length },
+    scrollIntoView: true,
+    userEvent: 'input',
+  });
+  return true;
+}
 
 function acceptsRichText(state: EditorState): boolean {
   try {
@@ -542,8 +594,6 @@ export class MarkdownEditor {
   composing(): boolean {
     return this.view.composing || this.view.state.field(compositionState);
   }
-  /** Adds a block to the end as a paragraph of its own (a blank line before it), as one
-   * undoable edit that leaves the cursor and view where they are. */
   /** Paste as Plain Text: the clipboard's text as it is, with no conversion from HTML. */
   pastePlain(text: string): boolean {
     if (this.view.state.readOnly || this.composing() || this.disposed || !text) return false;
@@ -551,6 +601,15 @@ export class MarkdownEditor {
     this.view.focus();
     return true;
   }
+  /** A bibliography's Cite: the key cited at the cursor, as one undoable edit. */
+  insertCitation(key: string): boolean {
+    if (this.view.state.readOnly || this.composing() || this.disposed) return false;
+    this.view.dispatch({ ...citationInsertion(this.view.state, key), scrollIntoView: true, userEvent: 'input' });
+    this.view.focus();
+    return true;
+  }
+  /** Adds a block to the end as a paragraph of its own (a blank line before it), as one
+   * undoable edit that leaves the cursor and view where they are. */
   appendBlock(text: string): boolean {
     if (this.view.state.readOnly || this.composing() || this.disposed) return false;
     const doc = this.view.state.doc;

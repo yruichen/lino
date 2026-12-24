@@ -18,10 +18,17 @@ use tao::{
 };
 use wry::{DragDropEvent, Rect, WebView, WebViewBuilder};
 
-fn page_script(locale: &str, background: &str, text: &str, dark: bool) -> String {
+fn page_script(
+    locale: &str,
+    background: &str,
+    text: &str,
+    dark: bool,
+    shortcuts: &[String],
+) -> String {
     format!(
         r#"window.__linoViewGeneration = {GENERATION};
 window.__linoLocale = {locale};
+window.__linoShortcuts = {shortcuts};
 window.__linoNativeSearch = false;
 window.__linoHostCall = async (id, name, args) => {{
   let reply;
@@ -45,6 +52,7 @@ document.addEventListener('DOMContentLoaded', () => {{
         background = script_string(background),
         text = script_string(text),
         scheme = if dark { "dark" } else { "light" },
+        shortcuts = serde_json::to_string(shortcuts).unwrap_or_else(|_| "[]".into()),
     )
 }
 
@@ -171,6 +179,14 @@ impl Host {
                 tab.initial = Some(initial);
                 tab.reveal = !first && !background;
                 tab.opening = true;
+                // A hidden page is suspended and never draws, and a reading tab comes into
+                // view only once its PDF has drawn; out of view it draws as a background
+                // tab does. macOS keeps drawing a hidden page.
+                #[cfg(not(target_os = "macos"))]
+                {
+                    let _ = tab.page.set_bounds(Self::page_bounds(&tab.window, false));
+                    let _ = tab.page.set_visible(true);
+                }
                 tab.editor_ready
             }
             None => return Err("The window has closed.".into()),
@@ -265,6 +281,12 @@ impl Host {
                 &color("bg"),
                 &color("text"),
                 dark,
+                // Elsewhere the menus take their shortcuts before the page sees them.
+                &if cfg!(target_os = "linux") {
+                    self.menus.shortcut_names()
+                } else {
+                    Vec::new()
+                },
             ))
             .with_background_color(theme::rgba(colors, "bg"))
             .with_visible(false)
@@ -358,7 +380,9 @@ impl Host {
         };
         for id in entry.pages() {
             if let Some(tab) = self.tabs.get(&id) {
-                let in_view = id == entry.shown || id == entry.active;
+                // A chosen tab still waiting for its document stays out of view, as
+                // `select_tab` leaves it, so a resize does not lay it over the shown one.
+                let in_view = id == entry.shown || (id == entry.active && !tab.reveal);
                 let _ = tab.page.set_bounds(Self::page_bounds(&tab.window, in_view));
             }
         }

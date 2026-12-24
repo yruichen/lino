@@ -209,7 +209,10 @@ export class Library {
     this.notice.hidden = true;
     const list = element('div', 'ot-library-list');
     list.append(...(this.lookup ? [this.lookup.element] : []), this.notice, table);
-    this.element.append(top, list, this.detail);
+    // The page is laid out by the pane's width, which the side panels change.
+    const page = element('div', 'ot-library-page');
+    page.append(top, list, this.detail);
+    this.element.append(page);
     parent.append(this.element);
     new ResizeObserver(() => this.schedule()).observe(this.body);
     this.label();
@@ -463,7 +466,12 @@ export class Library {
     } else if (event.key === 'Enter' && this.selected) {
       event.preventDefault();
       this.host.cite(this.selected.key);
-    } else if (event.key === 'Backspace' && event.metaKey && this.selected && !this.host.readOnly()) {
+    } else if (
+      // ⌘⌫ on a Mac; Ctrl+Backspace or Delete elsewhere.
+      ((event.key === 'Backspace' && (event.metaKey || event.ctrlKey)) || event.key === 'Delete') &&
+      this.selected &&
+      !this.host.readOnly()
+    ) {
       event.preventDefault();
       this.removeEntry(this.selected);
     } else if (event.key.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey) {

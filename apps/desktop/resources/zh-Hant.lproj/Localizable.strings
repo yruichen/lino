@@ -130,6 +130,7 @@
 "menu.readAloud" = "朗讀";
 "menu.stopReading" = "停止朗讀";
 "menu.replace" = "尋找與取代…";
+"menu.goToLine" = "跳到行…";
 "menu.findNext" = "尋找下一個";
 "menu.findPrevious" = "尋找上一個";
 "menu.gotoLine" = "前往行…";
@@ -304,6 +305,7 @@
 "writing.typewriter" = "打字機模式";
 "compare.show" = "顯示自上次儲存後的變更";
 "compare.changes" = "%ld 處變更";
+"compare.changeOne" = "1 處變更";
 "compare.noChanges" = "沒有變更";
 "compare.nextHint" = "跳到自上次儲存後的下一處變更";
 "compare.next" = "上次儲存後的下一處變更";
@@ -355,6 +357,7 @@
 "workspace.move" = "重新命名／搬移到…";
 "workspace.trash" = "丟到垃圾桶";
 "workspace.reveal" = "在 Finder 中顯示";
+"workspace.revealFolder" = "在檔案夾中顯示";
 "workspace.properties" = "屬性";
 "workspace.loading" = "正在搜尋…";
 "workspace.cancelled" = "搜尋已取消";
@@ -471,6 +474,8 @@
 "navigation.position" = "第 %ld 行，第 %ld 欄";
 "navigation.positionAccessibility" = "游標位置";
 "navigation.selectionWords" = "已選取 %ld 字詞";
+"navigation.projectWords" = "全專案 %ld 字詞";
+"navigation.projectWordsHint" = "統計主檔案和它讀入的所有檔案";
 "navigation.countDetails" = "%ld 字詞 · %ld 字元 · %ld 行";
 "analysis.untitled" = "無標題內容";
 "analysis.parsing" = "正在載入更多標題…";
@@ -737,7 +742,22 @@
 "latex.missingState" = "找不到 TeX";
 "latex.missingTitle" = "LaTeX 需要安裝 TeX 發行版";
 "latex.missingDetail" = "Lino 使用 TeX 發行版中的 latexmk 編譯：macOS 上為 MacTeX，Windows 上為 MiKTeX，Linux 上為 TeX Live。安裝後再次編譯即可，無需重新啟動 Lino。";
-"latex.missingEngineDetail" = "這個專案用 %@ 編譯，但本機沒有找到它。請安裝它，或在專案頁的「編譯」區塊改用其他引擎。";
+"latex.missingEngineDetail" = "這個專案用 %@ 編譯，但本機沒有找到它。請安裝它，或按一下上方的引擎名稱改用其他引擎。";
+"latex.chooseEngine" = "選擇引擎";
+"latex.unknownCommand" = "未知指令 %@";
+"latex.unknownEnvironment" = "未知環境「%@」";
+"latex.mismatchedEnd" = "\\begin{%@} 卻以 \\end{%@} 結束";
+"latex.fileNotFound" = "找不到檔案「%@」";
+"latex.missingDollar" = "公式不在 $…$ 中：缺少 $";
+"latex.missingBrace" = "缺少 { 或 }";
+"latex.extraBrace" = "有一個 } 沒有對應的 {";
+"latex.unclosedArgument" = "%@ 缺少結尾的 }";
+"latex.extraColumn" = "這一列的 & 比表格的欄數多";
+"latex.strayAmpersand" = "& 只能用在表格裡；要寫這個字元請用 \\&";
+"latex.unknownCitation" = "參考文獻中沒有「%@」";
+"latex.unknownLabel" = "沒有名為「%@」的 \\label";
+"latex.repeatedLabel" = "有多個 \\label 都叫「%@」";
+"latex.pastMargin" = "文字超出頁邊 %@ pt";
 "latex.engineRefused" = "無法設定引擎：主檔案現在無法編輯。";
 "latex.getTex" = "下載 TeX…";
 "latex.compileAgain" = "重新編譯";
@@ -752,8 +772,6 @@
 "latex.project" = "專案";
 "latex.structure" = "結構";
 "latex.mainFile" = "主檔案";
-"latex.included" = "引入的檔案";
-"latex.bibliography" = "參考文獻";
 "latex.figures" = "圖片";
 "latex.allFiles" = "所有檔案";
 "latex.labels" = "標籤";
@@ -763,11 +781,9 @@
 "latex.chooseMainTitle" = "有多個主檔案引入了此檔案。要用哪一個編譯？";
 "latex.setMain" = "設為主檔案";
 "latex.insertFigure" = "插入為 figure 環境";
-"latex.compileBlock" = "編譯";
 "latex.compiledAt" = "%@ 編譯";
 "latex.lineNumber" = "第 %ld 行";
 "latex.moreInLog" = "另有 %ld 條在編譯日誌中";
-"latex.output" = "輸出";
 "latex.alone" = "沒有主檔案引入此檔案，因此它單獨編譯。";
 "latex.missingFile" = "找不到檔案";
 "latex.goToDefinition" = "前往定義";
@@ -798,6 +814,7 @@
 "settings.openInTab" = "標籤頁";
 "settings.openInWindow" = "新視窗";
 "settings.openInDetail" = "用於「檔案 ▸ 開啟」、「打開最近使用過的」和 Dock 選單。在側邊欄中按一下的檔案會在同一視窗中開啟。";
+"settings.openInDetailFiles" = "用於「檔案 ▸ 開啟」和「打開最近使用過的」。在側邊欄中按一下的檔案會在同一視窗中開啟。";
 "settings.saveAfter" = "儲存前等待";
 "settings.highlightLine" = "標示目前行";
 "settings.typing" = "輸入";
@@ -965,6 +982,8 @@
 "palette.noCommands" = "沒有符合的指令";
 "palette.noMatches" = "沒有符合項目";
 "palette.typeToSearch" = "輸入以搜尋檔案";
+"palette.files" = "檔案";
+"palette.recent" = "最近使用";
 "sidebar.hide" = "隱藏側邊欄（%@）";
 "sidebar.show" = "顯示側邊欄（%@）";
 "sidebar.noFolder" = "沒有檔案夾";

@@ -166,6 +166,28 @@ test('LaTeX completion offers commands, environments, the open \\end, labels and
   assert.equal(complete('plain text').labels.length, 0);
 });
 
+test('a citation suggestion says who wrote the paper and when', () => {
+  const text = 'As in \\cite{';
+  const state = EditorState.create({ doc: text });
+  const result = latexCompletionSource(() => ({
+    labels: [],
+    citations: ['child2019sparse', 'bare'],
+    entries: [
+      {
+        key: 'child2019sparse',
+        title: 'Generating Long Sequences with Sparse Transformers',
+        author: 'Child et al.',
+        year: '2019',
+        file: 'refs.bib',
+        line: 1,
+      },
+    ],
+  }))(new CompletionContext(state, text.length, false)) as CompletionResult;
+  const [child, bare] = result.options;
+  assert.equal(child.detail, 'Child et al. 2019');
+  assert.equal(bare.detail, undefined);
+});
+
 test('citations also offer My Library entries the project lacks, and choosing one asks for its entry', () => {
   withEditor('As in \\cite{sm', (editor, events) => {
     editor.setSymbols({
@@ -195,7 +217,7 @@ test('citations also offer My Library entries the project lacks, and choosing on
       result.from,
       view.state.doc.length,
     );
-    assert.equal(view.state.doc.toString(), 'As in \\cite{Smith2020');
+    assert.equal(view.state.doc.toString(), 'As in \\cite{Smith2020}');
     assert.deepEqual(events.at(-1), { kind: 'library-cite', key: 'Smith2020' });
   });
 });
@@ -215,6 +237,9 @@ test('a label or key chosen in the sidebar writes the command, or completes the 
   assert.equal(insert('See [this].', 'ref', 'ch:intro'), 'See \\ref{ch:intro}|.');
   assert.equal(insert('See \\ref{ch:|}.', 'ref', 'ch:intro'), 'See \\ref{ch:intro|}.');
   assert.equal(insert('As in \\cite{lamport, kn|uth}', 'cite', 'knuth1984'), 'As in \\cite{lamport, knuth1984|}');
+  // Braces left open are closed, so the sentence goes on outside the citation.
+  assert.equal(insert('As in \\cite{kn| and so', 'cite', 'knuth1984'), 'As in \\cite{knuth1984}| and so');
+  assert.equal(insert('As in \\cite{kn|, lamport}', 'cite', 'knuth1984'), 'As in \\cite{knuth1984|, lamport}');
   // A citation key does not go into a reference's braces.
   assert.equal(insert('See \\ref{|}', 'cite', 'knuth1984'), 'See \\ref{\\cite{knuth1984}|}');
 });
@@ -317,6 +342,26 @@ test('word count reads the prose a reader of the PDF sees', () => {
     assert.equal(last()?.kind === 'statistics' && last()?.counts.words, 8);
     selectText(editor, 'Text.');
     assert.deepEqual(last()?.kind === 'statistics' && [last()?.counts.words, last()?.selection], [1, true]);
+  });
+});
+
+test('a main file counts the words of the files it reads in, so a thesis shows its whole length', () => {
+  const main =
+    '\\documentclass{book}\n\\title{Long}\n\\begin{document}\n\\include{one}\n\\include{two}\n\\end{document}\n';
+  withEditor(main, (editor, events) => {
+    const last = () => events.filter(event => event.kind === 'statistics').at(-1);
+    assert.deepEqual(last()?.kind === 'statistics' && [last()?.counts.words, !!last()?.project], [0, false]);
+    editor.setSymbols({
+      labels: [],
+      citations: [],
+      included: [
+        { path: 'one.tex', text: '\\chapter{First}\nThree more words.' },
+        { path: 'two.tex', text: '\\chapter{Second}\n第二章 % not this\n' },
+      ],
+    });
+    assert.deepEqual(last()?.kind === 'statistics' && [last()?.counts.words, !!last()?.project], [8, true]);
+    editor.setSymbols({ labels: [], citations: [] });
+    assert.deepEqual(last()?.kind === 'statistics' && [last()?.counts.words, !!last()?.project], [0, false]);
   });
 });
 

@@ -9,8 +9,10 @@ import { PdfView } from './pdf.ts';
 import { readingFind } from './reading-find.ts';
 import { changed, post } from './state.ts';
 import { showMenu } from './context.ts';
-import { t } from './i18n.ts';
+import { t, keys } from './i18n.ts';
 import { readAloud, speechAvailable, stopReading, type SpeechTarget } from './reading-speech.ts';
+import { relistHighlights } from './highlights.ts';
+import { relistPapers } from './papers.ts';
 
 // A PDF read in its own tab. The host serves the file to this page and keeps the reader's
 // place, bookmarks and highlights beside the PDF; the PDF itself is never written. Text
@@ -60,6 +62,21 @@ export const pageBookmarked = (): boolean => bookmarks.some(bookmark => bookmark
 function state(): ReadingState {
   return { position: { page: page + 1, fraction }, bookmarks, highlights, ...(status ? { status } : {}) };
 }
+// The Library's Highlights and Papers pages list what is kept beside each PDF. A mark or a
+// status changed here is listed again there once the host has written it.
+const stale = new Set<'highlights' | 'papers'>();
+
+/** The host wrote the state beside the PDF: the pages that list it gather it again. */
+export function readingKept(): void {
+  if (!stale.size) return;
+  if (stale.has('highlights')) relistHighlights();
+  if (stale.has('papers')) relistPapers();
+  stale.clear();
+  changed();
+  // Other tabs list them again when they come into view.
+  post({ kind: 'lists-changed' });
+}
+
 /** Marks are kept at once; the place once scrolling pauses. */
 function keep(now: boolean): void {
   clearTimeout(saveTimer);
@@ -149,6 +166,7 @@ export function readingFailed(message: string): void {
  * paper bar, the palette, or the Papers page while this tab reads it. */
 export function setReadingStatus(next: ReadingStatus | null): void {
   status = next;
+  stale.add('papers');
   keep(true);
   renderPaper();
   changed();
@@ -304,6 +322,7 @@ export function highlightSelection(): boolean {
     ...pieces.map(piece => ({ id: newId(), page: piece.index + 1, rects: piece.rects, text: piece.text })),
   ];
   drawMarks();
+  stale.add('highlights');
   keep(true);
   document.getSelection()?.removeAllRanges();
   hideSelectionMenu();
@@ -317,6 +336,7 @@ export function removeHighlight(id: string): void {
   highlights = highlights.filter(mark => mark.id !== id);
   if (commentBox?.dataset.mark === id) closeComment();
   drawMarks();
+  stale.add('highlights');
   keep(true);
   changed();
 }
@@ -348,6 +368,7 @@ export function setComment(id: string, comment: string): void {
     const { comment: _, ...rest } = mark;
     return text ? { ...rest, comment: text } : rest;
   });
+  stale.add('highlights');
   keep(true);
   drawMarks();
   changed();
@@ -429,7 +450,7 @@ selectionMenu.className = 'reader-selection-menu';
 selectionMenu.hidden = true;
 const highlightButton = document.createElement('button');
 highlightButton.textContent = t('reading.highlight', 'Highlight');
-highlightButton.title = `${t('reading.highlightTitle', 'Highlight and quote in the note')} (⌃⌘H)`;
+highlightButton.title = keys(`${t('reading.highlightTitle', 'Highlight and quote in the note')} (⌃⌘H)`);
 // Keeps the selection: a press on the button would otherwise clear it first.
 highlightButton.addEventListener('mousedown', event => event.preventDefault());
 highlightButton.addEventListener('click', () => highlightSelection());

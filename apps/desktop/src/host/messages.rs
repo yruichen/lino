@@ -41,6 +41,14 @@ impl Host {
             });
         }
     }
+    /// A save changed what the Library lists, such as a note's flashcards or a PDF's
+    /// highlights. Every other tab has its own copy of those lists; each reads them again
+    /// when it next comes into view.
+    pub fn lists_changed(&self, from: TabId) {
+        for id in self.tabs.keys().copied().filter(|id| *id != from) {
+            self.shell(id, "listsChanged()");
+        }
+    }
     pub fn eval(&self, id: TabId, script: &str) {
         if let Some(doc) = self.tabs.get(&id) {
             let _ = doc.page.evaluate_script(script);
@@ -219,6 +227,15 @@ impl Host {
                     self.menu(Some(id), menu);
                 }
             }
+            // A key press the page left alone, which on Linux the menus never see.
+            "shortcut" => {
+                if let Some(menu) = message["keys"]
+                    .as_str()
+                    .and_then(|keys| self.menus.shortcut(keys))
+                {
+                    self.menu(Some(id), &menu);
+                }
+            }
             "presentation" => self.save_presentation(message["value"].clone()),
             "painted" => self.tab_painted(id),
             "reading-state" => self.save_reading(id, &message["state"]),
@@ -231,7 +248,8 @@ impl Host {
             }
             "open-note" => self.toggle_note(id),
             "note-shown" => self.note_visibility(id, message["shown"] == json!(true)),
-            kind if kind.starts_with("paper-") => {
+            // The Review page's notes are read with the papers' lists.
+            kind if kind.starts_with("paper-") || kind == "card-notes" => {
                 self.paper_message(id, kind, message);
             }
             "drawn" => {
@@ -289,6 +307,12 @@ impl Host {
             "open-file" => {
                 if let Some(path) = message["path"].as_str() {
                     self.open_here(id, PathBuf::from(path));
+                }
+            }
+            "lists-changed" => self.lists_changed(id),
+            "open-review" => {
+                if let Some(path) = message["path"].as_str() {
+                    self.open_review(id, PathBuf::from(path));
                 }
             }
             "open-entry" => self.open_entry(id, message["path"].as_str().unwrap_or_default()),

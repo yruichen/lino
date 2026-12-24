@@ -1,17 +1,25 @@
 // A list that creates DOM only for rows in view, so a folder of any size costs
-// the same to render and scroll as a short one. Rows have one fixed height.
+// the same to render and scroll as a short one. Rows have one fixed height; a few may
+// ask for space above them.
 export interface Row {
   key: string;
+  /** Opens a section: some space sets it off from the rows before it. */
+  opens?: boolean;
   render(element: HTMLElement): void;
   activate?(event: MouseEvent): void;
   /** A right click on the row. */
   menu?(event: MouseEvent): void;
 }
 
+/** The space above a row that opens a section. */
+const GAP = 14;
+
 export class RowList {
   readonly element = document.createElement('div');
   private readonly spacer = document.createElement('div');
   private rows: Row[] = [];
+  /** Where the rows with space above them are, first to last. */
+  private gaps: number[] = [];
   private height = 32;
   private frame = 0;
   constructor() {
@@ -35,11 +43,15 @@ export class RowList {
   set(rows: Row[], height: number): void {
     this.rows = rows;
     this.height = height;
-    this.spacer.style.height = `${rows.length * height}px`;
+    this.gaps = rows.flatMap((row, index) => (row.opens && index ? [index] : []));
+    this.spacer.style.height = `${this.top(rows.length)}px`;
     this.paint();
   }
+  private top(index: number): number {
+    return index * this.height + this.gaps.filter(gap => gap <= index).length * GAP;
+  }
   scrollToRow(index: number): void {
-    const top = index * this.height,
+    const top = this.top(index),
       bottom = top + this.height;
     if (top < this.element.scrollTop) this.element.scrollTop = top;
     else if (bottom > this.element.scrollTop + this.element.clientHeight)
@@ -50,7 +62,9 @@ export class RowList {
   }
   private paint(): void {
     this.frame = 0;
-    const first = Math.max(0, Math.floor(this.element.scrollTop / this.height) - 4);
+    // As if every gap were above the view: a few rows too many rather than one too few.
+    const above = Math.max(0, this.element.scrollTop - this.gaps.length * GAP);
+    const first = Math.max(0, Math.floor(above / this.height) - 4);
     const last = Math.min(
       this.rows.length,
       Math.ceil((this.element.scrollTop + this.element.clientHeight) / this.height) + 4,
@@ -60,7 +74,7 @@ export class RowList {
       const element = document.createElement('div');
       element.className = 'row';
       element.dataset.index = String(index);
-      element.style.transform = `translateY(${index * this.height}px)`;
+      element.style.transform = `translateY(${this.top(index)}px)`;
       this.rows[index].render(element);
       fragment.append(element);
     }

@@ -1,10 +1,10 @@
-import { icon, type IconName } from './icons.ts';
+import { fileIcon, icon, type IconName } from './icons.ts';
 import { RowList, type Row } from './rows.ts';
 import { baseName, changed, lino, post, state, type Entry, type SidebarPage } from './state.ts';
 import { showMenu } from './context.ts';
 import { entryMenu, newItems } from './entries.ts';
 import { projectNotes, projectRows, projectShown } from './project.ts';
-import { t } from './i18n.ts';
+import { keys, revealLabel, t } from './i18n.ts';
 import { choosePaperFilter, paperCounts, papersControls, papersCounted, papersDrawn, papersRows } from './papers.ts';
 import { folderSearchControls, folderSearchRows } from './folder-search.ts';
 import { highlightCount, highlightsControls, highlightsDrawn, highlightsRows } from './highlights.ts';
@@ -51,7 +51,7 @@ list.element.addEventListener('contextmenu', event => {
   showMenu(
     [
       ...newItems('', event.clientX, event.clientY, expand),
-      { label: t('workspace.reveal', 'Show in Finder'), run: () => post({ kind: 'reveal-folder' }), rule: true },
+      { label: revealLabel(), run: () => post({ kind: 'reveal-folder' }), rule: true },
     ],
     event.clientX,
     event.clientY,
@@ -72,7 +72,7 @@ function action(symbol: IconName, label: string, hint: string, chosen: boolean, 
   button.classList.toggle('chosen', chosen);
   button.innerHTML = `${icon(symbol)}<span class="label"></span><kbd></kbd>`;
   button.querySelector('.label')!.textContent = label;
-  button.querySelector('kbd')!.textContent = hint;
+  button.querySelector('kbd')!.textContent = keys(hint);
   button.addEventListener('click', run);
   return button;
 }
@@ -91,6 +91,10 @@ function expand(folder: string): void {
   renderSidebar(actions);
   shareView();
 }
+
+/** How far each level sits in: the width of a row's leading icon and its gap, so a
+ * folder's files line up under its name. */
+const STEP = 22;
 
 const none = () => false;
 const isTex = (entry: Entry) => !entry.directory && /\.tex$/i.test(entry.name);
@@ -120,7 +124,6 @@ function treeRows(relative = '', depth = 0, skip: (entry: Entry) => boolean = no
   const visit = (relative: string, depth: number, top: boolean) => {
     const folder = folders.get(relative);
     if (!folder) return;
-    const opens = folder.entries.some(entry => entry.directory);
     for (const entry of folder.entries) {
       if (top ? skip(entry) : skip !== none && isPdf(entry)) continue;
       const open = entry.directory && expanded.has(entry.path);
@@ -128,15 +131,17 @@ function treeRows(relative = '', depth = 0, skip: (entry: Entry) => boolean = no
         key: entry.path,
         render(element) {
           element.classList.toggle('selected', entry.path === state.current);
-          element.style.paddingLeft = `calc(var(--edge) + ${depth * 14}px)`;
-          const chevron = entry.directory ? icon(open ? 'chevronDown' : 'chevronRight', 12) : '';
-          element.innerHTML = `${opens ? `<i class="chevron">${chevron}</i>` : ''}<span class="label"></span>`;
+          element.style.paddingLeft = `calc(var(--edge) + ${depth * STEP}px)`;
+          const symbol = entry.directory
+            ? icon(open ? 'chevronDown' : 'chevronRight', 12)
+            : icon(fileIcon(entry.name), 15);
+          element.innerHTML = `<i class="lead">${symbol}</i><span class="label"></span>`;
           const shown =
             entry.directory || state.navigation?.values.show_extensions !== false
               ? entry.name
               : entry.name.replace(/\.[^.]+$/, '');
           element.querySelector('.label')!.textContent = shown;
-          element.title = entry.path;
+          element.title = entry.path === shown ? '' : entry.path;
         },
         activate() {
           if (!entry.directory) return post({ kind: 'open-entry', path: entry.path });
@@ -193,7 +198,7 @@ function indented(rows: Row[], steps: number): Row[] {
     ...row,
     render(element) {
       row.render(element);
-      element.style.paddingLeft = `calc(${element.style.paddingLeft || 'var(--edge)'} + ${steps * 14}px)`;
+      element.style.paddingLeft = `calc(${element.style.paddingLeft || 'var(--edge)'} + ${steps * STEP}px)`;
     },
   }));
 }
@@ -202,10 +207,12 @@ function sectionRow(key: string, title: string): Row {
   const open = !closedSections.has(key);
   return {
     key: `section:${key}`,
+    opens: true,
     render(element) {
       element.classList.add('row-group', 'toggles', 'sidebar-section');
       element.style.paddingLeft = 'var(--edge)';
-      element.innerHTML = `<i class="chevron">${icon(open ? 'chevronDown' : 'chevronRight', 12)}</i><span class="label"></span>`;
+      element.classList.toggle('closed', !open);
+      element.innerHTML = `<span class="label"></span><i class="chevron">${icon(open ? 'chevronDown' : 'chevronRight', 12)}</i>`;
       element.querySelector('.label')!.textContent = title;
     },
     activate() {
@@ -223,10 +230,13 @@ function projectRow(folder: string, open: boolean, active: boolean): Row {
     render(element) {
       element.classList.add('project-folder');
       element.classList.toggle('current', active);
-      element.style.paddingLeft = 'calc(var(--edge) + 14px)';
-      element.innerHTML = `<i class="chevron">${icon(open ? 'chevronDown' : 'chevronRight', 12)}</i>${icon('folder', 14)}<span class="label"></span><span class="tag">LaTeX</span>`;
+      element.style.paddingLeft = 'var(--edge)';
+      element.innerHTML = `<i class="lead">${icon(open ? 'chevronDown' : 'chevronRight', 12)}</i><span class="label"></span><span class="tag">LaTeX</span>`;
       element.querySelector('.label')!.textContent = name;
-      element.title = folder || state.root || '';
+      // Where the project is, when its name alone doesn't say: a tooltip that only
+      // repeats the row's own name covers the row below it.
+      const where = folder || state.root || '';
+      element.title = where === name ? '' : where;
     },
     activate() {
       projectsOpen.set(folder, !open);
@@ -244,18 +254,19 @@ function libraryRow(
     key: `library:${kind}`,
     render(element) {
       element.classList.add('library-row', kind);
-      element.style.paddingLeft = 'calc(var(--edge) + 14px)';
+      element.style.paddingLeft = 'var(--edge)';
       const symbol =
         kind === 'all'
-          ? icon('library', 14)
+          ? icon('library', 15)
           : kind === 'highlights'
-            ? icon('pen', 14)
+            ? icon('pen', 15)
             : kind === 'review'
-              ? icon('cards', 14)
+              ? icon('cards', 15)
               : '<span class="dot"></span>';
-      element.innerHTML = `${symbol}<span class="label"></span><span class="detail"></span>`;
+      element.innerHTML = `<i class="lead">${symbol}</i><span class="label"></span><span class="detail"></span>`;
       element.querySelector('.label')!.textContent = title;
-      element.querySelector('.detail')!.textContent = count === null ? '' : count.toLocaleString();
+      // A count says something is there; an empty list says so by having none.
+      element.querySelector('.detail')!.textContent = count ? count.toLocaleString() : '';
     },
     activate() {
       if (kind === 'highlights' || kind === 'review') return actions.setPage(kind);
@@ -265,11 +276,19 @@ function libraryRow(
   };
 }
 
+/** The open document's project when no folder is open, or one that doesn't hold it: a
+ * chapter opened on its own still shows the paper it belongs to. */
+function looseProjectRows(again: () => void): Row[] {
+  const rows = [sectionRow('project', t('latex.project', 'Project'))];
+  if (!closedSections.has('project')) rows.push(...projectRows(null, again));
+  return rows;
+}
+
 /** The open folder in three sections: Projects, Notes and Library. */
 function folderRows(again: () => void): Row[] {
   request('');
-  const rows: Row[] = [];
   const active = activeProject();
+  const rows: Row[] = active === null && projectShown() ? looseProjectRows(again) : [];
   const projects = projectFolders();
   if (active !== null && !projects.includes(active)) projects.unshift(active);
   if (projects.length) {
@@ -282,18 +301,25 @@ function folderRows(again: () => void): Row[] {
         if (folder === active)
           rows.push(
             ...indented(
-              projectRows(() => indented(treeRows(folder, 0), 1), again),
-              2,
+              projectRows(() => treeRows(folder, 0), again),
+              1,
             ),
           );
-        else rows.push(...indented(treeRows(folder, 0), 2));
+        else rows.push(...indented(treeRows(folder, 0), 1));
       }
   }
   // When the folder is itself a project, its files are the project's.
   if (!projects.includes('')) {
-    const skip = (entry: Entry) => isPdf(entry) || (entry.directory && projects.includes(entry.path));
+    // A folder of papers alone belongs to the Library, which lists its PDFs.
+    const papersOnly = (entry: Entry) => {
+      request(entry.path);
+      const folder = folders.get(entry.path);
+      return Boolean(folder?.entries.length) && folder!.entries.every(item => !item.directory && isPdf(item));
+    };
+    const skip = (entry: Entry) =>
+      isPdf(entry) || (entry.directory && (projects.includes(entry.path) || papersOnly(entry)));
     rows.push(sectionRow('notes', t('sidebar.notes', 'Notes')));
-    if (!closedSections.has('notes')) rows.push(...indented(treeRows('', 0, skip), 1));
+    if (!closedSections.has('notes')) rows.push(...treeRows('', 0, skip));
   }
   papersCounted(again);
   reviewDrawn(again);
@@ -327,7 +353,7 @@ function folderMenu(): HTMLElement {
     menu.append(Object.assign(document.createElement('hr'), { className: 'menu-rule' }));
   for (const [label, kind] of [
     [t('workspace.openFolder', 'Open Folder…'), 'choose-folder'],
-    [t('workspace.reveal', 'Show in Finder'), 'reveal-folder'],
+    [revealLabel(), 'reveal-folder'],
   ] as const) {
     if (kind === 'reveal-folder' && !state.root) continue;
     const item = document.createElement('button');
@@ -343,6 +369,14 @@ function note(text: string): HTMLElement {
   const element = document.createElement('p');
   element.className = 'note';
   element.textContent = text;
+  return element;
+}
+
+/** A line above a page's list, like a count of the matches: it keeps its own height, so
+ * the list under it has the rest of the sidebar. */
+function headNote(text: string): HTMLElement {
+  const element = note(text);
+  element.classList.add('head');
   return element;
 }
 
@@ -393,53 +427,52 @@ export function renderSidebar(next: SidebarActions): void {
     action('findText', t('search.inFiles', 'Find in Folder'), '⇧⌘F', state.page === 'search', page('search')),
   );
   // Away from the folder's sections, the heading leads back to them.
-  const section = document.createElement(state.page === 'files' ? 'div' : 'button');
-  section.className = 'section';
+  const section = document.createElement('button');
+  section.className = 'section back';
   const heading =
     state.page === 'papers' || state.page === 'highlights' || state.page === 'review'
       ? t('sidebar.library', 'Library')
       : state.page === 'search' && state.root
         ? t('search.in', 'Search in %@', baseName(state.root))
-        : state.root
-          ? baseName(state.root)
-          : '';
-  if (state.page === 'files') section.textContent = heading;
-  else {
-    section.classList.add('back');
-    section.innerHTML = `${icon('chevronLeft', 13)}<span class="label"></span>`;
-    section.querySelector('.label')!.textContent = heading;
-    section.title = t('sidebar.back', 'Back to the folder');
-    section.addEventListener('click', () => actions.setPage('files'));
-  }
-  const body: HTMLElement[] = [header, nav, section];
+        : '';
+  section.innerHTML = `${icon('chevronLeft', 13)}<span class="label"></span>`;
+  section.querySelector('.label')!.textContent = heading;
+  section.title = t('sidebar.back', 'Back to the folder');
+  section.addEventListener('click', () => actions.setPage('files'));
+  // The folder's own page needs no heading: its name is at the foot, where it is switched.
+  const body: HTMLElement[] = state.page === 'files' ? [header, nav] : [header, nav, section];
   const again = () => renderSidebar(actions);
   if (state.page === 'search') {
     body.push(...folderSearchControls(again));
     const { rows, notes, empty } = folderSearchRows();
-    body.push(...notes.map(text => note(text)));
+    body.push(...notes.map(text => headNote(text)));
     list.set(rows, rowHeight());
     body.push(rows.length ? list.element : state.root ? note(empty) : openFolderNote(empty));
   } else if (state.page === 'papers' && state.root) {
     papersDrawn(again);
     const { rows, empty, notes } = papersRows();
-    body.push(...papersControls(), ...notes.map(text => note(text)));
+    body.push(...papersControls(), ...notes.map(text => headNote(text)));
     list.set(rows, rowHeight());
     body.push(rows.length ? list.element : note(empty));
   } else if (state.page === 'highlights' && state.root) {
     highlightsDrawn(again);
     const { rows, empty, notes } = highlightsRows();
-    body.push(...highlightsControls(), ...notes.map(text => note(text)));
+    body.push(...highlightsControls(), ...notes.map(text => headNote(text)));
     list.set(rows, rowHeight());
     body.push(rows.length ? list.element : note(empty));
   } else if (state.page === 'review' && state.root) {
     reviewDrawn(again);
     const { rows, empty, notes } = reviewRows();
-    body.push(...notes.map(text => note(text)));
+    body.push(...notes.map(text => headNote(text)));
     list.set(rows, rowHeight());
     body.push(rows.length ? list.element : note(empty));
   } else if (state.root) {
     if (latex) body.push(...projectNotes());
     list.set(folderRows(again), rowHeight());
+    body.push(list.element);
+  } else if (latex) {
+    body.push(...projectNotes());
+    list.set(looseProjectRows(again), rowHeight());
     body.push(list.element);
   } else {
     body.push(openFolderNote(t('navigation.empty', 'Open a folder to see its documents here.')));

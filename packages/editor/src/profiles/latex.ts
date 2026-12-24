@@ -12,8 +12,9 @@ import { latexCounts } from '../features/latex/statistics.ts';
 import { latexTablePaste } from '../features/latex/paste-table.ts';
 import { sectionWords } from '../features/analysis/model.ts';
 import { latexReferences, symbolsChanged } from '../features/latex/references.ts';
-import { latexMathPreview } from '../features/latex/math.ts';
-import { latexVisual } from '../features/latex/visual.ts';
+import { latexMathPreview, projectPreamble } from '../features/latex/math.ts';
+import { bodyStart, latexVisual } from '../features/latex/visual.ts';
+import { latexHighlighting } from '../features/latex/highlighting.ts';
 import { environmentSync, selectEnvironment, toggleStarredEnvironment } from '../features/latex/environments.ts';
 import { notices } from '../features/notice/notice.ts';
 import { navigateSourcePosition } from '../features/navigation/line.ts';
@@ -88,9 +89,11 @@ export class LatexEditor extends SourceEditor {
       brackets: ['(', '[', '{'],
       extensions: [
         StreamLanguage.define(stex),
+        latexHighlighting,
         latexFolding,
         codeFolding(),
         latexMathPreview,
+        projectPreamble.of(() => symbols.current.preamble),
         environmentSync,
         notices,
         latexTablePaste,
@@ -115,7 +118,8 @@ export class LatexEditor extends SourceEditor {
       this.publishStatistics();
     }
   }
-  /** Words in the prose a reader of the PDF sees, or in the selection's. */
+  /** Words in the prose a reader of the PDF sees, or in the selection's. A main file
+   * counts the files it reads in too, so a thesis shows its whole length. */
   private publishStatistics(): void {
     if (this.disposed) return;
     const { state } = this.view;
@@ -123,7 +127,15 @@ export class LatexEditor extends SourceEditor {
     const counts = latexCounts(
       ranges.length ? ranges.map(range => state.sliceDoc(range.from, range.to)).join('\n') : state.doc.toString(),
     );
-    this.emit({ kind: 'statistics', counts, selection: ranges.length > 0, visible: false });
+    const included = ranges.length ? [] : (this.symbols.current.included ?? []);
+    for (const file of included) counts.words += includedWords(file.text);
+    this.emit({
+      kind: 'statistics',
+      counts,
+      selection: ranges.length > 0,
+      visible: false,
+      ...(included.length ? { project: true } : {}),
+    });
   }
   /** Counts the words under each heading as the status bar counts LaTeX: the prose the
    * PDF shows. True when a count changed. */
@@ -155,8 +167,10 @@ export class LatexEditor extends SourceEditor {
   }
   /** Labels and citation keys the last compile found across the project. */
   setSymbols(symbols: LatexSymbols): void {
+    const counted = this.symbols.current.included;
     this.symbols.current = symbols;
     this.view.dispatch({ effects: symbolsChanged.of(null) });
+    if (counted?.length || symbols.included?.length) this.publishStatistics();
   }
   /** An image dropped from outside goes in as a figure: copied into figures/ beside the
    * main file, with a label of its own and the caret in its caption. */
@@ -243,8 +257,20 @@ export class LatexEditor extends SourceEditor {
       const documentView = command === 'toggle-source' ? !this.showingDocument : command === 'visual';
       if (documentView !== this.showingDocument) {
         this.showingDocument = documentView;
+        // A cursor still at the very start would stand in the closed preamble; the page
+        // starts at its text.
+        const { main, ranges } = this.view.state.selection;
+        const start = documentView && ranges.length === 1 && main.empty && main.head === 0;
         this.view.dispatch({
-          effects: this.visual.reconfigure(documentView ? latexVisual(() => this.symbols.current) : []),
+          ...(start ? { selection: { anchor: bodyStart(this.view.state.doc) } } : {}),
+          effects: this.visual.reconfigure(
+            documentView
+              ? latexVisual(
+                  () => this.symbols.current,
+                  path => this.emit({ kind: 'open-project-file', path }),
+                )
+              : [],
+          ),
         });
         this.publish();
       }
@@ -265,4 +291,17 @@ export class LatexEditor extends SourceEditor {
     clearTimeout(this.outlineTimer);
     super.destroy();
   }
+}
+
+/** Each file's words, kept while its text stays the same: the project is read again
+ * after every pause in typing, and most files have not changed. */
+const wordsByText = new Map<string, number>();
+function includedWords(text: string): number {
+  let words = wordsByText.get(text);
+  if (words === undefined) {
+    if (wordsByText.size > 200) wordsByText.clear();
+    words = latexCounts(text).words;
+    wordsByText.set(text, words);
+  }
+  return words;
 }

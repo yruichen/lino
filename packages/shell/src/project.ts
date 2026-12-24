@@ -1,11 +1,13 @@
 import type { LatexFileRole } from '@lino/protocol/generated/LatexFileRole';
 import type { LatexProjectFile } from '@lino/protocol/generated/LatexProjectFile';
-import { icon } from './icons.ts';
+import { fileIcon, icon, type IconName } from './icons.ts';
 import type { Row } from './rows.ts';
 import { showMenu } from './context.ts';
 import { baseName, lino, post, state, type DocumentInfo } from './state.ts';
-import { t } from './i18n.ts';
-import { ENGINE_LIST, ENGINES, stateLabel } from './compile-state.ts';
+import { t, keys } from './i18n.ts';
+import { ENGINES, stateLabel } from './compile-state.ts';
+import { plainMessage } from './compile-messages.ts';
+import { engineMenu } from './engine-menu.ts';
 import { previewActions } from './preview-actions.ts';
 
 // A LaTeX document's sidebar. The Project page groups what the main file reads (the main
@@ -77,6 +79,14 @@ function groupRow(key: string, title: string, count: number, toggle?: { open: bo
   };
 }
 
+/** The icon before a row's name, in the column every sidebar row keeps for one. */
+function lead(symbol: IconName): HTMLElement {
+  const mark = document.createElement('i');
+  mark.className = 'lead';
+  mark.innerHTML = icon(symbol, 15);
+  return mark;
+}
+
 /** Fills a row: a name, a muted detail, and what else follows them. */
 function fill(element: HTMLElement, label: string, detail: string, ...rest: HTMLElement[]): void {
   const name = document.createElement('span');
@@ -119,7 +129,11 @@ function fileRow(file: LatexProjectFile, indent: number, counts: ReturnType<type
         badge.textContent = number.toLocaleString();
         badges.push(badge);
       }
-      fill(element, baseName(file.path), folderOf(file.path), ...badges);
+      // The main file says so, being the one the PDF is made from; another file says
+      // which folder it is in.
+      const detail = file.role === 'main' ? t('latex.mainFile', 'Main File') : folderOf(file.path);
+      fill(element, baseName(file.path), detail, ...badges);
+      element.prepend(lead(fileIcon(file.path)));
       element.title = file.missing ? `${t('latex.missingFile', 'File not found')}: ${file.path}` : file.path;
       // A figure dragged into the text goes in as a whole figure environment.
       const figure = file.role === 'picture' && !file.missing;
@@ -169,28 +183,17 @@ function sectionAt(file: string, line: number | null): string | null {
   return found;
 }
 
-/** The engine choices for this project: the choice goes into the main file's
- * `% !TEX program` line, so it travels with the files, and the project compiles again. */
-function engineMenu(event: MouseEvent): void {
-  const chosen = state.compile?.engine;
-  showMenu(
-    [
-      ...ENGINE_LIST.map(({ profile, engine, name, rule }) => ({
-        label: profile === chosen ? `✓ ${name}` : name,
-        rule,
-        run: () => post({ kind: 'set-latex-program', engine }),
-      })),
-      ...(state.compile?.log ? [{ label: t('latex.showLog', 'Show the compile log'), run: showLog, rule: true }] : []),
-    ],
-    event.clientX,
-    event.clientY,
-  );
-}
-
 const showLog = () => previewActions.showLog();
 
-/** The Compile block: how the last compile went, with which engine and when; then its
- * errors and warnings by file, each going to its line. */
+const compileMenu = (event: MouseEvent) =>
+  engineMenu(
+    event.clientX,
+    event.clientY,
+    state.compile?.log ? [{ label: t('latex.showLog', 'Show the compile log'), run: showLog, rule: true }] : [],
+  );
+
+/** How the last compile went, with which engine and when; then its errors and warnings by
+ * file, each going to its line. */
 function compileRows(): Row[] {
   const compile = state.compile;
   const label = stateLabel();
@@ -204,19 +207,19 @@ function compileRows(): Row[] {
         )
       : '';
   const rows: Row[] = [
-    groupRow('compile', t('latex.compileBlock', 'Compile'), 0),
     {
       key: 'compile:state',
       render(element) {
         element.classList.add('compile-row');
-        const tone = document.createElement('span');
-        tone.className = `compile-dot ${label.tone}`;
+        const tone = document.createElement('i');
+        tone.className = 'lead';
+        tone.innerHTML = `<span class="compile-dot ${label.tone}"></span>`;
         fill(element, label.text, [engine, finished].filter(Boolean).join(' · '));
         element.prepend(tone);
-        element.title = `${t('latex.compile', 'Compile LaTeX')}  ⌘B`;
+        element.title = keys(`${t('latex.compile', 'Compile LaTeX')}  ⌘B`);
       },
       activate: () => previewActions.compile(),
-      menu: engineMenu,
+      menu: compileMenu,
     },
   ];
   const problems = (compile?.diagnostics ?? []).filter(item => item.severity !== 'info');
@@ -256,7 +259,11 @@ function compileRows(): Row[] {
           element.classList.add('problem-row', item.severity);
           element.style.paddingLeft = 'calc(var(--edge) + 28px)';
           const at = line ? t('latex.lineNumber', 'Line %ld', line.toLocaleString()) : '';
-          fill(element, item.message, [where && where !== title ? where : '', at].filter(Boolean).join(' · '));
+          fill(
+            element,
+            plainMessage(item.message),
+            [where && where !== title ? where : '', at].filter(Boolean).join(' · '),
+          );
           element.title = line ? `${file}:${line}\n${item.message}` : item.message;
         },
         activate: line ? () => goTo(file, line) : showLog,
@@ -279,30 +286,26 @@ function compileRows(): Row[] {
   return rows;
 }
 
-/** The Output block: the PDF the main file makes, shown beside the source. */
+/** The PDF the main file makes, shown beside the source, once there is one: until then
+ * the compile row above already says there is none. */
 function outputRows(): Row[] {
   const project = state.project!;
   const main = project.main ?? project.current;
   const name = `${baseName(main).replace(/\.tex$/i, '')}.pdf`;
   const compile = state.compile;
   const made = Boolean(compile?.pdf) || (compile?.state === 'succeeded' && !compile.missing);
-  const detail = !compile
-    ? t('latex.notCompiled', 'Not compiled')
-    : compile.stale || compile.state === 'failed'
-      ? t('latex.outOfDate', 'Out of date')
-      : made
-        ? t('latex.upToDate', 'Up to date')
-        : '';
+  if (!made) return [];
+  // The compile row says when the PDF is current; after a failure, this is an older one.
+  const detail = compile?.state === 'failed' ? t('latex.outOfDate', 'Out of date') : '';
   return [
-    groupRow('output', t('latex.output', 'Output'), 0),
     {
       key: 'output:pdf',
       render(element) {
-        element.classList.toggle('missing', !made);
         fill(element, name, detail);
+        element.prepend(lead('file'));
         element.title = previewActions.hidden() ? t('latex.showPdf', 'Show PDF') : t('latex.hidePdf', 'Hide PDF');
       },
-      activate: () => (made ? previewActions.toggle() : previewActions.compile()),
+      activate: () => previewActions.toggle(),
       menu: event =>
         showMenu(
           [
@@ -310,9 +313,7 @@ function outputRows(): Row[] {
               label: previewActions.hidden() ? t('latex.showPdf', 'Show PDF') : t('latex.hidePdf', 'Hide PDF'),
               run: () => previewActions.toggle(),
             },
-            ...(made
-              ? [{ label: t('latex.savePdf', 'Save PDF…'), run: () => post({ kind: 'menu', id: 'export-pdf' }) }]
-              : []),
+            { label: t('latex.savePdf', 'Save PDF…'), run: () => post({ kind: 'menu', id: 'export-pdf' }) },
           ],
           event.clientX,
           event.clientY,
@@ -321,27 +322,26 @@ function outputRows(): Row[] {
   ];
 }
 
-const GROUPS: [LatexFileRole, string, string][] = [
-  ['main', 'latex.mainFile', 'Main File'],
-  ['source', 'latex.included', 'Included Files'],
-  ['bibliography', 'latex.bibliography', 'Bibliography'],
-  ['picture', 'latex.figures', 'Figures'],
-];
+/** The order files are listed in: the main file, what it reads, then its bibliographies
+ * and figures. Icons tell the first three apart; figures can be many, so they alone are
+ * put under a heading. */
+const ROLES: LatexFileRole[] = ['main', 'source', 'bibliography', 'picture'];
 
-/** The Project page: the project's files by role, then the folder's files. */
-export function projectRows(folderRows: () => Row[], rerender: () => void): Row[] {
+/** The Project page: the project's files by role, then the folder's files when the folder
+ * the sidebar shows holds the project. */
+export function projectRows(folderRows: (() => Row[]) | null, rerender: () => void): Row[] {
   const project = state.project!;
   const counts = issues();
   const rows: Row[] = [...compileRows(), ...outputRows()];
-  for (const [role, key, fallback] of GROUPS) {
+  for (const role of ROLES) {
     // While a main file must be chosen, this file stands in for one and is not called main.
     if (role === 'main' && project.main === null) continue;
     const files = project.files.filter(file => file.role === role);
     if (!files.length) continue;
-    rows.push(groupRow(role, t(key, fallback), files.length));
+    if (role === 'picture') rows.push(groupRow(role, t('latex.figures', 'Figures'), files.length));
     for (const file of files) rows.push(fileRow(file, role === 'source' ? Math.max(0, file.depth - 1) : 0, counts));
   }
-  if (state.root) {
+  if (folderRows) {
     const run = () => {
       allFilesOpen = !allFilesOpen;
       rerender();

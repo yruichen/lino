@@ -1,6 +1,7 @@
 import { icon, type IconName } from './icons.ts';
 import { lino, post, state, type QuickFile } from './state.ts';
-import { t } from './i18n.ts';
+import { t, keys } from './i18n.ts';
+import { fileFolder } from './file-folder.ts';
 
 // ⌘P opens files and this document's headings; ⇧⌘P (or a leading ">") lists commands.
 // File matching and ranking stay in the runtime; headings are filtered here.
@@ -98,11 +99,13 @@ export class Palette {
     const matches = (text: string) => !query || text.toLowerCase().includes(query);
     if (this.commandMode) {
       this.items = this.commands()
-        .filter(command => matches(command.title))
+        // A command's id is its English name (suggest-edits), so the English words find
+        // it whatever language the titles are in.
+        .filter(command => matches(command.title) || matches(command.id.replace(/-/g, ' ')))
         .map(command => ({
           icon: 'command' as const,
           title: command.title,
-          detail: command.shortcut ?? '',
+          detail: keys(command.shortcut ?? ''),
           section: t('workspace.commandPalette', 'Commands').replace('…', ''),
           run: command.run,
         }));
@@ -122,8 +125,8 @@ export class Palette {
       const files = this.files.map(file => ({
         icon: 'file' as const,
         title: file.name,
-        detail: file.location,
-        section: query ? 'Files' : 'Recent',
+        detail: fileFolder(file.path, file.location || state.root || ''),
+        section: query ? t('palette.files', 'Files') : t('palette.recent', 'Recent'),
         run: () => post({ kind: 'open-file', path: file.path }),
       }));
       this.items = [...headings, ...files];

@@ -19,6 +19,8 @@ pub(super) fn parse(log: &str) -> Vec<CompileDiagnostic> {
         r"^tex error\s*> tex error on line (?P<line>[0-9]+) in file (?P<file>.+?): (?P<message>.*)$",
     )
     .expect("static ConTeXt error expression");
+    let last_command =
+        Regex::new(r"\\(?:[A-Za-z@]+|[^A-Za-z@\s])$").expect("static command expression");
     let input_line =
         Regex::new(r"(?:on|at) input line (?P<line>[0-9]+)").expect("static line expression");
     let box_lines =
@@ -34,7 +36,17 @@ pub(super) fn parse(log: &str) -> Vec<CompileDiagnostic> {
         let line = lines[index];
         index += 1;
         if let Some(captures) = error.captures(line) {
-            let message = captures["message"].trim();
+            let mut message = captures["message"].trim().to_owned();
+            // TeX stops reading right after the command it doesn't know, so the source line
+            // it shows next ends with that command's name.
+            if message.starts_with("Undefined control sequence") {
+                if let Some(name) = lines
+                    .get(index)
+                    .and_then(|next| last_command.find(next.trim_end()))
+                {
+                    message = format!("Undefined control sequence {}", name.as_str());
+                }
+            }
             // The stop that follows an error repeats it without saying more.
             if !message.is_empty()
                 && !message.starts_with("Emergency stop")
@@ -46,7 +58,7 @@ pub(super) fn parse(log: &str) -> Vec<CompileDiagnostic> {
                     Some(captures["file"].to_owned()),
                     captures["line"].parse().ok(),
                     CompileDiagnosticSeverity::Error,
-                    message,
+                    &message,
                 );
             }
             continue;
@@ -84,6 +96,12 @@ pub(super) fn parse(log: &str) -> Vec<CompileDiagnostic> {
             if message.contains("Rerun to get") || message.contains("Label(s) may have changed") {
                 continue;
             }
+            // LaTeX ends by summing up the warnings it already gave, each with its line.
+            if message.starts_with("There were undefined")
+                || message.starts_with("There were multiply-defined")
+            {
+                continue;
+            }
             let severity = if captures
                 .name("kind")
                 .is_some_and(|kind| kind.as_str() == "Font")
@@ -95,7 +113,9 @@ pub(super) fn parse(log: &str) -> Vec<CompileDiagnostic> {
             let number = input_line
                 .captures(&message)
                 .and_then(|captures| captures["line"].parse().ok());
+            // A line of a package isn't one of the project's, so it is left out with the file.
             let file = number.and(files.current());
+            let number = file.as_ref().and(number);
             push(
                 &mut found,
                 &mut seen,
@@ -116,11 +136,12 @@ pub(super) fn parse(log: &str) -> Vec<CompileDiagnostic> {
                 .name("line")
                 .and_then(|line| line.as_str().parse().ok());
             let message = line.split(" in paragraph").next().unwrap_or(line).trim();
+            let file = number.and(files.current());
             push(
                 &mut found,
                 &mut seen,
-                number.and(files.current()),
-                number,
+                file.clone(),
+                file.and(number),
                 severity,
                 message,
             );
@@ -150,15 +171,30 @@ fn push(
 }
 
 /// The files TeX has open, from the log's `(./chapter.tex … )` groups. Parentheses that
-/// do not open a file are kept as unnamed entries, so their `)` closes them, not a file.
+/// do not open a file are kept too, so their `)` closes them, not a file.
 #[derive(Default)]
 struct FileStack {
-    open: Vec<Option<String>>,
+    open: Vec<Opened>,
+}
+
+enum Opened {
+    /// A file of the project, as TeX names it: `./chapter.tex`.
+    Project(String),
+    /// A file of the TeX distribution, such as a package or a theme.
+    System,
+    /// A parenthesis in the log's text.
+    Text,
 }
 
 impl FileStack {
+    /// The project file TeX is reading, if it is reading one: a warning raised inside a
+    /// package names a line of the package, which is no line of the project.
     fn current(&self) -> Option<String> {
-        self.open.iter().rev().flatten().next().cloned()
+        self.open.iter().rev().find_map(|opened| match opened {
+            Opened::Project(name) => Some(Some(name.clone())),
+            Opened::System => Some(None),
+            Opened::Text => None,
+        })?
     }
 
     fn scan(&mut self, line: &str) {
@@ -174,20 +210,38 @@ impl FileStack {
                 .find(|c: char| c.is_whitespace() || c == '(' || c == ')')
                 .unwrap_or(after.len());
             let name = &after[..end];
-            self.open.push(is_file(name).then(|| name.to_owned()));
+            self.open.push(if is_file(name) {
+                Opened::Project(name.to_owned())
+            } else if is_system_file(name) {
+                Opened::System
+            } else {
+                Opened::Text
+            });
             rest = &after[end..];
         }
     }
 }
 
 /// A project file as TeX names it on opening: relative (`./part.tex`) with an extension.
-/// System files open by absolute path; they are pushed as unnamed so warnings raised
-/// inside them are not pinned on a project line.
 fn is_file(name: &str) -> bool {
-    name.starts_with("./")
-        && name
-            .rsplit_once('.')
-            .is_some_and(|(_, extension)| !extension.contains('/'))
+    name.starts_with("./") && has_extension(name)
+}
+
+/// A file TeX opens by its full path, as it does the distribution's packages:
+/// `/usr/share/texlive/…/beamerthememetropolis.sty`, or `C:/texlive/…` on Windows.
+fn is_system_file(name: &str) -> bool {
+    let bytes = name.as_bytes();
+    let absolute = name.starts_with('/')
+        || (bytes.len() > 2
+            && bytes[0].is_ascii_alphabetic()
+            && bytes[1] == b':'
+            && matches!(bytes[2], b'/' | b'\\'));
+    absolute && has_extension(name)
+}
+
+fn has_extension(name: &str) -> bool {
+    name.rsplit_once('.')
+        .is_some_and(|(_, extension)| !extension.is_empty() && !extension.contains(['/', '\\']))
 }
 
 #[cfg(test)]
@@ -217,6 +271,25 @@ LaTeX Warning: There were undefined references.
 LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.
 )
 ";
+
+    #[test]
+    fn a_warning_raised_inside_a_package_names_no_project_line() {
+        let log = "\
+(./main.tex
+(/usr/share/texlive/texmf-dist/tex/latex/metropolis/beamerthememetropolis.sty
+(/usr/share/texlive/texmf-dist/tex/latex/metropolis/beamerfontthememetropolis.sty
+Package beamerthememetropolis Warning: Could not find Fira Sans fonts on input line 95.
+))
+Overfull \\vbox (4.8pt too high) detected at line 29
+)
+";
+        let found = parse(log);
+        let summary: Vec<_> = found
+            .iter()
+            .map(|item| (item.file.as_deref(), item.line))
+            .collect();
+        assert_eq!(summary, vec![(None, None), (Some("./main.tex"), Some(29))]);
+    }
 
     #[test]
     fn errors_and_warnings_are_placed_in_their_own_files() {
@@ -250,8 +323,7 @@ LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.
                     Info,
                     "Font shape `TU/lmr/m/sl' undefined using `TU/lmr/m/n' instead on input line 14"
                 ),
-                (Some("./main.tex"), Some(20), Error, "Undefined control sequence."),
-                (None, None, Warning, "There were undefined references"),
+                (Some("./main.tex"), Some(20), Error, "Undefined control sequence \\undefinedcommand"),
             ]
         );
     }

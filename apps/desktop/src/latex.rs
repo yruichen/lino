@@ -8,7 +8,7 @@ use crate::{
     UserEvent,
 };
 use lino_protocol::{CompileDiagnosticSeverity, CompileJobState, CompileProfile};
-use lino_runtime::CompileJob;
+use lino_runtime::{CompileJob, PdfPositions};
 use serde_json::{json, Value};
 use std::{
     path::{Path, PathBuf},
@@ -87,6 +87,7 @@ impl Host {
                         key: host.next_build,
                         job: None,
                         shown: None,
+                        recalled: None,
                     },
                 );
             }
@@ -180,6 +181,12 @@ impl Host {
             _ => {}
         }
         if let Some(build) = self.builds.get_mut(&main) {
+            if update.get("pdf").is_some() {
+                build.recalled = None;
+            } else if let Some(pdf) = build.shown.as_ref().and_then(|shown| shown.get("pdf")) {
+                // The last PDF stays, for documents of the project opened later too.
+                update["pdf"] = pdf.clone();
+            }
             build.shown = Some(update.clone());
         }
         self.project_state(&main, update);
@@ -200,6 +207,55 @@ impl Host {
             self.compile_state(id, update.clone());
         }
     }
+    /// A project opened again shows what its last build left, warnings and log included,
+    /// until it compiles anew; it is marked out of date when a source changed since.
+    pub fn recall_build(&mut self, main: &Path) {
+        if self.builds.contains_key(main) {
+            return;
+        }
+        let profile = lino_runtime::profile_named(&self.preferences.values.latex_engine)
+            .unwrap_or(CompileProfile::LatexmkXelatex);
+        let Some(last) = self.runtime.last_project_build(main, profile) else {
+            return;
+        };
+        self.next_build += 1;
+        let key = self.next_build;
+        let (has_pdf, has_log) = (last.pdf.is_some(), last.log.is_some());
+        if let Ok(mut files) = self.pdfs.lock() {
+            if let Some(pdf) = last.pdf {
+                files.insert(format!("{key}.pdf"), Arc::new(pdf));
+            }
+            if let Some(log) = last.log {
+                files.insert(format!("{key}.log"), Arc::new(log.into_bytes()));
+            }
+        }
+        let mut shown = json!({
+            "state": if last.failed { "failed" } else { "succeeded" },
+            "stale": last.stale,
+            "diagnostics": last.diagnostics,
+            "engine": last.profile,
+            "symbols": last.symbols,
+            "finished": last.written
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|elapsed| elapsed.as_millis() as u64)
+                .unwrap_or_default(),
+        });
+        if has_pdf {
+            shown["pdf"] = json!(format!("compiled/{key}.pdf?job=0"));
+        }
+        if has_log {
+            shown["log"] = json!(format!("compiled/{key}.log?job=0"));
+        }
+        self.builds.insert(
+            main.to_owned(),
+            ProjectBuild {
+                key,
+                job: None,
+                shown: Some(shown),
+                recalled: last.positions,
+            },
+        );
+    }
     /// What the preview of a document joining its project shows: the last result, still
     /// marked as compiling while a compile runs.
     pub fn joined_state(&self, main: Option<&Path>) -> Value {
@@ -218,10 +274,15 @@ impl Host {
             (None, false) => Value::Null,
         }
     }
-    /// The compile of the tab's project, in progress or last finished.
-    fn tab_job(&self, id: TabId) -> Option<Arc<CompileJob>> {
+    /// Where the PDF beside the tab was typeset from.
+    fn positions(&self, id: TabId) -> Option<PdfPositions> {
         let main = self.tabs.get(&id)?.project.as_ref()?.main.as_ref()?;
-        self.builds.get(main)?.job.clone()
+        let build = self.builds.get(main)?;
+        build
+            .job
+            .as_ref()
+            .and_then(|job| job.positions())
+            .or_else(|| build.recalled.clone())
     }
     /// The tab's document on disk.
     pub fn document_file(&self, id: TabId) -> Option<PathBuf> {
@@ -234,7 +295,10 @@ impl Host {
     /// A click in the PDF: goes to the source line typeset there, opening the project file
     /// it belongs to when that is another one.
     pub fn show_source(&mut self, id: TabId, page: u32, x: f64, y: f64) {
-        let Some(position) = self.tab_job(id).and_then(|job| job.source_at(page, x, y)) else {
+        let Some(position) = self
+            .positions(id)
+            .and_then(|positions| positions.source_at(page, x, y))
+        else {
             return;
         };
         let Some(project) = self.tabs.get(&id).and_then(|doc| doc.project.as_ref()) else {
@@ -254,7 +318,7 @@ impl Host {
     }
     /// The source line `line` of this document, shown in the PDF.
     pub fn show_in_pdf(&mut self, id: TabId, line: u32) {
-        let Some(job) = self.tab_job(id) else {
+        let Some(positions) = self.positions(id) else {
             return;
         };
         let Some(current) = self
@@ -265,7 +329,7 @@ impl Host {
         else {
             return;
         };
-        let rects = job.pdf_at(&current, line);
+        let rects = positions.pdf_at(&current, line);
         self.shell(id, &format!("highlightPdf({})", json!(rects)));
     }
     /// Lets go of compiles no open document belongs to any more: their job stops and their
@@ -305,12 +369,9 @@ impl Host {
         }
         self.shell_update(id, json!({ "compile": state }));
     }
-    /// Saves the last compiled PDF through the runtime, which never overwrites an open
-    /// document.
+    /// Saves the PDF shown beside the tab through the runtime, which never overwrites an
+    /// open document.
     pub fn save_pdf(&mut self, id: TabId) {
-        let Some(job) = self.tab_job(id) else {
-            return;
-        };
         let Some(doc) = self.tabs.get(&id) else {
             return;
         };
@@ -322,13 +383,14 @@ impl Host {
         else {
             return;
         };
-        let has_pdf = self
+        let shown = self
             .pdfs
             .lock()
-            .is_ok_and(|files| files.contains_key(&format!("{key}.pdf")));
-        if !has_pdf {
+            .ok()
+            .and_then(|files| files.get(&format!("{key}.pdf")).cloned());
+        let Some(pdf) = shown else {
             return;
-        }
+        };
         // The PDF is the main file's, so it takes the main file's name.
         let name = doc
             .project
@@ -355,7 +417,7 @@ impl Host {
             Ok(target) => target,
             Err(error) => return self.report(id, &error.message),
         };
-        let saved = job.commit_pdf(target.clone());
+        let saved = self.runtime.commit_pdf(target.clone(), &pdf);
         let _ = self.runtime.release_save_target(target);
         match saved {
             Ok(true) => self.notice(id, &self.text("latex.pdfSaved", "PDF saved", &[])),
@@ -372,8 +434,14 @@ impl Host {
     }
 }
 
-/// The last lines of a compiler log, for a failure the log parser could not place.
+/// The last lines of a compiler log, for a failure the log parser could not place. latexmk
+/// ends every failure with advice about its own options, which says nothing of this one.
 fn log_tail(log: &str) -> String {
-    let lines: Vec<&str> = log.lines().filter(|line| !line.trim().is_empty()).collect();
+    let log = log.split("Latexmk: Sometimes, the -f option").next();
+    let lines: Vec<&str> = log
+        .unwrap_or_default()
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .collect();
     lines[lines.len().saturating_sub(6)..].join("\n")
 }

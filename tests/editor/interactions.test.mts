@@ -8,13 +8,45 @@ const fixture = setupDOM();
 const { MarkdownEditor } = await import('../../packages/editor/src/engine/editor.ts');
 after(() => fixture.dom.window.close());
 
-test('Enter on an empty continued list item exits the list instead of inserting an unexpected blank item', () => {
+test('Enter on an empty quote line leaves the quote or callout with a blank line', () => {
   for (const [raw, continued, exited] of [
-    ['- item', '- item\n- ', '- item\n'],
-    ['1. item', '1. item\n2. ', '1. item\n'],
-    ['- [x] item', '- [x] item\n- [ ] ', '- [x] item\n'],
+    ['> quoted', '> quoted\n> ', '> quoted\n\n'],
+    [
+      '> [!NOTE]\n> Routing is learned.',
+      '> [!NOTE]\n> Routing is learned.\n> ',
+      '> [!NOTE]\n> Routing is learned.\n\n',
+    ],
+  ]) {
+    const mount = fixture.mount(),
+      editor = new MarkdownEditor(mount, raw, () => {});
+    try {
+      editor.select(editor.view.state.doc.length);
+      const enter = () =>
+        editor.view.contentDOM.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }),
+        );
+      enter();
+      assert.equal(editor.read(), continued);
+      enter();
+      assert.equal(editor.read(), exited);
+      assert.equal(editor.view.state.selection.main.head, editor.view.state.doc.length);
+      assert(editor.command('undo'));
+      assert.equal(editor.read(), continued);
+    } finally {
+      editor.destroy();
+      mount.remove();
+    }
+  }
+});
+
+test('Enter on an empty continued list item exits the list, with a blank line under a list at the margin', () => {
+  for (const [raw, continued, exited] of [
+    // A blank line ends the list, so what is typed next isn't more of the last item.
+    ['- item', '- item\n- ', '- item\n\n'],
+    ['1. item', '1. item\n2. ', '1. item\n\n'],
+    ['- [x] item', '- [x] item\n- [ ] ', '- [x] item\n\n'],
     ['> - item', '> - item\n> - ', '> - item\n> '],
-    ['- item\r\n- second', '- item\r\n- second\r\n- ', '- item\r\n- second\r\n'],
+    ['- item\r\n- second', '- item\r\n- second\r\n- ', '- item\r\n- second\r\n\r\n'],
   ]) {
     const mount = fixture.mount(),
       editor = new MarkdownEditor(mount, raw, () => {});

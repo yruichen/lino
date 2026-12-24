@@ -64,13 +64,10 @@ function createLinePanel(view: EditorView): Panel {
   input.name = 'line';
   input.inputMode = 'numeric';
   input.autocomplete = 'off';
-  input.className = 'cm-textfield';
   const go = dom.appendChild(document.createElement('button'));
   go.type = 'submit';
-  go.className = 'cm-button';
   const close = dom.appendChild(document.createElement('button'));
   close.type = 'button';
-  close.className = 'cm-button';
   const error = dom.appendChild(document.createElement('output'));
   error.setAttribute('aria-live', 'polite');
   let inputComposing = false;

@@ -10,9 +10,8 @@ const posted: Record<string, unknown>[] = [];
   },
 };
 const { state } = await import('../../packages/shell/src/state.ts');
-const { folderResults, folderSearchControls, folderSearchRows, markMatches, matcher, runFolderSearch } = await import(
-  '../../packages/shell/src/folder-search.ts'
-);
+const { folderResults, folderSearchControls, folderSearchRows, markMatches, matcher, nearMatch, runFolderSearch } =
+  await import('../../packages/shell/src/folder-search.ts');
 after(() => fixture.dom.window.close());
 
 const draw = (row: { render(element: HTMLElement): void }) => {
@@ -99,4 +98,15 @@ test('matches are marked the way the search found them', () => {
   assert.equal(matcher('(', { caseSensitive: false, wholeWord: false, regex: true }), null);
   markMatches(element, '<b>', null);
   assert.equal(element.innerHTML, '&lt;b&gt;');
+});
+
+test('a long line is shown from a little before its first match', () => {
+  const line = '- [ ] Ask Ada about the warm-up schedule of the router before Friday';
+  const shown = nearMatch(line, /router/giu);
+  assert.match(shown, /^…/);
+  assert(shown.includes('router before Friday'));
+  assert(shown.indexOf('router') < 24);
+  // A match near the start, or no pattern, leaves the line as it is.
+  assert.equal(nearMatch('The router never sees the answer', /router/giu), 'The router never sees the answer');
+  assert.equal(nearMatch(line, null), line);
 });

@@ -12,6 +12,7 @@ import {
   citationCard,
   citationCompletionSource,
   citationExtension,
+  citationInsertion,
   citationKeyAt,
   frontMatterBibliographies,
   loadCitations,
@@ -124,4 +125,20 @@ test('suggestions, marks and cards come from the host list, the document’s own
     view.destroy();
     mount.remove();
   }
+});
+
+test("a bibliography's Cite writes a citation, or adds the key to the one the cursor is in", () => {
+  const cite = (text: string, key = 'smith2020') => {
+    const at = text.indexOf('|');
+    const state = EditorState.create({ doc: text.replace('|', ''), selection: { anchor: at } });
+    const next = state.update(citationInsertion(state, key)).state;
+    const head = next.selection.main.head;
+    return next.doc.sliceString(0, head) + '|' + next.doc.sliceString(head);
+  };
+  assert.equal(cite('As shown |.'), 'As shown [@smith2020]|.');
+  assert.equal(cite('As shown|.'), 'As shown [@smith2020]|.');
+  assert.equal(cite('As shown (|'), 'As shown ([@smith2020]|');
+  assert.equal(cite('As shown [see @lee2019|].'), 'As shown [see @lee2019; @smith2020|].');
+  assert.equal(cite('As shown [@|'), 'As shown [@smith2020|');
+  assert.equal(cite('After [@lee2019] |'), 'After [@lee2019] [@smith2020]|');
 });

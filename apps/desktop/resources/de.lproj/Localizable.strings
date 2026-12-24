@@ -130,6 +130,7 @@
 "menu.readAloud" = "Vorlesen";
 "menu.stopReading" = "Vorlesen beenden";
 "menu.replace" = "Suchen und Ersetzen …";
+"menu.goToLine" = "Gehe zu Zeile …";
 "menu.findNext" = "Nächstes suchen";
 "menu.findPrevious" = "Vorheriges suchen";
 "menu.gotoLine" = "Gehe zu Zeile …";
@@ -304,6 +305,7 @@
 "writing.typewriter" = "Schreibmaschinenmodus";
 "compare.show" = "Änderungen seit dem Sichern zeigen";
 "compare.changes" = "%ld Änderungen";
+"compare.changeOne" = "1 Änderung";
 "compare.noChanges" = "Keine Änderungen";
 "compare.nextHint" = "Zur nächsten Änderung seit dem letzten Sichern";
 "compare.next" = "Nächste Änderung seit dem Sichern";
@@ -355,6 +357,7 @@
 "workspace.move" = "Umbenennen / Bewegen nach …";
 "workspace.trash" = "In den Papierkorb legen";
 "workspace.reveal" = "Im Finder anzeigen";
+"workspace.revealFolder" = "Im Ordner anzeigen";
 "workspace.properties" = "Eigenschaften";
 "workspace.loading" = "Suche läuft …";
 "workspace.cancelled" = "Suche abgebrochen";
@@ -471,6 +474,8 @@
 "navigation.position" = "Z. %ld, Sp. %ld";
 "navigation.positionAccessibility" = "Cursorposition";
 "navigation.selectionWords" = "%ld Wörter ausgewählt";
+"navigation.projectWords" = "%ld Wörter im Projekt";
+"navigation.projectWordsHint" = "Gezählt über die Hauptdatei und alle Dateien, die sie einliest";
 "navigation.countDetails" = "%ld Wörter · %ld Zeichen · %ld Zeilen";
 "analysis.untitled" = "Überschrift ohne Titel";
 "analysis.parsing" = "Weitere Überschriften werden geladen …";
@@ -737,7 +742,22 @@
 "latex.missingState" = "TeX nicht gefunden";
 "latex.missingTitle" = "LaTeX braucht eine TeX-Distribution";
 "latex.missingDetail" = "Lino kompiliert mit latexmk aus einer TeX-Distribution: MacTeX unter macOS, MiKTeX unter Windows oder TeX Live unter Linux. Installiere eine und kompiliere erneut – Lino findet sie ohne Neustart.";
-"latex.missingEngineDetail" = "Dieses Projekt wird mit %@ kompiliert, das auf diesem Computer nicht gefunden wurde. Installiere es oder wähle im Bereich Kompilieren der Projektseite eine andere Engine.";
+"latex.missingEngineDetail" = "Dieses Projekt wird mit %@ kompiliert, das auf diesem Computer nicht gefunden wurde. Installiere es oder klicke oben auf den Namen, um eine andere Engine zu wählen.";
+"latex.chooseEngine" = "Engine wählen";
+"latex.unknownCommand" = "Unbekannter Befehl %@";
+"latex.unknownEnvironment" = "Unbekannte Umgebung „%@“";
+"latex.mismatchedEnd" = "\\begin{%@} wird mit \\end{%@} geschlossen";
+"latex.fileNotFound" = "Datei „%@“ nicht gefunden";
+"latex.missingDollar" = "Formel außerhalb von $…$: Ein $ fehlt";
+"latex.missingBrace" = "Ein { oder } fehlt";
+"latex.extraBrace" = "Zu einem } fehlt das {";
+"latex.unclosedArgument" = "Bei %@ fehlt das schließende }";
+"latex.extraColumn" = "Diese Zeile hat mehr & als die Tabelle Spalten";
+"latex.strayAmpersand" = "& geht nur in Tabellen; schreibe \\& für das Zeichen";
+"latex.unknownCitation" = "„%@“ steht nicht im Literaturverzeichnis";
+"latex.unknownLabel" = "Kein \\label heißt „%@“";
+"latex.repeatedLabel" = "Mehrere \\label heißen „%@“";
+"latex.pastMargin" = "Text ragt %@ pt über den Rand";
 "latex.engineRefused" = "Die Engine konnte nicht festgelegt werden; die Hauptdatei kann gerade nicht bearbeitet werden.";
 "latex.getTex" = "TeX laden …";
 "latex.compileAgain" = "Erneut kompilieren";
@@ -752,8 +772,6 @@
 "latex.project" = "Projekt";
 "latex.structure" = "Gliederung";
 "latex.mainFile" = "Hauptdatei";
-"latex.included" = "Eingebundene Dateien";
-"latex.bibliography" = "Literatur";
 "latex.figures" = "Abbildungen";
 "latex.allFiles" = "Alle Dateien";
 "latex.labels" = "Labels";
@@ -763,11 +781,9 @@
 "latex.chooseMainTitle" = "Mehrere Hauptdateien binden diese Datei ein. Mit welcher wird sie kompiliert?";
 "latex.setMain" = "Als Hauptdatei festlegen";
 "latex.insertFigure" = "Als Abbildung einfügen";
-"latex.compileBlock" = "Kompilieren";
 "latex.compiledAt" = "Kompiliert um %@";
 "latex.lineNumber" = "Zeile %ld";
 "latex.moreInLog" = "%ld weitere im Kompilierprotokoll";
-"latex.output" = "Ausgabe";
 "latex.alone" = "Keine Hauptdatei bindet diese Datei ein, daher wird sie allein kompiliert.";
 "latex.missingFile" = "Datei nicht gefunden";
 "latex.goToDefinition" = "Zur Definition";
@@ -798,6 +814,7 @@
 "settings.openInTab" = "Tabs";
 "settings.openInWindow" = "Neuen Fenstern";
 "settings.openInDetail" = "Für Ablage ▸ Öffnen, Benutzte Dokumente und das Dock-Menü. In der Seitenleiste angeklickte Dateien öffnen sich im selben Fenster.";
+"settings.openInDetailFiles" = "Für Ablage ▸ Öffnen und Benutzte Dokumente. In der Seitenleiste angeklickte Dateien öffnen sich im selben Fenster.";
 "settings.saveAfter" = "Sichern nach";
 "settings.highlightLine" = "Aktuelle Zeile hervorheben";
 "settings.typing" = "Eingabe";
@@ -965,6 +982,8 @@
 "palette.noCommands" = "Keine passenden Befehle";
 "palette.noMatches" = "Keine Treffer";
 "palette.typeToSearch" = "Tippen, um Dateien zu suchen";
+"palette.files" = "Dateien";
+"palette.recent" = "Zuletzt verwendet";
 "sidebar.hide" = "Seitenleiste ausblenden (%@)";
 "sidebar.show" = "Seitenleiste einblenden (%@)";
 "sidebar.noFolder" = "Kein Ordner";

@@ -221,7 +221,7 @@ test('list continuation follows the effective preference without changing ordina
     editor.view.contentDOM.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }),
     );
-    assert.equal(editor.read(), '- item\n');
+    assert.equal(editor.read(), '- item\n\n');
     editor.command('undo');
     assert.equal(editor.read(), '- item\n- ');
     editor.command('undo');

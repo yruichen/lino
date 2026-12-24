@@ -130,6 +130,7 @@
 "menu.readAloud" = "Leer en voz alta";
 "menu.stopReading" = "Dejar de leer en voz alta";
 "menu.replace" = "Buscar y reemplazar…";
+"menu.goToLine" = "Ir a la línea…";
 "menu.findNext" = "Buscar siguiente";
 "menu.findPrevious" = "Buscar anterior";
 "menu.gotoLine" = "Ir a la línea…";
@@ -304,6 +305,7 @@
 "writing.typewriter" = "Modo máquina de escribir";
 "compare.show" = "Mostrar cambios desde el último guardado";
 "compare.changes" = "%ld cambios";
+"compare.changeOne" = "1 cambio";
 "compare.noChanges" = "Sin cambios";
 "compare.nextHint" = "Ir al siguiente cambio desde la última vez que guardaste";
 "compare.next" = "Cambio siguiente desde el guardado";
@@ -355,6 +357,7 @@
 "workspace.move" = "Renombrar / Mover a…";
 "workspace.trash" = "Mover a la papelera";
 "workspace.reveal" = "Mostrar en el Finder";
+"workspace.revealFolder" = "Mostrar en la carpeta";
 "workspace.properties" = "Propiedades";
 "workspace.loading" = "Buscando…";
 "workspace.cancelled" = "Búsqueda cancelada";
@@ -471,6 +474,8 @@
 "navigation.position" = "Lín. %ld, col. %ld";
 "navigation.positionAccessibility" = "Posición del cursor";
 "navigation.selectionWords" = "%ld palabras seleccionadas";
+"navigation.projectWords" = "%ld palabras en el proyecto";
+"navigation.projectWordsHint" = "Contadas en el archivo principal y todos los archivos que incluye";
 "navigation.countDetails" = "%ld palabras · %ld caracteres · %ld líneas";
 "analysis.untitled" = "Encabezado sin título";
 "analysis.parsing" = "Cargando más encabezados…";
@@ -737,7 +742,22 @@
 "latex.missingState" = "No se encontró TeX";
 "latex.missingTitle" = "LaTeX necesita una distribución de TeX";
 "latex.missingDetail" = "Lino compila con latexmk de una distribución de TeX: MacTeX en macOS, MiKTeX en Windows o TeX Live en Linux. Instala una y vuelve a compilar; Lino la encuentra sin reiniciar.";
-"latex.missingEngineDetail" = "Este proyecto se compila con %@, que no se encontró en este ordenador. Instálalo o elige otro motor en la sección Compilar de la página del proyecto.";
+"latex.missingEngineDetail" = "Este proyecto se compila con %@, que no se encontró en este ordenador. Instálalo o haz clic en su nombre, arriba, para elegir otro motor.";
+"latex.chooseEngine" = "Elegir el motor";
+"latex.unknownCommand" = "Comando desconocido %@";
+"latex.unknownEnvironment" = "Entorno desconocido «%@»";
+"latex.mismatchedEnd" = "\\begin{%@} se cierra con \\end{%@}";
+"latex.fileNotFound" = "No se encontró el archivo «%@»";
+"latex.missingDollar" = "Fórmula fuera de $…$: falta un $";
+"latex.missingBrace" = "Falta una { o una }";
+"latex.extraBrace" = "Hay una } sin su {";
+"latex.unclosedArgument" = "A %@ le falta la } de cierre";
+"latex.extraColumn" = "Esta fila tiene más & que columnas la tabla";
+"latex.strayAmpersand" = "& solo funciona en una tabla; escribe \\& para el carácter";
+"latex.unknownCitation" = "La cita «%@» no está en la bibliografía";
+"latex.unknownLabel" = "Ningún \\label se llama «%@»";
+"latex.repeatedLabel" = "Hay más de un \\label llamado «%@»";
+"latex.pastMargin" = "El texto sobresale %@ pt del margen";
 "latex.engineRefused" = "No se pudo cambiar el motor; el archivo principal no se puede editar ahora.";
 "latex.getTex" = "Descargar TeX…";
 "latex.compileAgain" = "Volver a compilar";
@@ -752,8 +772,6 @@
 "latex.project" = "Proyecto";
 "latex.structure" = "Estructura";
 "latex.mainFile" = "Archivo principal";
-"latex.included" = "Archivos incluidos";
-"latex.bibliography" = "Bibliografía";
 "latex.figures" = "Figuras";
 "latex.allFiles" = "Todos los archivos";
 "latex.labels" = "Etiquetas";
@@ -763,11 +781,9 @@
 "latex.chooseMainTitle" = "Varios archivos principales incluyen este archivo. ¿Con cuál se compila?";
 "latex.setMain" = "Usar como archivo principal";
 "latex.insertFigure" = "Insertar como figura";
-"latex.compileBlock" = "Compilación";
 "latex.compiledAt" = "Compilado a las %@";
 "latex.lineNumber" = "Línea %ld";
 "latex.moreInLog" = "%ld más en el registro de compilación";
-"latex.output" = "Salida";
 "latex.alone" = "Ningún archivo principal incluye este archivo, así que se compila por sí solo.";
 "latex.missingFile" = "Archivo no encontrado";
 "latex.goToDefinition" = "Ir a la definición";
@@ -798,6 +814,7 @@
 "settings.openInTab" = "Pestañas";
 "settings.openInWindow" = "Ventanas nuevas";
 "settings.openInDetail" = "Para Archivo ▸ Abrir, Abrir recientes y el menú del Dock. Los archivos en los que haces clic en la barra lateral se abren en la misma ventana.";
+"settings.openInDetailFiles" = "Para Archivo ▸ Abrir y Abrir recientes. Los archivos en los que haces clic en la barra lateral se abren en la misma ventana.";
 "settings.saveAfter" = "Guardar tras";
 "settings.highlightLine" = "Resaltar la línea actual";
 "settings.typing" = "Escritura";
@@ -965,6 +982,8 @@
 "palette.noCommands" = "No hay comandos que coincidan";
 "palette.noMatches" = "No hay coincidencias";
 "palette.typeToSearch" = "Escribe para buscar archivos";
+"palette.files" = "Archivos";
+"palette.recent" = "Recientes";
 "sidebar.hide" = "Ocultar la barra lateral (%@)";
 "sidebar.show" = "Mostrar la barra lateral (%@)";
 "sidebar.noFolder" = "Ninguna carpeta";

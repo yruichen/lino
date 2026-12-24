@@ -9,7 +9,14 @@ import {
   type CompletionResult,
 } from '@codemirror/autocomplete';
 import { syntaxTree } from '@codemirror/language';
-import { EditorState, RangeSetBuilder, StateEffect, StateField, type Extension } from '@codemirror/state';
+import {
+  EditorState,
+  RangeSetBuilder,
+  StateEffect,
+  StateField,
+  type Extension,
+  type TransactionSpec,
+} from '@codemirror/state';
 import {
   Decoration,
   EditorView,
@@ -286,7 +293,25 @@ export async function citationCompletionSource(context: CompletionContext): Prom
     if (LITERAL.has(node.name)) return null;
   await loadCitations(context.view);
   const known = context.state.field(citations, false) ?? context.view.state.field(citations, false);
-  if (context.aborted || !known?.list.entries.length) return null;
+  if (context.aborted) return null;
+  // With nothing to cite yet, a bare `[@` says where references come from, so the
+  // writer isn't left wondering why nothing is suggested.
+  if (!known?.list.entries.length) {
+    if (typed.text !== '@') return null;
+    const locale = context.state.facet(localeFacet);
+    return {
+      from: typed.to,
+      filter: false,
+      options: [
+        {
+          label: tFor(locale, 'citations.none'),
+          info: tFor(locale, 'citations.noneHint'),
+          type: 'text',
+          apply: () => {},
+        },
+      ],
+    };
+  }
   return {
     from: typed.from + 1,
     options: citationOptions(known.list.entries),
@@ -302,3 +327,22 @@ export const citationExtension: Extension = [
   EditorState.languageData.of(() => [{ autocomplete: citationCompletionSource }]),
   autocompletion({ icons: false }),
 ];
+
+/** Cite from a bibliography: `[@key]` at the cursor, a space before it when it would touch
+ * a word or stop, or the key added to the citation the cursor is already in (`[@a` takes
+ * `; @key`, a bare `[@` takes `key`). */
+export function citationInsertion(state: EditorState, key: string): TransactionSpec {
+  const range = state.selection.main;
+  const line = state.doc.lineAt(range.from);
+  const before = line.text.slice(0, range.from - line.from);
+  const open = /\[([^[\]\n]*)$/.exec(before);
+  const insert = open?.[1].includes('@')
+    ? before.endsWith('@')
+      ? key
+      : `; @${key}`
+    : `${/[^\s([{]$/.test(before) ? ' ' : ''}[@${key}]`;
+  return {
+    changes: { from: range.from, to: range.to, insert },
+    selection: { anchor: range.from + insert.length },
+  };
+}

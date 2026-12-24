@@ -63,7 +63,7 @@ export interface CompileInfo {
   /** This document within its project; diagnostics name files from the main file's
    * folder, as `./chapters/intro.tex`. */
   file?: string;
-  symbols?: { labels: string[]; citations: string[] };
+  symbols?: { labels: string[]; citations: string[]; numbers?: { label: string; number: string }[] };
 }
 export interface DocumentInfo {
   documentKind?: string;
@@ -80,6 +80,8 @@ export interface DocumentInfo {
 export interface TabInfo {
   id: number;
   label: string;
+  /** The folder it is in, when another tab has the same name. */
+  folder?: string | null;
   dirty: boolean;
 }
 export interface State {
@@ -107,6 +109,8 @@ export interface State {
   /** Suggest Edits is on in the Markdown document. */
   suggesting: boolean;
   selection: boolean;
+  /** The words count a LaTeX main file and the files it reads in. */
+  projectWords: boolean;
   mode: 'visual' | 'source';
   cursor: { line: number; column: number } | null;
   zoom: number;
@@ -162,6 +166,7 @@ export const state: State = {
   inspectorTab: 'outline',
   suggesting: false,
   selection: false,
+  projectWords: false,
   mode: 'visual',
   cursor: null,
   zoom: 1,
@@ -218,6 +223,9 @@ export interface Lino {
       sites?: { name: string; file: string; line: number }[];
       current?: string;
       complete: { citations: boolean; labels: boolean };
+      preamble?: string;
+      included?: { path: string; text: string }[];
+      numbers?: Record<string, string>;
     },
   ): void;
   insertLatexReference?(owner: string, kind: 'ref' | 'cite', key: string): boolean;

@@ -158,13 +158,18 @@ test('a folder that has a TeX file at its top is itself the one project', async 
     'Projects',
     'paperLaTeX',
     'Library',
-    'All Papers0',
-    'Reading0',
-    'To Read0',
-    'Finished0',
+    'All Papers',
+    'Reading',
+    'To Read',
+    'Finished',
     'Highlights',
     'Review',
   ]);
+  // A section after the first is set off from the rows above it by more than a row.
+  const top = (text: string) => Number(row(text).style.transform.match(/translateY\((\d+)px\)/)![1]);
+  const step = top('paperLaTeX') - top('Projects');
+  assert.ok(top('Library') - top('paperLaTeX') > step);
+  assert.equal(top('All Papers') - top('Library'), step);
 });
 
 test("the open document's project starts open, with its files by role", () => {
@@ -189,18 +194,15 @@ test("the open document's project starts open, with its files by role", () => {
     citations: [],
     cited: [],
     library: [],
+    preamble: '',
+    included: [],
   } as unknown as typeof state.project;
   renderSidebar(actions);
-  assert.deepEqual(rows().slice(0, 11), [
+  assert.deepEqual(rows().slice(0, 6), [
     'Projects',
     'surveyLaTeX',
-    'Compile',
     'Not compiled',
-    'Output',
-    'main.pdfNot compiled',
-    'Main File',
-    'main.tex',
-    'Bibliography',
+    'main.texMain File',
     'refs.bib',
     'All Files',
   ]);
@@ -214,4 +216,40 @@ test('the gear opens Settings', () => {
   posted.length = 0;
   document.querySelector<HTMLButtonElement>('#sidebar footer .settings')!.click();
   assert.deepEqual(posted.at(-1), { kind: 'menu', id: 'settings' });
+});
+
+test('a chapter opened on its own shows its whole paper, with no folder or another one open', () => {
+  state.page = 'files';
+  state.document = { documentKind: 'latex', dirty: false, saving: false, hasFile: true, label: 'method.tex' };
+  state.project = {
+    main: 'main.tex',
+    reason: 'found',
+    candidates: [],
+    current: 'sections/method.tex',
+    files: [
+      { path: 'main.tex', role: 'main', depth: 0, missing: false },
+      { path: 'sections/method.tex', role: 'source', depth: 1, missing: false },
+      { path: 'refs.bib', role: 'bibliography', depth: 0, missing: false },
+    ],
+    sections: [],
+    labels: [],
+    citations: [],
+    cited: [],
+    library: [],
+    preamble: '',
+    included: [],
+  };
+  const paper = ['Project', 'Not compiled', 'main.texMain File', 'method.texsections', 'refs.bib'];
+  // No folder is open: the paper is all there is, and no folder's files are offered.
+  state.root = null;
+  state.current = null;
+  renderSidebar(actions);
+  assert.deepEqual(rows(), paper);
+  posted.length = 0;
+  row('refs.bib').click();
+  assert.deepEqual(posted, [{ kind: 'open-project-file', path: 'refs.bib' }]);
+  // Another folder is open: the paper comes above that folder's own sections.
+  state.root = '/elsewhere';
+  renderSidebar(actions);
+  assert.deepEqual(rows().slice(0, paper.length + 1), [...paper, 'Notes']);
 });

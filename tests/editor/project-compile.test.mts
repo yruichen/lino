@@ -60,6 +60,8 @@ const project: LatexProjectView = {
   citations: [],
   cited: [],
   library: [],
+  preamble: '',
+  included: [],
 };
 
 function drawn(): { text: string; row: Row }[] {
@@ -78,7 +80,8 @@ test('the Project page opens with how the last compile went and the PDF it made'
   state.project = project;
   state.compile = null;
   const texts = drawn().map(row => row.text);
-  assert.deepEqual(texts.slice(0, 4), ['Compile', 'Not compiled', 'Output', 'main.pdfNot compiled']);
+  // Before a first compile there is no PDF to list, and one row says so.
+  assert.deepEqual(texts.slice(0, 2), ['Not compiled', 'main.texMain File']);
   state.compile = {
     state: 'succeeded',
     engine: 'latexmk_lualatex',
@@ -86,9 +89,12 @@ test('the Project page opens with how the last compile went and the PDF it made'
     pdf: 'compiled/1.pdf',
     diagnostics: [],
   };
-  const [, compiled, , output] = drawn().map(row => row.text);
+  const [compiled, output] = drawn().map(row => row.text);
   assert.match(compiled!, /^Up to dateLuaLaTeX · Compiled at /);
-  assert.equal(output, 'main.pdfUp to date');
+  assert.equal(output, 'main.pdf');
+  // After a failure the PDF is the last one that worked.
+  state.compile = { ...state.compile, state: 'failed' };
+  assert.equal(drawn()[1]!.text, 'main.pdfOut of date');
 });
 
 test('errors and warnings are grouped by file, named by chapter, and go to their lines', () => {
@@ -112,16 +118,16 @@ test('errors and warnings are grouped by file, named by chapter, and go to their
   };
   const rows = drawn();
   const texts = rows.map(row => row.text);
-  assert.equal(texts[1], '2 errorsXeLaTeX');
-  assert.deepEqual(texts.slice(2, 7), [
+  assert.equal(texts[0], '2 errorsXeLaTeX');
+  assert.deepEqual(texts.slice(1, 6), [
     'Introductionintro.tex',
     'Undefined control sequenceLine 7',
     'Methodmethod.tex',
-    'Missing $ insertedLine 3',
+    'Math outside $…$: a $ is missingLine 3',
     'Reference fig:arch undefinedArchitecture · Line 42',
   ]);
   posted.length = 0;
-  rows[6]!.row.activate!(new window.MouseEvent('click'));
+  rows[5]!.row.activate!(new window.MouseEvent('click'));
   assert.deepEqual(posted, [{ kind: 'open-project-file', path: 'chapters/method.tex', line: 42 }]);
 });
 
@@ -146,7 +152,7 @@ test('clicking the compile row compiles', () => {
   state.project = project;
   state.compile = null;
   posted.length = 0;
-  drawn()[1]!.row.activate!(new window.MouseEvent('click'));
+  drawn()[0]!.row.activate!(new window.MouseEvent('click'));
   assert.deepEqual(posted.at(-1), { kind: 'menu', id: 'compile' });
 });
 
@@ -154,7 +160,7 @@ test('the engine menu offers every engine and sets the one chosen for the projec
   state.project = project;
   state.compile = { state: 'succeeded', stale: false, diagnostics: [], engine: 'latexmk_uplatex' } as never;
   posted.length = 0;
-  drawn()[1]!.row.menu!(new window.MouseEvent('contextmenu', { clientX: 4, clientY: 4 }));
+  drawn()[0]!.row.menu!(new window.MouseEvent('contextmenu', { clientX: 4, clientY: 4 }));
   const items = [...document.querySelectorAll('.context-menu button, .context-menu [role="menuitem"]')].map(
     item => item.textContent,
   );
@@ -166,4 +172,22 @@ test('the engine menu offers every engine and sets the one chosen for the projec
   ].find(item => item.textContent === 'ConTeXt')!;
   context.click();
   assert.deepEqual(posted.at(-1), { kind: 'set-latex-program', engine: 'context' });
+});
+
+test('common TeX messages read in plain words, and others as TeX wrote them', async () => {
+  const { plainMessage } = await import('../../packages/shell/src/compile-messages.ts');
+  for (const [message, plain] of [
+    ['Undefined control sequence \\thetaa', 'Unknown command \\thetaa'],
+    ["LaTeX Error: File `figures/a.png' not found.", 'File “figures/a.png” not found'],
+    [
+      'LaTeX Error: \\begin{itemize} on input line 3 ended by \\end{enumerate}.',
+      '\\begin{itemize} is closed by \\end{enumerate}',
+    ],
+    ['Missing $ inserted.', 'Math outside $…$: a $ is missing'],
+    ["Citation `gone' on page 1 undefined on input line 8", 'Citation “gone” is not in the bibliography'],
+    ["Reference `fig:x' on page 2 undefined on input line 4", 'No \\label is named “fig:x”'],
+    ['Overfull \\hbox (12.53pt too wide)', 'Text runs 12.5 pt past the margin'],
+    ['Something TeX alone says', 'Something TeX alone says'],
+  ] as const)
+    assert.equal(plainMessage(message), plain);
 });

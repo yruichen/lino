@@ -130,6 +130,7 @@
 "menu.readAloud" = "朗读";
 "menu.stopReading" = "停止朗读";
 "menu.replace" = "查找并替换…";
+"menu.goToLine" = "跳到行…";
 "menu.findNext" = "查找下一个";
 "menu.findPrevious" = "查找上一个";
 "menu.gotoLine" = "跳转到行…";
@@ -304,6 +305,7 @@
 "writing.typewriter" = "打字机模式";
 "compare.show" = "显示自上次保存后的改动";
 "compare.changes" = "%ld 处改动";
+"compare.changeOne" = "1 处改动";
 "compare.noChanges" = "没有改动";
 "compare.nextHint" = "跳到自上次保存后的下一处改动";
 "compare.next" = "上次保存后的下一处改动";
@@ -355,6 +357,7 @@
 "workspace.move" = "重命名／移动到…";
 "workspace.trash" = "移到废纸篓";
 "workspace.reveal" = "在访达中显示";
+"workspace.revealFolder" = "在文件夹中显示";
 "workspace.properties" = "属性";
 "workspace.loading" = "正在查询…";
 "workspace.cancelled" = "搜索已取消";
@@ -471,6 +474,8 @@
 "navigation.position" = "第 %ld 行，第 %ld 列";
 "navigation.positionAccessibility" = "光标位置";
 "navigation.selectionWords" = "已选 %ld 字词";
+"navigation.projectWords" = "全项目 %ld 字词";
+"navigation.projectWordsHint" = "统计主文件和它读入的所有文件";
 "navigation.countDetails" = "%ld 字词 · %ld 字符 · %ld 行";
 "analysis.untitled" = "无标题内容";
 "analysis.parsing" = "正在加载更多标题…";
@@ -737,7 +742,22 @@
 "latex.missingState" = "未找到 TeX";
 "latex.missingTitle" = "LaTeX 需要安装 TeX 发行版";
 "latex.missingDetail" = "Lino 使用 TeX 发行版中的 latexmk 编译：macOS 上为 MacTeX，Windows 上为 MiKTeX，Linux 上为 TeX Live。安装后再次编译即可，无需重启 Lino。";
-"latex.missingEngineDetail" = "这个项目用 %@ 编译，但本机没有找到它。请安装它，或在项目页的“编译”区块改用其他引擎。";
+"latex.missingEngineDetail" = "这个项目用 %@ 编译，但本机没有找到它。请安装它，或点按上方的引擎名称改用其他引擎。";
+"latex.chooseEngine" = "选择引擎";
+"latex.unknownCommand" = "未知命令 %@";
+"latex.unknownEnvironment" = "未知环境“%@”";
+"latex.mismatchedEnd" = "\\begin{%@} 却以 \\end{%@} 结束";
+"latex.fileNotFound" = "找不到文件“%@”";
+"latex.missingDollar" = "公式不在 $…$ 中：缺少 $";
+"latex.missingBrace" = "缺少 { 或 }";
+"latex.extraBrace" = "有一个 } 没有对应的 {";
+"latex.unclosedArgument" = "%@ 缺少结尾的 }";
+"latex.extraColumn" = "这一行的 & 比表格的列数多";
+"latex.strayAmpersand" = "& 只能用在表格里；要写这个字符请用 \\&";
+"latex.unknownCitation" = "参考文献中没有“%@”";
+"latex.unknownLabel" = "没有名为“%@”的 \\label";
+"latex.repeatedLabel" = "有多个 \\label 都叫“%@”";
+"latex.pastMargin" = "文字超出页边 %@ pt";
 "latex.engineRefused" = "无法设置引擎：主文件现在不能编辑。";
 "latex.getTex" = "下载 TeX…";
 "latex.compileAgain" = "重新编译";
@@ -752,8 +772,6 @@
 "latex.project" = "项目";
 "latex.structure" = "结构";
 "latex.mainFile" = "主文件";
-"latex.included" = "引入的文件";
-"latex.bibliography" = "参考文献";
 "latex.figures" = "图片";
 "latex.allFiles" = "所有文件";
 "latex.labels" = "标签";
@@ -763,11 +781,9 @@
 "latex.chooseMainTitle" = "有多个主文件引入了此文件。要用哪一个编译？";
 "latex.setMain" = "设为主文件";
 "latex.insertFigure" = "插入为 figure 环境";
-"latex.compileBlock" = "编译";
 "latex.compiledAt" = "%@ 编译";
 "latex.lineNumber" = "第 %ld 行";
 "latex.moreInLog" = "另有 %ld 条在编译日志中";
-"latex.output" = "输出";
 "latex.alone" = "没有主文件引入此文件，因此它单独编译。";
 "latex.missingFile" = "找不到文件";
 "latex.goToDefinition" = "前往定义";
@@ -798,6 +814,7 @@
 "settings.openInTab" = "标签页";
 "settings.openInWindow" = "新窗口";
 "settings.openInDetail" = "用于“文件 ▸ 打开”、“打开最近使用”和程序坞菜单。在边栏中点按的文件会在同一窗口中打开。";
+"settings.openInDetailFiles" = "用于“文件 ▸ 打开”和“打开最近使用”。在边栏中点击的文件会在同一窗口中打开。";
 "settings.saveAfter" = "保存前等待";
 "settings.highlightLine" = "高亮当前行";
 "settings.typing" = "输入";
@@ -965,6 +982,8 @@
 "palette.noCommands" = "没有匹配的命令";
 "palette.noMatches" = "没有匹配项";
 "palette.typeToSearch" = "输入以搜索文件";
+"palette.files" = "文件";
+"palette.recent" = "最近使用";
 "sidebar.hide" = "隐藏侧栏（%@）";
 "sidebar.show" = "显示侧栏（%@）";
 "sidebar.noFolder" = "没有文件夹";

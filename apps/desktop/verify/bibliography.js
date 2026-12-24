@@ -64,6 +64,41 @@
     );
     check('first-entry-is-chosen', await wait(() => field('@key')?.value === 'knuth1984'));
 
+    // The tools and the table keep to their own column in the room the side panels leave,
+    // and at any other width the pane can have; the tools share a line wherever they can.
+    const pane = document.querySelector('.ot-bibliography');
+    const fits = () => {
+      const list = document.querySelector('.ot-library-list').getBoundingClientRect();
+      const body = document.querySelector('.ot-library-rows');
+      const parts = document.querySelectorAll('.ot-library-tools > *, .ot-library-header .ot-library-cell');
+      const lines = new Set(
+        [...document.querySelectorAll('.ot-library-tools > *')].map(tool => tool.getBoundingClientRect().top),
+      );
+      return (
+        list.width > 0 &&
+        (lines.size === 1 || list.width < 460) &&
+        body.scrollWidth <= body.clientWidth &&
+        [...parts].every(part => part.getBoundingClientRect().right <= list.right + 0.5)
+      );
+    };
+    const alone = pane.getBoundingClientRect().width;
+    window.shell.command('show-files');
+    window.shell.command('show-outline');
+    check(
+      'library-fits-between-the-side-panels',
+      (await wait(() => pane.getBoundingClientRect().width < alone - 300)) && (await wait(fits, 1500)),
+    );
+    const crowded = [];
+    for (let width = 340; width <= 1100; width += 20) {
+      pane.style.width = `${width}px`;
+      if (!fits()) crowded.push(width);
+    }
+    pane.style.width = '';
+    check(`library-fits-every-width${crowded.length ? `: not ${crowded.join()}` : ''}`, !crowded.length);
+    window.shell.command('toggle-inspector');
+    window.shell.command('toggle-sidebar');
+    check('library-widens-when-they-close', await wait(() => Math.abs(pane.getBoundingClientRect().width - alone) < 1));
+
     // Every word of a search must match: an author's name and a journal from @string.
     const search = document.querySelector('.ot-library-search');
     search.focus();
@@ -186,6 +221,13 @@
     // Cite writes into the LaTeX document last shown, which comes forward.
     const sidebarFile = name =>
       [...document.querySelectorAll('#sidebar .row')].find(row => row.querySelector('.label')?.textContent === name);
+    // A new profile opens in the Focus layout; showing the folder brings the sidebar back.
+    // The folder is itself a LaTeX project (paper.tex), listed closed while this
+    // bibliography is in front; opening it lists its files.
+    window.shell.command('show-files');
+    await wait(() => document.querySelector('#sidebar .project-folder'));
+    if (!sidebarFile('paper.tex')) document.querySelector('#sidebar .project-folder')?.click();
+    check('project-opens-to-its-files', await wait(() => sidebarFile('paper.tex')));
     sidebarFile('paper.tex')?.click();
     check('latex-document-opens-beside', await wait(() => document.body.classList.contains('background'), 10000));
     await sleep(1500);

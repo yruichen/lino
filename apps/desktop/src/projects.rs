@@ -89,6 +89,9 @@ impl Host {
         let waiting = std::mem::take(&mut doc.compile_waiting);
         self.shell_update(id, json!({ "project": project.view }));
         if joined {
+            if let Some(main) = &project.main {
+                self.recall_build(main);
+            }
             let state = self.joined_state(project.main.as_deref());
             self.compile_state(id, state);
             self.release_builds();

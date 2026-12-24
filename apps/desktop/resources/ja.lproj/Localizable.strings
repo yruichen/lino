@@ -130,6 +130,7 @@
 "menu.readAloud" = "読み上げ";
 "menu.stopReading" = "読み上げを停止";
 "menu.replace" = "検索と置換…";
+"menu.goToLine" = "行へ移動…";
 "menu.findNext" = "次を検索";
 "menu.findPrevious" = "前を検索";
 "menu.gotoLine" = "行へ移動…";
@@ -304,6 +305,7 @@
 "writing.typewriter" = "タイプライターモード";
 "compare.show" = "保存以降の変更を表示";
 "compare.changes" = "変更 %ld 件";
+"compare.changeOne" = "変更 1 件";
 "compare.noChanges" = "変更なし";
 "compare.nextHint" = "前回の保存以降の次の変更へ移動";
 "compare.next" = "保存後の次の変更";
@@ -355,6 +357,7 @@
 "workspace.move" = "名前を変更／移動…";
 "workspace.trash" = "ゴミ箱に入れる";
 "workspace.reveal" = "Finder に表示";
+"workspace.revealFolder" = "フォルダに表示";
 "workspace.properties" = "プロパティ";
 "workspace.loading" = "検索中…";
 "workspace.cancelled" = "検索をキャンセルしました";
@@ -471,6 +474,8 @@
 "navigation.position" = "%ld 行、%ld 列";
 "navigation.positionAccessibility" = "カーソルの位置";
 "navigation.selectionWords" = "%ld 語を選択中";
+"navigation.projectWords" = "プロジェクト全体で %ld 語";
+"navigation.projectWordsHint" = "メインファイルと、それが読み込むすべてのファイルを数えます";
 "navigation.countDetails" = "%ld 語 · %ld 文字 · %ld 行";
 "analysis.untitled" = "名称未設定の見出し";
 "analysis.parsing" = "見出しをさらに読み込み中…";
@@ -737,7 +742,22 @@
 "latex.missingState" = "TeX が見つかりません";
 "latex.missingTitle" = "LaTeX には TeX ディストリビューションが必要です";
 "latex.missingDetail" = "Lino は TeX ディストリビューションの latexmk でコンパイルします（macOS では MacTeX、Windows では MiKTeX、Linux では TeX Live）。インストール後にもう一度コンパイルしてください。Lino を再起動する必要はありません。";
-"latex.missingEngineDetail" = "このプロジェクトは %@ でコンパイルしますが、このコンピュータに見つかりません。インストールするか、プロジェクトページの「コンパイル」で別のエンジンを選んでください。";
+"latex.missingEngineDetail" = "このプロジェクトは %@ でコンパイルしますが、このコンピュータに見つかりません。インストールするか、上のエンジン名をクリックして別のエンジンを選んでください。";
+"latex.chooseEngine" = "エンジンを選択";
+"latex.unknownCommand" = "未知のコマンド %@";
+"latex.unknownEnvironment" = "未知の環境「%@」";
+"latex.mismatchedEnd" = "\\begin{%@} が \\end{%@} で閉じられています";
+"latex.fileNotFound" = "ファイル「%@」が見つかりません";
+"latex.missingDollar" = "数式が $…$ の外にあります：$ が足りません";
+"latex.missingBrace" = "{ または } が足りません";
+"latex.extraBrace" = "対応する { のない } があります";
+"latex.unclosedArgument" = "%@ を閉じる } がありません";
+"latex.extraColumn" = "この行の & が表の列数より多くなっています";
+"latex.strayAmpersand" = "& は表の中でだけ使えます。文字として書くには \\& とします";
+"latex.unknownCitation" = "文献「%@」が参考文献にありません";
+"latex.unknownLabel" = "「%@」という \\label はありません";
+"latex.repeatedLabel" = "「%@」という \\label が複数あります";
+"latex.pastMargin" = "テキストが余白に %@ pt はみ出しています";
 "latex.engineRefused" = "エンジンを設定できませんでした。メインファイルは今は編集できません。";
 "latex.getTex" = "TeX をダウンロード…";
 "latex.compileAgain" = "再コンパイル";
@@ -752,8 +772,6 @@
 "latex.project" = "プロジェクト";
 "latex.structure" = "構成";
 "latex.mainFile" = "メインファイル";
-"latex.included" = "読み込まれるファイル";
-"latex.bibliography" = "参考文献";
 "latex.figures" = "図";
 "latex.allFiles" = "すべてのファイル";
 "latex.labels" = "ラベル";
@@ -763,11 +781,9 @@
 "latex.chooseMainTitle" = "複数のメインファイルがこのファイルを読み込んでいます。どれでコンパイルしますか？";
 "latex.setMain" = "メインファイルに設定";
 "latex.insertFigure" = "図として挿入";
-"latex.compileBlock" = "コンパイル";
 "latex.compiledAt" = "%@ にコンパイル";
 "latex.lineNumber" = "%ld 行目";
 "latex.moreInLog" = "ほか %ld 件はコンパイルログに";
-"latex.output" = "出力";
 "latex.alone" = "このファイルを読み込むメインファイルがないため、単独でコンパイルします。";
 "latex.missingFile" = "ファイルが見つかりません";
 "latex.goToDefinition" = "定義へ移動";
@@ -798,6 +814,7 @@
 "settings.openInTab" = "タブ";
 "settings.openInWindow" = "新規ウインドウ";
 "settings.openInDetail" = "「ファイル ▸ 開く」、「最近使った項目を開く」、Dock メニューに適用されます。サイドバーでクリックしたファイルは同じウインドウで開きます。";
+"settings.openInDetailFiles" = "「ファイル ▸ 開く」と「最近使った項目を開く」に適用されます。サイドバーでクリックしたファイルは同じウインドウで開きます。";
 "settings.saveAfter" = "保存までの待ち時間";
 "settings.highlightLine" = "現在の行をハイライト";
 "settings.typing" = "入力";
@@ -965,6 +982,8 @@
 "palette.noCommands" = "一致するコマンドはありません";
 "palette.noMatches" = "一致する項目はありません";
 "palette.typeToSearch" = "入力してファイルを検索";
+"palette.files" = "ファイル";
+"palette.recent" = "最近使った項目";
 "sidebar.hide" = "サイドバーを隠す（%@）";
 "sidebar.show" = "サイドバーを表示（%@）";
 "sidebar.noFolder" = "フォルダなし";

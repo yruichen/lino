@@ -169,13 +169,14 @@ impl Host {
             if !current {
                 return;
             }
-            if let Err(error) = reading::save_reading_state(&path, state) {
-                let script = format!(
+            let script = match reading::save_reading_state(&path, state) {
+                Ok(()) => "window.shell?.readingKept()".to_owned(),
+                Err(error) => format!(
                     "window.shell?.readingNotKept({})",
                     script_string(&error.message)
-                );
-                let _ = proxy.send_event(UserEvent::Eval(id, script));
-            }
+                ),
+            };
+            let _ = proxy.send_event(UserEvent::Eval(id, script));
         });
     }
     /// Puts a paper from the Papers page on the reading list, marks it finished, or takes
@@ -331,10 +332,11 @@ impl Host {
         };
         self.notes_attaching.insert(id);
         self.notes_hidden.remove(&id);
+        let key = self.view_key(&json);
         self.call(
             id,
             "attachDocument",
-            vec![json!(json)],
+            vec![json!(json), key],
             move |host, id, result| {
                 host.notes_attaching.remove(&id);
                 if let Err(error) = result {
