@@ -44,7 +44,7 @@ test('a folder holding only PDFs stays out of Notes, since the Library lists the
 
 test('a project opened again shows the PDF its last build left', () => {
   assert.match(read('apps/desktop/src/projects.rs'), /self\.recall_build\(main\)/);
-  assert.match(read('crates/adapters/src/compiler.rs'), /fn last_pdf\(/);
+  assert.match(read('crates/adapters/src/compiler.rs'), /fn last_build\(/);
 });
 
 test('two tabs of one name also show their folders', () => {

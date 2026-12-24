@@ -5,7 +5,9 @@ import type { Row } from './rows.ts';
 import { showMenu } from './context.ts';
 import { baseName, lino, post, state, type DocumentInfo } from './state.ts';
 import { t, keys } from './i18n.ts';
-import { ENGINE_LIST, ENGINES, stateLabel } from './compile-state.ts';
+import { ENGINES, stateLabel } from './compile-state.ts';
+import { plainMessage } from './compile-messages.ts';
+import { engineMenu } from './engine-menu.ts';
 import { previewActions } from './preview-actions.ts';
 
 // A LaTeX document's sidebar. The Project page groups what the main file reads (the main
@@ -181,25 +183,14 @@ function sectionAt(file: string, line: number | null): string | null {
   return found;
 }
 
-/** The engine choices for this project: the choice goes into the main file's
- * `% !TEX program` line, so it travels with the files, and the project compiles again. */
-function engineMenu(event: MouseEvent): void {
-  const chosen = state.compile?.engine;
-  showMenu(
-    [
-      ...ENGINE_LIST.map(({ profile, engine, name, rule }) => ({
-        label: profile === chosen ? `✓ ${name}` : name,
-        rule,
-        run: () => post({ kind: 'set-latex-program', engine }),
-      })),
-      ...(state.compile?.log ? [{ label: t('latex.showLog', 'Show the compile log'), run: showLog, rule: true }] : []),
-    ],
+const showLog = () => previewActions.showLog();
+
+const compileMenu = (event: MouseEvent) =>
+  engineMenu(
     event.clientX,
     event.clientY,
+    state.compile?.log ? [{ label: t('latex.showLog', 'Show the compile log'), run: showLog, rule: true }] : [],
   );
-}
-
-const showLog = () => previewActions.showLog();
 
 /** How the last compile went, with which engine and when; then its errors and warnings by
  * file, each going to its line. */
@@ -228,7 +219,7 @@ function compileRows(): Row[] {
         element.title = keys(`${t('latex.compile', 'Compile LaTeX')}  ⌘B`);
       },
       activate: () => previewActions.compile(),
-      menu: engineMenu,
+      menu: compileMenu,
     },
   ];
   const problems = (compile?.diagnostics ?? []).filter(item => item.severity !== 'info');
@@ -268,7 +259,11 @@ function compileRows(): Row[] {
           element.classList.add('problem-row', item.severity);
           element.style.paddingLeft = 'calc(var(--edge) + 28px)';
           const at = line ? t('latex.lineNumber', 'Line %ld', line.toLocaleString()) : '';
-          fill(element, item.message, [where && where !== title ? where : '', at].filter(Boolean).join(' · '));
+          fill(
+            element,
+            plainMessage(item.message),
+            [where && where !== title ? where : '', at].filter(Boolean).join(' · '),
+          );
           element.title = line ? `${file}:${line}\n${item.message}` : item.message;
         },
         activate: line ? () => goTo(file, line) : showLog,
@@ -332,8 +327,9 @@ function outputRows(): Row[] {
  * put under a heading. */
 const ROLES: LatexFileRole[] = ['main', 'source', 'bibliography', 'picture'];
 
-/** The Project page: the project's files by role, then the folder's files. */
-export function projectRows(folderRows: () => Row[], rerender: () => void): Row[] {
+/** The Project page: the project's files by role, then the folder's files when the folder
+ * the sidebar shows holds the project. */
+export function projectRows(folderRows: (() => Row[]) | null, rerender: () => void): Row[] {
   const project = state.project!;
   const counts = issues();
   const rows: Row[] = [...compileRows(), ...outputRows()];
@@ -345,7 +341,7 @@ export function projectRows(folderRows: () => Row[], rerender: () => void): Row[
     if (role === 'picture') rows.push(groupRow(role, t('latex.figures', 'Figures'), files.length));
     for (const file of files) rows.push(fileRow(file, role === 'source' ? Math.max(0, file.depth - 1) : 0, counts));
   }
-  if (state.root) {
+  if (folderRows) {
     const run = () => {
       allFilesOpen = !allFilesOpen;
       rerender();

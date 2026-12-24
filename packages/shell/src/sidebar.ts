@@ -276,11 +276,19 @@ function libraryRow(
   };
 }
 
+/** The open document's project when no folder is open, or one that doesn't hold it: a
+ * chapter opened on its own still shows the paper it belongs to. */
+function looseProjectRows(again: () => void): Row[] {
+  const rows = [sectionRow('project', t('latex.project', 'Project'))];
+  if (!closedSections.has('project')) rows.push(...projectRows(null, again));
+  return rows;
+}
+
 /** The open folder in three sections: Projects, Notes and Library. */
 function folderRows(again: () => void): Row[] {
   request('');
-  const rows: Row[] = [];
   const active = activeProject();
+  const rows: Row[] = active === null && projectShown() ? looseProjectRows(again) : [];
   const projects = projectFolders();
   if (active !== null && !projects.includes(active)) projects.unshift(active);
   if (projects.length) {
@@ -453,6 +461,10 @@ export function renderSidebar(next: SidebarActions): void {
   } else if (state.root) {
     if (latex) body.push(...projectNotes());
     list.set(folderRows(again), rowHeight());
+    body.push(list.element);
+  } else if (latex) {
+    body.push(...projectNotes());
+    list.set(looseProjectRows(again), rowHeight());
     body.push(list.element);
   } else {
     body.push(openFolderNote(t('navigation.empty', 'Open a folder to see its documents here.')));

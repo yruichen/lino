@@ -123,7 +123,7 @@ test('errors and warnings are grouped by file, named by chapter, and go to their
     'Introductionintro.tex',
     'Undefined control sequenceLine 7',
     'Methodmethod.tex',
-    'Missing $ insertedLine 3',
+    'Math outside $…$: a $ is missingLine 3',
     'Reference fig:arch undefinedArchitecture · Line 42',
   ]);
   posted.length = 0;
@@ -172,4 +172,22 @@ test('the engine menu offers every engine and sets the one chosen for the projec
   ].find(item => item.textContent === 'ConTeXt')!;
   context.click();
   assert.deepEqual(posted.at(-1), { kind: 'set-latex-program', engine: 'context' });
+});
+
+test('common TeX messages read in plain words, and others as TeX wrote them', async () => {
+  const { plainMessage } = await import('../../packages/shell/src/compile-messages.ts');
+  for (const [message, plain] of [
+    ['Undefined control sequence \\thetaa', 'Unknown command \\thetaa'],
+    ["LaTeX Error: File `figures/a.png' not found.", 'File “figures/a.png” not found'],
+    [
+      'LaTeX Error: \\begin{itemize} on input line 3 ended by \\end{enumerate}.',
+      '\\begin{itemize} is closed by \\end{enumerate}',
+    ],
+    ['Missing $ inserted.', 'Math outside $…$: a $ is missing'],
+    ["Citation `gone' on page 1 undefined on input line 8", 'Citation “gone” is not in the bibliography'],
+    ["Reference `fig:x' on page 2 undefined on input line 4", 'No \\label is named “fig:x”'],
+    ['Overfull \\hbox (12.53pt too wide)', 'Text runs 12.5 pt past the margin'],
+    ['Something TeX alone says', 'Something TeX alone says'],
+  ] as const)
+    assert.equal(plainMessage(message), plain);
 });

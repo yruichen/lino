@@ -11,7 +11,8 @@ mod toolchain;
 
 use lino_application::{
     compile::{
-        CompileError, CompileOutcome, CompileOutput, CompileProfile, CompileRequest, ProjectSymbols,
+        CachedBuild, CachedReport, CompileDiagnostic, CompileDiagnosticSeverity, CompileError,
+        CompileOutcome, CompileOutput, CompileProfile, CompileRequest, SyncIndex,
     },
     ports::CompilerPort,
 };
@@ -268,27 +269,43 @@ impl CompilerPort for LatexCompiler {
         }
     }
 
-    fn last_pdf(&self, root: &Path, profile: CompileProfile) -> Option<(Vec<u8>, SystemTime)> {
+    fn last_build(&self, root: &Path, profile: CompileProfile) -> Option<CachedBuild> {
         let cache = self.cache.lock().ok()?.clone()?;
-        let pdf = Self::cached_folder(&cache, root.parent()?)
-            .join(format!("out-{}", profile.engine()))
-            .join(Path::new(root.file_name()?).with_extension("pdf"));
-        let written = fs::metadata(&pdf)
-            .and_then(|metadata| metadata.modified())
+        // TeX named the build copy by its real path, which positions and messages carry.
+        let folder = Self::cached_folder(&cache, root.parent()?)
+            .canonicalize()
             .ok()?;
-        let bytes = fs::read(&pdf).ok()?;
-        bytes.starts_with(b"%PDF-").then_some((bytes, written))
-    }
-
-    fn last_symbols(&self, root: &Path, profile: CompileProfile) -> ProjectSymbols {
-        let Some(cache) = self.cache.lock().ok().and_then(|cache| cache.clone()) else {
-            return ProjectSymbols::default();
+        let source = folder.join("src");
+        let output = folder.join(format!("out-{}", profile.engine()));
+        let file = |extension: &str| {
+            root.file_name()
+                .map(|name| output.join(Path::new(name).with_extension(extension)))
         };
-        let Some(folder) = root.parent() else {
-            return ProjectSymbols::default();
-        };
-        let output = Self::cached_folder(&cache, folder).join(format!("out-{}", profile.engine()));
-        symbols::collect(&output, &[])
+        let modified = |path: &Path| fs::metadata(path).and_then(|metadata| metadata.modified());
+        let pdf = file("pdf").and_then(|path| {
+            let written = modified(&path).ok()?;
+            let bytes = fs::read(&path).ok()?;
+            bytes.starts_with(b"%PDF-").then_some((bytes, written))
+        });
+        let report = file("log").and_then(|path| {
+            let written = modified(&path).ok()?;
+            let log = read_log(&path).ok()?;
+            let diagnostics = project_diagnostics(&log, &source);
+            Some(CachedReport {
+                log,
+                written,
+                diagnostics,
+            })
+        });
+        if pdf.is_none() && report.is_none() {
+            return None;
+        }
+        Some(CachedBuild {
+            pdf,
+            report,
+            sync: file("synctex").and_then(|path| read_sync(&path, &source)),
+            symbols: symbols::collect(&output, &[]),
+        })
     }
 
     fn compile(
@@ -434,19 +451,21 @@ impl CompilerPort for LatexCompiler {
         let fresh = fs::metadata(&tex_log)
             .and_then(|metadata| metadata.modified())
             .is_ok_and(|modified| modified >= started);
-        let log = read_log(if fresh || status.success() {
+        let mut log = read_log(if fresh || status.success() {
             &tex_log
         } else {
             &console_path
         })
         .or_else(|_| read_log(&console_path))?;
-        let mut diagnostics = log::parse(&log);
-        // ConTeXt names files by their full path in the build copy; the project names them
-        // from its own folder.
-        for diagnostic in &mut diagnostics {
-            if let Some(file) = &diagnostic.file {
-                if let Ok(relative) = Path::new(file).strip_prefix(&workspace.source) {
-                    diagnostic.file = Some(format!("./{}", relative.display()));
+        let mut diagnostics = project_diagnostics(&log, &workspace.source);
+        // With nothing changed since a failed run, latexmk doesn't run TeX again and only
+        // says that it failed before: the error is in the log TeX left then.
+        if !fresh && !status.success() && !has_error(&diagnostics) {
+            if let Ok(earlier) = read_log(&tex_log) {
+                let found = project_diagnostics(&earlier, &workspace.source);
+                if has_error(&found) {
+                    log = earlier;
+                    diagnostics = found;
                 }
             }
         }
@@ -462,11 +481,7 @@ impl CompilerPort for LatexCompiler {
                 symbols,
             });
         }
-        let sync = fs::metadata(output("synctex"))
-            .ok()
-            .filter(|metadata| metadata.len() <= MAX_SYNC_BYTES)
-            .and_then(|_| fs::read_to_string(output("synctex")).ok())
-            .map(|text| Arc::new(synctex::parse(&text, &workspace.source.to_string_lossy())));
+        let sync = read_sync(&output("synctex"), &workspace.source);
 
         Ok(CompileOutcome::Succeeded(CompileOutput {
             artifact: self.next_artifact()?,
@@ -485,6 +500,44 @@ impl CompilerPort for LatexCompiler {
 
 fn map_io(error: io::Error) -> CompileError {
     CompileError::Io(error.to_string())
+}
+
+/// The messages of a log. ConTeXt names files by their full path in the build copy
+/// `source`; the project names them from its own folder.
+fn project_diagnostics(log: &str, source: &Path) -> Vec<CompileDiagnostic> {
+    let mut diagnostics = log::parse(log);
+    for diagnostic in &mut diagnostics {
+        if let Some(file) = &diagnostic.file {
+            if let Ok(relative) = Path::new(file).strip_prefix(source) {
+                diagnostic.file = Some(format!("./{}", relative.display()));
+            }
+        }
+    }
+    // A run that stopped at an error never got to the bibliography or to later labels, so
+    // what it calls undefined may well be there; the next full run says.
+    if has_error(&diagnostics) {
+        diagnostics.retain(|item| {
+            item.severity == CompileDiagnosticSeverity::Error
+                || !(item.message.starts_with("Citation ")
+                    || item.message.starts_with("Reference "))
+        });
+    }
+    diagnostics
+}
+
+fn has_error(diagnostics: &[CompileDiagnostic]) -> bool {
+    diagnostics
+        .iter()
+        .any(|item| item.severity == CompileDiagnosticSeverity::Error)
+}
+
+fn read_sync(path: &Path, source: &Path) -> Option<Arc<SyncIndex>> {
+    let size = fs::metadata(path).ok()?.len();
+    if size > MAX_SYNC_BYTES {
+        return None;
+    }
+    let text = fs::read_to_string(path).ok()?;
+    Some(Arc::new(synctex::parse(&text, &source.to_string_lossy())))
 }
 
 fn read_log(path: &Path) -> Result<String, CompileError> {
@@ -620,10 +673,9 @@ fn remove_stale(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lino_application::compile::CompileDiagnosticSeverity;
 
     #[test]
-    fn a_reopened_project_finds_its_last_pdf_and_label_numbers() {
+    fn a_reopened_project_finds_its_last_pdf_warnings_and_label_numbers() {
         let project = tempfile::tempdir().unwrap();
         let cache = tempfile::tempdir().unwrap();
         let main = project.path().join("main.tex");
@@ -631,7 +683,7 @@ mod tests {
         let compiler = LatexCompiler::new();
         compiler.configure_cache(cache.path().to_owned());
         assert!(compiler
-            .last_pdf(&main, CompileProfile::LatexmkXelatex)
+            .last_build(&main, CompileProfile::LatexmkXelatex)
             .is_none());
         let output = LatexCompiler::cached_folder(cache.path(), project.path()).join("out-xelatex");
         fs::create_dir_all(output.join("chapters")).unwrap();
@@ -641,12 +693,43 @@ mod tests {
             "\\newlabel{tab:one}{{3.1}{5}{Caption}{table.3.1}{}}\n",
         )
         .unwrap();
-        let (pdf, _) = compiler
-            .last_pdf(&main, CompileProfile::LatexmkXelatex)
+        fs::write(
+            output.join("main.log"),
+            "LaTeX Warning: Citation `gone' on page 1 undefined on input line 8.\n",
+        )
+        .unwrap();
+        let last = compiler
+            .last_build(&main, CompileProfile::LatexmkXelatex)
             .unwrap();
-        assert_eq!(pdf, b"%PDF-1.7");
-        let symbols = compiler.last_symbols(&main, CompileProfile::LatexmkXelatex);
-        assert_eq!(symbols.numbers, [("tab:one".to_owned(), "3.1".to_owned())]);
+        assert_eq!(last.pdf.unwrap().0, b"%PDF-1.7");
+        assert_eq!(
+            last.symbols.numbers,
+            [("tab:one".to_owned(), "3.1".to_owned())]
+        );
+        let report = last.report.unwrap();
+        assert_eq!(report.diagnostics.len(), 1);
+        assert!(report.diagnostics[0].message.contains("gone"));
+
+        // A run stopped by an error, with no PDF yet: the error, and not what TeX called
+        // undefined before it could look.
+        fs::remove_file(output.join("main.pdf")).unwrap();
+        fs::write(
+            output.join("main.log"),
+            "LaTeX Warning: Citation `there' on page 1 undefined on input line 3.\n./main.tex:6: Undefined control sequence.\nl.6 \\oops\n",
+        )
+        .unwrap();
+        let last = compiler
+            .last_build(&main, CompileProfile::LatexmkXelatex)
+            .unwrap();
+        assert!(last.pdf.is_none());
+        let messages: Vec<_> = last
+            .report
+            .unwrap()
+            .diagnostics
+            .into_iter()
+            .map(|item| item.message)
+            .collect();
+        assert_eq!(messages, ["Undefined control sequence \\oops"]);
     }
 
     #[test]
@@ -803,16 +886,22 @@ mod tests {
                     )
                 }
             }
-            match compile_with(&compiler, project.path(), profile, bad) {
-                CompileOutcome::Failed { diagnostics, .. } => {
-                    let error = diagnostics
-                        .iter()
-                        .find(|item| item.severity == CompileDiagnosticSeverity::Error)
-                        .unwrap_or_else(|| panic!("{profile:?}: no error in {diagnostics:?}"));
-                    assert_eq!(error.file.as_deref(), Some("./main.tex"), "{profile:?}");
-                    assert_eq!(error.line, Some(3), "{profile:?}");
+            // Compiled again unchanged, the error is still named: latexmk alone would only
+            // say that it failed before.
+            for round in 1..=2 {
+                match compile_with(&compiler, project.path(), profile, bad) {
+                    CompileOutcome::Failed { diagnostics, .. } => {
+                        let error = diagnostics
+                            .iter()
+                            .find(|item| item.severity == CompileDiagnosticSeverity::Error)
+                            .unwrap_or_else(|| {
+                                panic!("{profile:?}, round {round}: no error in {diagnostics:?}")
+                            });
+                        assert_eq!(error.file.as_deref(), Some("./main.tex"), "{profile:?}");
+                        assert_eq!(error.line, Some(3), "{profile:?}");
+                    }
+                    CompileOutcome::Succeeded(_) => panic!("{profile:?} compiled an error"),
                 }
-                CompileOutcome::Succeeded(_) => panic!("{profile:?} compiled an error"),
             }
         }
     }

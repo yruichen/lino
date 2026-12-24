@@ -27,13 +27,50 @@ use std::{
     },
 };
 
-/// A PDF left by an earlier build, found when a project is opened again.
+/// What an earlier build left, found when a project is opened again.
 pub struct LastBuild {
-    pub pdf: Vec<u8>,
+    /// Absent while the project has never compiled to the end.
+    pub pdf: Option<Vec<u8>>,
     pub written: std::time::SystemTime,
     pub stale: bool,
+    /// The last run stopped at an error, so the PDF is from the run before it.
+    pub failed: bool,
     pub profile: WireProfile,
     pub symbols: CompileSymbols,
+    pub log: Option<String>,
+    /// What that run said, unless a source changed since: its lines may have moved.
+    pub diagnostics: Vec<lino_protocol::CompileDiagnostic>,
+    pub positions: Option<PdfPositions>,
+}
+
+/// Where each source line was typeset in a PDF, and the other way round.
+#[derive(Clone)]
+pub struct PdfPositions(Arc<SyncIndex>);
+
+impl PdfPositions {
+    /// The source line typeset at a point of the PDF (PDF points from the page's corner).
+    pub fn source_at(&self, page: u32, x: f64, y: f64) -> Option<SourcePosition> {
+        let (file, line) = self.0.source_at(page, x, y)?;
+        Some(SourcePosition {
+            file: file.to_owned(),
+            line,
+        })
+    }
+
+    /// Where a project file's line was typeset; empty when it is not in the PDF.
+    pub fn pdf_at(&self, file: &str, line: u32) -> Vec<PdfRect> {
+        self.0
+            .pdf_at(file, line)
+            .into_iter()
+            .map(|rect| PdfRect {
+                page: rect.page,
+                x: rect.x,
+                y: rect.y,
+                width: rect.width,
+                height: rect.height,
+            })
+            .collect()
+    }
 }
 
 /// Whether a TeX source in `folder`, or a folder below it, changed after `since`.
@@ -171,24 +208,66 @@ impl DocumentRuntime {
         self.compiler.configure_cache(root);
     }
 
-    /// The PDF an earlier run of Lino built for the main file `main`, with the engine it
+    /// What an earlier run of Lino built for the main file `main`, with the engine it
     /// would compile with now; `stale` when a TeX source in its folder changed since.
-    pub fn last_project_pdf(&self, main: &Path, preferred: WireProfile) -> Option<LastBuild> {
+    pub fn last_project_build(&self, main: &Path, preferred: WireProfile) -> Option<LastBuild> {
         let root = main.canonicalize().ok()?;
         let text = lino_adapters::project_files::read_text(&root)
             .map(|(_, text)| text)
             .unwrap_or_default();
         let profile = chosen_profile(&text, preferred);
-        let (pdf, written) = self.compiler.last_pdf(&root, profile)?;
-        let stale = changed_since(root.parent()?, written, 0);
-        let symbols = self.compiler.last_symbols(&root, profile);
+        let last = self.compiler.last_build(&root, profile)?;
+        let folder = root.parent()?;
+        let report = last
+            .report
+            .filter(|report| !changed_since(folder, report.written, 0));
+        let failed = report.as_ref().is_some_and(|report| {
+            report.diagnostics.iter().any(|item| {
+                item.severity == lino_application::compile::CompileDiagnosticSeverity::Error
+            })
+        });
+        let written = match (&last.pdf, &report) {
+            (Some((_, written)), _) => *written,
+            // With no PDF, only an error that still stands is worth showing again.
+            (None, Some(report)) if failed => report.written,
+            (None, _) => return None,
+        };
+        let (log, diagnostics) = report
+            .map(|report| (Some(report.log), report.diagnostics))
+            .unwrap_or_default();
         Some(LastBuild {
-            pdf,
+            stale: failed || changed_since(folder, written, 0),
+            failed,
+            pdf: last.pdf.map(|(bytes, _)| bytes),
             written,
-            stale,
             profile: to_wire(profile),
-            symbols: wire_symbols(&symbols),
+            symbols: wire_symbols(&last.symbols),
+            log,
+            diagnostics: diagnostics.into_iter().map(wire_diagnostic).collect(),
+            positions: last.sync.map(PdfPositions),
         })
+    }
+
+    /// Writes a compiled PDF to a target the user chose. Like an export, it never
+    /// overwrites an open document; durability is reported as for saves.
+    pub fn commit_pdf(&self, target: SaveTarget, pdf: &[u8]) -> Result<bool, WireError> {
+        let _gate = self
+            .file_gate
+            .lock()
+            .map_err(|_| error(ErrorCode::Internal, "File gate poisoned", false))?;
+        self.validate_target(&target)?;
+        let file = FileRef(number(&target.file_ref)?);
+        if self.lock()?.references(file) {
+            return Err(error(
+                ErrorCode::Denied,
+                "The PDF cannot overwrite an open document",
+                false,
+            ));
+        }
+        self.resources
+            .commit_bytes(file, target.expected_version.map(DiskVersion), pdf)
+            .map(|(_, durable)| durable)
+            .map_err(storage_error)
     }
 
     /// Whether the program that builds with `profile`, latexmk for most, can be found
@@ -624,11 +703,11 @@ impl CompileJob {
         }
     }
 
-    /// The SyncTeX index of the PDF this job shows: its own, or the project's last
+    /// Where the PDF this job shows was typeset from: its own, or the project's last
     /// successful one when it failed or is out of date.
-    fn sync(&self) -> Option<Arc<SyncIndex>> {
+    pub fn positions(&self) -> Option<PdfPositions> {
         let outcome = self.outcome.lock().ok()?;
-        match outcome.as_ref() {
+        let sync = match outcome.as_ref() {
             Some(CompileOutcome::Succeeded(output)) if self.is_current().unwrap_or(false) => {
                 output.sync.clone()
             }
@@ -640,35 +719,8 @@ impl CompileJob {
                 .latest
                 .get(&self.request.project_id)
                 .and_then(|output| output.sync.clone()),
-        }
-    }
-
-    /// The source line typeset at a point of the PDF (PDF points from the page's corner).
-    pub fn source_at(&self, page: u32, x: f64, y: f64) -> Option<SourcePosition> {
-        let sync = self.sync()?;
-        let (file, line) = sync.source_at(page, x, y)?;
-        Some(SourcePosition {
-            file: file.to_owned(),
-            line,
-        })
-    }
-
-    /// Where a project file's line was typeset; empty when it is not in the PDF.
-    pub fn pdf_at(&self, file: &str, line: u32) -> Vec<PdfRect> {
-        self.sync()
-            .map(|sync| {
-                sync.pdf_at(file, line)
-                    .into_iter()
-                    .map(|rect| PdfRect {
-                        page: rect.page,
-                        x: rect.x,
-                        y: rect.y,
-                        width: rect.width,
-                        height: rect.height,
-                    })
-                    .collect()
-            })
-            .unwrap_or_default()
+        };
+        sync.map(PdfPositions)
     }
 
     /// Labels and citation keys this compile found, whether or not it succeeded.
@@ -680,31 +732,6 @@ impl CompileJob {
             _ => None,
         };
         symbols.map(wire_symbols).unwrap_or_default()
-    }
-
-    /// Writes the project's last successful PDF to a target the user chose. Like an
-    /// export, it never overwrites an open document; durability is reported as for saves.
-    pub fn commit_pdf(&self, target: SaveTarget) -> Result<bool, WireError> {
-        let bytes = self.pdf()?;
-        let _gate = self
-            .runtime
-            .file_gate
-            .lock()
-            .map_err(|_| error(ErrorCode::Internal, "File gate poisoned", false))?;
-        self.runtime.validate_target(&target)?;
-        let file = FileRef(number(&target.file_ref)?);
-        if self.runtime.lock()?.references(file) {
-            return Err(error(
-                ErrorCode::Denied,
-                "The PDF cannot overwrite an open document",
-                false,
-            ));
-        }
-        self.runtime
-            .resources
-            .commit_bytes(file, target.expected_version.map(DiskVersion), &bytes)
-            .map(|(_, durable)| durable)
-            .map_err(storage_error)
     }
 
     fn is_current(&self) -> Result<bool, WireError> {

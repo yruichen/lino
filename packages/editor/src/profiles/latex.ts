@@ -13,7 +13,8 @@ import { latexTablePaste } from '../features/latex/paste-table.ts';
 import { sectionWords } from '../features/analysis/model.ts';
 import { latexReferences, symbolsChanged } from '../features/latex/references.ts';
 import { latexMathPreview, projectPreamble } from '../features/latex/math.ts';
-import { latexVisual } from '../features/latex/visual.ts';
+import { bodyStart, latexVisual } from '../features/latex/visual.ts';
+import { latexHighlighting } from '../features/latex/highlighting.ts';
 import { environmentSync, selectEnvironment, toggleStarredEnvironment } from '../features/latex/environments.ts';
 import { notices } from '../features/notice/notice.ts';
 import { navigateSourcePosition } from '../features/navigation/line.ts';
@@ -88,6 +89,7 @@ export class LatexEditor extends SourceEditor {
       brackets: ['(', '[', '{'],
       extensions: [
         StreamLanguage.define(stex),
+        latexHighlighting,
         latexFolding,
         codeFolding(),
         latexMathPreview,
@@ -255,7 +257,12 @@ export class LatexEditor extends SourceEditor {
       const documentView = command === 'toggle-source' ? !this.showingDocument : command === 'visual';
       if (documentView !== this.showingDocument) {
         this.showingDocument = documentView;
+        // A cursor still at the very start would stand in the closed preamble; the page
+        // starts at its text.
+        const { main, ranges } = this.view.state.selection;
+        const start = documentView && ranges.length === 1 && main.empty && main.head === 0;
         this.view.dispatch({
+          ...(start ? { selection: { anchor: bodyStart(this.view.state.doc) } } : {}),
           effects: this.visual.reconfigure(
             documentView
               ? latexVisual(

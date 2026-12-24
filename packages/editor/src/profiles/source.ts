@@ -153,6 +153,7 @@ export class SourceEditor {
           // A view that draws the source as prose (TeX's Document view) reads in the font
           // Markdown would use.
           '--lino-prose-font': bodyFont(values),
+          '--lino-prose-size': `calc(${size}px * var(--ot-editor-scale, 1))`,
           fontSize,
           lineHeight,
           maxWidth: 'none',

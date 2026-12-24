@@ -14,7 +14,8 @@ const LEVELS: Record<string, number> = {
   paragraph: 5,
   subparagraph: 6,
 };
-const HEADING = /\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph)\*?\s*(?:\[[^\]]*\])?\s*\{/g;
+export const HEADING =
+  /\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph)\*?\s*(?:\[[^\]]*\])?\s*\{/g;
 // ConTeXt's sectioning: \startsection[title={…}], at the same levels as LaTeX's.
 const CONTEXT_LEVELS: Record<string, number> = {
   part: 1,
@@ -51,7 +52,7 @@ export function code(text: string): string {
 }
 
 /** The argument starting at `open` (just after `{`), balanced over nested braces. */
-function argument(text: string, open: number): string {
+export function argument(text: string, open: number): string {
   let depth = 1;
   for (let index = open; index < text.length; index++) {
     const char = text[index];

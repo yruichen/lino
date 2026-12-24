@@ -103,7 +103,7 @@
     // The unresolved reference in this chapter is its own warning, marked on its line and
     // counted against its file in the Project page.
     const warning = document.querySelector('.preview-problem.warning');
-    check('chapter-warning-names-its-line', warning?.querySelector('.preview-line')?.textContent === '2');
+    check('chapter-warning-names-its-line', warning?.querySelector('.preview-line')?.textContent === 'Line 2');
     check(
       'chapter-warning-marks-its-line',
       await wait(() => document.querySelector('.cm-latex-warning')?.textContent.includes('verify:missing')),

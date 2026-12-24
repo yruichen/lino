@@ -38,6 +38,7 @@ test('the Document view finds headings, styles, citations, references, formulas,
       'heading:\\section[Short]{Method and \\emph{scope}}',
       'style:\\emph{scope}',
       'cite:\\citet[p.~3]{smith2020, lee2021}',
+      'text:~',
       'ref:\\ref{fig:arch}',
       'comment:% check this',
       'math:$O(n^2)$',
@@ -158,7 +159,7 @@ test('citations read as authors and years from the .bib, and references by what 
   assert.equal(referenceLabel(['tab:results'], 'en', numbers, 'pageref'), 'Table results');
 });
 
-test('a figure draws as its environment, caption, label and image, with its edges hidden', () => {
+test('a figure draws as its image and caption, and shows all its commands while the cursor is inside', () => {
   const figure = [
     '\\begin{figure}[t]',
     '  \\centering',
@@ -178,9 +179,66 @@ test('a figure draws as its environment, caption, label and image, with its edge
     'tag:\\label{fig:arch}',
     'env:\\end{figure}',
   ]);
+  const scaffolding = ['\\begin{figure}[t]', '  \\centering', '  \\label{fig:arch}', '\\end{figure}'];
   const hidden = hiddenRanges(state);
-  for (const part of ['\\begin{figure}[t]', '\\end{figure}', '\\label{fig:arch}', '\\caption{', '\\centering'])
-    assert(hidden.includes(part), part);
+  for (const part of [...scaffolding, '\\caption{']) assert(hidden.includes(part), part);
+  const inside = EditorState.create({ doc: figure, selection: EditorSelection.cursor(figure.indexOf('architecture')) });
+  const shown = hiddenRanges(inside);
+  for (const part of scaffolding) assert(!shown.includes(part), part);
+});
+
+test('a main file reads as its page: the preamble closed, the title printed, chapters by their titles', async () => {
+  const { bodyStart, visualSymbols } = await import('../../packages/editor/src/features/latex/visual.ts');
+  const page = [
+    '\\documentclass{article}',
+    '\\title{Fast \\emph{and} Slow}',
+    '\\author{Ann Lee\\\\Uni A \\and Bo~Chen}',
+    '\\begin{document}',
+    '\\maketitle',
+    'Text',
+    '\\begin{table}',
+    '\\caption{Costs}',
+    '\\label{tab:cost}',
+    '\\end{table}',
+    '\\input{sections/intro}',
+    'See \\citep{known} and \\citep{gone}.',
+    '\\end{document}',
+  ].join('\n');
+  const drawn = (cursor: number) => {
+    const state = EditorState.create({
+      doc: page,
+      selection: EditorSelection.cursor(cursor),
+      extensions: visualSymbols.of(() => ({
+        labels: ['tab:cost'],
+        citations: ['known'],
+        numbers: { 'tab:cost': '4' },
+        complete: { labels: true, citations: true },
+        included: [{ path: 'sections/intro.tex', text: '% note\n\\section{Introduction}\nHello' }],
+      })),
+    });
+    const blocks: { text: string; classes: string }[] = [];
+    visualDecorations(state).between(0, state.doc.length, (_from, _to, decoration) => {
+      const element = (decoration.spec.widget as { toDOM?: (view: null) => HTMLElement } | undefined)?.toDOM?.(null);
+      if (element) blocks.push({ text: element.textContent!, classes: element.className });
+    });
+    return blocks;
+  };
+  const body = page.indexOf('Text');
+  const blocks = drawn(body);
+  const texts = blocks.map(block => block.text);
+  assert.equal(texts[0], 'Preamble');
+  assert.equal(texts[1], 'Fast and SlowAnn LeeUni ABo Chen');
+  assert(texts.includes('Table 4.'));
+  assert(texts.includes('Introductionsections/intro'));
+  // A key the project doesn't have stands out; one it has doesn't.
+  assert.deepEqual(
+    blocks.filter(block => block.classes.includes('cm-tex-undefined')).map(block => block.text),
+    ['gone'],
+  );
+  // The cursor in the preamble opens it, and a page starts at its text.
+  assert(!drawn(page.indexOf('article')).some(block => block.text === 'Preamble'));
+  assert.equal(bodyStart(Text.of(page.split('\n'))), page.indexOf('\\maketitle'));
+  assert.equal(bodyStart(Text.of(['\\section{A chapter}'])), 0);
 });
 
 test('layout, included files, units, colours, signs, table rules and references read as what they print', () => {
@@ -230,18 +288,12 @@ test('layout, included files, units, colours, signs, table rules and references 
     const widget = decoration.spec.widget as { text?: string } | undefined;
     if (widget?.text) widgets.push(widget.text);
   });
-  for (const label of [
-    'Front matter',
-    'Title',
-    'Contents',
-    'Page break',
-    'sections/intro',
-    '↕ 1em',
-    '[1]',
-    '[KL]',
-    'References',
-  ])
+  for (const label of ['Title', 'Contents', 'Page break', '[1]', '[KL]', 'References'])
     assert(widgets.includes(label), label);
+  // What only places things leaves nothing behind.
+  const hidden = hiddenRanges(state);
+  assert(hidden.includes('\\frontmatter'));
+  assert(hidden.includes('\\vspace{1em}'));
 });
 
 test('a tabular reads into rows, cells, rules and column alignment, or stays source when unsure', async () => {
@@ -278,7 +330,7 @@ test('a tabular reads into rows, cells, rules and column alignment, or stays sou
   assert.equal(parseTabular('ll', '\\begin{tabular}{l} x \\end{tabular} & b'), null);
 });
 
-test('a table draws whole away from the cursor, and theorems draw as boxes with their printed names', () => {
+test('a table draws whole away from the cursor, and theorems read by their printed names', () => {
   const page = [
     '\\newtheorem{thm}{Theorem}',
     '\\begin{document}',
@@ -297,20 +349,18 @@ test('a table draws whole away from the cursor, and theorems draw as boxes with 
   const far = EditorState.create({ doc: page, selection: EditorSelection.cursor(page.length) });
   let html = '';
   const labels: string[] = [];
-  const boxes: number[] = [];
-  visualDecorations(far).between(0, far.doc.length, (from, _to, decoration) => {
+  visualDecorations(far).between(0, far.doc.length, (_from, _to, decoration) => {
     const widget = decoration.spec.widget as { toDOM?: (view: null) => HTMLElement; text?: string } | undefined;
     if (widget?.constructor.name === 'TableWidget') html = widget.toDOM!(null).outerHTML;
     else if (widget?.text) labels.push(widget.text);
-    if (decoration.spec.class === 'cm-tex-box') boxes.push(far.doc.lineAt(from).number);
   });
   assert.match(html, /<td style="text-align: left;[^"]*border-right[^"]*">Speed<\/td>/);
   assert.match(html, /343 m s⁻¹/);
   assert.match(html, /<strong>Total<\/strong>/);
   assert.match(html, /<span class="cm-tex-command">\\unknown<\/span>1/);
-  assert(labels.includes('Theorem (Euclid)'));
+  assert(labels.includes('Theorem (Euclid).'));
+  assert(labels.includes('Proof.'));
   assert(labels.includes('∎'));
-  assert.deepEqual(boxes, [7, 8, 9, 10, 11, 12]);
   // With the cursor in the table, its source shows and nothing is drawn over it.
   const inside = EditorState.create({ doc: page, selection: EditorSelection.cursor(page.indexOf('Speed')) });
   let drawn = false;
@@ -378,10 +428,10 @@ test('a chapter draws with the macros and theorem names its main file defines', 
     return { labels, macros };
   };
   const alone = drawn();
-  assert(!alone.labels.includes('Lemma'));
+  assert(!alone.labels.includes('Lemma.'));
   assert.equal(alone.macros[0]?.['\\R'], undefined);
   const read = drawn(preamble);
-  assert(read.labels.includes('Lemma'));
+  assert(read.labels.includes('Lemma.'));
   assert.equal(read.macros[0]?.['\\R'], '\\mathbb{R}');
 });
 
@@ -415,7 +465,7 @@ test('a formula the typesetter cannot read keeps its source, and the rest of the
     assert.match(view.contentDOM.textContent!, /×/);
     assert.match(view.contentDOM.textContent!, /m\u2009s⁻¹/);
     assert(view.contentDOM.querySelector('.cm-tex-formula .katex'));
-    // The label after the heading is drawn as a chip, its source gone.
+    // The label after the heading prints nothing, so it is out of sight.
     assert(!view.contentDOM.textContent!.includes('\\label'));
   } finally {
     view.destroy();

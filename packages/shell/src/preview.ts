@@ -1,8 +1,10 @@
 import { icon, type IconName } from './icons.ts';
 import { PdfView } from './pdf.ts';
-import { changed, lino, post, state, values, type CompileInfo, type DocumentInfo } from './state.ts';
+import { baseName, changed, lino, post, state, values, type CompileInfo, type DocumentInfo } from './state.ts';
 import { t, keys } from './i18n.ts';
 import { ENGINES, stateLabel } from './compile-state.ts';
+import { plainMessage } from './compile-messages.ts';
+import { engineMenu } from './engine-menu.ts';
 import { previewActions } from './preview-actions.ts';
 
 // A LaTeX document's PDF beside its source: a header with the compile's state, the
@@ -111,11 +113,15 @@ export function documentChanged(document: DocumentInfo): void {
   autoTimer = setTimeout(compileLatex, values()?.latex_auto_compile_delay ?? 1500);
 }
 
+/** A comfortable editor: line numbers and some forty-five characters of source. */
+const EDITOR_WIDTH = 560;
+
 function applyWidth(): void {
-  // Half the panes by default; the editor keeps at least a readable column.
+  // Half the panes by default, but the editor gets a comfortable line first: when the
+  // inspector opens or the window is small, the PDF gives up the room.
   const inspector = document.getElementById('inspector');
   const total = panes.clientWidth - (inspector?.offsetWidth ?? 0);
-  const chosen = width || total / 2;
+  const chosen = width || Math.min(total / 2, total - EDITOR_WIDTH);
   const clamped = Math.round(Math.min(Math.max(chosen, 240), Math.max(240, total - 320)));
   preview.style.width = `${clamped}px`;
 }
@@ -186,7 +192,7 @@ function forward(compile: CompileInfo | null): void {
       .map(item => ({
         line: item.line!,
         severity: item.severity === 'error' ? 'error' : 'warning',
-        message: item.message,
+        message: plainMessage(item.message),
       })),
   );
   shareSymbols();
@@ -247,9 +253,16 @@ export function renderPreview(): void {
   const status = document.createElement('span');
   status.className = `preview-state ${label.tone}`;
   status.textContent = label.text;
-  const engine = document.createElement('span');
+  const engine = document.createElement('button');
   engine.className = 'preview-engine';
   engine.textContent = compile?.engine ? (ENGINES[compile.engine] ?? '') : '';
+  engine.title = t('latex.chooseEngine', 'Choose the engine');
+  engine.setAttribute('aria-haspopup', 'menu');
+  engine.hidden = !engine.textContent;
+  engine.addEventListener('click', () => {
+    const { left, bottom } = engine.getBoundingClientRect();
+    engineMenu(left, bottom + 4);
+  });
   const spacer = document.createElement('span');
   spacer.className = 'preview-spacer';
   const run = document.createElement('button');
@@ -326,7 +339,7 @@ function missingTex(): HTMLElement {
     engine === 'tectonic' || engine === 'context'
       ? t(
           'latex.missingEngineDetail',
-          'This project compiles with %@, which was not found on this computer. Install it, or choose another engine in the Compile section of the Project page.',
+          'This project compiles with %@, which was not found on this computer. Install it, or click its name above to choose another engine.',
           ENGINES[engine],
         )
       : t(
@@ -360,14 +373,17 @@ function problemRows(): HTMLElement[] {
       const line = item.line;
       const row = document.createElement(line ? 'button' : 'div');
       row.className = `preview-problem ${item.severity}`;
+      const message = document.createElement('span');
+      message.className = 'preview-message';
+      message.textContent = plainMessage(item.message);
       const where = document.createElement('span');
       where.className = 'preview-line';
       // A line in another file of the project names that file.
-      where.textContent = line ? (own ? `${line}` : `${item.file!.replace(/^\.\//, '')}:${line}`) : '';
-      const message = document.createElement('span');
-      message.className = 'preview-message';
-      message.textContent = item.message;
-      row.append(where, message);
+      const at = line ? t('latex.lineNumber', 'Line %ld', line.toLocaleString()) : '';
+      where.textContent = line && !own ? `${baseName(item.file!)} · ${at}` : at;
+      // TeX's own words, which are the ones to search for.
+      row.title = item.message;
+      row.append(message, where);
       // Another file of the project opens at the line.
       if (line)
         row.addEventListener('click', () => {

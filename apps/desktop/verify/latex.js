@@ -88,7 +88,7 @@
 
     // The unresolved reference is a warning, listed and marked on its line.
     const warning = document.querySelector('.preview-problem.warning');
-    check('warning-is-listed', warning?.querySelector('.preview-line')?.textContent === '10');
+    check('warning-is-listed', warning?.querySelector('.preview-line')?.textContent === 'Line 10');
     check(
       'warning-marks-its-line',
       await wait(() => document.querySelector('.cm-latex-warning')?.textContent.includes('The third page')),
@@ -142,7 +142,7 @@
     check('save-compiles-again', await wait(() => state().includes('busy'), 8000));
     check('error-is-reported', (await compiled(120000)) && state().includes('error'));
     const problem = document.querySelector('.preview-problem.error');
-    check('error-names-its-line', problem?.querySelector('.preview-line')?.textContent === '7');
+    check('error-names-its-line', problem?.querySelector('.preview-line')?.textContent === 'Line 7');
     check('error-marks-its-line', await wait(() => document.querySelector('.cm-latex-error')));
     check(
       'failed-compile-keeps-the-last-pdf',

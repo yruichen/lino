@@ -389,6 +389,24 @@ pub struct CompileOutput {
     pub symbols: ProjectSymbols,
 }
 
+/// What an earlier build left in the cache: its last PDF and when it was written, and the
+/// log of its last run, which is newer than the PDF when that run failed.
+#[derive(Clone, Debug)]
+pub struct CachedBuild {
+    /// Absent while the project has never compiled to the end.
+    pub pdf: Option<(Vec<u8>, std::time::SystemTime)>,
+    pub report: Option<CachedReport>,
+    pub sync: Option<Arc<SyncIndex>>,
+    pub symbols: ProjectSymbols,
+}
+
+#[derive(Clone, Debug)]
+pub struct CachedReport {
+    pub log: String,
+    pub written: std::time::SystemTime,
+    pub diagnostics: Vec<CompileDiagnostic>,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum CompileOutcome {
     Succeeded(CompileOutput),

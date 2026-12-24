@@ -48,24 +48,14 @@ pub trait CompilerPort: Send + Sync {
     /// reruns only what changed. Without one, every compile starts from nothing.
     fn configure_cache(&self, _root: std::path::PathBuf) {}
 
-    /// The PDF a cached earlier build of `root` with `profile` left, and when it was
-    /// written, so a project reopened later shows its last result before it recompiles.
-    fn last_pdf(
+    /// What a cached earlier build of `root` with `profile` left, so a project reopened
+    /// later shows its last result, warnings included, before it recompiles.
+    fn last_build(
         &self,
         _root: &std::path::Path,
         _profile: crate::compile::CompileProfile,
-    ) -> Option<(Vec<u8>, std::time::SystemTime)> {
+    ) -> Option<crate::compile::CachedBuild> {
         None
-    }
-
-    /// The labels, and what each printed as, that the same cached build left, so a
-    /// reopened project's references read as numbers before it recompiles.
-    fn last_symbols(
-        &self,
-        _root: &std::path::Path,
-        _profile: crate::compile::CompileProfile,
-    ) -> crate::compile::ProjectSymbols {
-        crate::compile::ProjectSymbols::default()
     }
 
     fn compile(

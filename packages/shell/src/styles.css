@@ -1256,11 +1256,31 @@ body.reading.note-beside #editor {
   margin-left: 8px;
   padding: 1px 6px;
   border-radius: 4px;
-  background: var(--hover);
+  font: inherit;
   font-size: 11px;
+  color: var(--muted);
 }
-.preview-engine:empty {
+.preview-engine:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.preview-engine[hidden] {
   display: none;
+}
+/* How the compile went stays readable in a narrow pane: the engine's name goes first,
+ * then the word beside the Compile button's icon. */
+#preview {
+  container: preview / inline-size;
+}
+@container preview (max-width: 380px) {
+  .preview-engine {
+    display: none;
+  }
+}
+@container preview (max-width: 300px) {
+  .preview-compile span {
+    display: none;
+  }
 }
 .preview-state::before {
   content: '';
@@ -1348,19 +1368,16 @@ body.reading.note-beside #editor {
 }
 .preview-line {
   flex: none;
-  min-width: 2.5em;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.preview-problem.error .preview-line {
-  color: #c8553d;
-}
-.preview-problem.warning .preview-line {
-  color: #b08422;
-}
 .preview-message {
+  flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.preview-problem.error .preview-message {
+  color: #c8553d;
 }
 .preview-log {
   margin: 0;

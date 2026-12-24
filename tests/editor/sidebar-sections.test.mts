@@ -217,3 +217,39 @@ test('the gear opens Settings', () => {
   document.querySelector<HTMLButtonElement>('#sidebar footer .settings')!.click();
   assert.deepEqual(posted.at(-1), { kind: 'menu', id: 'settings' });
 });
+
+test('a chapter opened on its own shows its whole paper, with no folder or another one open', () => {
+  state.page = 'files';
+  state.document = { documentKind: 'latex', dirty: false, saving: false, hasFile: true, label: 'method.tex' };
+  state.project = {
+    main: 'main.tex',
+    reason: 'found',
+    candidates: [],
+    current: 'sections/method.tex',
+    files: [
+      { path: 'main.tex', role: 'main', depth: 0, missing: false },
+      { path: 'sections/method.tex', role: 'source', depth: 1, missing: false },
+      { path: 'refs.bib', role: 'bibliography', depth: 0, missing: false },
+    ],
+    sections: [],
+    labels: [],
+    citations: [],
+    cited: [],
+    library: [],
+    preamble: '',
+    included: [],
+  };
+  const paper = ['Project', 'Not compiled', 'main.texMain File', 'method.texsections', 'refs.bib'];
+  // No folder is open: the paper is all there is, and no folder's files are offered.
+  state.root = null;
+  state.current = null;
+  renderSidebar(actions);
+  assert.deepEqual(rows(), paper);
+  posted.length = 0;
+  row('refs.bib').click();
+  assert.deepEqual(posted, [{ kind: 'open-project-file', path: 'refs.bib' }]);
+  // Another folder is open: the paper comes above that folder's own sections.
+  state.root = '/elsewhere';
+  renderSidebar(actions);
+  assert.deepEqual(rows().slice(0, paper.length + 1), [...paper, 'Notes']);
+});

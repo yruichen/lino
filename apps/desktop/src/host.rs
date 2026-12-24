@@ -158,6 +158,9 @@ pub struct ProjectBuild {
     pub job: Option<Arc<lino_runtime::CompileJob>>,
     /// What the preview last showed, for documents of the project opened later.
     pub shown: Option<Value>,
+    /// Links between source and PDF for a PDF an earlier run of Lino left, until a
+    /// compile here replaces it.
+    pub recalled: Option<lino_runtime::PdfPositions>,
 }
 
 pub struct Options {

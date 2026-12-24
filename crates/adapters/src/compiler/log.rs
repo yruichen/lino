@@ -19,6 +19,8 @@ pub(super) fn parse(log: &str) -> Vec<CompileDiagnostic> {
         r"^tex error\s*> tex error on line (?P<line>[0-9]+) in file (?P<file>.+?): (?P<message>.*)$",
     )
     .expect("static ConTeXt error expression");
+    let last_command =
+        Regex::new(r"\\(?:[A-Za-z@]+|[^A-Za-z@\s])$").expect("static command expression");
     let input_line =
         Regex::new(r"(?:on|at) input line (?P<line>[0-9]+)").expect("static line expression");
     let box_lines =
@@ -34,7 +36,17 @@ pub(super) fn parse(log: &str) -> Vec<CompileDiagnostic> {
         let line = lines[index];
         index += 1;
         if let Some(captures) = error.captures(line) {
-            let message = captures["message"].trim();
+            let mut message = captures["message"].trim().to_owned();
+            // TeX stops reading right after the command it doesn't know, so the source line
+            // it shows next ends with that command's name.
+            if message.starts_with("Undefined control sequence") {
+                if let Some(name) = lines
+                    .get(index)
+                    .and_then(|next| last_command.find(next.trim_end()))
+                {
+                    message = format!("Undefined control sequence {}", name.as_str());
+                }
+            }
             // The stop that follows an error repeats it without saying more.
             if !message.is_empty()
                 && !message.starts_with("Emergency stop")
@@ -46,7 +58,7 @@ pub(super) fn parse(log: &str) -> Vec<CompileDiagnostic> {
                     Some(captures["file"].to_owned()),
                     captures["line"].parse().ok(),
                     CompileDiagnosticSeverity::Error,
-                    message,
+                    &message,
                 );
             }
             continue;
@@ -82,6 +94,12 @@ pub(super) fn parse(log: &str) -> Vec<CompileDiagnostic> {
             }
             // latexmk reruns until references settle; a rerun hint left in the last log says nothing new.
             if message.contains("Rerun to get") || message.contains("Label(s) may have changed") {
+                continue;
+            }
+            // LaTeX ends by summing up the warnings it already gave, each with its line.
+            if message.starts_with("There were undefined")
+                || message.starts_with("There were multiply-defined")
+            {
                 continue;
             }
             let severity = if captures
@@ -305,8 +323,7 @@ Overfull \\vbox (4.8pt too high) detected at line 29
                     Info,
                     "Font shape `TU/lmr/m/sl' undefined using `TU/lmr/m/n' instead on input line 14"
                 ),
-                (Some("./main.tex"), Some(20), Error, "Undefined control sequence."),
-                (None, None, Warning, "There were undefined references"),
+                (Some("./main.tex"), Some(20), Error, "Undefined control sequence \\undefinedcommand"),
             ]
         );
     }

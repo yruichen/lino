@@ -7,21 +7,24 @@ import { documentMacros, mathSpans, preambleText } from './math.ts';
 import { WORDS, numberText, unitText } from './visual-text.ts';
 import { GraphicWidget, graphicCandidates, graphicWidth, graphicsPaths, mainFolder } from './visual-graphic.ts';
 import { TABULARS, TableWidget, parseTabular, sameMacros, typeset, type Table } from './visual-table.ts';
-import { symbolsChanged } from './references.ts';
+import { symbolsChanged, undefinedKey } from './references.ts';
+import { braceAfter, closing, lineEnd } from './arguments.ts';
+import { FileWidget, PreambleWidget, TitleWidget, fileTitle, titleBlock } from './visual-page.ts';
 
 // The Document view of a TeX file: the source stays exactly as it is on disk, and the view
-// draws its common structures the way a reader of the PDF sees them. Section titles read as
-// headings, \emph and \textbf as italic and bold, formulas typeset, and citations and
-// cross-references as small labels. Every other command keeps its source, drawn quietly as
-// code, so nothing is guessed at. Putting the cursor on a structure shows its source again
-// for editing. Nothing here changes the text: it only decorates it.
+// draws it the way a reader of the PDF sees it. The preamble closes to one row, \maketitle
+// prints the title, section titles read as headings, formulas are typeset, and citations and
+// cross-references read as text. Commands that only place things are out of sight. Every
+// other command keeps its source, drawn quietly as code, so nothing is guessed at. Putting
+// the cursor on a structure shows its source again for editing. Nothing here changes the
+// text: it only decorates it.
 
 export type VisualItem =
   | { kind: 'heading'; level: number; from: number; to: number; titleFrom: number; titleTo: number }
   | { kind: 'style'; style: TextStyle; from: number; to: number; innerFrom: number; innerTo: number }
   | { kind: 'cite' | 'ref'; command: string; keys: string[]; from: number; to: number }
   | { kind: 'math'; block: boolean; text: string; from: number; to: number }
-  | { kind: 'item'; list: ListKind; number: number; term: string; from: number; to: number }
+  | { kind: 'item'; list: ListKind; depth: number; number: number; term: string; from: number; to: number }
   | { kind: 'env'; edge: 'begin' | 'end'; name: string; title: string; from: number; to: number }
   | { kind: 'table'; table: Table; from: number; to: number }
   | { kind: 'tag'; tag: 'label' | 'graphic'; text: string; options: string; from: number; to: number }
@@ -58,9 +61,9 @@ const STYLES: Record<string, TextStyle> = {
   footnote: 'note',
   url: 'link',
 };
-type Layout = keyof typeof LAYOUTS | 'space';
+type Layout = keyof typeof LAYOUTS | 'silent';
 
-// Layout commands with a plain name: each draws as a quiet label, so the page's shape stays in view.
+// Commands that put something on the page the source doesn't hold: each draws as its name.
 const LAYOUTS = {
   maketitle: 'latex.layoutTitle',
   tableofcontents: 'latex.layoutContents',
@@ -73,19 +76,28 @@ const LAYOUTS = {
   printbibliography: 'latex.layoutReferences',
   bibliography: 'latex.layoutReferences',
   appendix: 'latex.layoutAppendix',
-  frontmatter: 'latex.layoutFrontMatter',
-  mainmatter: 'latex.layoutMainMatter',
-  backmatter: 'latex.layoutBackMatter',
-  centering: 'latex.layoutCentered',
-  noindent: 'latex.layoutNoIndent',
 } as const;
+// Commands that place what is there and print nothing: out of sight away from the cursor.
+const SILENT = new Set([
+  'frontmatter',
+  'mainmatter',
+  'backmatter',
+  'centering',
+  'raggedright',
+  'noindent',
+  'indent',
+  'phantomsection',
+  'smallskip',
+  'medskip',
+  'bigskip',
+]);
+const SILENT_WITH_ARGUMENT = new Set(['vspace', 'hspace', 'bibliographystyle', 'nocite', 'pagestyle', 'thispagestyle']);
 // A table's horizontal rules draw as a line across it.
 const RULES = new Set(['hline', 'toprule', 'midrule', 'bottomrule']);
 const UNIT_COMMANDS = new Set(['si', 'unit', 'SI', 'qty', 'num']);
 
 // Commands whose argument is another file of the project.
 const FILES = new Set(['input', 'include', 'subfile', 'import']);
-const SPACES = new Set(['vspace', 'hspace', 'smallskip', 'medskip', 'bigskip']);
 
 const CITES = new Set([
   'cite',
@@ -99,8 +111,9 @@ const CITES = new Set([
   'textcite',
   'autocite',
   'footcite',
-  'nocite',
 ]);
+// Citations that read as part of the sentence: Lee (2021) shows, not [Lee 2021].
+const TEXTUAL = new Set(['citet', 'textcite', 'citealt', 'citealp', 'citeauthor', 'citeyear']);
 const REFS = new Set(['ref', 'eqref', 'autoref', 'cref', 'Cref', 'pageref', 'nameref', 'vref']);
 type ListKind = 'bullet' | 'number' | 'term' | 'reference';
 const LISTS: Record<string, ListKind> = {
@@ -132,43 +145,14 @@ const COLORS: Record<string, string> = {
   yellow: '#ffff00',
 };
 const VERBATIM = new Set(['verbatim', 'verbatim*', 'lstlisting', 'minted', 'comment', 'Verbatim', 'alltt']);
-// The longest argument drawn as a structure; a longer one is most likely an unclosed brace.
-const MAX_ARGUMENT = 2000;
-
-/** Where the brace group opened at `open` closes, or -1 when it runs past a paragraph or
- * too far to be one argument. */
-function closing(source: string, open: number): number {
-  let depth = 0;
-  const limit = Math.min(source.length, open + MAX_ARGUMENT);
-  for (let index = open; index < limit; index++) {
-    const char = source[index];
-    if (char === '\\') index++;
-    else if (char === '{') depth++;
-    else if (char === '}' && --depth === 0) return index;
-    else if (char === '%') index = lineEnd(source, index) - 1;
-    else if (char === '\n' && /^[ \t]*\n/.test(source.slice(index + 1, index + 80))) return -1;
-  }
-  return -1;
-}
-
-function lineEnd(source: string, from: number): number {
-  const end = source.indexOf('\n', from);
-  return end === -1 ? source.length : end;
-}
-
-/** Skips optional arguments and spaces after a command; returns where its `{` is, or -1. */
-function braceAfter(source: string, from: number): number {
-  let index = from;
-  for (let optional = 0; optional < 3; optional++) {
-    while (source[index] === ' ' || source[index] === '\t') index++;
-    if (source[index] !== '[') break;
-    const close = source.indexOf(']', index);
-    if (close === -1 || close - index > 200 || source.slice(index, close).includes('\n')) return -1;
-    index = close + 1;
-  }
-  while (source[index] === ' ' || source[index] === '\t') index++;
-  return source[index] === '{' ? index : -1;
-}
+// What prose types for a sign the keyboard lacks, longest first.
+const TYPED: [string, string][] = [
+  ['---', '—'],
+  ['--', '–'],
+  ['``', '“'],
+  ["''", '”'],
+  ['~', '\u00a0'],
+];
 
 const cache = new WeakMap<Text, VisualItem[]>();
 
@@ -204,11 +188,16 @@ function scan(source: string, math: { from: number; to: number; text: string; bl
       continue;
     }
     if (char !== '\\') {
-      index++;
+      const typed = "-`'~".includes(char) ? TYPED.find(([text]) => source.startsWith(text, index)) : undefined;
+      if (typed) items.push({ kind: 'text', text: typed[1], from: index, to: index + typed[0].length });
+      index += typed ? typed[0].length : 1;
       continue;
     }
     const name = /^\\([A-Za-z@]+)(\*?)/.exec(source.slice(index, index + 40));
     if (!name) {
+      // An escaped sign reads as the sign.
+      const sign = source[index + 1];
+      if (sign && '%&_#$'.includes(sign)) items.push({ kind: 'text', text: sign, from: index, to: index + 2 });
       index += 2;
       continue;
     }
@@ -250,7 +239,8 @@ function scan(source: string, math: { from: number; to: number; text: string; bl
       const key = reference ? /^\s*\{[^{}\n]*\}/.exec(source.slice(end, end + 200)) : null;
       if (key) end += key[0].length;
       if (source[end] === ' ') end++;
-      items.push({ kind: 'item', list: list.list, number: ++list.count, term, from: index, to: end });
+      const number = ++list.count;
+      items.push({ kind: 'item', list: list.list, depth: lists.length, number, term, from: index, to: end });
       index = end;
       continue;
     }
@@ -278,8 +268,17 @@ function scan(source: string, math: { from: number; to: number; text: string; bl
         innerFrom: brace + 1,
         innerTo: close,
       });
-      index = brace + 1;
+      // An address is no prose: its -- and ~ stay as they are.
+      index = command === 'url' ? close + 1 : brace + 1;
       continue;
+    }
+    if (close !== -1 && command === 'href' && source[close + 1] === '{') {
+      const end = closing(source, close + 1);
+      if (end !== -1) {
+        items.push({ kind: 'style', style: 'link', from: index, to: end + 1, innerFrom: close + 2, innerTo: end });
+        index = close + 2;
+        continue;
+      }
     }
     if (close !== -1 && (command === 'label' || command === 'includegraphics')) {
       const text = source.slice(brace + 1, close).trim();
@@ -350,18 +349,9 @@ function scan(source: string, math: { from: number; to: number; text: string; bl
       index = close + 1;
       continue;
     }
-    if (SPACES.has(command)) {
-      // \vspace{1em} reads as ↕ 1em; the skips have no argument.
-      const sized = command.endsWith('space');
-      if (sized && close === -1) {
-        items.push({ kind: 'command', from: index, to: after });
-        index = after;
-        continue;
-      }
-      const end = sized ? close + 1 : after;
-      const text = sized ? source.slice(brace + 1, close).trim() : command.replace('skip', '');
-      const arrow = command === 'hspace' ? '↔' : '↕';
-      items.push({ kind: 'layout', layout: 'space', text: `${arrow} ${text}`, from: index, to: end });
+    if (SILENT.has(command) || (close !== -1 && SILENT_WITH_ARGUMENT.has(command))) {
+      const end = SILENT.has(command) ? after : close + 1;
+      items.push({ kind: 'layout', layout: 'silent', text: '', from: index, to: end });
       index = end;
       continue;
     }
@@ -386,9 +376,16 @@ function scan(source: string, math: { from: number; to: number; text: string; bl
     if (command === 'begin' || command === 'end') {
       const environment = /^\s*\{([^{}\n]*)\}(?:\[([^\]\n]*)\])?/.exec(source.slice(after, after + 120));
       if (environment) {
-        const end = after + environment[0].length;
+        let end = after + environment[0].length;
         const name = environment[1].trim();
         const title = environment[2]?.trim() ?? '';
+        // A width or a placement belongs to the edge: \begin{minipage}{0.4\textwidth}.
+        if (command === 'begin' && SIZED.has(name))
+          while (source[end] === '{') {
+            const close = closing(source, end);
+            if (close === -1) break;
+            end = close + 1;
+          }
         if (command === 'begin' && TABULARS.has(name)) tabular(source, name, end, index, items);
         items.push({ kind: 'env', edge: command, name, title, from: index, to: end });
         index = end;
@@ -431,8 +428,39 @@ function skipGroup(source: string, index: number): number {
   return close === -1 ? index : close + 1;
 }
 
-// Environments drawn as a box: amsthm's theorems as the preamble names them, proofs and abstracts.
-const BOXES = new Set(['proof', 'abstract']);
+// Environments that print a name of their own, besides the theorems the preamble defines.
+const NAMED: Record<string, string> = { proof: 'Proof', abstract: 'Abstract' };
+// Environments that float with a caption: the cursor anywhere in one shows its commands.
+const FIGURES = /^(?:figure|wrapfigure|subfigure|sidewaysfigure|SCfigure|marginfigure)\*?$/;
+const TABLES = /^(?:table|wraptable|subtable|sidewaystable|longtable|margintable)\*?$/;
+// Environments that only place what they hold, so their edges print nothing. Any other
+// environment keeps its name in view: what it prints isn't known here.
+const PLACING = new Set([
+  'document',
+  'itemize',
+  'enumerate',
+  'description',
+  'thebibliography',
+  'center',
+  'flushleft',
+  'flushright',
+  'quote',
+  'quotation',
+  'verse',
+  'minipage',
+  'subequations',
+  'appendices',
+]);
+// Environments that take a width or a placement in braces.
+const SIZED = new Set(['minipage', 'wrapfigure', 'wraptable', 'subfigure', 'subtable', 'thebibliography']);
+// Environments whose lines are set in from the margins, and how each line is drawn.
+const INSET: Record<string, string> = {
+  abstract: 'cm-tex-abstract',
+  quote: 'cm-tex-quote',
+  quotation: 'cm-tex-quote',
+  verse: 'cm-tex-quote',
+  center: 'cm-tex-center',
+};
 const theoremCache = new WeakMap<Text, Map<string, string>>();
 
 /** The theorem environments a document defines with \newtheorem, and the names they print. */
@@ -446,35 +474,54 @@ export function theoremNames(doc: Text): Map<string, string> {
   return names;
 }
 
+/** Whether the reader has placed the cursor since the view was shown. Until then it only
+ * stands where the document opened, and the page draws whole. */
+const placed = StateField.define<boolean>({
+  create: () => false,
+  // The transaction that shows the view may move the cursor to where the text starts.
+  update: (value, transaction) =>
+    value || transaction.docChanged || (transaction.selection !== undefined && !transaction.reconfigured),
+});
+
 /** Whether the selection touches a structure, so its source shows for editing. */
 function touched(state: EditorState, from: number, to: number): boolean {
+  if (state.field(placed, false) === false) return false;
   return state.selection.ranges.some(range => range.from <= to && range.to >= from);
+}
+
+/** The preamble of a main file, up to the end of its `\begin{document}` line; null when
+ * something else shares that line, or there is none. */
+function preambleEnd(doc: Text): number | null {
+  const begin = visualItems(doc).find(item => item.kind === 'env' && item.edge === 'begin' && item.name === 'document');
+  if (!begin) return null;
+  const line = doc.lineAt(begin.from);
+  return line.text.trim() === doc.sliceString(begin.from, begin.to) ? line.to : null;
+}
+
+/** Where the text of a main file starts, for a cursor that stood at its very beginning. */
+export function bodyStart(doc: Text): number {
+  const end = preambleEnd(doc);
+  return end === null ? 0 : Math.min(end + 1, doc.length);
 }
 
 class LabelWidget extends WidgetType {
   readonly kind: string;
   readonly text: string;
   readonly title: string;
-  /** A file the label opens when clicked: `\input`'s, as TeX reads it from the main file. */
-  readonly path: string;
-  constructor(kind: string, text: string, title = '', path = '') {
+  constructor(kind: string, text: string, title = '') {
     super();
     this.kind = kind;
     this.text = text;
     this.title = title;
-    this.path = path;
   }
   override eq(other: LabelWidget): boolean {
-    return (
-      other.kind === this.kind && other.text === this.text && other.title === this.title && other.path === this.path
-    );
+    return other.kind === this.kind && other.text === this.text && other.title === this.title;
   }
   toDOM(): HTMLElement {
     const label = document.createElement('span');
     label.className = `cm-tex-label cm-tex-${this.kind}`;
     label.textContent = this.text;
     if (this.title) label.title = this.title;
-    if (this.path) label.dataset.path = this.path;
     return label;
   }
   override ignoreEvent(): boolean {
@@ -487,16 +534,20 @@ class FormulaWidget extends WidgetType {
   readonly block: boolean;
   readonly macros: Record<string, string>;
   readonly dark: boolean;
-  constructor(text: string, block: boolean, macros: Record<string, string>, dark: boolean) {
+  /** The number the last compile gave it, printed at the margin. */
+  readonly number: string;
+  constructor(text: string, block: boolean, macros: Record<string, string>, dark: boolean, number = '') {
     super();
     this.text = text;
     this.block = block;
     this.macros = macros;
     this.dark = dark;
+    this.number = number;
   }
   override eq(other: FormulaWidget): boolean {
     return (
       other.text === this.text &&
+      other.number === this.number &&
       other.block === this.block &&
       other.dark === this.dark &&
       sameMacros(other.macros, this.macros)
@@ -505,7 +556,16 @@ class FormulaWidget extends WidgetType {
   toDOM(view: EditorView): HTMLElement {
     const element = document.createElement(this.block ? 'div' : 'span');
     element.className = this.block ? 'cm-tex-formula cm-tex-formula-block' : 'cm-tex-formula';
-    typeset(element, { text: this.text, block: this.block, dark: this.dark, macros: this.macros }, view);
+    // Typesetting may finish later and replaces what its element holds, so the number
+    // stands beside it.
+    const formula = this.number ? document.createElement('div') : element;
+    typeset(formula, { text: this.text, block: this.block, dark: this.dark, macros: this.macros }, view);
+    if (this.number) {
+      const number = document.createElement('span');
+      number.className = 'cm-tex-equation-number';
+      number.textContent = `(${this.number})`;
+      element.append(formula, number);
+    }
     return element;
   }
   override ignoreEvent(): boolean {
@@ -597,7 +657,24 @@ export const visualSymbols = Facet.define<() => LatexSymbols | undefined, () => 
   combine: values => values[0] ?? (() => undefined),
 });
 
+/** Which item ends the environment each `\begin` item starts, by their places in the list. */
+function environmentEnds(items: VisualItem[]): Map<number, number> {
+  const ends = new Map<number, number>();
+  const open: { name: string; index: number }[] = [];
+  for (const [index, item] of items.entries()) {
+    if (item.kind !== 'env') continue;
+    if (item.edge === 'begin') open.push({ name: item.name, index });
+    else {
+      const at = open.map(entry => entry.name).lastIndexOf(item.name);
+      if (at !== -1) ends.set(open.splice(at)[0].index, index);
+    }
+  }
+  return ends;
+}
+
 const hidden = Decoration.replace({});
+const hiddenLine = Decoration.replace({ block: true });
+const codeLine = Decoration.line({ class: 'cm-tex-code' });
 const marks: Record<string, Decoration> = {
   italic: Decoration.mark({ class: 'cm-tex-italic' }),
   bold: Decoration.mark({ class: 'cm-tex-bold' }),
@@ -622,10 +699,42 @@ export function visualDecorations(state: EditorState): DecorationSet {
   const symbols = state.facet(visualSymbols)();
   const preamble = preambleText(state);
   const theorems = preamble ? new Map([...theoremNames(preamble), ...theoremNames(doc)]) : theoremNames(doc);
-  const boxes: { name: string; line: number }[] = [];
-  // A table drawn whole covers the structures inside it.
+  const numbers = symbols?.numbers ?? {};
+  const numberOf = (label: string) => (Object.hasOwn(numbers, label) ? numbers[label] : '');
+  const items = visualItems(doc);
+  // The environments around the item being drawn, innermost last.
+  const around: { name: string; item: number; line: number; open: boolean; label: string }[] = [];
+  const ends = environmentEnds(items);
+  // A block drawn whole covers the structures inside it.
   let covered = -1;
-  for (const item of visualItems(doc)) {
+  // The heading the cursor is on shows the \label written under it too.
+  let headingLine = -1;
+
+  /** Draws a command that prints nothing: gone with its line, or back at the cursor. */
+  const scaffold = (from: number, to: number, open: boolean) => {
+    if (open) {
+      found.push(marks.command.range(from, to));
+      return;
+    }
+    const line = doc.lineAt(from);
+    if (to <= line.to && !(line.text.slice(0, from - line.from) + line.text.slice(to - line.from)).trim())
+      found.push(hiddenLine.range(line.from, line.to));
+    else found.push(hidden.range(from, to));
+  };
+
+  const setup = preambleEnd(doc);
+  if (setup !== null) {
+    covered = setup + 1;
+    if (touched(state, 0, setup)) {
+      // Setup is code, so it reads as code while it is open.
+      for (let at = 0; at <= setup; at = doc.lineAt(at).to + 1) found.push(codeLine.range(at));
+    } else {
+      const widget = new PreambleWidget(tFor(locale, 'latex.preamble'));
+      found.push(Decoration.replace({ widget, block: true }).range(0, setup));
+    }
+  }
+
+  for (const [index, item] of items.entries()) {
     if (item.from < covered) continue;
     const open = touched(state, item.from, item.to);
     switch (item.kind) {
@@ -647,10 +756,38 @@ export function visualDecorations(state: EditorState): DecorationSet {
         if (!open) {
           found.push(hidden.range(item.from, item.titleFrom));
           found.push(hidden.range(item.titleTo, item.to));
-        }
+        } else headingLine = line.number;
         break;
       }
       case 'style':
+        if (item.style === 'caption') {
+          const float = around.filter(entry => FIGURES.test(entry.name) || TABLES.test(entry.name)).at(-1);
+          const line = doc.lineAt(item.from);
+          if (float) found.push(Decoration.line({ class: 'cm-tex-caption-line' }).range(line.from));
+          if (float && !open && item.innerFrom > item.from) {
+            // A caption prints what it captions: Table 2. The number is the last compile's.
+            const kind = TABLES.test(float.name) ? 'latex.refTable' : 'latex.refFigure';
+            const name = tFor(locale, kind, { name: numberOf(float.label) }).trim();
+            found.push(
+              Decoration.replace({ widget: new LabelWidget('caption-kind', `${name}.`) }).range(
+                item.from,
+                item.innerFrom,
+              ),
+            );
+            found.push(hidden.range(item.innerTo, item.to));
+            if (item.innerTo > item.innerFrom) found.push(marks.caption.range(item.innerFrom, item.innerTo));
+            break;
+          }
+        }
+        if (item.style === 'note' && !open) {
+          // A footnote stands where its mark prints, set apart from the sentence.
+          found.push(
+            Decoration.replace({ widget: new LabelWidget('note-mark', '[') }).range(item.from, item.innerFrom),
+          );
+          found.push(Decoration.replace({ widget: new LabelWidget('note-mark', ']') }).range(item.innerTo, item.to));
+          if (item.innerTo > item.innerFrom) found.push(marks.note.range(item.innerFrom, item.innerTo));
+          break;
+        }
         if (item.innerTo > item.innerFrom) found.push(marks[item.style].range(item.innerFrom, item.innerTo));
         if (!open) {
           found.push(hidden.range(item.from, item.innerFrom));
@@ -667,13 +804,18 @@ export function visualDecorations(state: EditorState): DecorationSet {
           item.kind === 'cite'
             ? citationLabel(item.keys, symbols, locale)
             : referenceLabel(item.keys, locale, symbols?.numbers, item.command);
-        const widget = new LabelWidget(item.kind, text, item.keys.join(', '));
+        const kinds: string[] = [item.kind];
+        if (item.kind === 'cite' && !TEXTUAL.has(item.command)) kinds.push('cm-tex-bracketed');
+        const { kind } = item;
+        if (item.keys.some(key => undefinedKey(doc, symbols, kind, key))) kinds.push('cm-tex-undefined');
+        const widget = new LabelWidget(kinds.join(' '), text, item.keys.join(', '));
         found.push(Decoration.replace({ widget }).range(item.from, item.to));
         break;
       }
       case 'item': {
         const line = doc.lineAt(item.from);
-        found.push(Decoration.line({ class: 'cm-tex-item' }).range(line.from));
+        const style = `padding-left: ${1.6 * item.depth}em`;
+        found.push(Decoration.line({ class: 'cm-tex-item', attributes: { style } }).range(line.from));
         if (open) {
           found.push(marks.command.range(item.from, item.to));
           break;
@@ -686,9 +828,9 @@ export function visualDecorations(state: EditorState): DecorationSet {
               : item.list === 'reference'
                 ? `[${item.term || item.number}]`
                 : item.term;
-        found.push(
-          Decoration.replace({ widget: new LabelWidget(`item-${item.list}`, text) }).range(item.from, item.to),
-        );
+        // The source's own indentation goes too: the list's depth sets the item in.
+        const from = line.text.slice(0, item.from - line.from).trim() ? item.from : line.from;
+        found.push(Decoration.replace({ widget: new LabelWidget(`item-${item.list}`, text) }).range(from, item.to));
         break;
       }
       case 'math': {
@@ -701,7 +843,9 @@ export function visualDecorations(state: EditorState): DecorationSet {
           item.block &&
           !start.text.slice(0, item.from - start.from).trim() &&
           !end.text.slice(item.to - end.from).trim();
-        const widget = new FormulaWidget(item.text, item.block, macros, dark);
+        const labels = item.block ? [...doc.sliceString(item.from, item.to).matchAll(/\\label\s*\{([^{}]+)\}/g)] : [];
+        const number = labels.length === 1 ? numberOf(labels[0][1].trim()) : '';
+        const widget = new FormulaWidget(item.text, item.block, macros, dark, number);
         found.push(
           ownLines
             ? Decoration.replace({ widget, block: true }).range(start.from, end.to)
@@ -710,41 +854,64 @@ export function visualDecorations(state: EditorState): DecorationSet {
         break;
       }
       case 'env': {
-        const box = theorems.has(item.name) || BOXES.has(item.name);
-        if (box && item.edge === 'begin') boxes.push({ name: item.name, line: doc.lineAt(item.from).number });
-        const opened = box && item.edge === 'end' ? boxes.map(entry => entry.name).lastIndexOf(item.name) : -1;
-        if (opened !== -1) {
-          for (let number = boxes[opened].line; number <= doc.lineAt(item.from).number; number++)
-            found.push(Decoration.line({ class: 'cm-tex-box' }).range(doc.line(number).from));
-          boxes.splice(opened);
-        }
-        if (open) {
-          found.push(marks.command.range(item.from, item.to));
-          break;
-        }
-        // An edge alone on its line keeps the line, drawn small; its source returns at the cursor.
         const line = doc.lineAt(item.from);
-        if (!(line.text.slice(0, item.from - line.from) + line.text.slice(item.to - line.from)).trim())
-          found.push(Decoration.line({ class: `cm-tex-edge cm-tex-edge-${item.edge}` }).range(line.from));
-        const name = theorems.get(item.name) ?? item.name;
-        const text = box && item.title ? `${name} (${item.title})` : name;
-        found.push(
-          item.edge === 'begin'
-            ? Decoration.replace({ widget: new LabelWidget(box ? 'env cm-tex-box-title' : 'env', text) }).range(
-                item.from,
-                item.to,
-              )
-            : item.name === 'proof'
-              ? Decoration.replace({ widget: new LabelWidget('qed', '∎') }).range(item.from, item.to)
-              : hidden.range(item.from, item.to),
-        );
+        const floats = FIGURES.test(item.name) || TABLES.test(item.name);
+        let shown = open;
+        if (item.edge === 'begin') {
+          const end = ends.get(index);
+          if (floats && end !== undefined) shown = touched(state, item.from, items[end].to);
+          // The last label is the float's own: its subfigures' come before it.
+          const label = floats
+            ? items
+                .slice(index, end)
+                .filter(inner => inner.kind === 'tag' && inner.tag === 'label')
+                .at(-1)
+            : null;
+          around.push({
+            name: item.name,
+            item: index,
+            line: line.number,
+            open: floats && shown,
+            label: label?.kind === 'tag' ? label.text : '',
+          });
+        } else {
+          const at = around.findIndex(entry => ends.get(entry.item) === index);
+          if (at !== -1) {
+            const begun = around[at];
+            shown ||= begun.open;
+            const inset = INSET[item.name];
+            if (inset)
+              for (let number = begun.line + 1; number < line.number; number++)
+                found.push(Decoration.line({ class: inset }).range(doc.line(number).from));
+            around.splice(at);
+          }
+        }
+        const named = theorems.get(item.name) ?? NAMED[item.name];
+        // A table reached here isn't drawn, so all of its source shows.
+        if (TABULARS.has(item.name)) found.push(marks.command.range(item.from, item.to));
+        else if (item.edge === 'end') {
+          if (item.name === 'proof' && !shown)
+            found.push(Decoration.replace({ widget: new LabelWidget('qed', '∎') }).range(item.from, item.to));
+          else scaffold(item.from, item.to, shown);
+        } else if (named !== undefined && !shown) {
+          const text = item.name === 'abstract' ? named : `${named}${item.title ? ` (${item.title})` : ''}.`;
+          if (item.name === 'abstract') found.push(Decoration.line({ class: 'cm-tex-center' }).range(line.from));
+          found.push(Decoration.replace({ widget: new LabelWidget('named', text) }).range(item.from, item.to));
+        } else if (floats || PLACING.has(item.name) || shown) scaffold(item.from, item.to, shown);
+        else found.push(Decoration.replace({ widget: new LabelWidget('env', item.name) }).range(item.from, item.to));
         break;
       }
       case 'tag': {
         const line = doc.lineAt(item.from);
         const alone = !(line.text.slice(0, item.from - line.from) + line.text.slice(item.to - line.from)).trim();
-        if (open) found.push(marks.command.range(item.from, item.to));
-        else if (item.tag === 'graphic' && alone) {
+        if (item.tag === 'label')
+          scaffold(
+            item.from,
+            item.to,
+            open || around.some(entry => entry.open) || line.number === headingLine || line.number === headingLine + 1,
+          );
+        else if (open) found.push(marks.command.range(item.from, item.to));
+        else if (alone) {
           // A figure's image alone on its line draws in its place.
           const folders = preamble ? [...graphicsPaths(preamble), ...graphicsPaths(doc)] : graphicsPaths(doc);
           const candidates = graphicCandidates(item.text, folders, mainFolder(symbols?.current));
@@ -752,9 +919,7 @@ export function visualDecorations(state: EditorState): DecorationSet {
           found.push(Decoration.replace({ widget, block: true }).range(line.from, line.to));
         } else
           found.push(
-            Decoration.replace({
-              widget: new LabelWidget(item.tag === 'label' ? 'key' : 'graphic', item.text, item.text),
-            }).range(item.from, item.to),
+            Decoration.replace({ widget: new LabelWidget('graphic', item.text, item.text) }).range(item.from, item.to),
           );
         break;
       }
@@ -790,26 +955,40 @@ export function visualDecorations(state: EditorState): DecorationSet {
         break;
       case 'file':
         if (open) found.push(marks.command.range(item.from, item.to));
-        else
-          found.push(
-            Decoration.replace({
-              widget: new LabelWidget(
-                'file',
-                item.path,
-                tFor(locale, 'latex.openFile', { file: item.path }),
-                item.path,
-              ),
-            }).range(item.from, item.to),
-          );
+        else {
+          const file = inputFile(item.path);
+          const read = symbols?.included?.find(candidate => candidate.path === file);
+          const hint = tFor(locale, 'latex.openFile', { file: item.path });
+          const widget = new FileWidget(item.path, read ? fileTitle(read) : null, hint);
+          found.push(Decoration.replace({ widget }).range(item.from, item.to));
+        }
         break;
       case 'layout': {
+        if (item.layout === 'silent') {
+          scaffold(item.from, item.to, open || around.some(entry => entry.open));
+          break;
+        }
         if (open) {
           found.push(marks.command.range(item.from, item.to));
           break;
         }
-        const text = item.layout === 'space' ? item.text : tFor(locale, LAYOUTS[item.layout]);
+        const line = doc.lineAt(item.from);
+        if (item.layout === 'maketitle' && line.text.trim() === '\\maketitle') {
+          // The title may be set in the main file while a chapter prints it.
+          const own = titleBlock(doc.sliceString(0, item.from), true);
+          const block = own.title || !preamble ? own : titleBlock(preamble.toString(), false);
+          if (block.title || block.authors.length) {
+            const widget = new TitleWidget(block);
+            found.push(Decoration.replace({ widget, block: true }).range(line.from, line.to));
+            break;
+          }
+        }
+        const text = tFor(locale, LAYOUTS[item.layout]);
+        const references = item.layout === 'bibliography' || item.layout === 'printbibliography';
+        if (references) found.push(Decoration.line({ class: 'cm-tex-heading cm-tex-h2' }).range(line.from));
         const title = item.layout === 'bibliography' ? item.text : doc.sliceString(item.from, item.to);
-        found.push(Decoration.replace({ widget: new LabelWidget('layout', text, title) }).range(item.from, item.to));
+        const widget = new LabelWidget(references ? 'plain' : 'layout', text, title);
+        found.push(Decoration.replace({ widget }).range(item.from, item.to));
         break;
       }
       case 'comment':
@@ -833,14 +1012,43 @@ const field = StateField.define<DecorationSet>({
 });
 
 const theme = EditorView.baseTheme({
-  // Prose reads in a text face, as in the PDF; commands left as source stay code (below).
+  // The page: prose at Markdown's size in a text face, in a column, without line numbers.
+  // Commands left as source stay code (below).
   '& > .cm-scroller > .cm-content.cm-tex-document': {
     fontFamily: 'var(--lino-prose-font, -apple-system, BlinkMacSystemFont, system-ui, sans-serif)',
+    fontSize: 'var(--lino-prose-size, inherit)',
+    maxWidth: '42em',
+    margin: '0 auto',
+    padding: '40px 32px max(120px, 35vh)',
   },
-  '.cm-tex-heading': { fontWeight: '650', lineHeight: '1.35' },
-  '.cm-tex-h1': { fontSize: '1.6em', paddingTop: '0.6em' },
-  '.cm-tex-h2': { fontSize: '1.35em', paddingTop: '0.5em' },
-  '.cm-tex-h3': { fontSize: '1.18em', paddingTop: '0.35em' },
+  '&.cm-tex-page > .cm-scroller > .cm-gutters': { display: 'none' },
+  // A page has no current line; the cursor shows the place.
+  '&.cm-tex-page > .cm-scroller > .cm-content .cm-activeLine': { background: 'transparent' },
+  '.cm-tex-code': {
+    fontFamily: 'var(--code-font, ui-monospace, monospace)',
+    fontSize: '0.84em',
+  },
+  '.cm-tex-preamble': { fontSize: '0.78em', color: 'var(--ot-muted)', paddingBottom: '0.6em' },
+  '.cm-tex-preamble span': { cursor: 'pointer' },
+  '.cm-tex-preamble span::before': { content: '"›"', display: 'inline-block', width: '0.9em' },
+  '.cm-tex-preamble span:hover': { color: 'var(--ot-text)' },
+  '.cm-tex-titleblock': { textAlign: 'center', padding: '1.2em 0 1.4em', lineHeight: '1.4' },
+  '.cm-tex-titleblock [data-at]': { cursor: 'text' },
+  '.cm-tex-maintitle': { fontSize: '1.7em', lineHeight: '1.25', color: 'var(--ot-heading)', textWrap: 'balance' },
+  '.cm-tex-authors': {
+    display: 'flex',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: '0.5em 2.4em',
+    marginTop: '0.9em',
+  },
+  '.cm-tex-affiliation, .cm-tex-date': { fontSize: '0.88em', color: 'var(--ot-muted)' },
+  '.cm-tex-date': { marginTop: '0.8em' },
+  '.cm-tex-heading': { fontWeight: '650', lineHeight: '1.35', color: 'var(--ot-heading)' },
+  // Spacing names .cm-line too: the editor theme sets a line's own padding to nothing.
+  '.cm-line.cm-tex-h1': { fontSize: '1.6em', paddingTop: '0.7em' },
+  '.cm-line.cm-tex-h2': { fontSize: '1.32em', paddingTop: '0.7em' },
+  '.cm-line.cm-tex-h3': { fontSize: '1.12em', paddingTop: '0.5em' },
   '.cm-tex-h4, .cm-tex-h5, .cm-tex-h6': { fontSize: '1.05em' },
   '.cm-tex-italic': { fontStyle: 'italic' },
   '.cm-tex-bold': { fontWeight: '650' },
@@ -853,64 +1061,57 @@ const theme = EditorView.baseTheme({
     fontSize: '0.86em',
     opacity: '0.62',
   },
-  '.cm-tex-label': {
-    padding: '0 5px',
-    margin: '0 1px',
-    borderRadius: '4px',
-    fontSize: '0.88em',
-    cursor: 'text',
+  // What a structure prints is text, so it carries no box; only what can be followed has colour.
+  '.cm-tex-label': { cursor: 'text' },
+  '.cm-tex-cite, .cm-tex-ref, .cm-tex-link': { color: 'var(--ot-link)' },
+  '.cm-tex-bracketed::before': { content: '"["' },
+  '.cm-tex-bracketed::after': { content: '"]"' },
+  // One the project doesn't have prints as [?], so it stands out before it does.
+  '.cm-tex-undefined': { color: 'var(--ot-error)', textDecoration: 'underline wavy 1px', textUnderlineOffset: '3px' },
+  '.cm-line.cm-tex-caption-line': { textAlign: 'center', fontSize: '0.92em', paddingTop: '0.3em' },
+  '.cm-tex-caption-kind': { fontWeight: '650', marginRight: '0.4em' },
+  '.cm-tex-note': { fontSize: '0.88em', color: 'var(--ot-muted)' },
+  '.cm-tex-note-mark, .cm-tex-env, .cm-tex-graphic, .cm-tex-layout': {
+    fontSize: '0.84em',
+    color: 'var(--ot-muted)',
   },
-  '&light .cm-tex-label': { background: 'rgba(60, 110, 200, 0.10)', color: '#2f5db5' },
-  '&dark .cm-tex-label': { background: 'rgba(120, 160, 240, 0.16)', color: '#9db8f0' },
-  '.cm-tex-caption': { fontStyle: 'italic', opacity: '0.85' },
-  '.cm-tex-note': { fontSize: '0.88em', opacity: '0.75' },
-  '.cm-tex-link': { textDecoration: 'underline', opacity: '0.85' },
-  '.cm-tex-edge': { fontSize: '0.8em' },
-  '.cm-tex-label.cm-tex-env': { fontVariant: 'small-caps', letterSpacing: '0.03em', opacity: '0.8' },
-  '.cm-tex-label.cm-tex-key, .cm-tex-label.cm-tex-graphic': { opacity: '0.7', fontSize: '0.8em' },
-  '.cm-tex-label.cm-tex-key::before': { content: '"#"' },
-  '.cm-tex-label.cm-tex-graphic::before': { content: '"▣ "' },
-  '.cm-tex-label.cm-tex-plain': {
-    padding: '0',
-    margin: '0',
-    background: 'none',
-    color: 'inherit',
-    fontSize: 'inherit',
-  },
+  '.cm-tex-named': { fontWeight: '650' },
+  '.cm-tex-center': { textAlign: 'center' },
+  '.cm-line.cm-tex-abstract': { fontSize: '0.94em', padding: '0 2.4em' },
+  '.cm-line.cm-tex-quote': { padding: '0 1.8em' },
   '.cm-tex-rule': { fontSize: '0.4em', lineHeight: '1', boxShadow: 'inset 0 -1px currentColor', opacity: '0.5' },
-  '.cm-tex-label.cm-tex-file::before': { content: '"↳ "' },
-  '.cm-tex-label.cm-tex-file': { cursor: 'pointer' },
-  '.cm-tex-label.cm-tex-layout': { opacity: '0.62', fontSize: '0.78em', letterSpacing: '0.02em' },
-  '&light .cm-tex-label.cm-tex-layout': { background: 'rgba(0, 0, 0, 0.05)', color: 'inherit' },
-  '&dark .cm-tex-label.cm-tex-layout': { background: 'rgba(255, 255, 255, 0.07)', color: 'inherit' },
-  '.cm-tex-item': { paddingLeft: '1.4em', textIndent: '-1.1em' },
-  '.cm-tex-label.cm-tex-item-bullet, .cm-tex-label.cm-tex-item-number, .cm-tex-label.cm-tex-item-reference': {
+  '.cm-tex-file': { display: 'inline-block', cursor: 'pointer' },
+  '.cm-tex-file-h1, .cm-tex-file-h2, .cm-tex-file-h3': { paddingTop: '0.7em' },
+  '.cm-tex-file-title': { color: 'var(--ot-heading)', fontWeight: '650', fontSize: '1.12em', marginRight: '0.6em' },
+  '.cm-tex-file-h1 .cm-tex-file-title': { fontSize: '1.6em' },
+  '.cm-tex-file-h2 .cm-tex-file-title': { fontSize: '1.32em' },
+  '.cm-tex-file-name': { fontSize: '0.84em', color: 'var(--ot-muted)' },
+  '.cm-tex-file:hover .cm-tex-file-name': { color: 'var(--ot-link)', textDecoration: 'underline' },
+  '.cm-tex-item': { textIndent: '-1.3em' },
+  '.cm-tex-item-bullet, .cm-tex-item-number, .cm-tex-item-reference': {
     display: 'inline-block',
-    minWidth: '1.1em',
-    padding: '0',
-    margin: '0',
-    background: 'none',
-    color: 'inherit',
+    minWidth: '1.3em',
     textIndent: '0',
   },
-  '.cm-tex-label.cm-tex-item-term': {
-    padding: '0',
-    margin: '0 0.4em 0 0',
-    background: 'none',
-    color: 'inherit',
-    fontWeight: '650',
-  },
+  '.cm-tex-item-term': { marginRight: '0.4em', fontWeight: '650' },
   '.cm-tex-graphic-block': { textAlign: 'center', padding: '0.4em 0' },
   '.cm-tex-graphic-block img': { maxWidth: '100%', maxHeight: '420px', objectFit: 'contain' },
   '.cm-tex-table': { padding: '0.5em 0', overflowX: 'auto' },
   '.cm-tex-table table': { borderCollapse: 'collapse', margin: '0 auto', fontSize: '0.94em' },
   '.cm-tex-table td': { padding: '2px 10px', verticalAlign: 'baseline' },
-  '.cm-tex-box': { borderLeft: '2px solid rgba(127, 127, 127, 0.35)', paddingLeft: '0.8em' },
-  '.cm-tex-label.cm-tex-box-title': { fontWeight: '650', fontVariant: 'normal', letterSpacing: '0', opacity: '1' },
-  '.cm-tex-label.cm-tex-qed': { background: 'none', color: 'inherit', float: 'right' },
-  '.cm-tex-formula-block': { display: 'block', textAlign: 'center', padding: '0.4em 0' },
-  '.cm-tex-formula-pending': { fontFamily: 'var(--code-font, ui-monospace, monospace)', opacity: '0.7' },
-  '.cm-tex-formula-error': { textDecoration: 'underline wavy rgba(200, 60, 40, 0.6)' },
+  '.cm-tex-qed': { float: 'right' },
+  '.cm-tex-formula-block': { display: 'block', position: 'relative', textAlign: 'center', padding: '0.4em 0' },
+  '.cm-tex-equation-number': { position: 'absolute', right: '0', top: '50%', transform: 'translateY(-50%)' },
+  '.cm-tex-formula-pending': {
+    fontFamily: 'var(--code-font, ui-monospace, monospace)',
+    fontSize: '0.84em',
+    color: 'var(--ot-muted)',
+  },
+  '.cm-tex-formula-block.cm-tex-formula-pending, .cm-tex-formula-block .cm-tex-formula-pending': {
+    whiteSpace: 'pre-wrap',
+    textAlign: 'left',
+  },
+  '.cm-tex-formula-error': { color: 'var(--ot-error)' },
 });
 
 /** The Document view of a TeX source, for a compartment the editor switches; `symbols`
@@ -922,16 +1123,30 @@ export function latexVisual(
   return [
     visualSymbols.of(symbols),
     visualOpen.of(open),
+    placed,
     field,
     theme,
+    EditorView.editorAttributes.of({ class: 'cm-tex-page' }),
     EditorView.contentAttributes.of({ class: 'cm-tex-document' }),
     // An included file's label reads as a link, so a click opens the file; its source
     // is a click beside it, or the arrow keys, away.
     EditorView.domEventHandlers({
       mousedown(event, view) {
         if (event.button !== 0 || event.shiftKey || event.altKey) return false;
-        const target = event.target instanceof Element ? event.target.closest<HTMLElement>('.cm-tex-file') : null;
-        const path = target?.dataset.path;
+        const target = event.target instanceof Element ? event.target : null;
+        // A line of the title, or the closed preamble, goes to where it is written.
+        const at = target?.closest<HTMLElement>('.cm-content [data-at]')?.dataset.at;
+        if (at !== undefined) {
+          event.preventDefault();
+          view.dispatch({
+            selection: { anchor: Math.min(Number(at), view.state.doc.length) },
+            scrollIntoView: true,
+            userEvent: 'select.pointer',
+          });
+          view.focus();
+          return true;
+        }
+        const path = target?.closest<HTMLElement>('.cm-tex-file')?.dataset.path;
         if (!path) return false;
         event.preventDefault();
         view.state.facet(visualOpen)(inputFile(path));
