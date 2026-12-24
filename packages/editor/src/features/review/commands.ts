@@ -212,7 +212,8 @@ export function addComment(view: EditorView): boolean {
   if (state.readOnly) return false;
   const range = state.selection.main;
   const text = state.sliceDoc(range.from, range.to);
-  const highlight = !range.empty && !/\n\s*\n/.test(text) && !/[{}]/.test(text);
+  // Only words are marked as what the comment is about; a selected space is just a place.
+  const highlight = /\S/.test(text) && !/\n\s*\n/.test(text) && !/[{}]/.test(text);
   const insert = highlight ? `{==${text}==}{>><<}` : '{>><<}';
   const from = highlight ? range.from : range.to;
   const caret = from + insert.length - 3;

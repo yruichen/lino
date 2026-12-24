@@ -238,6 +238,17 @@ impl Host {
         });
     }
 
+    /// Opens a note from the Review page with its review started: at once when it is open
+    /// already, else once its text is in the editor.
+    pub fn open_review(&mut self, id: TabId, path: PathBuf) {
+        if let Some(tab) = self.open_tab_of(&path) {
+            self.open_here(id, path);
+            return self.command(tab, "review-flashcards");
+        }
+        self.review_arrival = path.canonicalize().ok();
+        self.open_here(id, path);
+    }
+
     fn paper_identified(&self, id: TabId, path: &Path, identity: PaperIdentity) {
         let found = PaperFileIdentity {
             path: path.to_string_lossy().into_owned(),

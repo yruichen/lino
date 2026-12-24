@@ -1,4 +1,12 @@
-import { Facet, StateField, type EditorState, type Extension, type Range, type Text } from '@codemirror/state';
+import {
+  Facet,
+  StateField,
+  Transaction,
+  type EditorState,
+  type Extension,
+  type Range,
+  type Text,
+} from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
 import { localeFacet } from '../../localization/editor.ts';
 import { tFor, type Locale } from '../../localization/index.ts';
@@ -230,10 +238,18 @@ function scan(source: string, math: { from: number; to: number; text: string; bl
       const list = lists[lists.length - 1];
       let end = after;
       let term = '';
-      const label = /^\s*\[([^\]\n]*)\]/.exec(source.slice(after, after + 200));
+      // Beamer's overlay specification, \item<2->, only says on which slide the item
+      // appears; it may stand before or after the label, and the item reads the same.
+      const overlay = () => {
+        const spec = /^\s*<[^<>\n]*>/.exec(source.slice(end, end + 100));
+        if (spec) end += spec[0].length;
+      };
+      overlay();
+      const label = /^\s*\[([^\]\n]*)\]/.exec(source.slice(end, end + 200));
       if (label) {
         term = label[1].trim();
         end += label[0].length;
+        overlay();
       }
       // A reference's key is part of its marker: \bibitem{knuth} reads as [1].
       const key = reference ? /^\s*\{[^{}\n]*\}/.exec(source.slice(end, end + 200)) : null;
@@ -474,18 +490,20 @@ export function theoremNames(doc: Text): Map<string, string> {
   return names;
 }
 
-/** Whether the reader has placed the cursor since the view was shown. Until then it only
- * stands where the document opened, and the page draws whole. */
-const placed = StateField.define<boolean>({
-  create: () => false,
-  // The transaction that shows the view may move the cursor to where the text starts.
+/** Whether the writer has put the cursor anywhere yet. A file opens with the cursor at its
+ * start, or where a main file's text starts, where nobody placed it, so the opening heading
+ * or title reads as typeset until the writer clicks, moves or types; a cursor put anywhere
+ * else counts as placed. */
+const engaged = StateField.define<boolean>({
+  create: ({ doc, selection: { main, ranges } }) =>
+    ranges.length > 1 || (main.head > 0 && (!main.empty || main.head !== bodyStart(doc))),
   update: (value, transaction) =>
-    value || transaction.docChanged || (transaction.selection !== undefined && !transaction.reconfigured),
+    value || transaction.docChanged || (!!transaction.selection && !!transaction.annotation(Transaction.userEvent)),
 });
 
 /** Whether the selection touches a structure, so its source shows for editing. */
 function touched(state: EditorState, from: number, to: number): boolean {
-  if (state.field(placed, false) === false) return false;
+  if (state.field(engaged, false) === false) return false;
   return state.selection.ranges.some(range => range.from <= to && range.to >= from);
 }
 
@@ -1123,7 +1141,7 @@ export function latexVisual(
   return [
     visualSymbols.of(symbols),
     visualOpen.of(open),
-    placed,
+    engaged,
     field,
     theme,
     EditorView.editorAttributes.of({ class: 'cm-tex-page' }),

@@ -116,6 +116,18 @@ export function markMatches(element: HTMLElement, line: string, pattern: RegExp 
   if (at < line.length) element.append(line.slice(at));
 }
 
+/** A long line, shown from a little before its first match, so the narrow sidebar row
+ * shows the match and not only the words ahead of it. */
+export function nearMatch(line: string, pattern: RegExp | null, lead = 16): string {
+  if (!pattern) return line;
+  pattern.lastIndex = 0;
+  const first = [...line.matchAll(pattern)].find(match => match[0])?.index ?? 0;
+  pattern.lastIndex = 0;
+  if (first <= lead + 8) return line;
+  const start = line.lastIndexOf(' ', first - lead) + 1 || first - lead;
+  return `…${line.slice(start)}`;
+}
+
 function baseName(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1);
 }
@@ -220,7 +232,7 @@ export function folderSearchRows(): { rows: Row[]; notes: string[]; empty: strin
           element.innerHTML = '<span class="search-line"></span><span class="label"></span>';
           element.querySelector('.search-line')!.textContent = String(hit.line);
           const preview = hit.preview.trimStart();
-          markMatches(element.querySelector<HTMLElement>('.label')!, preview, pattern);
+          markMatches(element.querySelector<HTMLElement>('.label')!, nearMatch(preview, pattern), pattern);
           element.title = `${path}:${hit.line}\n${preview}`;
         },
         activate: () => post({ kind: 'open-hit', path, line: hit.line }),

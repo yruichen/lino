@@ -368,7 +368,7 @@ export const ko: Messages = {
   'latex.layoutReferences': '참고 문헌',
   'latex.layoutAppendix': '부록',
   'latex.preamble': '프리앰블',
-  'bibliography.citeHint': '마지막으로 편집한 LaTeX 문서에서 이 항목을 인용',
+  'bibliography.citeHint': '마지막으로 편집한 논문이나 노트에서 이 항목을 인용',
   'bibliography.duplicate': '복제',
   'bibliography.delete': '삭제',
   'bibliography.showSource': '소스에서 보기',
@@ -511,6 +511,9 @@ export const ko: Messages = {
   'citations.missing': '키가 {key}인 참고문헌 항목이 없습니다.',
   'citations.unknown': '{key}은(는) Lino가 읽은 참고문헌에 없습니다.',
   'citations.library': '내 라이브러리에서',
+  'citations.none': '아직 인용할 문헌이 없습니다',
+  'citations.noneHint':
+    '머리말의 bibliography:에 .bib 파일을 적거나, 이 노트 옆에 .bib를 두거나, 설정에서 내 라이브러리를 고르세요.',
   'citations.inFile': '{file}, {line}번째 줄',
   'citations.references': '참고문헌',
   'crossrefs.fig': '그림 {number}',

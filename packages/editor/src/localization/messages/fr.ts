@@ -394,7 +394,7 @@ export const fr: Messages = {
   'latex.layoutReferences': 'Références',
   'latex.layoutAppendix': 'Annexe',
   'latex.preamble': 'Préambule',
-  'bibliography.citeHint': 'Citer cette entrée dans le dernier document LaTeX modifié',
+  'bibliography.citeHint': 'Citer cette entrée dans le dernier article ou la dernière note modifiés',
   'bibliography.duplicate': 'Dupliquer',
   'bibliography.delete': 'Supprimer',
   'bibliography.showSource': 'Afficher dans la source',
@@ -538,6 +538,9 @@ export const fr: Messages = {
   'citations.missing': 'Aucune entrée bibliographique n’a la clé {key}.',
   'citations.unknown': '{key} ne figure dans aucune bibliographie que Lino a pu lire.',
   'citations.library': 'Depuis Ma bibliothèque',
+  'citations.none': 'Aucune référence à citer pour l’instant',
+  'citations.noneHint':
+    'Indiquez un fichier .bib sous bibliography: dans l’en-tête, placez-en un à côté de cette note ou choisissez Ma bibliothèque dans les Réglages.',
   'citations.inFile': '{file}, ligne {line}',
   'citations.references': 'Références',
   'crossrefs.fig': 'Figure {number}',

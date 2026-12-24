@@ -56,7 +56,10 @@ impl Host {
             Some(document) if document.text => menus::Tools::Text,
             _ => menus::Tools::Markdown,
         };
-        if tools == menus::Tools::Latex {
+        // A note beside a PDF is left out: Cite writes to documents in a tab of their own.
+        let writing = matches!(tools, menus::Tools::Latex | menus::Tools::Markdown)
+            && tab.is_some_and(|tab| tab.reading.is_none() && tab.document.session.is_some());
+        if writing {
             self.latex_recent = self.active;
         }
         self.menus.fit(tools);

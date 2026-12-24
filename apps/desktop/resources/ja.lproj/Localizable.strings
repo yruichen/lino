@@ -130,6 +130,7 @@
 "menu.readAloud" = "読み上げ";
 "menu.stopReading" = "読み上げを停止";
 "menu.replace" = "検索と置換…";
+"menu.goToLine" = "行へ移動…";
 "menu.findNext" = "次を検索";
 "menu.findPrevious" = "前を検索";
 "menu.gotoLine" = "行へ移動…";
@@ -304,6 +305,7 @@
 "writing.typewriter" = "タイプライターモード";
 "compare.show" = "保存以降の変更を表示";
 "compare.changes" = "変更 %ld 件";
+"compare.changeOne" = "変更 1 件";
 "compare.noChanges" = "変更なし";
 "compare.nextHint" = "前回の保存以降の次の変更へ移動";
 "compare.next" = "保存後の次の変更";

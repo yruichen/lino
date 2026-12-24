@@ -360,7 +360,8 @@
 .ot-library-header,
 .ot-library-row {
   display: grid;
-  grid-template-columns: minmax(84px, 1fr) minmax(90px, 1.25fr) minmax(140px, 3fr) 84px minmax(96px, 0.9fr);
+  /* Small enough together to fit beside the panel when the sidebar and inspector are open. */
+  grid-template-columns: minmax(72px, 1fr) minmax(80px, 1.25fr) minmax(120px, 3fr) 68px minmax(88px, 0.9fr);
 }
 .ot-library-header {
   margin: 0 28px;

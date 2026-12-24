@@ -410,6 +410,11 @@ impl Host {
                     .arrival
                     .take_if(|(wanted, _)| Some(&*wanted) == canonical.as_ref())
                     .map(|(_, line)| line);
+                let review = canonical.is_some()
+                    && self
+                        .review_arrival
+                        .take_if(|wanted| Some(&*wanted) == canonical.as_ref())
+                        .is_some();
                 let key = self.view_key(&json);
                 self.call(
                     id,
@@ -429,6 +434,15 @@ impl Host {
                             host.first_document_attached(id);
                             host.focus_editor(id);
                             host.first_document_shown(id);
+                        }
+                        // Last, so the review keeps the keyboard the editor was just given.
+                        if review {
+                            host.call(
+                                id,
+                                "command",
+                                vec![json!("review-flashcards")],
+                                |_, _, _| {},
+                            );
                         }
                     },
                 );

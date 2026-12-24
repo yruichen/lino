@@ -130,6 +130,7 @@
 "menu.readAloud" = "Leer en voz alta";
 "menu.stopReading" = "Dejar de leer en voz alta";
 "menu.replace" = "Buscar y reemplazar…";
+"menu.goToLine" = "Ir a la línea…";
 "menu.findNext" = "Buscar siguiente";
 "menu.findPrevious" = "Buscar anterior";
 "menu.gotoLine" = "Ir a la línea…";
@@ -304,6 +305,7 @@
 "writing.typewriter" = "Modo máquina de escribir";
 "compare.show" = "Mostrar cambios desde el último guardado";
 "compare.changes" = "%ld cambios";
+"compare.changeOne" = "1 cambio";
 "compare.noChanges" = "Sin cambios";
 "compare.nextHint" = "Ir al siguiente cambio desde la última vez que guardaste";
 "compare.next" = "Cambio siguiente desde el guardado";

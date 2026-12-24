@@ -59,6 +59,16 @@ export class Settings {
   private readonly backdrop = document.createElement('div');
   private readonly search = document.createElement('input');
   private readonly searchField = document.createElement('label');
+  // The sheet and its two panes stay put while their contents are drawn again: WebKit on
+  // Linux kept scrolling a pane that had been replaced, so the wheel stopped moving the
+  // page after a page was chosen or a setting changed.
+  private readonly sheet = document.createElement('div');
+  private readonly title = document.createElement('h2');
+  private readonly closeButton = document.createElement('button');
+  private readonly nav = document.createElement('nav');
+  private readonly content = document.createElement('div');
+  /** The page and search the content shows, to keep its place when it is drawn again. */
+  private shown = '';
   private page: Page = 'general';
   private section = '';
   private visible = false;
@@ -84,6 +94,22 @@ export class Settings {
         this.render();
       }
     });
+    this.sheet.className = 'settings-sheet';
+    this.sheet.tabIndex = -1;
+    // A title bar across the sheet, then the page list beside the page.
+    const header = document.createElement('header');
+    header.className = 'settings-header';
+    this.closeButton.className = 'icon-button settings-close';
+    this.closeButton.innerHTML = icon('close', 18);
+    this.closeButton.addEventListener('click', () => this.close());
+    header.append(this.title, this.closeButton);
+    this.nav.className = 'settings-nav';
+    this.content.className = 'settings-content';
+    const body = document.createElement('div');
+    body.className = 'settings-body';
+    body.append(this.nav, this.content);
+    this.sheet.append(header, body);
+    this.backdrop.append(this.sheet);
   }
   get open(): boolean {
     return this.visible;
@@ -113,24 +139,11 @@ export class Settings {
     const query = this.search.value.trim().toLocaleLowerCase();
     const searching = document.activeElement === this.search;
     const caret = [this.search.selectionStart, this.search.selectionEnd];
-    const sheet = document.createElement('div');
-    sheet.className = 'settings-sheet';
-    sheet.tabIndex = -1;
-    // A title bar across the sheet, then the page list beside the page.
-    const header = document.createElement('header');
-    header.className = 'settings-header';
-    const title = document.createElement('h2');
-    title.textContent = t('menu.settings', 'Settings').replace('…', '');
-    const close = document.createElement('button');
-    close.className = 'icon-button settings-close';
-    close.title = t('menu.close', 'Close');
-    close.innerHTML = icon('close', 18);
-    close.addEventListener('click', () => this.close());
-    header.append(title, close);
-    const nav = document.createElement('nav');
-    nav.className = 'settings-nav';
+    this.title.textContent = t('menu.settings', 'Settings').replace('…', '');
+    this.closeButton.title = t('menu.close', 'Close');
+    const nav = this.nav;
     this.search.placeholder = t('workspace.quickSearch', 'Search');
-    nav.append(this.searchField);
+    nav.replaceChildren(this.searchField);
     for (const [page, key, label, glyph] of pages) {
       const button = document.createElement('button');
       button.className = 'action';
@@ -146,10 +159,13 @@ export class Settings {
       if (groupEnds.has(page))
         nav.append(Object.assign(document.createElement('hr'), { className: 'settings-divider' }));
     }
-    const content = document.createElement('div');
-    content.className = 'settings-content';
+    const content = this.content;
+    // The same page keeps its place as it is drawn again; another page starts at its top.
+    const place = `${this.page}\n${query}`;
+    const scroll = place === this.shown ? content.scrollTop : 0;
+    this.shown = place;
     const heading = document.createElement('h3');
-    content.append(heading);
+    content.replaceChildren(heading);
     if (query) {
       // Searching shows the matching rows of every page, each under its page's name.
       heading.textContent = t('workspace.quickSearch', 'Search');
@@ -174,12 +190,6 @@ export class Settings {
       heading.textContent = t(key, label);
       content.append(...builders[this.page](value));
     }
-    const body = document.createElement('div');
-    body.className = 'settings-body';
-    body.append(nav, content);
-    sheet.append(header, body);
-    const scroll = this.backdrop.querySelector('.settings-content')?.scrollTop ?? 0;
-    this.backdrop.replaceChildren(sheet);
     content.scrollTop = scroll;
     const section = this.section && content.querySelector(`[data-section="${this.section}"]`);
     this.section = '';
@@ -187,6 +197,6 @@ export class Settings {
     if (searching) {
       this.search.focus();
       this.search.setSelectionRange(caret[0], caret[1]);
-    } else if (!this.backdrop.contains(document.activeElement)) sheet.focus();
+    } else if (!this.backdrop.contains(document.activeElement)) this.sheet.focus();
   }
 }
