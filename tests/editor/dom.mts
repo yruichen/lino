@@ -14,7 +14,11 @@ export function setupDOM() {
   const win = dom.window;
   // Modules imported before this call (CodeMirror reads it at load to pick ⌘ or Ctrl)
   // saw Node's navigator; jsdom's reports no platform, so it reports the same one.
-  Object.defineProperty(win.navigator, 'platform', { value: globalThis.navigator?.platform ?? '' });
+  // A test may still name another platform.
+  Object.defineProperty(win.navigator, 'platform', {
+    configurable: true,
+    value: globalThis.navigator?.platform ?? '',
+  });
   for (const name of [
     'window',
     'Window',
