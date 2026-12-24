@@ -350,6 +350,13 @@ impl Host {
                 }
             }
             "choose-folder" => self.choose_folder(id),
+            "place-latex-project" => {
+                if let (Some(name), Some(template)) =
+                    (message["name"].as_str(), message["template"].as_str())
+                {
+                    self.place_latex_project(id, name, template);
+                }
+            }
             "switch-folder" => {
                 if let Some(root) = message["root"].as_str() {
                     self.open_folder(id, std::path::Path::new(root));

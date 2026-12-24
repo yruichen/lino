@@ -349,6 +349,7 @@
 "workspace.newFile" = "새로운 파일";
 "workspace.newFolder" = "새로운 폴더";
 "workspace.newLatexProject" = "새 LaTeX 프로젝트";
+"workspace.projectLocation" = "프로젝트를 둘 위치를 선택하세요";
 "workspace.templateArticle" = "논문";
 "workspace.templateThesis" = "학위 논문 또는 보고서";
 "workspace.templateSlides" = "슬라이드 (Beamer)";

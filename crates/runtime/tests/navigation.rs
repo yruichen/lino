@@ -275,3 +275,40 @@ fn quick_open_includes_native_media_without_admitting_binary_editing_sessions() 
             .is_err());
     }
 }
+#[test]
+fn an_empty_query_lists_recent_files_and_then_the_rest_of_the_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("Paper");
+    fs::create_dir_all(folder.join("sections")).unwrap();
+    for name in ["main.tex", "notes.md", "sections/intro.tex"] {
+        fs::write(folder.join(name), "text").unwrap();
+    }
+    let runtime = DocumentRuntime::default();
+    let initial = runtime
+        .configure_navigation(&dir.path().join("nav.json"), vec![])
+        .unwrap();
+    let values = NavigationPreferences {
+        locations: vec![folder.to_string_lossy().into_owned()],
+        ..Default::default()
+    };
+    runtime.update_navigation(initial.revision, values).unwrap();
+    runtime
+        .note_navigation_file(&folder.join("notes.md"))
+        .unwrap();
+    let open = folder.join("main.tex");
+    let found = runtime
+        .quick_files(
+            "",
+            Some(&folder),
+            Some(open.to_str().unwrap()),
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+    let listed: Vec<_> = found
+        .files
+        .iter()
+        .map(|file| (file.name.as_str(), file.location.is_empty()))
+        .collect();
+    // The open file is left out, and a recent one is not listed twice.
+    assert_eq!(listed, [("notes.md", true), ("intro.tex", false)]);
+}

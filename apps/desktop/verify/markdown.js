@@ -238,7 +238,7 @@
     window.shell.welcome(welcome);
     check(
       'welcome-lists-start-and-recent',
-      labels('.welcome-row .label').join(',') === 'New Document,Open File…,Open Folder…,Ideas.md',
+      labels('.welcome-row .label').join(',') === 'New Document,New LaTeX Project…,Open File…,Open Folder…,Ideas.md',
     );
     check('welcome-takes-the-keyboard', document.activeElement?.classList.contains('welcome'));
     button('.welcome-row .label', 'New Document')?.click();

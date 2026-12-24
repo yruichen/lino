@@ -349,6 +349,7 @@
 "workspace.newFile" = "Nouveau fichier";
 "workspace.newFolder" = "Nouveau dossier";
 "workspace.newLatexProject" = "Nouveau projet LaTeX";
+"workspace.projectLocation" = "Choisissez où placer le projet";
 "workspace.templateArticle" = "Article";
 "workspace.templateThesis" = "Thèse ou rapport";
 "workspace.templateSlides" = "Diapositives (Beamer)";

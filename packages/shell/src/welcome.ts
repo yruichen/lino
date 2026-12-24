@@ -1,3 +1,4 @@
+import { askProject } from './entries.ts';
 import { icon, type IconName } from './icons.ts';
 import { t, keys as platformKeys } from './i18n.ts';
 import { lino, onChange, post, state } from './state.ts';
@@ -102,9 +103,15 @@ export function showWelcome(
   lead.className = 'welcome-lead';
   lead.textContent = t('setup.writeSubtitle', 'Start with a blank page, or open something you’re working on.');
 
+  // The kind and the name are asked here; the host then asks for the place.
+  const project = row('sigma', `${t('workspace.newLatexProject', 'New LaTeX Project')}…`, '', () => {
+    const { left, bottom } = project.getBoundingClientRect();
+    askProject(left, bottom, (name, template) => post({ kind: 'place-latex-project', name, template }));
+  });
   const start = section(
     t('welcome.start', 'Start'),
     row('pen', t('setup.newDocument', 'New Document'), '', () => hideWelcome(true)),
+    project,
     row('file', t('setup.openFile', 'Open File…'), '⌘O', () => post({ kind: 'menu', id: 'open' })),
     row('folder', t('workspace.openFolder', 'Open Folder…'), '⇧⌘O', () => post({ kind: 'choose-folder' })),
   );

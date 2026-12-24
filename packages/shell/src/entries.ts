@@ -110,27 +110,33 @@ const PROJECT_TEMPLATES: [template: string, key: string, label: string, name: st
   ['slides', 'workspace.templateSlides', 'Slides (Beamer)', 'Slides'],
 ];
 
-/** Asks which kind of project, then its folder's name, then makes it and opens its main file. */
-function newProject(folder: string, x: number, y: number, shown: (folder: string) => void): void {
+/** Asks which kind of project, then its folder's name. */
+export function askProject(x: number, y: number, make: (name: string, template: string) => void): void {
   showMenu(
     PROJECT_TEMPLATES.map(([template, key, label, name]) => ({
       label: t(key, label),
       run: async () => {
         const chosen = await askName(t('workspace.newLatexProject', 'New LaTeX Project'), name, x, y);
-        if (chosen === null) return;
-        shown(folder);
-        post({
-          kind: 'entry-mutate',
-          operation: 'new-latex-project',
-          source: '',
-          target: join(folder, chosen),
-          template,
-        });
+        if (chosen !== null) make(chosen, template);
       },
     })),
     x,
     y,
   );
+}
+
+/** Makes a project in `folder` and opens its main file. */
+function newProject(folder: string, x: number, y: number, shown: (folder: string) => void): void {
+  askProject(x, y, (name, template) => {
+    shown(folder);
+    post({
+      kind: 'entry-mutate',
+      operation: 'new-latex-project',
+      source: '',
+      target: join(folder, name),
+      template,
+    });
+  });
 }
 
 /** Items that make something new in `folder`, the root when empty. */

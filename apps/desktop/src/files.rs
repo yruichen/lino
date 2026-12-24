@@ -345,6 +345,51 @@ impl Host {
             ));
         });
     }
+    fn create_latex_project(
+        &mut self,
+        id: TabId,
+        folder: Arc<WorkspaceRuntime>,
+        target: String,
+        template: String,
+    ) {
+        let item = base(&target).to_owned();
+        let runtime = self.runtime.clone();
+        let proxy = self.proxy.clone();
+        std::thread::spawn(move || {
+            let result = folder
+                .new_latex_project(&runtime, &target, &template)
+                .and_then(|main| folder.path(&main))
+                .map(|path| Some(PathBuf::from(path)));
+            let _ = proxy.send_event(UserEvent::EntryChanged(id, item, result));
+        });
+    }
+    /// The welcome page's new project, already named: the user says where it goes, and
+    /// that folder becomes the window's.
+    pub fn place_latex_project(&mut self, id: TabId, name: &str, template: &str) {
+        let title = self.text(
+            "workspace.projectLocation",
+            "Choose where to put the project",
+            &[],
+        );
+        let dialog = rfd::FileDialog::new().set_title(title);
+        let dialog = match self.root(id) {
+            Some(root) => dialog.set_directory(root),
+            None => dialog,
+        };
+        let dialog = match self.tabs.get(&id) {
+            Some(doc) => dialog.set_parent(doc.window.as_ref()),
+            None => dialog,
+        };
+        let Some(place) = dialog.pick_folder() else {
+            return;
+        };
+        let folder = match WorkspaceRuntime::open(&place) {
+            Ok(folder) => Arc::new(folder),
+            Err(error) => return self.report(id, &error.message),
+        };
+        self.open_folder(id, &place);
+        self.create_latex_project(id, folder, name.to_owned(), template.to_owned());
+    }
     /// The sidebar menu's actions on an item of the window's folder, named by its path
     /// from the folder. Changes run off the window thread; `entry_changed` reports them.
     pub fn entry_message(&mut self, id: TabId, kind: &str, message: &Value) {
@@ -359,18 +404,7 @@ impl Host {
         }
         // A new LaTeX project is a folder of files, made whole, whose main file opens.
         if kind == "entry-mutate" && message["operation"].as_str() == Some("new-latex-project") {
-            let (target, template) = (text("target"), text("template"));
-            let item = base(&target).to_owned();
-            let runtime = self.runtime.clone();
-            let proxy = self.proxy.clone();
-            std::thread::spawn(move || {
-                let result = folder
-                    .new_latex_project(&runtime, &target, &template)
-                    .and_then(|main| folder.path(&main))
-                    .map(|path| Some(PathBuf::from(path)));
-                let _ = proxy.send_event(UserEvent::EntryChanged(id, item, result));
-            });
-            return;
+            return self.create_latex_project(id, folder, text("target"), text("template"));
         }
         // `None` moves the item to the Trash.
         let operation = match kind {
@@ -579,23 +613,30 @@ impl Host {
             .and_then(|session| runtime.document_path(session).ok().flatten());
         let query = query.to_owned();
         std::thread::spawn(move || {
-            let files = runtime
-                .quick_files(
-                    &query,
-                    root.as_deref().map(Path::new),
-                    current.as_deref(),
-                    &cancelled,
-                )
-                .map(|results| results.files)
-                .unwrap_or_default();
-            if cancelled.load(Ordering::Relaxed) {
-                return;
+            let browsing = query.trim().is_empty();
+            let find = |scope: Option<&Path>| {
+                let found = runtime
+                    .quick_files(&query, scope, current.as_deref(), &cancelled)
+                    .unwrap_or_default();
+                // The recent files stay listed when the folder's could not be read.
+                if cancelled.load(Ordering::Relaxed)
+                    || (browsing && scope.is_some() && found.files.is_empty())
+                {
+                    return;
+                }
+                let files = serde_json::to_value(found.files).unwrap_or_default();
+                let _ = proxy.send_event(UserEvent::Eval(
+                    id,
+                    format!("window.shell.results({request}, {files})"),
+                ));
+            };
+            // Recent files need no look at the disk, so they don't wait for the folder's.
+            if browsing {
+                find(None);
             }
-            let files = serde_json::to_value(files).unwrap_or_default();
-            let _ = proxy.send_event(UserEvent::Eval(
-                id,
-                format!("window.shell.results({request}, {files})"),
-            ));
+            if root.is_some() || !browsing {
+                find(root.as_deref().map(Path::new));
+            }
         });
     }
 }

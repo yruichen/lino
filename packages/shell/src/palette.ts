@@ -31,10 +31,11 @@ export class Palette {
   private selected = 0;
   private request = 0;
   private visible = false;
-  constructor(
-    private readonly commands: () => Command[],
-    private readonly onVisibility: (visible: boolean) => void,
-  ) {
+  private readonly commands: () => Command[];
+  private readonly onVisibility: (visible: boolean) => void;
+  constructor(commands: () => Command[], onVisibility: (visible: boolean) => void) {
+    this.commands = commands;
+    this.onVisibility = onVisibility;
     this.backdrop.className = 'palette-backdrop';
     this.panel.className = 'palette';
     this.input.className = 'palette-input';
@@ -126,7 +127,8 @@ export class Palette {
         icon: 'file' as const,
         title: file.name,
         detail: fileFolder(file.path, file.location || state.root || ''),
-        section: query ? t('palette.files', 'Files') : t('palette.recent', 'Recent'),
+        // Before a query, the recent files come first, with no folder of their own named.
+        section: query || file.location ? t('palette.files', 'Files') : t('palette.recent', 'Recent'),
         run: () => post({ kind: 'open-file', path: file.path }),
       }));
       this.items = [...headings, ...files];

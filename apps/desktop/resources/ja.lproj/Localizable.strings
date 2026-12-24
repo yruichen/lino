@@ -349,6 +349,7 @@
 "workspace.newFile" = "新規ファイル";
 "workspace.newFolder" = "新規フォルダ";
 "workspace.newLatexProject" = "新規 LaTeX プロジェクト";
+"workspace.projectLocation" = "プロジェクトの保存場所を選択";
 "workspace.templateArticle" = "論文";
 "workspace.templateThesis" = "学位論文・レポート";
 "workspace.templateSlides" = "スライド (Beamer)";
