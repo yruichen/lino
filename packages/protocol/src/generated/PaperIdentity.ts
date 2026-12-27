@@ -2,19 +2,15 @@
 import type { PaperEntry } from "./PaperEntry";
 
 /**
- * Which paper a PDF is, and what My Library holds for it.
+ * Which paper a PDF open for reading is, and the library's entry for it.
  */
 export type PaperIdentity = {
 /**
  * The DOI (`10.1145/…`) or arXiv identifier (`arXiv:1706.03762`) the PDF names, if
  * any.
  */
-identifier: string | null,
+identifier: string | null, entry: PaperEntry | null,
 /**
- * My Library's entry for it.
+ * Whether the library has a PDF of it, this one or another copy.
  */
-entry: PaperEntry | null,
-/**
- * My Library's file name, when one is set.
- */
-library: string | null, };
+kept: boolean, };

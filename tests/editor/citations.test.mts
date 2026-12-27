@@ -119,7 +119,7 @@ test('suggestions, marks and cards come from the host list, the document’s own
     assert.equal(card.querySelector('strong')!.textContent, 'On Things');
     assert.match(card.textContent!, /Doe · 2020/);
     assert.match(card.textContent!, /refs\.bib, line 3/);
-    assert.match(citationCard(view.state, 'lib1999').textContent!, /From My References/);
+    assert.match(citationCard(view.state, 'lib1999').textContent!, /From your library/);
     assert.equal(citationCard(view.state, 'nope').textContent, 'No bibliography entry has the key nope.');
   } finally {
     view.destroy();

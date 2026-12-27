@@ -44,6 +44,14 @@ fn mime(path: &str) -> &'static str {
         "woff" => "font/woff",
         "ttf" => "font/ttf",
         "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "tif" | "tiff" => "image/tiff",
+        "bmp" => "image/bmp",
+        "heic" => "image/heic",
+        "heif" => "image/heif",
+        "avif" => "image/avif",
         // PDF.js's image decoders compile only from a WebAssembly response.
         "wasm" => "application/wasm",
         _ => "application/octet-stream",
@@ -64,22 +72,26 @@ fn respond(
 
 /// Each tab's last compiled PDF and log, served to its preview at
 /// `editor/compiled/<tab>.pdf` and `editor/compiled/<tab>.log`, and the PDF a reading
-/// tab shows, at `editor/reading/<tab>.pdf` (kept as `reading/<tab>.pdf`), and the PDF the
-/// Library is reading for its identifier, at `editor/identify/<tab>.pdf`.
+/// tab shows, at `editor/reading/<tab>.pdf` (kept as `reading/<tab>.pdf`), the PDF the
+/// Papers tab is reading for its identifier, at `editor/identify/<tab>.pdf`, and the
+/// picture a tab shows, at `editor/picture/<tab>.<extension>`.
 pub type CompiledPdfs = Arc<Mutex<HashMap<String, Arc<Vec<u8>>>>>;
 
 pub fn serve(request: Request<Vec<u8>>, pdfs: &CompiledPdfs) -> Response<Cow<'static, [u8]>> {
     let path = request.uri().path().trim_start_matches('/');
     let held = path.strip_prefix("editor/compiled/").or_else(|| {
-        path.strip_prefix("editor/")
-            .filter(|name| name.starts_with("reading/") || name.starts_with("identify/"))
+        path.strip_prefix("editor/").filter(|name| {
+            ["reading/", "identify/", "picture/"]
+                .iter()
+                .any(|folder| name.starts_with(folder))
+        })
     });
     if let Some(name) = held {
         let bytes = pdfs.lock().ok().and_then(|files| files.get(name).cloned());
-        let kind = if name.ends_with(".pdf") {
-            "application/pdf"
-        } else {
+        let kind = if name.ends_with(".log") {
             "text/plain; charset=utf-8"
+        } else {
+            mime(name)
         };
         return match bytes {
             Some(bytes) => respond(StatusCode::OK, kind, Cow::Owned(bytes.to_vec())),
@@ -192,24 +204,8 @@ pub fn serve_background(
             .and_then(|_| std::fs::read(path).ok());
         match bytes {
             Some(bytes) => {
-                let mime = match path
-                    .extension()
-                    .and_then(|value| value.to_str())
-                    .unwrap_or_default()
-                    .to_lowercase()
-                    .as_str()
-                {
-                    "jpg" | "jpeg" => "image/jpeg",
-                    "gif" => "image/gif",
-                    "webp" => "image/webp",
-                    "svg" => "image/svg+xml",
-                    "heic" => "image/heic",
-                    "avif" => "image/avif",
-                    "tif" | "tiff" => "image/tiff",
-                    "bmp" => "image/bmp",
-                    _ => "image/png",
-                };
-                responder.respond(respond(StatusCode::OK, mime, Cow::Owned(bytes)))
+                let kind = mime(&asked.to_lowercase());
+                responder.respond(respond(StatusCode::OK, kind, Cow::Owned(bytes)))
             }
             None => responder.respond(respond(
                 StatusCode::NOT_FOUND,

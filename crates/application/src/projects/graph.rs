@@ -313,6 +313,15 @@ pub fn bib_entries(text: &str) -> Vec<BibEntry> {
         .collect()
 }
 
+/// The names in a BibTeX name list: each plain, and as written.
+pub(crate) fn people(names: &str) -> Vec<(String, &str)> {
+    split_top(names, " and ")
+        .into_iter()
+        .map(|name| (plain(name.trim()), name.trim()))
+        .filter(|(name, _)| !name.is_empty())
+        .collect()
+}
+
 /// `Lamport`, `Knuth & Lamport` or `Lamport et al.` from a BibTeX name list.
 fn short_names(names: &str) -> Option<String> {
     let names = split_top(names, " and ");

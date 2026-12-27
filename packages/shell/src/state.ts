@@ -83,6 +83,8 @@ export interface TabInfo {
   label: string;
   /** The folder it is in, when another tab has the same name. */
   folder?: string | null;
+  /** The Papers tab, which is no file. */
+  kind?: 'papers' | null;
   dirty: boolean;
 }
 export interface State {
@@ -92,10 +94,12 @@ export interface State {
   navigation: NavigationSnapshot | null;
   collapsed: boolean;
   page: SidebarPage;
-  /** This page is the Library window, which has no document. */
+  /** This page is the Papers tab, which has no document. */
   library: boolean;
-  /** The kind of document last worked on, which the Library's quotations are written for. */
+  /** The kind of document last worked on, which quotations copied from papers are written for. */
   citing: 'latex' | 'markdown';
+  /** The folder the literature library is kept in; none until something is added to it. */
+  libraryPlace: string | null;
   root: string | null;
   /** The open document, relative to the root, when it lives there. */
   current: string | null;
@@ -162,6 +166,7 @@ export const state: State = {
   page: 'files',
   library: false,
   citing: 'markdown',
+  libraryPlace: null,
   root: null,
   current: null,
   headings: [],

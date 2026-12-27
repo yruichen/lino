@@ -38,10 +38,6 @@ test('an entry in a bibliography is deleted with Ctrl+Backspace or Delete off a 
   assert.match(library, /event\.key === 'Delete'/);
 });
 
-test('a folder holding only PDFs stays out of Notes, since the Library lists them', () => {
-  assert.match(read('packages/shell/src/sidebar.ts'), /const papersOnly = /);
-});
-
 test('a project opened again shows the PDF its last build left', () => {
   assert.match(read('apps/desktop/src/projects.rs'), /self\.recall_build\(main\)/);
   assert.match(read('crates/adapters/src/compiler.rs'), /fn last_build\(/);

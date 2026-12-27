@@ -15,25 +15,19 @@ registerHooks({
 const dom = setupDOM();
 after(() => dom.dom.window.close());
 
-test('a highlight is quoted for the document it goes into', async () => {
+test('a highlight is quoted with its citation, for the document it goes into', async () => {
   // Named in a variable so the editor's type check stays out of the shell's bundler imports.
   const module = '../../packages/shell/src/highlights.ts';
   const { quotation }: { quotation(row: HighlightRow, kind: string | undefined): string } = await import(module);
-  const highlight = (page: number, text: string, entry: HighlightRow['entry']): HighlightRow => ({
-    path: '/papers/time.pdf',
-    name: 'time.pdf',
-    entry,
+  const highlight: HighlightRow = {
+    path: '/library/Papers/time/time.pdf',
+    entry: { id: 1, key: 'lamport78', title: 'Time, Clocks', author: 'Lamport', year: '1978' },
     id: 'a',
-    page,
-    text,
+    page: 2,
+    text: 'happened  before\n relation',
     comment: null,
-  });
-  // Quoted with its citation when the paper is in the library, by title and page when not.
-  const entry = { key: 'lamport78', title: 'Time, Clocks', author: 'Lamport', year: '1978' };
-  const known = highlight(2, 'happened  before\n relation', entry);
-  const unknown = highlight(5, 'passage b', null);
-  assert.equal(quotation(known, 'latex'), "``happened before relation'' \\cite[p.~2]{lamport78}");
-  assert.equal(quotation(known, 'markdown'), '“happened before relation” [@lamport78, p. 2]');
-  assert.equal(quotation(unknown, 'latex'), "``passage b'' (time, p.~5)");
-  assert.equal(quotation(unknown, undefined), '“passage b” (time, p. 5)');
+  };
+  assert.equal(quotation(highlight, 'latex'), "``happened before relation'' \\cite[p.~2]{lamport78}");
+  assert.equal(quotation(highlight, 'markdown'), '“happened before relation” [@lamport78, p. 2]');
+  assert.equal(quotation(highlight, undefined), '“happened before relation” [@lamport78, p. 2]');
 });

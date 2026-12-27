@@ -1,9 +1,9 @@
 // The Files page: the folders shown in the sidebar and in search, how images are added,
-// and how the sidebar lists files.
+// how the sidebar lists files, and where the literature library is.
 import type { EditorPreferences } from '@lino/protocol/generated/EditorPreferences';
 import { icon } from '../icons.ts';
 import { baseName, post, state } from '../state.ts';
-import { t } from '../i18n.ts';
+import { revealLabel, t } from '../i18n.ts';
 import { searchBox, textButton } from '../controls.ts';
 import { buttons, group, row, segmented, select, set, switchRow } from './controls.ts';
 
@@ -69,6 +69,33 @@ function folderList(): HTMLElement {
   return element;
 }
 
+/** Where the literature library is kept. Another folder is another library: nothing is moved. */
+function library(): HTMLElement {
+  const place = state.libraryPlace;
+  const act = (action: string) => () => post({ kind: 'library', action });
+  const entry = row(
+    t('library.folder', 'Library folder'),
+    buttons(
+      ...(place ? [textButton(revealLabel(), act('reveal'))] : []),
+      textButton(t('library.changeButton', 'Change…'), act('change')),
+    ),
+    place ?? t('library.notStarted', 'Made in Documents when you add the first paper.'),
+  );
+  if (place) {
+    // A long path breaks only after a slash.
+    const note = entry.querySelector('.setting-note')!;
+    note.replaceChildren(...place.split(/(?<=\/)/).flatMap(part => [part, document.createElement('wbr')]));
+  }
+  return group(
+    t('reading.papers', 'Papers'),
+    [entry],
+    t(
+      'library.folderDetail',
+      'Holds a copy of every PDF you add, with its highlights and note, and the list of your papers. Back up or move it as one folder, then choose it here.',
+    ),
+  );
+}
+
 export function files(value: EditorPreferences): HTMLElement[] {
   const navigation = state.navigation;
   const setNavigation = (change: Partial<NonNullable<typeof navigation>['values']>) =>
@@ -110,6 +137,7 @@ export function files(value: EditorPreferences): HTMLElement[] {
         t('settings.sortDetail', 'Folders are listed first.'),
       ),
     ]),
+    library(),
     group(
       t('settings.folders', 'Folders'),
       [row(t('settings.foldersClick', 'Click a folder to show it in this window.'), folderList(), undefined, true)],

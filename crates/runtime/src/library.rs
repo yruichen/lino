@@ -1,31 +1,19 @@
-//! My Library's file for the hosts: creating one, naming a manager that rewrites it, and
-//! copying a cited entry into a paper's own `.bib`. The chosen path itself is kept in
-//! preferences.
+//! `.bib` files for the hosts: their text with unsaved edits, adding a cited entry to a
+//! document's own, and looking an entry up by its identifier.
 use crate::{
     dispatch::{document_error, error, number, storage_error},
     DocumentRuntime,
 };
-pub use lino_application::library::{adopt, Adoption, LibraryKeeper};
+pub use lino_application::library::{adopt, Adoption};
 use lino_application::ports::StoragePort;
 use lino_document::SessionId;
 use lino_protocol::{EntryLookup, ErrorCode, LookupFailure, WireError};
 use std::path::{Path, PathBuf};
 
-/// Creates an empty library, or adopts the file already at `path` unchanged.
-pub fn create(path: &Path) -> Result<(), WireError> {
-    lino_adapters::library::create(path)
-        .map_err(|failure| error(ErrorCode::Io, &failure.to_string(), true))
-}
-
-/// The reference manager known to rewrite this file, whose next export replaces edits
-/// made in Lino.
-pub fn keeper(path: &Path) -> Option<LibraryKeeper> {
-    lino_adapters::library::keeper(path)
-}
-
 impl DocumentRuntime {
-    /// My Library's file, when one is set and still there.
-    pub fn library_file(&self) -> Option<PathBuf> {
+    /// The `.bib` earlier versions kept the user's references in, when one was chosen and
+    /// is still there: what a new literature library starts with.
+    pub(crate) fn library_file(&self) -> Option<PathBuf> {
         let path = self.preferences().ok()?.values.library_path;
         (!path.is_empty())
             .then(|| Path::new(&path).canonicalize().ok())

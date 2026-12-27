@@ -188,7 +188,7 @@ test('a citation suggestion says who wrote the paper and when', () => {
   assert.equal(bare.detail, undefined);
 });
 
-test('citations also offer My References entries the project lacks, and choosing one asks for its entry', () => {
+test('citations also offer library papers the project lacks, and choosing one asks for its entry', () => {
   withEditor('As in \\cite{sm', (editor, events) => {
     editor.setSymbols({
       labels: [],

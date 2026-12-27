@@ -2,10 +2,6 @@
 import type { HighlightRow } from "./HighlightRow";
 
 /**
- * The highlights kept beside the PDFs under a folder, for the Library's Highlights view.
+ * Every highlight in the library's PDFs, for the Highlights view.
  */
-export type HighlightList = { highlights: Array<HighlightRow>,
-/**
- * Some PDFs were left out: too many, or a folder could not be read.
- */
-truncated: boolean, };
+export type HighlightList = { highlights: Array<HighlightRow>, };

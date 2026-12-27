@@ -64,6 +64,7 @@ impl Host {
                 "current": self.current_entry(id),
                 "presentation": self.presentation,
                 "sidebarView": self.frames.get(&frame).map(|entry| &entry.sidebar_view),
+                "sidebarSearch": self.frames.get(&frame).map(|entry| &entry.sidebar_search),
             }),
         );
         self.title_frame(frame);
@@ -134,6 +135,9 @@ impl Host {
     /// What a tab is called: its file's name, also while the file is still opening, or
     /// "Untitled", "Untitled 2", … by the number its untitled document took.
     pub fn tab_label(&self, tab: &Tab) -> String {
+        if tab.library {
+            return self.text("reading.papers", "Papers", &[]);
+        }
         if let Some(label) = &tab.document.label {
             return label.clone();
         }
@@ -176,7 +180,13 @@ impl Host {
                     // folder each is in.
                     let shared = labels.iter().filter(|(_, other)| other == label).count() > 1;
                     let folder = shared
-                        .then(|| tab.coming.clone().or_else(|| self.document_file(*id)))
+                        .then(|| {
+                            tab.coming
+                                .clone()
+                                .or_else(|| tab.reading.clone())
+                                .or_else(|| tab.picture.clone())
+                                .or_else(|| self.document_file(*id))
+                        })
                         .flatten()
                         .and_then(|path| {
                             Some(path.parent()?.file_name()?.to_string_lossy().into_owned())
@@ -184,6 +194,8 @@ impl Host {
                     Some(json!({
                         "id": id,
                         "label": label,
+                        // Its mark in the strip; a document's follows from its name.
+                        "kind": tab.library.then_some("papers"),
                         "folder": folder,
                         "dirty": tab.document.dirty,
                     }))
@@ -232,6 +244,7 @@ impl Host {
         if tab.reading.is_some() {
             self.end_reading(id);
         }
+        self.end_picture(id);
         // A PDF the Library was reading for its identifier.
         if let Ok(mut files) = self.pdfs.lock() {
             files.remove(&format!("identify/{id}.pdf"));

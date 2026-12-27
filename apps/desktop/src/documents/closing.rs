@@ -11,7 +11,12 @@ impl Host {
         };
         // Its document is opened but not yet in the page: closing now would leave the
         // document's session open behind it, so the tab closes once the document is in place.
-        if doc.opening && doc.editor_ready && doc.initial.is_none() && doc.reading.is_none() {
+        if doc.opening
+            && doc.editor_ready
+            && doc.initial.is_none()
+            && doc.reading.is_none()
+            && doc.picture.is_none()
+        {
             doc.close_when_open = true;
             return;
         }

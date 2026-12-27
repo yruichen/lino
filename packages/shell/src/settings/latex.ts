@@ -1,9 +1,7 @@
-// The LaTeX page: the engine, when to compile, and My References.
+// The LaTeX page: the engine and when to compile.
 import type { EditorPreferences } from '@lino/protocol/generated/EditorPreferences';
-import { textButton as button } from '../controls.ts';
-import { baseName, post } from '../state.ts';
-import { revealLabel, t } from '../i18n.ts';
-import { buttons, group, row, seconds_, segmented, select, set, switchRow } from './controls.ts';
+import { t } from '../i18n.ts';
+import { group, row, seconds_, segmented, select, set, switchRow } from './controls.ts';
 import { ENGINE_LIST } from '../compile-state.ts';
 
 const compileDelays = [500, 1000, 1500, 3000, 5000];
@@ -56,35 +54,5 @@ export function latex(value: EditorPreferences): HTMLElement[] {
         '⌘B always compiles. Compiling after a pause updates the PDF as you type, without saving the file; a shorter pause uses more processor time.',
       ),
     ),
-    library(value),
   ];
-}
-
-// My References is a .bib the user keeps; Settings shows where it is, and the host's dialogs
-// create or choose it.
-function library(value: EditorPreferences): HTMLElement {
-  const path = value.library_path;
-  const actions = path
-    ? buttons(
-        button(t('library.open', 'Open'), () => post({ kind: 'library' })),
-        button(revealLabel(), () => post({ kind: 'library', action: 'reveal' })),
-        button(t('library.changeButton', 'Change…'), () => post({ kind: 'library', action: 'change' })),
-      )
-    : buttons(button(t('library.setUp', 'Set Up…'), () => post({ kind: 'library' })));
-  const entry = row(path ? baseName(path) : t('library.none', 'No file yet'), actions, path ? '_' : undefined);
-  // The name is the label; under it, the folder, which breaks only after a slash.
-  const folder = entry.querySelector('.setting-note');
-  if (path && folder) {
-    const parent = path.slice(0, path.lastIndexOf('/') + 1) || path;
-    folder.replaceChildren(...parent.split(/(?<=\/)/).flatMap(part => [part, document.createElement('wbr')]));
-    folder.setAttribute('title', path);
-  }
-  return group(
-    t('library.title', 'My References'),
-    [entry],
-    t(
-      'library.detail',
-      'A .bib file of your references that you cite from in any LaTeX document. Lino remembers only where it is; the file stays yours to back up, sync and open in other apps.',
-    ),
-  );
 }

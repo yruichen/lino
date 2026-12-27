@@ -1,55 +1,64 @@
-/* The Papers window: collections, the list, and the selected item's details. */
+/* The Papers tab: collections, the list, and the selected paper's details. It is as wide as
+   the sidebar leaves it, so what it gives up when narrow follows its own width. */
 #library {
-  display: none;
-}
-body.library #app > :not(#library) {
   display: none;
 }
 body.library #library {
   flex: 1;
   min-width: 0;
-  display: grid;
-  grid-template: minmax(0, 1fr) / 208px minmax(0, 1fr) 300px;
-  background: var(--frame);
+  min-height: 0;
+  display: block;
+  container-type: inline-size;
   -webkit-user-select: none;
   user-select: none;
   cursor: default;
 }
+.library-page {
+  display: grid;
+  grid-template: minmax(0, 1fr) / 184px minmax(0, 1fr) 304px;
+  height: 100%;
+}
 #library [hidden] {
   display: none;
-}
-#library header {
-  flex: none;
-  height: var(--titlebar);
 }
 #library :is(h1, h2, h3, p) {
   margin: 0;
 }
 
-/* The collections are the sidebar's rows, over the sidebar's foot. */
+/* The collections are rows like the sidebar's, on the page beside it. */
 .library-nav {
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  border-right: 1px solid var(--hairline);
-}
-.library-collections {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
   overflow-y: auto;
-  padding: 2px var(--inset) 12px;
+  padding: 8px var(--inset) 12px;
+  border-right: 1px solid var(--hairline);
+  background: var(--bg);
 }
 /* A heading is a row, with the sidebar's space above it. */
-#library .library-collections h2 {
+#library .library-nav h2 {
   flex: none;
-  margin: 16px var(--edge) 0;
-  line-height: var(--row);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--row);
+  margin: 16px 0 0;
+  padding-left: var(--edge);
 }
-#library .library-collections h2:first-child {
-  margin-top: 0;
+.library-nav .hash {
+  color: var(--muted);
+}
+.library-name {
+  flex: none;
+  width: 100%;
+  height: calc(var(--row) - 2px);
+  margin: 1px 0;
+}
+/* A paper is held over this collection. */
+.library-collection.taking {
+  background: var(--selection);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 40%, transparent);
 }
 #library .label {
   flex: 1;
@@ -57,10 +66,6 @@ body.library #library {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-/* The chevron follows the folder's name here too. */
-#library .folder .label {
-  flex: initial;
 }
 #library .count {
   flex: none;
@@ -82,7 +87,7 @@ body.library #library {
   background: transparent;
   box-shadow: inset 0 0 0 1.5px var(--muted);
 }
-#library .dot.missing {
+#library .dot.unsorted {
   width: 9px;
   height: 9px;
   border: 1.5px dotted var(--muted);
@@ -97,14 +102,12 @@ body.library #library {
   min-height: 0;
 }
 .library-main > header {
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 8px;
+  height: 52px;
   padding: 0 calc(var(--inset) + var(--edge));
-}
-/* A table has one line, under its headings. */
-.library-columns {
-  border-bottom: 1px solid var(--border);
 }
 .library-main h1 {
   flex: 1;
@@ -119,11 +122,26 @@ body.library #library {
   flex: 0 1 220px;
   min-width: 90px;
 }
-/* The headings and every row share one set of columns. */
+/* Where a DOI is typed, and beside it how the look-up went. */
+.library-finder {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 calc(var(--inset) + var(--edge)) 12px;
+  color: var(--muted);
+  font-size: var(--small);
+}
+.library-finder .field {
+  flex: 0 1 320px;
+  min-width: 160px;
+  font-size: var(--font);
+}
+/* The headings and every row share one set of columns. A table has one line, under them. */
 .library-columns,
 .row.paper-item {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 130px) 46px 82px 82px 92px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 132px) 40px 80px 80px 80px;
   gap: 12px;
   align-items: center;
 }
@@ -131,15 +149,18 @@ body.library #library {
   flex: none;
   height: var(--row);
   padding: 0 calc(var(--inset) + var(--edge));
+  border-bottom: 1px solid var(--border);
 }
 .library-columns .cell {
   display: flex;
   align-items: center;
   gap: 4px;
+  min-width: 0;
   height: 100%;
   color: var(--muted);
   font-size: var(--small);
   text-align: left;
+  white-space: nowrap;
 }
 .library-columns .cell:hover,
 .library-columns .cell[data-sorted] {
@@ -169,10 +190,9 @@ body.library #library {
 .row.paper-item .cell.title {
   color: var(--text);
 }
-.library-columns .cell.highlights,
-.row.paper-item .cell.highlights {
-  justify-content: flex-end;
-  text-align: right;
+/* Known from a .bib file or a DOI alone: there is nothing to open yet. */
+.row.paper-item.bare .cell.title {
+  color: var(--muted);
 }
 .row.highlight-item .mark {
   flex: none;
@@ -201,13 +221,13 @@ body.library #library {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 16px;
+  gap: 4px;
   padding: 0 32px var(--titlebar);
   color: var(--muted);
   text-align: center;
 }
 .library-empty p {
-  max-width: 36ch;
+  max-width: 44ch;
   line-height: 1.5;
 }
 #library .library-note {
@@ -224,12 +244,13 @@ body.library #library {
   min-width: 0;
   min-height: 0;
   border-left: 1px solid var(--hairline);
+  background: var(--bg);
 }
 .library-detail {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 4px calc(var(--inset) + var(--edge)) 24px;
+  padding: 16px calc(var(--inset) + var(--edge)) 24px;
 }
 #library .library-detail h2 {
   font-size: var(--title);
@@ -249,42 +270,128 @@ body.library #library {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 16px;
+  margin: 12px 0;
 }
-/* One fact a line. */
-.library-detail dl {
+/* A detail a line: its name, and its value, which is edited where it stands. */
+.library-field {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  margin: 16px 0 0;
+  grid-template-columns: 88px minmax(0, 1fr);
+  align-items: start;
 }
-.library-detail :is(dt, dd) {
-  min-height: var(--row);
-  padding: calc((var(--row) - 1.35em) / 2) 0;
-}
-.library-detail dt {
-  padding-right: 16px;
+.library-field > .name {
+  padding: calc((var(--row) - 1.35em) / 2) 8px calc((var(--row) - 1.35em) / 2) 0;
   color: var(--muted);
 }
-.library-detail dd {
-  margin: 0;
+.library-detail .value {
+  display: block;
+  min-height: calc(var(--row) - 2px);
+  margin: 1px 0;
+  padding: calc((var(--row) - 4px - 1.35em) / 2) 0;
+  border-block: 1px solid transparent;
   overflow-wrap: anywhere;
   -webkit-user-select: text;
   user-select: text;
 }
-.library-detail dd:has(.library-status) {
-  padding: calc((var(--row) - var(--control)) / 2) 0;
+/* Its box shows once it is pointed at or typed in; the words stay where they are. */
+#library .library-detail .editable {
+  margin-left: -7px;
+  padding-inline: 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  outline: none;
+  cursor: text;
 }
-.library-link {
-  display: block;
-  margin-top: 2px;
+.library-detail .editable:hover {
+  background: var(--hover);
+}
+#library .library-detail .editable:focus {
+  border-color: color-mix(in srgb, var(--text) 45%, transparent);
+  background: var(--bg);
+}
+.library-detail .editable:empty::before {
+  content: attr(data-hint);
+  color: var(--muted);
+  opacity: 0.7;
+}
+.library-detail .editable:empty:focus::before {
+  content: '\200b';
+}
+.library-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding-bottom: 6px;
+  color: var(--muted);
   font-size: var(--small);
 }
 .library-status {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  -webkit-user-select: none;
-  user-select: none;
+  padding: calc((var(--row) - var(--control)) / 2) 0;
+}
+/* What the paper is filed under: words, each with the button that takes it away. */
+.library-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--row);
+  padding: calc((var(--row) - var(--control)) / 2) 0;
+}
+.library-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  height: var(--control);
+  padding-left: 6px;
+  border: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
+  border-radius: var(--radius);
+  font-size: var(--small);
+}
+.library-chip button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 100%;
+  color: var(--muted);
+}
+.library-chip button:hover {
+  color: var(--text);
+}
+.library-chips > .link-button {
+  font-size: var(--small);
+}
+.library-tag-field {
+  flex: 1 1 64px;
+  width: 64px;
+  min-width: 0;
+  height: var(--control);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--small);
+  outline: none;
+}
+.library-tag-field::placeholder {
+  color: var(--accent);
+}
+.library-tag-field:focus::placeholder {
+  color: var(--muted);
+}
+.library-removal {
+  margin-top: 20px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+}
+.library-removal .link-button {
+  color: var(--muted);
+}
+.library-removal .link-button:hover {
+  color: var(--bad);
 }
 .library-detail blockquote {
   margin: 0;
@@ -325,33 +432,31 @@ body.library #library {
   font-size: var(--small);
 }
 
-/* A narrow window gives up the least telling columns, then puts the details below. */
-@media (max-width: 1300px) {
+/* Narrower, it gives up the least telling columns, then puts the details below. */
+@container (max-width: 1120px) {
   .library-columns,
   .row.paper-item {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 104px) 40px 74px 82px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 112px) 40px 76px 72px;
   }
-  .library-columns .highlights,
-  .row.paper-item .highlights {
+  :is(.library-columns, .row.paper-item) .read {
     display: none;
   }
 }
-@media (max-width: 1080px) {
+@container (max-width: 960px) {
+  .library-page {
+    grid-template-columns: 168px minmax(0, 1fr) 280px;
+  }
   .library-columns,
   .row.paper-item {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 100px) 40px 74px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 96px) 40px;
   }
-  .library-columns .read,
-  .row.paper-item .read {
+  :is(.library-columns, .row.paper-item) :is(.progress, .added) {
     display: none;
   }
-  body.library #library {
-    grid-template-columns: 200px minmax(0, 1fr) 280px;
-  }
 }
-@media (max-width: 860px) {
-  body.library #library {
-    grid-template: minmax(0, 3fr) minmax(0, 2fr) / 190px minmax(0, 1fr);
+@container (max-width: 760px) {
+  .library-page {
+    grid-template: minmax(0, 1fr) minmax(0, 1fr) / 152px minmax(0, 1fr);
   }
   .library-nav {
     grid-row: 1 / 3;
@@ -359,11 +464,5 @@ body.library #library {
   .library-details {
     border-top: 1px solid var(--hairline);
     border-left: 0;
-  }
-  .library-details header {
-    display: none;
-  }
-  .library-detail {
-    padding-top: 16px;
   }
 }

@@ -8,11 +8,7 @@ export type HighlightRow = {
 /**
  * The PDF's path.
  */
-path: string,
-/**
- * The PDF's file name.
- */
-name: string, entry: PaperEntry | null, id: string,
+path: string, entry: PaperEntry, id: string,
 /**
  * From 1.
  */

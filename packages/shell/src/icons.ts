@@ -1,6 +1,8 @@
 // Stroke icons drawn on a 24-unit grid; colour follows the surrounding text.
 const paths = {
   plus: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
+  rotate: '<path d="M18.5 12.5a6.5 6.5 0 1 1-2-4.7L19 10"/><path d="M19 5.5V10h-4.5"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
   findText: '<circle cx="10.5" cy="10.5" r="6"/><path d="m19.5 19.5-4.7-4.7M7.8 9h5.4M7.8 12h3.6"/>',
   folder: '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
@@ -44,13 +46,15 @@ const paths = {
 export type IconName = keyof typeof paths;
 
 // The character each kind of document is known by, on a 16-unit grid: a paragraph mark for
-// notes, a sum for LaTeX, a bracketed number for references, a page for PDFs, and angle
-// brackets for other text.
+// notes, a sum for LaTeX, a bracketed number for references, a page for PDFs, a framed view
+// for pictures, and angle brackets for other text.
 const marks = {
   note: '<path class="solid" d="M8.5 2.75H6.6a3.1 3.1 0 0 0 0 6.2h1.9z"/><path d="M12.75 2.75H8.5v10.5M11.5 2.75v10.5"/>',
   latex: '<path d="M12.25 5V3H4l4.25 5L4 13h8.25v-2"/>',
   references: '<path d="M5.25 2.75H3v10.5h2.25M10.75 2.75H13v10.5h-2.25M7 6.25l1.25-.75v5"/>',
   pdf: '<path d="M3.5 2.25h9v11.5h-9zM6 5.5h4M6 8h4M6 10.5h2"/>',
+  picture:
+    '<path d="M2.25 3.25h11.5v9.5H2.25z"/><path d="m2.75 11.5 3.5-3.75 2.5 2.5 1.75-1.5 2.75 2.5"/><path class="solid" d="M10.5 6h.01"/>',
   text: '<path d="M5.75 4.25 2.25 8l3.5 3.75M10.25 4.25 13.75 8l-3.5 3.75"/>',
 };
 export type DocumentKind = keyof typeof marks;
@@ -66,6 +70,7 @@ export function fileKind(name: string): DocumentKind {
   if (/\.(tex|ltx|sty|cls)$/i.test(name)) return 'latex';
   if (/\.bib$/i.test(name)) return 'references';
   if (/\.pdf$/i.test(name)) return 'pdf';
+  if (/\.(png|jpe?g|gif|webp|tiff?|bmp|svg|hei[cf]|avif)$/i.test(name)) return 'picture';
   return /\.[a-z0-9]+$/i.test(name) && !/\.(md|markdown|mdown|mkd)$/i.test(name) ? 'text' : 'note';
 }
 

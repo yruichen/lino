@@ -2,11 +2,14 @@
 // its own; the inspector lists the PDF's contents and an entry leads to its page;
 // ⌘D bookmarks the page in view under its section's name; zoom follows the menu; Save does
 // nothing. The host then checks the place and bookmark were kept beside the PDF and the PDF
-// itself is unchanged. Run it again on the same copy: the PDF reopens where reading stopped.
+// itself is unchanged. Adding the paper to the library moves the tab to the library's copy,
+// so the second run is launched with that one, `<data>/Library/Papers/paper/paper.pdf`: it
+// reopens where reading stopped, and the Papers tab is checked too (library.js).
 // Uses a PDF with sections Introduction, Method and Results (a copy, never personal files):
 // paper.pdf from tests/fixtures/reading/paper.tex typeset twice with pdfLaTeX, in a folder
-// that also holds Preprints/ with preprint.pdf from preprint.tex; My References (the
-// `library_path` setting) is a copy of tests/fixtures/reading/library.bib.
+// that also holds Preprints/ with preprint.pdf from preprint.tex and nothing else, and the
+// run's data folder. Its `library_path` setting, the references file of earlier versions,
+// is a copy of tests/fixtures/reading/library.bib.
 (async () => {
   const passed = [];
   const failed = [];
@@ -56,42 +59,48 @@
         'note-reopens-beside-the-pdf',
         await wait(() => document.body.classList.contains('note-beside') && document.querySelector('#editor .cm-line')),
       );
-      // Papers opens in a window of its own, whose page runs library.js and hands its
-      // results over. The last thing it does is open the preprint, which comes here.
+      // Papers opens in a tab of this window, whose page runs library.js and hands its
+      // results over. The last thing it does is open the preprint, in one more tab.
       [...document.querySelectorAll('#sidebar .action')].find(item => item.textContent.trim() === 'Papers').click();
-      check('library-opens-its-window', await wait(() => window.verifiedLibrary, 40000));
+      check('library-opens-in-a-tab', await wait(() => window.verifiedLibrary, 40000));
       passed.push(...(window.verifiedLibrary?.passed ?? []));
       failed.push(...(window.verifiedLibrary?.failed ?? []));
-      check(
-        'paper-opens-beside-the-documents',
-        await wait(() => document.querySelector('.tabs')?.textContent.includes('preprint.pdf') ?? false, 6000),
-      );
-      // Its tab comes into view, so this one moves out of view; choosing this tab again
-      // brings the note beside the PDF back for the host's checks of the menus.
-      const inBackground = () => document.body.classList.contains('background');
-      check('papers-row-pdf-comes-into-view', await wait(inBackground, 10000));
+      // Choosing this tab again brings the note beside the PDF back for the host's checks of
+      // the menus. Only the page in view is told which tabs there are.
       [...document.querySelectorAll('.tabs .tab')]
         .find(tab => tab.textContent.includes('paper.pdf'))
         ?.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true }));
-      await wait(() => !inBackground());
+      check(
+        'one-window-holds-the-library-and-both-papers',
+        await wait(() => {
+          const names = [...document.querySelectorAll('.tabs .tab')].map(tab => tab.textContent);
+          return (
+            names.length === 3 && ['paper.pdf', 'Papers', 'preprint.pdf'].every((name, at) => names[at].includes(name))
+          );
+        }),
+      );
     } else {
       check('status-shows-the-page', status().includes('PDF') && status().includes('Page 1 of'));
-      // The PDF names its DOI; My References lacks it. Adding goes online only when pressed,
-      // so the suite hands the host the entry a look-up would have previewed.
+      // The PDF names its DOI, which the library lacks. Adding copies the PDF there and
+      // looks its details up; a run like this has them from the host, never from doi.org.
       check(
         'paper-is-identified-by-its-doi',
-        await wait(() => paper().includes('10.5555/lino.reading.2024') && paper().includes('Not in library.bib'), 8000),
+        await wait(
+          () => paper().includes('10.5555/lino.reading.2024') && paper().includes('Not in your library'),
+          8000,
+        ),
       );
-      check('paper-offers-adding', Boolean(paperButton('Add to My References…')));
-      shell({
-        kind: 'paper-add',
-        key: 'test2024',
-        entry:
-          '@article{test2024,\n  author = {Test, Ada},\n  title = {A Synthetic Paper},\n  year = {2024},\n  doi = {10.5555/lino.reading.2024},\n}\n',
-      });
+      check('paper-offers-adding', Boolean(paperButton('Add to Library')));
+      const pages = document.querySelector('#reader .pdf-pages');
+      paperButton('Add to Library')?.click();
       check(
         'added-paper-shows-its-entry',
-        await wait(() => paper().includes('test2024b') && paper().includes('A Synthetic Paper')),
+        await wait(() => paper().includes('test2024b') && paper().includes('A Synthetic Paper'), 10000),
+      );
+      // The tab goes on in the library's copy without drawing it anew.
+      check(
+        'reading-goes-on-in-the-copy',
+        pages === document.querySelector('#reader .pdf-pages') && pageInView() === 1,
       );
       window.shell.command('show-outline');
       check(

@@ -41,10 +41,11 @@ impl Host {
             });
         }
     }
-    /// A save changed what the Library lists, such as a note's flashcards or a PDF's
-    /// highlights: its window reads them again.
-    pub fn lists_changed(&self) {
-        if let Some(library) = self.library_tab() {
+    /// A save changed what the Papers tab shows, such as a note's flashcards or a PDF's
+    /// highlights: every one lists its papers again and reads what else it shows.
+    pub fn lists_changed(&mut self) {
+        self.list_papers();
+        for library in self.library_tabs() {
             self.shell(library, "listsChanged()");
         }
     }
@@ -206,7 +207,19 @@ impl Host {
                 self.mark("shell-ready");
                 self.apply_preferences(id);
                 self.push_folders(id);
-                self.shell_update(id, json!({ "presentation": self.presentation }));
+                let sidebar = self
+                    .tabs
+                    .get(&id)
+                    .and_then(|tab| self.frames.get(&tab.frame))
+                    .map(|entry| &entry.sidebar_view);
+                self.shell_update(
+                    id,
+                    json!({
+                        "presentation": self.presentation,
+                        "sidebarView": sidebar,
+                        "libraryPlace": self.library_place(),
+                    }),
+                );
                 if let Some(frame) = self.tabs.get(&id).map(|tab| tab.frame) {
                     self.push_tabs(frame);
                 }
@@ -247,9 +260,12 @@ impl Host {
                     self.quote_in_note(id, text, page);
                 }
             }
-            "open-library" => self.open_library(id, message["view"].as_str().unwrap_or("all")),
+            "open-library" => {
+                self.open_library(Some(id), message["view"].as_str().unwrap_or("all"))
+            }
             "library-shown" => self.library_shown(id),
-            // The Library window's part of the reading suite, whose page reports it.
+            "picture" => self.picture_message(id, message),
+            // The Papers tab's part of the reading suite, whose page reports it.
             "verify-library" if self.options.verifying => {
                 for page in self.tabs.keys().filter(|page| **page != id) {
                     self.eval(*page, &format!("window.verifiedLibrary = {message}"));
@@ -260,6 +276,14 @@ impl Host {
             // The Review page's notes are read with the papers' lists.
             kind if kind.starts_with("paper-") || kind == "card-notes" => {
                 self.paper_message(id, kind, message);
+            }
+            // Stands in for files dropped from the Finder, named from the folder that holds
+            // the run's data folder.
+            "verify-drop" if self.options.verifying => {
+                let from = self.data.canonicalize().unwrap_or_default();
+                if let (Some(from), Some(name)) = (from.parent(), message["name"].as_str()) {
+                    self.drop_files(id, vec![from.join(name)], (0, 0));
+                }
             }
             "drawn" => {
                 if let Some(frame) = self.tabs.get(&id).map(|tab| tab.frame) {
@@ -282,6 +306,20 @@ impl Host {
                     .and_then(|tab| self.frames.get_mut(&tab.frame))
                 {
                     entry.sidebar_view = message["value"].clone();
+                    // The page kept for the next tab lists the same folders ahead of time,
+                    // so a file opened from the sidebar finds it as it was.
+                    if let Some(spare) = entry.spare {
+                        self.shell_update(spare, json!({ "sidebarView": message["value"] }));
+                    }
+                }
+            }
+            "sidebar-search" => {
+                if let Some(entry) = self
+                    .tabs
+                    .get(&id)
+                    .and_then(|tab| self.frames.get_mut(&tab.frame))
+                {
+                    entry.sidebar_search = message["value"].clone();
                 }
             }
             "tab-select" => {
@@ -303,7 +341,7 @@ impl Host {
             "preferences" => {
                 match serde_json::from_value::<EditorPreferences>(message["values"].clone()) {
                     // Only the host's own dialogs choose files: the background image and
-                    // My Library's file.
+                    // the references file earlier versions kept.
                     Ok(mut values) => {
                         values.background_image = self.preferences.values.background_image.clone();
                         values.library_path = self.preferences.values.library_path.clone();
@@ -397,11 +435,9 @@ impl Host {
             "reload" => self.reload(id),
             "background" => self.choose_background(id, message["remove"] == json!(true)),
             "import-theme" => self.import_theme(id),
-            "library" => match message["action"].as_str() {
-                Some("change") => self.change_library(id),
-                Some("reveal") => self.reveal_library(),
-                _ => self.my_library(Some(id)),
-            },
+            "library" => {
+                self.library_folder_action(id, message["action"].as_str().unwrap_or_default())
+            }
             "export-theme" => self.export_theme(id),
             "verify-report" => self.verify_report(id, message),
             // Stands in for another app editing the open file during `--verify`.

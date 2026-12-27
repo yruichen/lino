@@ -87,20 +87,34 @@ pub struct OpenedReading {
     pub page: Option<u32>,
 }
 
-/// Which paper a PDF is, and what My Library holds for it.
+/// A picture opened in a tab of its own.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, TS)]
+pub struct OpenedPicture {
+    /// Where its bytes are, beside the page; another each time it is read.
+    pub url: String,
+    pub name: String,
+    /// The file's size.
+    pub bytes: u32,
+    /// Its place among the pictures in its folder, from 1, and how many there are.
+    pub index: u32,
+    pub count: u32,
+}
+
+/// Which paper a PDF open for reading is, and the library's entry for it.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, TS)]
 pub struct PaperIdentity {
     /// The DOI (`10.1145/…`) or arXiv identifier (`arXiv:1706.03762`) the PDF names, if
     /// any.
     pub identifier: Option<String>,
-    /// My Library's entry for it.
     pub entry: Option<PaperEntry>,
-    /// My Library's file name, when one is set.
-    pub library: Option<String>,
+    /// Whether the library has a PDF of it, this one or another copy.
+    pub kept: bool,
 }
 
+/// A paper in the literature library, as a line names it.
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 pub struct PaperEntry {
+    pub id: u32,
     pub key: String,
     pub title: Option<String>,
     /// Short: `Lamport`, `Knuth & Lamport`, `Lamport et al.`
@@ -108,28 +122,51 @@ pub struct PaperEntry {
     pub year: Option<String>,
 }
 
-/// The PDFs under a folder, for the Library window.
+/// The user's literature library, for the Papers tab.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, TS)]
 pub struct PaperList {
     pub papers: Vec<PaperRow>,
-    /// Some PDFs were left out: too many, or a folder could not be read.
-    pub truncated: bool,
-    /// My Library's file name, when one is set.
-    pub library: Option<String>,
+    pub collections: Vec<PaperCollection>,
+    /// Where the library is kept; none until something is added to it.
+    pub folder: Option<String>,
+    /// Why the library could not be read. Nothing in it is changed then.
+    pub problem: Option<String>,
 }
 
-/// One PDF, what is kept beside it, and which paper it is when that is known.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct PaperCollection {
+    pub id: u32,
+    pub name: String,
+}
+
+/// One paper of the library, and what is kept beside its PDF.
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 pub struct PaperRow {
-    pub path: String,
-    /// The PDF's file name.
-    pub name: String,
-    /// The folder it is in, relative to the listed folder; empty for that folder.
-    pub folder: String,
-    /// Whether the PDF has been read for its identifier since it last changed.
-    pub identified: bool,
+    pub id: u32,
+    /// What documents cite it by.
+    pub key: String,
+    pub title: Option<String>,
+    /// Short: `Lamport`, `Knuth & Lamport`, `Lamport et al.`
+    pub author: Option<String>,
+    /// Everyone, as the details edit them: `Lamport, Leslie; Knuth, Donald E.`
+    pub authors: String,
+    pub year: Option<String>,
+    /// The journal, book or publisher.
+    pub source: Option<String>,
+    /// Its DOI, or `arXiv:` and its identifier.
     pub identifier: Option<String>,
-    pub entry: Option<PaperEntry>,
+    pub tags: Vec<String>,
+    /// The collections it is in.
+    pub collections: Vec<u32>,
+    /// When it was added, in seconds since 1970.
+    #[ts(type = "number")]
+    pub added: u64,
+    /// The library's copy of its PDF; none when it has none, or it is no longer there.
+    pub path: Option<String>,
+    /// The PDF's file name; without a path, the PDF went missing.
+    pub name: Option<String>,
+    /// Whether the PDF has been read for its identifier.
+    pub identified: bool,
     /// The page (from 1) reading stopped at, when a place is kept.
     pub page: Option<u32>,
     pub bookmarks: u32,
@@ -142,12 +179,10 @@ pub struct PaperRow {
     pub status: Option<ReadingStatus>,
 }
 
-/// The highlights kept beside the PDFs under a folder, for the Library's Highlights view.
+/// Every highlight in the library's PDFs, for the Highlights view.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, TS)]
 pub struct HighlightList {
     pub highlights: Vec<HighlightRow>,
-    /// Some PDFs were left out: too many, or a folder could not be read.
-    pub truncated: bool,
 }
 
 /// One highlight and the paper it was made in.
@@ -155,9 +190,7 @@ pub struct HighlightList {
 pub struct HighlightRow {
     /// The PDF's path.
     pub path: String,
-    /// The PDF's file name.
-    pub name: String,
-    pub entry: Option<PaperEntry>,
+    pub entry: PaperEntry,
     pub id: String,
     /// From 1.
     pub page: u32,
@@ -165,7 +198,8 @@ pub struct HighlightRow {
     pub comment: Option<String>,
 }
 
-/// The notes under a folder that may hold flashcards, for the Library's Review page.
+/// The notes that may hold flashcards, under the open folder and in the library, for the
+/// Papers tab's Review view.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, TS)]
 pub struct CardNotes {
     pub notes: Vec<CardNote>,
@@ -182,11 +216,4 @@ pub struct CardNote {
     pub relative: String,
     pub name: String,
     pub text: String,
-}
-
-/// What reading one PDF of the list found.
-#[derive(Clone, Debug, PartialEq, Serialize, TS)]
-pub struct PaperFileIdentity {
-    pub path: String,
-    pub identity: PaperIdentity,
 }

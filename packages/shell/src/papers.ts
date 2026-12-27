@@ -1,26 +1,30 @@
-// The PDFs in the open folder, which the Papers window lists: how far each was read, its
-// highlights, whether a note exists, and My References' entry (decision 0024). PDFs not yet
-// identified are read here one at a time while that window is open, as a reading tab reads
-// its own; the host remembers what each was found to be.
-import type { PaperFileIdentity } from '@lino/protocol/generated/PaperFileIdentity';
+// The literature library as the Papers tab knows it (decision 0029): its papers, what was
+// read of each, the collections and tags they are in, and the changes asked of the host. The
+// host keeps the library and sends the list again after every change, whoever made it. A PDF
+// just added is read here, one at a time, as a reading tab reads its own, for the identifier
+// its details are looked up by.
+import type { LookupFailure } from '@lino/protocol/generated/LookupFailure';
+import type { PaperCollection } from '@lino/protocol/generated/PaperCollection';
 import type { PaperList } from '@lino/protocol/generated/PaperList';
 import type { PaperRow } from '@lino/protocol/generated/PaperRow';
 import type { ReadingStatus } from '@lino/protocol/generated/ReadingStatus';
 import type { MenuItem } from './context.ts';
-import { t } from './i18n.ts';
+import { revealLabel, t } from './i18n.ts';
 import { identityAt } from './pdf.ts';
-import { post, state } from './state.ts';
+import { post } from './state.ts';
 
-export const paperCollections = ['all', 'reading', 'to-read', 'finished', 'notes', 'missing'] as const;
-export type PaperCollection = (typeof paperCollections)[number];
+export const paperViews = ['all', 'reading', 'to-read', 'finished', 'notes', 'unsorted'] as const;
+/** What the list holds: papers by how far they were read, a collection's, or a tag's. */
+export type PaperView = (typeof paperViews)[number] | `collection:${number}` | `tag:${string}`;
 
-/** Undefined until the host has listed the folder; null when it has no folder. */
-let list: PaperList | null | undefined;
-let listedRoot: string | null | undefined;
+/** Undefined until the host has listed the library. */
+let list: PaperList | undefined;
 let requested = false;
-/** The PDF being read for its identifier, and those waiting. */
-let reading: string | undefined;
-let waiting: string[] = [];
+/** The paper whose PDF is being read for its identifier, and those waiting. */
+let reading: number | undefined;
+let waiting: number[] = [];
+/** Papers being looked up, and why the last look-up of others found nothing. */
+const lookups = new Map<number, 'waiting' | LookupFailure>();
 let redraw: () => void = () => {};
 let frame = 0;
 
@@ -32,117 +36,171 @@ function refresh(): void {
     });
 }
 
-/** The window is drawn: lists the folder when it has not been, or changed. */
+/** The tab is drawn: asks for the library when it has not been listed. */
 export function papersDrawn(again: () => void): void {
   redraw = again;
-  if (listedRoot !== state.root) {
-    listedRoot = state.root;
-    list = undefined;
-    waiting = [];
-    requested = false;
-  }
-  if (!requested) {
-    requested = true;
-    post({ kind: 'paper-list' });
-  }
+  if (requested) return;
+  requested = true;
+  post({ kind: 'paper-list' });
 }
 
-/** Lists the folder again the next time the window is drawn. */
+/** Lists the library again the next time the tab is drawn. */
 export function relistPapers(): void {
   requested = false;
 }
 
-export function paperList(next: PaperList | null): void {
+export function paperList(next: PaperList): void {
   list = next;
-  waiting = (next?.papers ?? []).filter(paper => !paper.identified).map(paper => paper.path);
+  requested = true;
+  const unread = next.papers.filter(paper => !paper.identified).map(paper => paper.id);
+  if (reading !== undefined && !unread.includes(reading)) reading = undefined;
+  waiting = unread.filter(id => id !== reading);
   refresh();
   readNext();
 }
 
-export const listedPapers = (): PaperList | null | undefined => list;
+export const listedPapers = (): PaperList | undefined => list;
+export const listedCollections = (): PaperCollection[] => list?.collections ?? [];
+export const paperOf = (id: number): PaperRow | undefined => list?.papers.find(paper => paper.id === id);
+
+/** Every tag some paper has, by name. */
+export const listedTags = (): string[] =>
+  [...paperCounts().keys()]
+    .filter(view => view.startsWith('tag:'))
+    .map(view => view.slice('tag:'.length))
+    .sort((a, b) => a.localeCompare(b));
 
 function readNext(): void {
-  if (reading) return;
-  const next = waiting.shift();
-  if (!next) return;
-  reading = next;
-  post({ kind: 'paper-read', path: next });
+  if (reading !== undefined) return;
+  reading = waiting.shift();
+  if (reading !== undefined) post({ kind: 'paper-read', id: reading });
 }
 
-export async function paperFileReady(path: string, url: string): Promise<void> {
+/** The host serves the PDF at `url`: what it names goes back, and the list comes again. */
+export async function paperFileReady(id: number, url: string): Promise<void> {
   const text = await identityAt(url);
-  post({ kind: 'paper-read-text', path, text });
+  post({ kind: 'paper-read-text', id, text });
 }
 
-export function paperFileIdentified(found: PaperFileIdentity): void {
-  const paper = list?.papers.find(row => row.path === found.path);
-  if (paper) {
-    paper.identified = true;
-    paper.identifier = found.identity.identifier;
-    paper.entry = found.identity.entry;
-  }
-  refresh();
-  if (reading !== found.path) return;
-  reading = undefined;
-  // The host writes what it remembered once reading pauses.
-  if (!waiting.length) post({ kind: 'papers-idle' });
-  readNext();
-}
-
-/** How many PDFs are still to be read for their identifiers. */
+/** How many PDFs are still to be read for their details. */
 export const papersUnread = (): number => (list?.papers ?? []).filter(paper => !paper.identified).length;
+
+export const lookupOf = (id: number): 'waiting' | LookupFailure | undefined => lookups.get(id);
+
+/** Looks a paper's details up at doi.org again. */
+export function lookUpPaper(id: number): void {
+  const identifier = paperOf(id)?.identifier;
+  if (!identifier || lookups.get(id) === 'waiting') return;
+  lookups.set(id, 'waiting');
+  post({ kind: 'paper-look-up', id, identifier });
+  refresh();
+}
+
+/** A look-up ended: the details follow with the next list, or it says why there are none. */
+export function paperLookedUpAs(id: number, failed: LookupFailure | null): void {
+  if (failed) lookups.set(id, failed);
+  else lookups.delete(id);
+  refresh();
+}
+
+export function lookupFailure(reason: LookupFailure): string {
+  switch (reason) {
+    case 'not-an-identifier':
+      return t('reading.lookupNotIdentifier', 'This is not a DOI or arXiv identifier.');
+    case 'not-found':
+      return t('reading.lookupNotFound', 'doi.org does not know this identifier.');
+    case 'unreachable':
+      return t('reading.lookupUnreachable', 'doi.org could not be reached.');
+    case 'unreadable':
+      return t('reading.lookupUnreadable', 'doi.org sent an entry Lino cannot read.');
+  }
+}
 
 /** Puts a paper on the reading list, marks it finished, or takes it off. It shows at
  * once; the host keeps it beside the PDF, through the tab reading it if one is. */
-export function setPaperStatus(paper: PaperRow, status: ReadingStatus | null): void {
-  paper.status = status;
-  post({ kind: 'paper-status', path: paper.path, status });
+export function setPaperStatus(id: number, status: ReadingStatus | null): void {
+  const path = paperOf(id)?.path;
+  if (!path) return;
+  post({ kind: 'paper-status', path, status });
+  shown(id, { status });
+}
+
+/** A change shows at once, before the host sends the list with it. */
+function shown(id: number, change: Partial<PaperRow>): void {
+  if (!list) return;
+  list = { ...list, papers: list.papers.map(paper => (paper.id === id ? { ...paper, ...change } : paper)) };
   refresh();
 }
 
 /** The host could not keep a paper's status, and said why: show what is kept. */
 export function paperStatusFailed(): void {
-  requested = true;
   post({ kind: 'paper-list' });
 }
 
-export const paperTitle = (paper: Pick<PaperRow, 'name' | 'entry'>): string =>
-  paper.entry?.title || paper.name.replace(/\.pdf$/i, '');
+export function tagPaper(id: number, tags: string[]): void {
+  post({ kind: 'paper-tags', id, tags });
+  shown(id, { tags });
+}
+
+/** Puts a paper in a collection, or takes it out of that one. */
+export function placePaper(id: number, collection: number, inside: boolean): void {
+  const paper = paperOf(id);
+  if (!paper || paper.collections.includes(collection) === inside) return;
+  post({ kind: 'paper-collection', action: 'place', id, collection, inside });
+  const others = paper.collections.filter(other => other !== collection);
+  shown(id, { collections: inside ? [...others, collection] : others });
+}
+
+export const paperTitle = (paper: Pick<PaperRow, 'title' | 'key'>): string => paper.title || paper.key;
 
 /** Started and not finished: a place, a bookmark or a highlight is kept. */
 const underWay = (paper: PaperRow): boolean =>
   paper.status !== 'finished' && (paper.page !== null || paper.bookmarks > 0 || paper.highlights > 0);
 
-function belongs(paper: PaperRow, collection: PaperCollection): boolean {
-  switch (collection) {
+function belongs(paper: PaperRow, view: PaperView): boolean {
+  switch (view) {
     case 'all':
       return true;
     case 'reading':
       return underWay(paper);
     case 'to-read':
     case 'finished':
-      return paper.status === collection;
+      return paper.status === view;
     case 'notes':
       return paper.note;
-    case 'missing':
-      return paper.identified && !paper.entry;
+    case 'unsorted':
+      return !paper.collections.length;
   }
+  return view.startsWith('tag:')
+    ? paper.tags.includes(view.slice('tag:'.length))
+    : paper.collections.includes(collectionOf(view)!);
 }
+
+/** How many papers each view holds, counted once for each list. */
+let counted: { of: PaperList | undefined; counts: Map<PaperView, number> } | undefined;
+export function paperCounts(): Map<PaperView, number> {
+  if (counted && counted.of === list) return counted.counts;
+  const counts = new Map<PaperView, number>();
+  const count = (view: PaperView) => counts.set(view, (counts.get(view) ?? 0) + 1);
+  for (const paper of list?.papers ?? []) {
+    for (const view of paperViews) if (belongs(paper, view)) count(view);
+    for (const id of paper.collections) count(`collection:${id}`);
+    for (const tag of paper.tags) count(`tag:${tag}`);
+  }
+  counted = { of: list, counts };
+  return counts;
+}
+
+/** The collection a view shows, when it shows one. */
+export const collectionOf = (view: string): number | null =>
+  view.startsWith('collection:') ? Number(view.slice('collection:'.length)) : null;
 
 /** Where reading stands, in a word or two; empty for a paper not started. */
 export function paperProgress(paper: PaperRow): string {
+  if (!paper.path) return paper.name ? t('library.pdfMissing', 'PDF Missing') : t('library.noPdf', 'No PDF');
   if (paper.status === 'to-read') return t('reading.toRead', 'To Read');
   if (paper.status === 'finished') return t('reading.finished', 'Finished');
   return paper.page === null ? '' : t('reading.page', 'Page %@', paper.page);
-}
-
-/** What the paper was found to be. */
-export function paperIdentity(paper: PaperRow): string {
-  if (!paper.identified) return t('reading.notYetRead', 'Not yet identified');
-  if (paper.entry) return paper.entry.key;
-  return paper.identifier
-    ? t('reading.notInLibraryNamed', '%@ — not in My References', paper.identifier)
-    : t('reading.noIdentifier', 'No DOI or arXiv identifier found');
 }
 
 /** Whether every word of `query` is somewhere in `parts`. */
@@ -153,49 +211,79 @@ export function found(query: string, parts: (string | null | undefined)[]): bool
   return words.every(word => text.includes(word));
 }
 
-/** The papers of a collection that match `query`, in the folder's order. */
-export function papersIn(collection: PaperCollection, query = ''): PaperRow[] {
-  return (list?.papers ?? []).filter(
+/** The papers of a view that match `query`, in the order they were added. */
+export const papersIn = (view: PaperView, query = ''): PaperRow[] =>
+  (list?.papers ?? []).filter(
     paper =>
-      belongs(paper, collection) &&
+      belongs(paper, view) &&
       found(query, [
-        paper.name,
-        paper.folder,
-        paper.entry?.title,
-        paper.entry?.author,
-        paper.entry?.year,
-        paper.entry?.key,
+        paper.title,
+        paper.authors,
+        paper.author,
+        paper.year,
+        paper.source,
+        paper.key,
         paper.identifier,
+        paper.name,
+        ...paper.tags,
       ]),
   );
-}
 
-export const openPaper = (paper: PaperRow): void => post({ kind: 'open-file', path: paper.path });
-export const openPaperNote = (paper: PaperRow): void => post({ kind: 'paper-open-note', path: paper.path });
+/** Reads the paper; one without its PDF asks for it. */
+export function openPaper(paper: PaperRow): void {
+  if (paper.path) post({ kind: 'open-file', path: paper.path });
+  else attachPdf(paper.id);
+}
+export const attachPdf = (id: number): void => post({ kind: 'paper-attach', id });
+export const openPaperNote = (path: string): void => post({ kind: 'paper-open-note', path });
 export const noteLabel = (paper: PaperRow): string =>
   paper.note ? t('reading.openNote', 'Open Note') : t('reading.newNote', 'New Note');
+export const citePaper = (key: string): void => post({ kind: 'paper-cite', key });
+export const copyPaperKey = (key: string): void => post({ kind: 'paper-copy-key', key });
+export const openPaperPage = (identifier: string): void => post({ kind: 'paper-web', identifier });
+export const removePaper = (paper: PaperRow): void =>
+  post({ kind: 'paper-remove', id: paper.id, title: paperTitle(paper) });
 
-/** Cite and Copy Key, for a paper My References has. */
-export function citing(paper: PaperRow): MenuItem[] {
-  const key = paper.entry?.key;
-  if (!key) return [];
-  return [
-    { label: t('reading.cite', 'Cite'), run: () => post({ kind: 'paper-cite', key }) },
-    { label: t('reading.copyKey', 'Copy Key'), run: () => post({ kind: 'paper-copy-key', key }) },
-  ];
-}
-
-/** A paper's right-click menu. Its reading status is offered only where it changes something. */
-export function paperMenu(paper: PaperRow): MenuItem[] {
-  const items: MenuItem[] = [
-    { label: t('reading.open', 'Open'), run: () => openPaper(paper) },
-    { label: noteLabel(paper), run: () => openPaperNote(paper) },
-    ...citing(paper),
-  ];
-  const status = (label: string, next: ReadingStatus | null) =>
-    items.push({ label, run: () => setPaperStatus(paper, next) });
-  if (paper.status !== 'to-read') status(t('reading.addToList', 'Add to Reading List'), 'to-read');
-  if (paper.status !== 'finished') status(t('reading.markFinished', 'Mark as Finished'), 'finished');
-  if (paper.status) status(t('reading.removeFromList', 'Remove from Reading List'), null);
+/** A paper's right-click menu, which offers only what changes something. `view` is where it
+ * is listed: in a collection, it can be taken out of that one. */
+export function paperMenu(paper: PaperRow, view: string): MenuItem[] {
+  const { id, path, identifier, key } = paper;
+  const items: MenuItem[] = path
+    ? [
+        { label: t('reading.open', 'Open'), run: () => openPaper(paper) },
+        { label: noteLabel(paper), run: () => openPaperNote(path) },
+      ]
+    : [{ label: t('library.addPdf', 'Add PDF…'), run: () => attachPdf(id) }];
+  items.push(
+    { label: t('reading.cite', 'Cite'), run: () => citePaper(key), rule: true },
+    { label: t('reading.copyKey', 'Copy Key'), run: () => copyPaperKey(key) },
+    { label: t('library.copyBibtex', 'Copy BibTeX'), run: () => post({ kind: 'paper-copy-entry', key }) },
+  );
+  if (path) {
+    const status = (label: string, next: ReadingStatus | null, rule = false) =>
+      items.push({ label, run: () => setPaperStatus(id, next), rule });
+    if (paper.status !== 'to-read') status(t('reading.addToList', 'Add to Reading List'), 'to-read', true);
+    if (paper.status !== 'finished')
+      status(t('reading.markFinished', 'Mark as Finished'), 'finished', paper.status === 'to-read');
+    if (paper.status) status(t('reading.removeFromList', 'Remove from Reading List'), null);
+    items.push({ label: revealLabel(), run: () => post({ kind: 'paper-reveal', path }), rule: true });
+  }
+  if (identifier)
+    items.push(
+      { label: t('library.openPage', 'Open in Browser'), run: () => openPaperPage(identifier), rule: !path },
+      { label: t('library.lookUp', 'Look Up Details'), run: () => lookUpPaper(id) },
+    );
+  const collection = collectionOf(view);
+  if (collection !== null)
+    items.push({
+      label: t('library.removeFromCollection', 'Remove from Collection'),
+      run: () => placePaper(id, collection, false),
+      rule: true,
+    });
+  items.push({
+    label: t('library.removePaper', 'Remove from Library…'),
+    run: () => removePaper(paper),
+    rule: collection === null,
+  });
   return items;
 }

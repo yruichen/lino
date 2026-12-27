@@ -27,8 +27,8 @@ Writing LaTeX usually means choosing between reading raw source all day and hand
 
 - **LaTeX projects:** chapters in reading order, bibliographies, figures and warnings in the sidebar; citation and label completion; new projects from an article, thesis or slides template.
 - **Notes:** Markdown that formats as you type, with linked notes, math, tables, diagrams, tasks and flashcards.
-- **Papers:** read PDFs, highlight, comment, and drop quotes into your writing with their citations.
-- **References:** `.bib` files as an editable table, DOI and arXiv lookup, and one My References file shared by all your papers.
+- **Papers:** a library for your PDFs with collections, tags and details filled in for you. Read, highlight, comment, and drop quotes into your writing with their citations.
+- **References:** `.bib` files as an editable table, DOI and arXiv lookup, and entries copied from your library as you cite.
 - **Review:** tracked suggestions and comments, changes since you saved, and version history.
 - **Export:** PDF, Word, HTML, EPUB, slides, and LaTeX from Markdown.
 

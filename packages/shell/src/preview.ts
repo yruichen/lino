@@ -6,6 +6,7 @@ import { t, keys } from './i18n.ts';
 import { ENGINES, stateLabel } from './compile-state.ts';
 import { plainMessage } from './compile-messages.ts';
 import { engineMenu } from './engine-menu.ts';
+import { KeptParts, placeChildren } from './place.ts';
 import { previewActions } from './preview-actions.ts';
 
 // A LaTeX document's PDF beside its source: a header with the compile's state, the
@@ -18,6 +19,7 @@ const divider = document.getElementById('divider')!;
 const preview = document.getElementById('preview')!;
 const header = document.createElement('div');
 header.className = 'preview-header';
+const parts = new KeptParts();
 const problems = document.createElement('div');
 problems.className = 'preview-problems';
 const empty = document.createElement('div');
@@ -275,24 +277,29 @@ export function renderPreview(): void {
   runLabel.textContent = t('latex.compileButton', 'Compile');
   run.append(runLabel);
   run.addEventListener('click', () => compileLatex());
-  header.replaceChildren(
+  const controls: Record<string, HTMLElement> = {
     status,
     engine,
     spacer,
-    button('locate', t('latex.showLine', 'Show Line'), showInPdf, {
+    locate: button('locate', t('latex.showLine', 'Show Line'), showInPdf, {
       shortcut: '⌘J',
       enabled: Boolean(shownPdf) && !logOpen,
     }),
-    button(
+    log: button(
       'log',
       logOpen ? t('latex.showPdfView', 'Show the PDF') : t('latex.showLog', 'Show the compile log'),
       toggleLog,
       { enabled: Boolean(compile?.log), pressed: logOpen },
     ),
-    button('download', t('latex.savePdf', 'Save PDF…'), () => post({ kind: 'menu', id: 'export-pdf' }), {
+    download: button('download', t('latex.savePdf', 'Save PDF…'), () => post({ kind: 'menu', id: 'export-pdf' }), {
       enabled: Boolean(shownPdf),
     }),
     run,
+  };
+  // This redraws at every edit and save, also between a press on Compile and its release.
+  placeChildren(
+    header,
+    Object.entries(controls).map(([name, made]) => parts.part(name, made)),
   );
   problems.replaceChildren(...problemRows());
   problems.hidden = problems.childElementCount === 0;

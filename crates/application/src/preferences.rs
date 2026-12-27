@@ -83,8 +83,8 @@ pub struct Preferences {
     pub latex_auto_compile_delay: u32,
     /// Saving a LaTeX document also compiles it.
     pub latex_compile_on_save: bool,
-    /// The `.bib` file that is My Library; empty until one is created or chosen. Only the
-    /// path is kept here; the file itself stays where the user keeps it.
+    /// The `.bib` file earlier versions kept references in, or empty. A new literature
+    /// library starts with its entries; the file itself is left as it is.
     pub library_path: String,
     pub snippets: Vec<Snippet>,
 }

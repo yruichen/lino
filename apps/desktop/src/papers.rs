@@ -1,18 +1,16 @@
-//! Which paper a reading tab's PDF is, and its entry in My References: the page sends the
-//! PDF's metadata and first page, and shows what the runtime makes of them. Cite writes
-//! the entry's key into the LaTeX document last shown, as the library's Cite does. A
-//! paper My References lacks is looked up at doi.org only when the reader asks, previewed
-//! by the page, and added at the library's end: as an edit in its tab when it is open,
-//! else to its file.
-//!
-//! The Papers window lists a folder's PDFs (decisions 0024, 0026). The list is read off
-//! the window thread; PDFs not yet identified are handed to its page one at a time, at
-//! `identify/<tab>.pdf`, for it to read as a reading tab reads its own.
+//! What the Papers tab and the reader ask about the literature library (decision 0029).
+//! Everything is read off the window thread. A PDF just added is handed to a Papers page,
+//! one at a time at `identify/<tab>.pdf`, for it to read the metadata and first page as a
+//! reading tab does; the identifier those name is then looked up. Changes to the library
+//! are in `library.rs`.
 use crate::{
+    bibliography::CitedFrom,
     host::{Host, TabId},
+    library::{describe, LibraryNews, LookUp},
     UserEvent,
 };
-use lino_protocol::{PaperFileIdentity, PaperIdentity, ReadingStatus};
+use lino_protocol::{CardNotes, ReadingStatus};
+use lino_runtime::{workspace::WorkspaceRuntime, DocumentRuntime};
 use serde_json::{json, Value};
 use std::{
     path::{Path, PathBuf},
@@ -26,126 +24,131 @@ fn identifying(id: TabId) -> String {
     format!("identify/{id}.pdf")
 }
 
+/// The page finished with a PDF of the library, read as `text`: what it names is kept, and
+/// its details are looked up.
+fn finish_reading(
+    runtime: &DocumentRuntime,
+    look_up: LookUp,
+    paper: u32,
+    text: &str,
+) -> LibraryNews {
+    match runtime.paper_read(paper, text) {
+        Ok((id, Some(identifier))) => LibraryNews::LookedUp {
+            id,
+            failed: describe(runtime, look_up, id, &identifier),
+        },
+        Ok(_) => LibraryNews::Changed,
+        Err(error) => LibraryNews::Failed(error.message),
+    }
+}
+
 impl Host {
     /// The page read its PDF's identifying text.
     pub fn identify_paper(&mut self, id: TabId, text: &str) {
         let Some(pdf) = self.tabs.get(&id).and_then(|tab| tab.reading.clone()) else {
             return;
         };
-        let identity = self.runtime.identify_paper(&pdf, text);
-        let json = serde_json::to_string(&identity).unwrap_or_default();
-        self.shell(id, &format!("paperIdentified({json})"));
+        let text = text.to_owned();
+        self.answer(id, "paperIdentified", move |runtime, _| {
+            json!(runtime.identify_paper(&pdf, &text))
+        });
     }
 
-    /// Looks the paper up at doi.org, off the window thread; the page previews it.
-    pub fn look_up_paper(&mut self, id: TabId, identifier: String) {
-        let proxy = self.proxy.clone();
+    /// Reads something off the window thread and hands it to the page's `method`.
+    fn answer(
+        &self,
+        id: TabId,
+        method: &'static str,
+        read: impl FnOnce(&DocumentRuntime, Option<&WorkspaceRuntime>) -> Value + Send + 'static,
+    ) {
+        let folder = self.folder(id);
+        let (runtime, proxy) = (self.runtime.clone(), self.proxy.clone());
         std::thread::spawn(move || {
-            let found = lino_runtime::library::look_up(&identifier);
-            let json = serde_json::to_string(&found).unwrap_or_default();
+            let answer = read(&runtime, folder.as_deref());
             let _ = proxy.send_event(UserEvent::Eval(
                 id,
-                format!("window.shell?.paperLookedUp({json})"),
+                format!("window.shell?.{method}({answer})"),
             ));
         });
     }
 
-    /// Adds a previewed entry to My References, then the page identifies its paper again.
-    pub fn add_paper(&mut self, id: TabId, entry: &str, key: &str) {
-        let Some(library) = self.runtime.library_file() else {
-            let notice = self.text(
-                "reading.noLibrary",
-                "Set up My References first (File ▸ My References).",
-                &[],
-            );
-            return self.notice(id, &notice);
-        };
-        let (key, addition) = match self.runtime.library_addition(entry, key) {
-            Ok(addition) => addition,
-            Err(error) => return self.notice(id, &error.message),
-        };
-        let name = library
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        let added = self.text("bibliography.entryAdded", "Added %@ to %@.", &[&key, &name]);
-        let refused = self.text(
-            "bibliography.entryRefused",
-            "%@ could not be added to %@; that file can't be edited right now.",
-            &[&key, &name],
-        );
-        let open = self
-            .open_tab_of(&library)
-            .and_then(|tab| Some((tab, self.tabs.get(&tab)?.document.session.clone()?)));
-        let Some((tab, session)) = open else {
-            let shown = match self.runtime.append_to_bibliography(&library, &addition) {
-                Ok(()) => added,
-                Err(error) => format!("{refused} {}", error.message),
-            };
-            self.notice(id, &shown);
-            return self.shell(id, "identifyPaper()");
-        };
-        self.call(
-            tab,
-            "appendBibliography",
-            vec![json!(session), json!(addition)],
-            move |host, _, result| {
-                let shown = if matches!(result, Ok(Value::Bool(true))) {
-                    added
-                } else {
-                    refused
-                };
-                host.notice(id, &shown);
-                host.shell(id, "identifyPaper()");
-            },
-        );
-    }
-
-    /// Cites the paper's My References entry in the LaTeX document last shown.
-    pub fn cite_paper(&mut self, id: TabId, key: &str) {
-        let library = self.runtime.library_file();
-        self.cite_from(id, key, library);
-    }
-
-    /// Routes the reading page's paper messages; true when the message was one.
+    /// Routes the pages' questions about papers; true when the message was one.
     pub fn paper_message(&mut self, id: TabId, kind: &str, message: &Value) -> bool {
+        if self.library_message(id, kind, message) {
+            return true;
+        }
         let text = |name: &str| message[name].as_str().unwrap_or_default().to_owned();
+        let paper = message["id"]
+            .as_u64()
+            .and_then(|paper| u32::try_from(paper).ok())
+            .unwrap_or_default();
         match kind {
             "paper-identity" => self.identify_paper(id, &text("text")),
-            "paper-look-up" => self.look_up_paper(id, text("identifier")),
-            "paper-add" => self.add_paper(id, &text("entry"), &text("key")),
-            "paper-cite" => self.cite_paper(id, &text("key")),
-            "paper-list" => self.list_papers(id),
-            "paper-highlights" => self.list_highlights(id),
-            "card-notes" => self.list_card_notes(id),
+            "paper-cite" => self.cite_from(id, &text("key"), Some(CitedFrom::Library)),
+            "paper-list" => self.list_papers(),
+            "paper-highlights" => self.answer(id, "highlightList", |runtime, _| {
+                json!(runtime.highlight_list().ok())
+            }),
+            // The notes that may hold flashcards, for the Review view, which counts their
+            // cards with the editor: the open folder's, and those kept with papers.
+            "card-notes" => self.answer(id, "cardNotes", |runtime, folder| {
+                let cancelled = AtomicBool::new(false);
+                let mut all = CardNotes::default();
+                let library = runtime
+                    .library_folder()
+                    .and_then(|library| WorkspaceRuntime::open(&library.join("Papers")).ok());
+                for found in [folder, library.as_ref()].into_iter().flatten() {
+                    if let Ok(found) = found.card_notes(&cancelled) {
+                        all.truncated |= found.truncated;
+                        for note in found.notes {
+                            // The open folder may be the library itself, or around it.
+                            if !all.notes.iter().any(|other| other.path == note.path) {
+                                all.notes.push(note);
+                            }
+                        }
+                    }
+                }
+                json!(all)
+            }),
             "paper-open-page" => {
                 let pdf = PathBuf::from(text("path"));
                 let page = message["page"]
                     .as_u64()
                     .and_then(|page| u32::try_from(page).ok());
-                if self.in_folder(id, &pdf) {
+                if self.kept_pdf(&pdf) {
                     self.open_reading_at(pdf, false, page);
                 }
             }
-            "paper-read" => self.read_paper(id, PathBuf::from(text("path"))),
-            "paper-read-text" => self.paper_read(id, PathBuf::from(text("path")), &text("text")),
-            "papers-idle" => {
-                let runtime = self.runtime.clone();
-                std::thread::spawn(move || runtime.keep_papers());
-            }
+            "paper-read" => self.read_paper(id, paper),
+            "paper-read-text" => self.paper_read(id, paper, text("text")),
             "paper-open-note" => {
                 let pdf = PathBuf::from(text("path"));
-                if self.in_folder(id, &pdf) {
+                if self.kept_pdf(&pdf) {
                     match lino_runtime::reading::ensure_note(&pdf) {
                         Ok(note) => self.open_here(id, note),
                         Err(error) => self.notice(id, &error.message),
                     }
                 }
             }
+            "paper-reveal" => {
+                let pdf = PathBuf::from(text("path"));
+                if self.kept_pdf(&pdf) {
+                    crate::files::open_externally(&pdf, true);
+                }
+            }
+            // The paper's page at its publisher or arXiv, in the browser.
+            "paper-web" => {
+                let identifier = text("identifier");
+                let page = match identifier.strip_prefix("arXiv:") {
+                    Some(arxiv) => format!("https://arxiv.org/abs/{arxiv}"),
+                    None => format!("https://doi.org/{identifier}"),
+                };
+                crate::files::open_externally(Path::new(&page), false);
+            }
             "paper-status" => {
                 let pdf = PathBuf::from(text("path"));
                 match serde_json::from_value::<Option<ReadingStatus>>(message["status"].clone()) {
-                    Ok(status) if self.in_folder(id, &pdf) => {
+                    Ok(status) if self.kept_pdf(&pdf) => {
                         let pdf = pdf.canonicalize().unwrap_or(pdf);
                         self.set_paper_status(id, pdf, status);
                     }
@@ -153,15 +156,10 @@ impl Host {
                     Err(error) => eprintln!("papers: {error}"),
                 }
             }
-            "paper-copy-key" => {
-                let copied = arboard::Clipboard::new()
-                    .and_then(|mut clipboard| clipboard.set_text(text("key")))
-                    .is_ok();
-                if !copied {
-                    self.notice(
-                        id,
-                        &self.text("papers.copyKeyFailed", "The key could not be copied.", &[]),
-                    );
+            "paper-copy-key" => self.copy_text(id, text("key")),
+            "paper-copy-entry" => {
+                if let Some(entry) = self.runtime.library_entry(&text("key")) {
+                    self.copy_text(id, entry);
                 }
             }
             _ => return false,
@@ -169,72 +167,21 @@ impl Host {
         true
     }
 
-    /// Whether `path` is a PDF in the tab's folder: the Library reads and opens only those.
-    fn in_folder(&self, id: TabId, path: &Path) -> bool {
-        let Some(root) = self.root(id) else {
-            return false;
-        };
-        lino_runtime::reading::readable(path)
-            && path
-                .canonicalize()
-                .is_ok_and(|path| path.starts_with(Path::new(&root)))
+    fn copy_text(&self, id: TabId, text: String) {
+        let copied = arboard::Clipboard::new()
+            .and_then(|mut clipboard| clipboard.set_text(text))
+            .is_ok();
+        if !copied {
+            self.notice(
+                id,
+                &self.text("papers.copyKeyFailed", "The key could not be copied.", &[]),
+            );
+        }
     }
 
-    /// Lists the folder's papers off the window thread; the page shows them.
-    pub fn list_papers(&mut self, id: TabId) {
-        let Some(folder) = self.folder(id) else {
-            return self.shell(id, "paperList(null)");
-        };
-        let (runtime, proxy) = (self.runtime.clone(), self.proxy.clone());
-        std::thread::spawn(move || {
-            let list = runtime.paper_list(&folder, &AtomicBool::new(false));
-            let json = match list {
-                Ok(list) => serde_json::to_string(&list).unwrap_or_default(),
-                Err(_) => "null".to_owned(),
-            };
-            let _ = proxy.send_event(UserEvent::Eval(
-                id,
-                format!("window.shell?.paperList({json})"),
-            ));
-        });
-    }
-
-    /// Gathers the highlights kept beside the folder's papers off the window thread, for
-    /// the Library's Highlights view.
-    pub fn list_highlights(&mut self, id: TabId) {
-        let Some(folder) = self.folder(id) else {
-            return self.shell(id, "highlightList(null)");
-        };
-        let (runtime, proxy) = (self.runtime.clone(), self.proxy.clone());
-        std::thread::spawn(move || {
-            let json = match runtime.highlight_list(&folder, &AtomicBool::new(false)) {
-                Ok(list) => serde_json::to_string(&list).unwrap_or_default(),
-                Err(_) => "null".to_owned(),
-            };
-            let _ = proxy.send_event(UserEvent::Eval(
-                id,
-                format!("window.shell?.highlightList({json})"),
-            ));
-        });
-    }
-
-    /// Reads the folder's notes that may hold flashcards off the window thread, for the
-    /// Library's Review page, which counts their cards with the editor.
-    pub fn list_card_notes(&mut self, id: TabId) {
-        let Some(folder) = self.folder(id) else {
-            return self.shell(id, "cardNotes(null)");
-        };
-        let proxy = self.proxy.clone();
-        std::thread::spawn(move || {
-            let json = match folder.card_notes(&AtomicBool::new(false)) {
-                Ok(notes) => serde_json::to_string(&notes).unwrap_or_default(),
-                Err(_) => "null".to_owned(),
-            };
-            let _ = proxy.send_event(UserEvent::Eval(
-                id,
-                format!("window.shell?.cardNotes({json})"),
-            ));
-        });
+    /// Whether `path` is a PDF of the library: its pages open and change only those.
+    fn kept_pdf(&self, path: &Path) -> bool {
+        lino_runtime::reading::readable(path) && self.runtime.in_library(path)
     }
 
     /// Opens a note from the Review page with its review started: at once when it is open
@@ -248,70 +195,46 @@ impl Host {
         self.open_here(id, path);
     }
 
-    fn paper_identified(&self, id: TabId, path: &Path, identity: PaperIdentity) {
-        let found = PaperFileIdentity {
-            path: path.to_string_lossy().into_owned(),
-            identity,
-        };
-        let json = serde_json::to_string(&found).unwrap_or_default();
-        self.shell(id, &format!("paperFileIdentified({json})"));
-    }
-
-    /// The Library asks which paper `pdf` is: answered from what was remembered, or
-    /// the PDF is read off the window thread and handed to the page to read its text.
-    pub fn read_paper(&mut self, id: TabId, pdf: PathBuf) {
-        if !self.in_folder(id, &pdf) {
-            return;
-        }
-        let pdf = pdf.canonicalize().unwrap_or(pdf);
-        if let Some(identity) = self.runtime.remembered_paper(&pdf) {
-            return self.paper_identified(id, &pdf, identity);
-        }
+    /// The Papers tab asks which paper a PDF is: it is read off the window thread and
+    /// handed to the page to read its text.
+    fn read_paper(&mut self, id: TabId, paper: u32) {
         let (runtime, proxy, pdfs) = (self.runtime.clone(), self.proxy.clone(), self.pdfs.clone());
+        let look_up = self.finder();
         std::thread::spawn(move || {
-            let small =
-                std::fs::metadata(&pdf).is_ok_and(|meta| meta.len() <= MAX_IDENTIFIED_BYTES);
-            let bytes = small
-                .then(|| lino_runtime::reading::read_pdf(&pdf).ok())
-                .flatten();
-            let path = serde_json::to_string(&pdf.to_string_lossy()).unwrap_or_default();
-            let script = match bytes {
+            let bytes = runtime
+                .paper_pdf(paper)
+                .filter(|pdf| {
+                    std::fs::metadata(pdf).is_ok_and(|meta| meta.len() <= MAX_IDENTIFIED_BYTES)
+                })
+                .and_then(|pdf| lino_runtime::reading::read_pdf(&pdf).ok());
+            let event = match bytes {
                 Some(bytes) => {
                     if let Ok(mut files) = pdfs.lock() {
                         files.insert(identifying(id), Arc::new(bytes));
                     }
-                    format!(
-                        "window.shell?.paperFileReady({path}, './{}')",
-                        identifying(id)
+                    UserEvent::Eval(
+                        id,
+                        format!(
+                            "window.shell?.paperFileReady({paper}, './{}')",
+                            identifying(id)
+                        ),
                     )
                 }
                 // Too large, or not a PDF that can be read: remembered as naming nothing.
-                None => {
-                    let identity = runtime.identify_paper(&pdf, "");
-                    let found = PaperFileIdentity {
-                        path: pdf.to_string_lossy().into_owned(),
-                        identity,
-                    };
-                    format!(
-                        "window.shell?.paperFileIdentified({})",
-                        serde_json::to_string(&found).unwrap_or_default()
-                    )
-                }
+                None => UserEvent::Library(id, finish_reading(&runtime, look_up, paper, "")),
             };
-            let _ = proxy.send_event(UserEvent::Eval(id, script));
+            let _ = proxy.send_event(event);
         });
     }
 
-    /// The page read `pdf`'s metadata and first page (empty when it could not).
-    pub fn paper_read(&mut self, id: TabId, pdf: PathBuf, text: &str) {
+    /// The page read a PDF's metadata and first page (empty when it could not).
+    fn paper_read(&mut self, id: TabId, paper: u32, text: String) {
         if let Ok(mut files) = self.pdfs.lock() {
             files.remove(&identifying(id));
         }
-        if !self.in_folder(id, &pdf) {
-            return;
-        }
-        let pdf = pdf.canonicalize().unwrap_or(pdf);
-        let identity = self.runtime.identify_paper(&pdf, text);
-        self.paper_identified(id, &pdf, identity);
+        let look_up = self.finder();
+        self.library_job(id, move |runtime| {
+            finish_reading(runtime, look_up, paper, &text)
+        });
     }
 }

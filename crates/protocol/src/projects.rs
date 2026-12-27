@@ -24,8 +24,8 @@ pub struct LatexProjectView {
     /// The keys the sources cite, each once, in document order.
     #[serde(default)]
     pub cited: Vec<String>,
-    /// My Library's entries whose keys the project's own `.bib` files lack; choosing one
-    /// copies it into the project. Empty when there is no library or the project reads it.
+    /// The literature library's papers whose keys the project's own `.bib` files lack;
+    /// choosing one copies its entry into the project.
     #[serde(default)]
     pub library: Vec<LatexCitation>,
     /// The main file's preamble, up to `\begin{document}`, when this document is another

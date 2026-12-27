@@ -4,7 +4,6 @@ import type { ReadingHighlight } from '@lino/protocol/generated/ReadingHighlight
 import type { ReadingState } from '@lino/protocol/generated/ReadingState';
 import type { ReadingStatus } from '@lino/protocol/generated/ReadingStatus';
 import type { PaperIdentity } from '@lino/protocol/generated/PaperIdentity';
-import type { EntryLookup } from '@lino/protocol/generated/EntryLookup';
 import { PdfView } from './pdf.ts';
 import { readingFind } from './reading-find.ts';
 import { changed, post } from './state.ts';
@@ -61,10 +60,10 @@ export const pageBookmarked = (): boolean => bookmarks.some(bookmark => bookmark
 function state(): ReadingState {
   return { position: { page: page + 1, fraction }, bookmarks, highlights, ...(status ? { status } : {}) };
 }
-/** A mark or a status changed here that the Papers window lists too. */
+/** A mark or a status changed here that the Papers tab lists too. */
 let listed = false;
 
-/** The host wrote the state beside the PDF: the Papers window gathers it again. */
+/** The host wrote the state beside the PDF: the Papers tab gathers it again. */
 export function readingKept(): void {
   if (!listed) return;
   listed = false;
@@ -157,7 +156,7 @@ export function readingFailed(message: string): void {
 }
 
 /** Puts this paper on the reading list, marks it finished, or takes it off: from the
- * paper bar, the palette, or the Papers window while this tab reads it. */
+ * paper bar, the palette, or the Papers tab while this tab reads it. */
 export function setReadingStatus(next: ReadingStatus | null): void {
   status = next;
   listed = true;
@@ -538,33 +537,45 @@ document.addEventListener('keydown', event => {
   }
 });
 
-// Which paper this is, above its pages: My References' entry with Cite, or the identifier
-// the PDF names with Add to My References, looked up online only when pressed.
+// Which paper this is, above its pages: the library's entry with Cite, or the identifier the
+// PDF names with Add to Library, which copies the PDF there and looks its details up.
 const paperBar = document.createElement('div');
 paperBar.className = 'reader-paper';
 paperBar.hidden = true;
-let identityText = '';
+/** What the PDF says of itself; undefined until it has been read. */
+let identityText: string | undefined;
 let identity: PaperIdentity | undefined;
-/** A look-up under way or answered, for the identifier the PDF names. */
-let lookup: 'waiting' | EntryLookup | undefined;
+/** The PDF is on its way into the library; the host then says again which paper this is. */
+let adding = false;
 
-export const paperIdentity = (): PaperIdentity | undefined => identity;
-
-/** Asks the host which paper this is, again after My References changes. */
+/** Asks the host which paper this is, again after the library changes. */
 export function identifyPaper(): void {
-  if (identityText) post({ kind: 'paper-identity', text: identityText });
+  if (identityText !== undefined) post({ kind: 'paper-identity', text: identityText });
 }
 
 export function paperIdentified(next: PaperIdentity): void {
   identity = next;
-  if (next.entry) lookup = undefined;
+  adding = false;
   renderPaper();
 }
 
-export function paperLookedUp(found: EntryLookup): void {
-  if (lookup !== 'waiting') return;
-  lookup = found;
+/** Whether this PDF can be copied into the library: it is known, and not there yet. */
+export const canAddPaper = (): boolean => !!identity && !identity.kept && !adding;
+export function addPaper(): void {
+  if (!canAddPaper()) return;
+  adding = true;
+  // The place on its way to being kept goes with the copy.
+  if (saveTimer !== undefined) keep(true);
+  post({ kind: 'paper-add', text: identityText });
   renderPaper();
+}
+
+/** The tab goes on in the library's copy, which is the same page for page: where the reader
+ * is and what was marked meanwhile are kept there. */
+export function readingMoved(): void {
+  listed = true;
+  keep(true);
+  identifyPaper();
 }
 
 const paperButton = (label: string, run: () => void): HTMLButtonElement => textButton(label, run, 'small');
@@ -577,18 +588,12 @@ function paperText(className: string, value: string, title = value): HTMLSpanEle
   return span;
 }
 
-const lookupFailures: Record<string, string> = {
-  'not-an-identifier': t('reading.lookupNotIdentifier', 'This is not a DOI or arXiv identifier.'),
-  'not-found': t('reading.lookupNotFound', 'doi.org does not know this identifier.'),
-  unreachable: t('reading.lookupUnreachable', 'doi.org could not be reached.'),
-  unreadable: t('reading.lookupUnreadable', 'doi.org sent an entry Lino cannot read.'),
-};
-
 function renderPaper(): void {
   const parts: HTMLElement[] = [];
   const entry = identity?.entry;
   const identifier = identity?.identifier;
-  if (entry) {
+  if (adding) parts.push(paperText('paper-title', t('reading.adding', 'Adding to your library…')));
+  else if (entry) {
     const who = [entry.author, entry.year].filter(Boolean).join(' ');
     if (who) parts.push(paperText('paper-who', who));
     parts.push(paperText('paper-title', entry.title ?? entry.key));
@@ -597,43 +602,13 @@ function renderPaper(): void {
       paperButton(t('reading.cite', 'Cite'), () => post({ kind: 'paper-cite', key: entry.key })),
       paperButton(t('reading.copyKey', 'Copy Key'), () => post({ kind: 'paper-copy-key', key: entry.key })),
     );
-  } else if (identifier && lookup === 'waiting') {
-    parts.push(paperText('paper-title', t('reading.lookingUp', 'Looking up %@…', identifier)));
-  } else if (identifier && lookup && lookup !== 'waiting' && lookup.status === 'found') {
-    const found = lookup;
-    const who = [found.author, found.year].filter(Boolean).join(' ');
-    if (who) parts.push(paperText('paper-who', who));
-    parts.push(paperText('paper-title', found.title ?? found.doi));
-    parts.push(
-      paperButton(t('reading.addEntry', 'Add to %@', identity?.library ?? 'My References'), () => {
-        lookup = undefined;
-        post({ kind: 'paper-add', entry: found.text, key: found.key });
-        renderPaper();
-      }),
-      paperButton(t('reading.cancel', 'Cancel'), () => {
-        lookup = undefined;
-        renderPaper();
-      }),
-    );
+    // The library knows the paper, as from a .bib file, but has no PDF of it.
+    if (!identity?.kept) parts.push(paperButton(t('library.addThisPdf', 'Add PDF to Library'), addPaper));
   } else if (identifier) {
-    parts.push(paperText('paper-id', identifier));
-    if (lookup && lookup !== 'waiting' && lookup.status === 'failed')
-      parts.push(paperText('paper-title', lookupFailures[lookup.reason] ?? ''));
-    else
-      parts.push(
-        paperText(
-          'paper-title',
-          identity?.library
-            ? t('reading.notInLibrary', 'Not in %@', identity.library)
-            : t('reading.noLibraryYet', 'My References is not set up'),
-        ),
-      );
     parts.push(
-      paperButton(t('reading.lookUp', 'Add to My References…'), () => {
-        lookup = 'waiting';
-        post({ kind: 'paper-look-up', identifier });
-        renderPaper();
-      }),
+      paperText('paper-id', identifier),
+      paperText('paper-title', t('reading.notInLibrary', 'Not in your library')),
+      paperButton(t('library.addPaper', 'Add to Library'), addPaper),
     );
   }
   // Done reading: on the last page, one press marks the paper finished.

@@ -2,7 +2,8 @@
 import type { CardNote } from "./CardNote";
 
 /**
- * The notes under a folder that may hold flashcards, for the Library's Review page.
+ * The notes that may hold flashcards, under the open folder and in the library, for the
+ * Papers tab's Review view.
  */
 export type CardNotes = { notes: Array<CardNote>,
 /**

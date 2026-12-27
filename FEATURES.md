@@ -5,7 +5,7 @@ Everything Lino does, by area. The [README](README.md) has the short version. Sh
 - [LaTeX](#latex)
 - [Markdown](#markdown)
 - [Notes](#notes)
-- [References and My Library](#references-and-my-library)
+- [Papers and references](#papers-and-references)
 - [Reading PDFs](#reading-pdfs)
 - [Review and history](#review-and-history)
 - [Other file types](#other-file-types)
@@ -53,7 +53,7 @@ A chapter uses the macros and theorem names its main file defines. Every other c
 - **Blocks.** Type **/** at the start of an empty line for headings, lists, tasks, quotes, code, tables, formulas, diagrams, images, footnotes, a table of contents, a divider or today's date.
 - **Code, math and diagrams.** Highlighted code blocks, editable tables, KaTeX equations, Mermaid diagrams and image previews. Type `\` inside `$…$` or `$$…$$` for LaTeX commands and symbols, each shown with what it draws; `\begin{` writes a matrix, cases or aligned block with cells to Tab through.
 - **Callouts.** `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` and `[!CAUTION]` show as coloured boxes and keep their colours in HTML and PDF.
-- **Citations.** Type `[@` to cite with Pandoc's syntax, from the `.bib` the front matter's `bibliography:` names, the `.bib` files beside the document, then My Library. Export shows author–year citations linked to a reference list.
+- **Citations.** Type `[@` to cite with Pandoc's syntax, from the `.bib` the front matter's `bibliography:` names, the `.bib` files beside the document, then your library. Export shows author–year citations linked to a reference list.
 - **Cross-references.** Label figures, tables, equations and sections the way pandoc-crossref does (`{#fig:sunrise}`, `$$ {#eq:energy}`, `Table: Results {#tbl:results}`, `# Methods {#sec:methods}`) and refer with `@fig:sunrise`. The visual view shows "Figure 2", and export numbers and links them.
 - **Markdown to LaTeX.** **File ▸ Export LaTeX…** writes a `.tex` file that compiles on its own and reads as if written by hand, with `\ref` cross-references, natbib citations and footnotes.
 - **Writing tools.** Focus and typewriter modes, word and selection counts, folding sections, moving a section up or down with its subheadings, and optional smart quotes and dashes that leave code alone.
@@ -65,22 +65,25 @@ A chapter uses the macros and theorem names its main file defines. Every other c
 
 ## Notes
 
-- The sidebar's **Notes** section holds your Markdown files, apart from LaTeX projects and papers.
+- The sidebar's **Files** section holds your notes, PDFs and pictures, apart from LaTeX projects.
 - **Linked notes.** `[[Note name]]`, `[[Note name|shown text]]` or `[[#Heading]]`. Typing `[[` suggests notes by name, **⌘-click** opens one (or makes it), and the inspector lists the notes that link to the one you're reading.
-- **Flashcards.** `Term :: definition` (`:::` works both ways), a line holding only `?` between a question and its answer, or a cloze from a selection with **⌥⌘B**. **View ▸ Review Flashcards** reviews a note, and the sidebar's **Library ▸ Review** counts the cards due today across the folder. The schedule is kept in a hidden comment in the note.
+- **Flashcards.** `Term :: definition` (`:::` works both ways), a line holding only `?` between a question and its answer, or a cloze from a selection with **⌥⌘B**. **View ▸ Review Flashcards** reviews a note, and **Papers ▸ Review** counts the cards due today across the folder and your library. The schedule is kept in a hidden comment in the note.
 
-## References and My Library
+## Papers and references
 
+- **Papers** in the sidebar is one library for everything you read. Drop PDFs on it, or add a paper by its DOI or arXiv ID. Each PDF is copied into the library's folder (**Documents ▸ Lino ▸ Library**) and yours stays where it is; back up that folder and you have it all.
+- **Details** such as title, authors and year are filled in from the DOI or arXiv ID the PDF names, by asking doi.org. Click any of them to correct it.
+- **Collections and tags** sort your papers; a paper can be in several collections. Search by any word of the details, sort by any column, and mark papers to read or finished.
+- **Citing.** Your papers are offered while you type `\cite{`, and choosing one copies its entry into the document's own `.bib`. Import a `.bib` to start with, and export all papers or one collection as one.
 - **BibTeX files** open as a searchable, sortable library. Edit fields, keys and types, or add, duplicate and delete entries; each change is one undo step and the rest of the file stays as it was. Paste a DOI or arXiv ID to look an entry up. Entries that look like the same work are flagged. **Cite** writes `\cite{key}` into the LaTeX document you were last in.
-- **My Library** is one `.bib` of everything you've read, kept where you choose; it can be a file Zotero exports. Its entries are offered while you type `\cite{`, and choosing one copies it into the paper's `.bib`.
 
 ## Reading PDFs
 
-- PDFs open in a tab, where they are in your folders. Lino remembers your page, bookmarks (**⌘D**) and highlights in a small hidden file beside each PDF and never changes the PDF.
+- PDFs open in a tab, from your folders or your library. Lino remembers your page, bookmarks (**⌘D**) and highlights in a small hidden file beside each PDF and never changes the PDF.
 - Highlighting (**⌃⌘H**) quotes the text, with a link to its page, in a Markdown note beside the PDF. Right-click a highlight to add a comment.
 - **⌘F** finds words on every page, ignoring case, accents and hyphenation. **Read Aloud** reads from the first line in view.
-- Lino reads a paper's DOI or arXiv ID and shows its My Library entry above the pages, with **Cite**.
-- The sidebar's **Library** counts the papers you're reading, want to read and have finished. **Highlights** gathers every marked passage in the folder; drag one into a document and it goes in as a quotation with its citation.
+- Lino reads a paper's DOI or arXiv ID and shows its library entry above the pages, with **Cite**, or **Add to Library** when it is not there yet.
+- **Papers ▸ Highlights** gathers every marked passage in your library; drag one into a document and it goes in as a quotation with its citation.
 
 ## Review and history
 
@@ -90,12 +93,13 @@ A chapter uses the macros and theorem names its main file defines. Every other c
 
 ## Other file types
 
+- **Pictures** open in a tab: zoom, fit, rotate the view, copy, show in Finder, and step through the folder with the arrow keys.
 - **CSV and TSV** open as a table with the header kept in view. Edit cells, add rows, paste from a spreadsheet, filter with **⌘F**, and sort or insert from the right-click menu. Only the cells you change are rewritten.
 - **⌘/** shows the text of a `.bib`, `.csv` or `.tsv` file.
 
 ## Finding your way
 
-- The sidebar has three sections: **Projects**, **Notes** and **Library**.
+- The sidebar lists your folder as **Projects** and **Files**, with **Papers** above them.
 - **⌘P** Quick Open for files and headings, **⇧⌘P** for commands, find and replace with regular expressions, and **⇧⌘F** Find in Folder.
 - The inspector (**⌥⌘I**) shows the outline with each section's word count, and the notes that link here.
 - **Edit ▸ Lines** sorts, reverses, deduplicates and joins lines; **Edit ▸ Change Case** changes letter case.

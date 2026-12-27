@@ -2,22 +2,28 @@
 //! `[@key]` to the Markdown note, in any window, which comes forward with the citation
 //! at its cursor. With neither open, `\cite{key}` goes to the clipboard instead.
 //!
-//! A key cited from a `.bib` the paper does not read (My Library, or another paper's)
+//! A key cited from the literature library, or from a `.bib` the paper does not read,
 //! brings its entry along: it is added to the paper's own `.bib`, so the paper compiles
 //! and can be sent on as it is.
 use crate::host::{Host, TabId};
 use lino_runtime::library::{adopt, Adoption};
 use serde_json::{json, Value};
-use std::path::Path;
+use std::path::PathBuf;
+
+/// What a cited key is an entry of.
+pub enum CitedFrom {
+    Library,
+    Bibliography(PathBuf),
+}
 
 impl Host {
     pub fn cite(&mut self, from: TabId, key: &str) {
-        let source = self.document_file(from);
+        let source = self.document_file(from).map(CitedFrom::Bibliography);
         self.cite_from(from, key, source);
     }
 
-    /// Cites `key`, an entry of the `.bib` at `source`, as Cite does from that library.
-    pub fn cite_from(&mut self, from: TabId, key: &str, source: Option<std::path::PathBuf>) {
+    /// Cites `key`, an entry of `source`, in the document last written in.
+    pub fn cite_from(&mut self, from: TabId, key: &str, source: Option<CitedFrom>) {
         // A paper or a note in a tab of its own: not a bibliography, a plain text file or
         // a PDF with its note beside it.
         let writing = |host: &Host, id: &TabId| {
@@ -29,10 +35,7 @@ impl Host {
             })
         };
         // The paper or note last shown, else the last one in this window's strip.
-        let frame = match self.tabs.get(&from) {
-            Some(tab) if tab.library => self.document_frame(),
-            tab => tab.map(|doc| doc.frame),
-        };
+        let frame = self.tabs.get(&from).map(|doc| doc.frame);
         let target = self
             .latex_recent
             .filter(|id| writing(self, id))
@@ -94,34 +97,32 @@ impl Host {
                 );
                 return host.notice(target, &notice);
             }
-            // A note reads My Library and the files its front matter names; only a
+            // A note reads the folder's files and those its front matter names; only a
             // paper takes the entry into a .bib of its own.
             if let Some(source) = source.filter(|_| latex) {
-                host.bring_entry(target, &source, &key);
+                host.bring_entry(target, source, &key);
             }
         });
     }
 
-    /// A key typed from My Library's suggestions in a LaTeX document.
+    /// A key typed from the library's suggestions in a LaTeX document.
     pub fn cite_from_library(&mut self, paper: TabId, key: &str) {
-        if let Some(library) = self.runtime.library_file() {
-            self.bring_entry(paper, &library, key);
-        }
+        self.bring_entry(paper, CitedFrom::Library, key);
     }
 
-    /// The paper now cites `key` from the `.bib` at `source`: unless its project reads
-    /// that file or defines the key already, the entry is added to the project's first
-    /// `.bib`. An open `.bib` takes it as an edit in its own tab, to save or undo there.
-    fn bring_entry(&mut self, paper: TabId, source: &Path, key: &str) {
+    /// The paper now cites `key` from `source`: unless its project reads that file or
+    /// defines the key already, the entry is added to the project's first `.bib`. An open
+    /// `.bib` takes it as an edit in its own tab, to save or undo there.
+    fn bring_entry(&mut self, paper: TabId, source: CitedFrom, key: &str) {
         // Until the project has been read, what it reads is unknown; nothing is copied.
         let Some(project) = self.tabs.get(&paper).and_then(|doc| doc.project.as_ref()) else {
             return;
         };
-        let source = source
-            .canonicalize()
-            .unwrap_or_else(|_| source.to_path_buf());
-        if project.bibliographies.contains(&source) {
-            return;
+        if let CitedFrom::Bibliography(source) = &source {
+            let source = source.canonicalize().unwrap_or_else(|_| source.clone());
+            if project.bibliographies.contains(&source) {
+                return;
+            }
         }
         let Some(target) = project.bibliographies.first().cloned() else {
             let notice = self.text(
@@ -131,10 +132,12 @@ impl Host {
             );
             return self.notice(paper, &notice);
         };
-        let texts = self
-            .runtime
-            .bibliography_text(&source)
-            .and_then(|source| Ok((source, self.runtime.bibliography_text(&target)?)));
+        let source = match &source {
+            CitedFrom::Library => Ok(self.runtime.library_entry(key).unwrap_or_default()),
+            CitedFrom::Bibliography(source) => self.runtime.bibliography_text(source),
+        };
+        let texts =
+            source.and_then(|source| Ok((source, self.runtime.bibliography_text(&target)?)));
         let added = match texts {
             Ok((source, paper_text)) => match adopt(&source, key, &paper_text) {
                 Adoption::Append(added) => added,

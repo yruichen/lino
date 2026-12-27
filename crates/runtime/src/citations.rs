@@ -1,9 +1,9 @@
 //! Citations in Markdown, written the way Pandoc reads them: `[@key]`, `[see @key, p. 4]`,
 //! `[@one; @two]`. The editor asks for the entries a document can cite: those of the
-//! bibliographies its front matter names, else of the `.bib` files beside it, then My
-//! Library's entries that those lack.
+//! bibliographies its front matter names, else of the `.bib` files beside it, then the
+//! literature library's papers that those lack.
 use crate::DocumentRuntime;
-use lino_application::projects::bib_entries;
+use lino_application::projects::{bib_entries, BibEntry};
 use lino_protocol::WireError;
 use serde::Serialize;
 use std::{
@@ -27,10 +27,10 @@ pub struct CitationEntry {
     pub names: Option<String>,
     /// The journal, book or publisher.
     pub source: Option<String>,
-    /// The `.bib` it is in, as its file name; empty for My Library.
+    /// The `.bib` it is in, as its file name; empty for the literature library.
     pub file: String,
     pub line: u32,
-    /// Only in My Library, not in the document's bibliographies.
+    /// Only in the literature library, not in the document's bibliographies.
     pub library: bool,
 }
 
@@ -80,7 +80,7 @@ pub fn bibliographies(document: &Path, named: &[String]) -> (Vec<PathBuf>, bool)
 
 impl DocumentRuntime {
     /// The entries the document of `session_id` can cite. An unsaved document has no
-    /// folder, so only My Library's entries are offered, and the list is never complete.
+    /// folder, so only the library's papers are offered, and the list is never complete.
     pub fn markdown_citations(
         &self,
         session_id: &str,
@@ -93,20 +93,20 @@ impl DocumentRuntime {
         };
         let mut list = CitationList::default();
         let mut keys = HashSet::new();
-        let mut add = |list: &mut CitationList, text: &str, file: String, library: bool| {
-            for entry in bib_entries(text) {
+        let mut add = |list: &mut CitationList, found: &[BibEntry], file: &str, library: bool| {
+            for entry in found {
                 if list.entries.len() >= MAX_ENTRIES {
                     return false;
                 }
                 if keys.insert(entry.key.clone()) {
                     list.entries.push(CitationEntry {
-                        key: entry.key,
-                        title: entry.title,
-                        author: entry.author,
-                        year: entry.year,
-                        names: entry.names,
-                        source: entry.source,
-                        file: file.clone(),
+                        key: entry.key.clone(),
+                        title: entry.title.clone(),
+                        author: entry.author.clone(),
+                        year: entry.year.clone(),
+                        names: entry.names.clone(),
+                        source: entry.source.clone(),
+                        file: file.to_owned(),
                         line: entry.line,
                         library,
                     });
@@ -123,18 +123,12 @@ impl DocumentRuntime {
                 .file_name()
                 .map(|name| name.to_string_lossy().into_owned())
                 .unwrap_or_default();
-            if !add(&mut list, &text, name, false) {
+            if !add(&mut list, &bib_entries(&text), &name, false) {
                 complete = false;
                 break;
             }
         }
-        if let Some(library) = self.library_file() {
-            if !files.contains(&library) {
-                if let Ok(text) = self.bibliography_text(&library) {
-                    add(&mut list, &text, String::new(), true);
-                }
-            }
-        }
+        add(&mut list, self.library_entries().entries(), "", true);
         // With no bibliography of its own the document's keys may live anywhere, so none
         // is called missing.
         list.complete = complete && !files.is_empty();
