@@ -46,6 +46,36 @@ export function general(value: EditorPreferences): HTMLElement[] {
         ),
       ),
       row(
+        t('settings.interfaceText', 'Interface text'),
+        segmented(
+          [
+            ['standard', t('settings.interfaceTextStandard', 'Standard')],
+            ['large', t('settings.interfaceTextLarge', 'Large')],
+          ],
+          value.interface_text,
+          size => set('interface_text', size),
+        ),
+        t(
+          'settings.interfaceTextDetail',
+          'For the sidebar, tabs, menus and settings. Documents have a size of their own.',
+        ),
+      ),
+      switchRow(
+        t('settings.showStatusBar', 'Show the status bar'),
+        value.show_status_bar,
+        checked => set('show_status_bar', checked),
+        t('settings.showStatusBarDetail', 'When off, it still appears if a file cannot be saved or changed elsewhere.'),
+      ),
+      switchRow(
+        t('settings.animations', 'Animations'),
+        value.animations,
+        checked => set('animations', checked),
+        t(
+          'settings.animationsDetail',
+          'Menus, dialogs and side panels ease in. The system’s Reduce Motion setting always turns this off.',
+        ),
+      ),
+      row(
         t('settings.language', 'Language'),
         select(
           languages.map(([code, name]) => [code, code === 'system' ? t('language.system', name) : name]),
@@ -76,6 +106,18 @@ export function general(value: EditorPreferences): HTMLElement[] {
       ),
     ]),
     group(t('settings.startup', 'At launch'), [
+      row(
+        t('settings.startWith', 'Start with'),
+        segmented(
+          [
+            ['welcome', t('settings.startWelcome', 'Welcome page')],
+            ['blank', t('settings.startBlank', 'Blank note')],
+          ],
+          value.start_with,
+          start => set('start_with', start),
+        ),
+        t('settings.startWithDetail', 'When there are no documents to open.'),
+      ),
       switchRow(
         t('settings.reopenDocuments', 'Reopen the documents that were open when Lino quit'),
         value.reopen_documents,

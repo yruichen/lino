@@ -1,8 +1,8 @@
-//! Which paper each PDF is, and its entry in My Library (decisions 0023 and 0024). A page
+//! Which paper each PDF is, and its entry in My References (decisions 0023 and 0024). A page
 //! reads a PDF's metadata and first page; identifying it and finding its entry happen
 //! here, offline. What a PDF was found to be is remembered in the data folder by its path,
 //! size and time, so a folder's papers are read once: a cache that can be deleted
-//! without losing anything, never written beside the PDFs. Adding a paper My Library
+//! without losing anything, never written beside the PDFs. Adding a paper My References
 //! lacks looks it up online only when the reader asks.
 use crate::{
     dispatch::error,
@@ -169,7 +169,7 @@ impl DocumentRuntime {
         }
     }
 
-    /// My Library's file name and its entries by paper, read with any unsaved edits.
+    /// My References' file name and its entries by paper, read with any unsaved edits.
     fn library_index(&self) -> (Option<String>, Option<LibraryIndex>) {
         let library = self.library_file();
         let name = library
@@ -181,7 +181,7 @@ impl DocumentRuntime {
         (name, index)
     }
 
-    /// The paper `text` (a PDF's metadata and first page) names, and My Library's entry
+    /// The paper `text` (a PDF's metadata and first page) names, and My References' entry
     /// for it. What the PDF at `pdf` was found to be is remembered.
     pub fn identify_paper(&self, pdf: &Path, text: &str) -> PaperIdentity {
         let identifier = papers::find_identifier(text);
@@ -296,14 +296,14 @@ impl DocumentRuntime {
         })
     }
 
-    /// A looked-up entry as it goes into My Library: its key made unique there, and the
+    /// A looked-up entry as it goes into My References: its key made unique there, and the
     /// text to add at the library's end, starting with what separates it from the entry
     /// before. Reads the library with any unsaved edits.
     pub fn library_addition(&self, entry: &str, key: &str) -> Result<(String, String), WireError> {
         let library = self.library_file().ok_or_else(|| {
             error(
                 ErrorCode::NotFound,
-                "Choose My Library first (File ▸ My Library).",
+                "Set up My References first (File ▸ My References).",
                 false,
             )
         })?;

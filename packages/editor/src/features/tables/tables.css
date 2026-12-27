@@ -16,10 +16,7 @@
   gap: 10px;
   padding: 12px 18px;
   background: var(--ot-panel);
-  font:
-    12px/1.4 -apple-system,
-    BlinkMacSystemFont,
-    sans-serif;
+  font: 12px/1.4 var(--ui-font, system-ui, sans-serif);
 }
 .ot-table-insert label {
   display: flex;

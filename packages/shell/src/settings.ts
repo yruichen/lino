@@ -1,5 +1,7 @@
 import type { EditorPreferences } from '@lino/protocol/generated/EditorPreferences';
+import { searchBox } from './controls.ts';
 import { icon, type IconName } from './icons.ts';
+import { dialogArrives, switchTime } from './motion.ts';
 import { values } from './state.ts';
 import { t } from './i18n.ts';
 import { appearance } from './settings/appearance.ts';
@@ -58,7 +60,7 @@ function narrow(groups: HTMLElement[], query: string): boolean {
 export class Settings {
   private readonly backdrop = document.createElement('div');
   private readonly search = document.createElement('input');
-  private readonly searchField = document.createElement('label');
+  private readonly searchField = searchBox(this.search, 'settings-search');
   // The sheet and its two panes stay put while their contents are drawn again: WebKit on
   // Linux kept scrolling a pane that had been replaced, so the wheel stopped moving the
   // page after a page was chosen or a setting changed.
@@ -72,6 +74,8 @@ export class Settings {
   private page: Page = 'general';
   private section = '';
   private visible = false;
+  private slidesUntil = 0;
+  private settling: ReturnType<typeof setTimeout> | undefined;
   constructor() {
     this.backdrop.className = 'settings-backdrop';
     this.backdrop.addEventListener('mousedown', event => {
@@ -81,10 +85,6 @@ export class Settings {
       if (event.key === 'Escape') this.close();
     });
     onSnippetDraft(() => this.refresh());
-    this.search.type = 'search';
-    this.searchField.className = 'settings-search';
-    this.searchField.innerHTML = icon('search', 15);
-    this.searchField.append(this.search);
     this.search.addEventListener('input', () => this.render());
     this.search.addEventListener('keydown', event => {
       // Escape clears a search before it closes Settings.
@@ -96,15 +96,18 @@ export class Settings {
     });
     this.sheet.className = 'settings-sheet';
     this.sheet.tabIndex = -1;
-    // A title bar across the sheet, then the page list beside the page.
+    // The title and Close, over the page list and the page.
     const header = document.createElement('header');
     header.className = 'settings-header';
     this.closeButton.className = 'icon-button settings-close';
-    this.closeButton.innerHTML = icon('close', 18);
+    this.closeButton.innerHTML = icon('close', 16);
     this.closeButton.addEventListener('click', () => this.close());
     header.append(this.title, this.closeButton);
     this.nav.className = 'settings-nav';
     this.content.className = 'settings-content';
+    this.content.addEventListener('change', event => {
+      if ((event.target as HTMLElement).classList.contains('switch')) this.slidesUntil = Date.now() + switchTime();
+    });
     const body = document.createElement('div');
     body.className = 'settings-body';
     body.append(this.nav, this.content);
@@ -122,7 +125,10 @@ export class Settings {
       this.page = page as Page;
       this.search.value = '';
     }
-    if (!this.visible) document.getElementById('overlay')!.append(this.backdrop);
+    if (!this.visible) {
+      document.getElementById('overlay')!.append(this.backdrop);
+      dialogArrives(this.backdrop, this.sheet);
+    }
     this.visible = true;
     this.render();
   }
@@ -131,7 +137,12 @@ export class Settings {
     this.backdrop.remove();
   }
   refresh(): void {
-    if (this.visible) this.render();
+    if (!this.visible) return;
+    // A switch still sliding is not replaced by a new one that has already arrived.
+    clearTimeout(this.settling);
+    const left = this.slidesUntil - Date.now();
+    if (left > 0) this.settling = setTimeout(() => this.refresh(), left);
+    else this.render();
   }
   private render(): void {
     const value = values();
@@ -148,7 +159,7 @@ export class Settings {
       const button = document.createElement('button');
       button.className = 'action';
       button.classList.toggle('chosen', !query && page === this.page);
-      button.innerHTML = `${icon(glyph, 17)}<span class="label"></span>`;
+      button.innerHTML = `${icon(glyph)}<span class="label"></span>`;
       button.querySelector('.label')!.textContent = t(key, label);
       button.addEventListener('click', () => {
         this.page = page;

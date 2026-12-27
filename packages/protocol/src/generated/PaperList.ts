@@ -2,7 +2,7 @@
 import type { PaperRow } from "./PaperRow";
 
 /**
- * The PDFs under a folder, for the sidebar's Papers page.
+ * The PDFs under a folder, for the Library window.
  */
 export type PaperList = { papers: Array<PaperRow>,
 /**

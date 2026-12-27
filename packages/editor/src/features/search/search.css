@@ -1,138 +1,128 @@
-.cm-panels-top {
-  border-bottom: 1px solid color-mix(in srgb, var(--ot-border) 75%, transparent);
+/* Find and Go to Line float over the page's corner, so opening them never moves the text. */
+.cm-editor > .cm-panels.cm-panels-top {
+  top: 12px;
+  right: 16px;
+  left: auto;
+  position: absolute;
+  max-width: calc(100% - 32px);
+  border: 1px solid var(--hairline, color-mix(in srgb, var(--ot-border) 75%, transparent));
+  border-radius: var(--radius-panel, 8px);
+  background: var(--raised, var(--ot-background));
+  box-shadow: var(--shadow-panel, 0 8px 24px rgb(0 0 0 / 0.14));
 }
 .cm-panel.ot-search {
-  padding: 10px 20px;
-  background-color: color-mix(in srgb, var(--ot-panel) 94%, transparent);
-  font:
-    13px/1.5 -apple-system,
-    BlinkMacSystemFont,
-    sans-serif;
-  color: var(--ot-text);
+  /* Room for the Replace buttons on one line in most languages; the longest take a second. */
+  width: 484px;
+  max-width: 100%;
+  padding: 6px;
 }
-.ot-search-row {
+.ot-search-row,
+.ot-search-options {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  max-width: 880px;
-  margin: 0 auto;
+  gap: 2px;
 }
-.ot-search-row[hidden] {
-  display: none;
+.ot-search > * + * {
+  margin-top: 6px;
+}
+/* The replacement lines up under the words it replaces, past the button that shows it. */
+.ot-replace-row {
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-left: calc(var(--control, 24px) + 2px);
+}
+.ot-search[data-native='true'] .ot-replace-row {
+  padding-left: 0;
 }
 .ot-search-input {
-  flex: 1 1 220px;
+  flex: 1 1 120px;
   min-width: 0;
-  height: 32px;
-  box-sizing: border-box;
-  border: 1px solid var(--ot-border);
-  border-radius: 8px;
-  padding: 0 11px;
-  background-color: var(--ot-input);
-  color: var(--ot-text);
-  font: inherit;
-  transition:
-    border-color 120ms ease,
-    box-shadow 120ms ease;
 }
-.ot-search-input::placeholder {
-  color: color-mix(in srgb, var(--ot-muted) 75%, transparent);
+/* The words, the count of matches and the options share one field. */
+.ot-search-field {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--field, 28px);
+  margin-right: 4px;
+  padding-right: 2px;
+  border: 1px solid transparent;
+  border-radius: var(--radius, 4px);
+  background: var(--hover, var(--ot-input));
 }
-.ot-search .ot-search-input:focus,
-.ot-search .ot-search-input:focus-visible {
-  outline: none;
-  border-color: var(--ot-focus);
-  box-shadow: var(--ot-focus-ring);
+.ot-search-field:focus-within {
+  border-color: color-mix(in srgb, var(--ot-text) 30%, transparent);
+  background: var(--ot-input);
 }
-.ot-search button:focus-visible {
-  outline: 2px solid var(--ot-focus);
-  outline-offset: 1px;
-}
-.ot-search-input[aria-invalid='true'] {
+.ot-search-field:has([aria-invalid='true']) {
   border-color: var(--ot-error);
 }
-.ot-search button {
-  min-width: 32px;
-  height: 32px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  padding: 0 10px;
-  white-space: nowrap;
-  font: inherit;
-  color: var(--ot-text);
-  background-color: transparent;
-  cursor: pointer;
+.ot-search-field .ot-search-input,
+.ot-search-field .ot-search-input:is(:focus, :focus-visible) {
+  height: 100%;
+  border: 0;
+  background: none;
 }
-.ot-search button:hover:not(:disabled) {
-  background-color: var(--ot-active);
-}
-.ot-search button[name='previous'],
-.ot-search button[name='next'] {
+.ot-search button:is([name='toggle-replace'], [name='previous'], [name='next'], [name='close']) {
+  display: grid;
+  place-items: center;
+  width: var(--control, 24px);
+  height: var(--control, 24px);
   padding: 0;
-  font-size: 15px;
+  border: 0;
+  color: var(--ot-muted);
 }
-.ot-search button[name='close'] {
-  font-weight: 600;
-  color: var(--ot-focus);
+.ot-search button:is([name='toggle-replace'], [name='previous'], [name='next'], [name='close']):hover:not(:disabled) {
+  color: var(--ot-text);
 }
-.ot-search button:disabled,
-.ot-search-input:disabled {
-  opacity: 0.45;
-  cursor: default;
+/* A chevron that points at the replacement once it is open. */
+.ot-search button[name='toggle-replace'][aria-pressed='true'] {
+  background: none;
 }
-.ot-search button[aria-pressed='true'] {
-  border-color: var(--ot-focus);
-  background: var(--ot-active);
+.ot-search button[name='toggle-replace'][aria-pressed='true'] svg {
+  transform: rotate(90deg);
 }
 .ot-search-result {
-  min-width: 74px;
-  text-align: center;
   white-space: nowrap;
   color: var(--ot-muted);
+  font-size: var(--small, 12px);
+  font-variant-numeric: tabular-nums;
+}
+.ot-search-result:empty {
+  display: none;
 }
 .ot-search-result.is-error {
   color: var(--ot-error);
 }
-.ot-search-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-  max-width: 880px;
-  margin: 8px auto 2px;
-}
-/* Match options read as toggle chips; the checkbox stays for keyboard and assistive access. */
+/* Match options read as toggles; the checkbox stays for keyboard and assistive access. */
 .ot-search-options label {
   position: relative;
   display: inline-flex;
   align-items: center;
-  height: 24px;
-  padding: 0 9px;
-  border: 1px solid var(--ot-border);
-  border-radius: 999px;
+  height: calc(var(--field, 28px) - 6px);
+  padding: 0 6px;
+  border-radius: 2px;
   color: var(--ot-muted);
-  font-size: 12px;
+  font-size: var(--small, 12px);
   white-space: nowrap;
-  cursor: pointer;
 }
 .ot-search-options label input {
   position: absolute;
   opacity: 0;
   pointer-events: none;
 }
+.ot-search-options label:hover {
+  background: var(--hover, var(--ot-active));
+}
 .ot-search-options label:has(input:checked) {
-  border-color: var(--ot-focus);
-  background: var(--ot-active);
+  background: var(--selection, var(--ot-active));
   color: var(--ot-text);
 }
 .ot-search-options label:has(input:focus-visible) {
-  box-shadow: var(--ot-focus-ring);
-}
-.ot-search-help {
-  margin-left: auto;
-  color: var(--ot-muted);
-  font-size: 12px;
+  outline: 2px solid var(--ot-focus);
+  outline-offset: 1px;
 }
 .cm-searchMatch {
   border-radius: 3px;
@@ -142,61 +132,9 @@
 .cm-searchMatch-selected {
   background: var(--ot-match-selected) !important;
 }
-@media (max-width: 650px) {
-  .ot-search-help {
-    display: none;
-  }
-  .cm-panel.ot-search {
-    padding: 9px;
-  }
-  .ot-search-row {
-    gap: 5px;
-  }
-  .ot-search button {
-    padding: 0 7px;
-  }
-}
-.ot-search-options[hidden],
-.ot-search button[hidden] {
-  display: none;
-}
-.ot-search[data-native='true'] {
-  padding-block: 6px;
-}
-.ot-search[data-native='true'] .ot-search-row {
-  max-width: none;
-}
 .ot-search[data-native='true'] .ot-search-result {
-  text-align: start;
   margin-inline-end: auto;
 }
-.ot-search[hidden],
-.ot-search-input[hidden] {
+.ot-search[hidden] {
   display: none;
-}
-.ot-search {
-  backdrop-filter: blur(16px);
-}
-.ot-search-row {
-  min-height: 34px;
-}
-.ot-search-result {
-  font-variant-numeric: tabular-nums;
-}
-.ot-search button {
-  transition:
-    background-color 120ms ease,
-    border-color 120ms ease,
-    transform 120ms ease;
-}
-.ot-search button:active:not(:disabled) {
-  transform: translateY(1px);
-}
-.ot-search input[type='checkbox'] {
-  accent-color: var(--ot-focus);
-}
-@media (prefers-reduced-motion: reduce) {
-  .ot-search button {
-    transition: none;
-  }
 }

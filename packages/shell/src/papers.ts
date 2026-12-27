@@ -1,51 +1,40 @@
-// The sidebar's Papers page: the PDFs in the open folder, recently read first, with the
-// page reading stopped at, highlights, whether a note exists, and My Library's entry
-// (decision 0024). PDFs not yet identified are read here one at a time while the page is
-// in view, as a reading tab reads its own; the host remembers what each was found to be.
+// The PDFs in the open folder, which the Papers window lists: how far each was read, its
+// highlights, whether a note exists, and My References' entry (decision 0024). PDFs not yet
+// identified are read here one at a time while that window is open, as a reading tab reads
+// its own; the host remembers what each was found to be.
 import type { PaperFileIdentity } from '@lino/protocol/generated/PaperFileIdentity';
 import type { PaperList } from '@lino/protocol/generated/PaperList';
 import type { PaperRow } from '@lino/protocol/generated/PaperRow';
 import type { ReadingStatus } from '@lino/protocol/generated/ReadingStatus';
-import { showMenu } from './context.ts';
+import type { MenuItem } from './context.ts';
 import { t } from './i18n.ts';
-import { icon } from './icons.ts';
 import { identityAt } from './pdf.ts';
-import type { Row } from './rows.ts';
 import { post, state } from './state.ts';
 
-export type PaperFilter = 'all' | 'to-read' | 'reading' | 'finished' | 'notes' | 'missing';
+export const paperCollections = ['all', 'reading', 'to-read', 'finished', 'notes', 'missing'] as const;
+export type PaperCollection = (typeof paperCollections)[number];
 
 /** Undefined until the host has listed the folder; null when it has no folder. */
 let list: PaperList | null | undefined;
 let listedRoot: string | null | undefined;
 let requested = false;
-let filter: PaperFilter = 'all';
-let query = '';
 /** The PDF being read for its identifier, and those waiting. */
 let reading: string | undefined;
 let waiting: string[] = [];
-let rerender: () => void = () => {};
+let redraw: () => void = () => {};
 let frame = 0;
-
-const filterInput = document.createElement('input');
-filterInput.className = 'sidebar-filter';
-filterInput.type = 'search';
 
 function refresh(): void {
   if (!frame)
     frame = requestAnimationFrame(() => {
       frame = 0;
-      rerender();
+      redraw();
     });
 }
 
-/** Whether the page is where the reader can see it: identification runs only then. */
-const inView = (): boolean => state.page === 'papers' && !state.collapsed;
-
-/** The page is drawn: lists the folder when it has not been, or changed, and goes on
- * identifying (it stops while the page is out of view). */
+/** The window is drawn: lists the folder when it has not been, or changed. */
 export function papersDrawn(again: () => void): void {
-  rerender = again;
+  redraw = again;
   if (listedRoot !== state.root) {
     listedRoot = state.root;
     list = undefined;
@@ -56,44 +45,9 @@ export function papersDrawn(again: () => void): void {
     requested = true;
     post({ kind: 'paper-list' });
   }
-  readNext();
 }
 
-/** The sidebar's Library section counts the papers without showing them: lists the
- * folder when it has not been, but reads no PDF for its identifier. */
-export function papersCounted(again: () => void): void {
-  if (state.page !== 'papers') rerender = again;
-  if (listedRoot !== state.root) {
-    listedRoot = state.root;
-    list = undefined;
-    waiting = [];
-    requested = false;
-  }
-  if (!requested && state.root) {
-    requested = true;
-    post({ kind: 'paper-list' });
-  }
-}
-
-/** How many papers each of the Library section's rows holds; null until listed. */
-export function paperCounts(): Record<'all' | 'reading' | 'to-read' | 'finished', number> | null {
-  if (!list) return null;
-  const count = (kind: PaperFilter) => list!.papers.filter(paper => passes(paper, kind)).length;
-  return {
-    all: list.papers.length,
-    reading: count('reading'),
-    'to-read': count('to-read'),
-    finished: count('finished'),
-  };
-}
-
-/** Shows the papers a Library row stands for, the next time the page is drawn. */
-export function choosePaperFilter(next: PaperFilter): void {
-  filter = next;
-  query = '';
-}
-
-/** Lists the folder again the next time the page is drawn: when it is chosen. */
+/** Lists the folder again the next time the window is drawn. */
 export function relistPapers(): void {
   requested = false;
 }
@@ -105,8 +59,10 @@ export function paperList(next: PaperList | null): void {
   readNext();
 }
 
+export const listedPapers = (): PaperList | null | undefined => list;
+
 function readNext(): void {
-  if (reading || !inView()) return;
+  if (reading) return;
   const next = waiting.shift();
   if (!next) return;
   reading = next;
@@ -125,16 +81,19 @@ export function paperFileIdentified(found: PaperFileIdentity): void {
     paper.identifier = found.identity.identifier;
     paper.entry = found.identity.entry;
   }
-  if (reading !== found.path) return refresh();
-  reading = undefined;
   refresh();
+  if (reading !== found.path) return;
+  reading = undefined;
   // The host writes what it remembered once reading pauses.
-  if (!waiting.length || !inView()) post({ kind: 'papers-idle' });
+  if (!waiting.length) post({ kind: 'papers-idle' });
   readNext();
 }
 
-/** Puts a paper on the reading list, marks it finished, or takes it off. The row shows
- * it at once; the host keeps it beside the PDF, through the tab reading it if one is. */
+/** How many PDFs are still to be read for their identifiers. */
+export const papersUnread = (): number => (list?.papers ?? []).filter(paper => !paper.identified).length;
+
+/** Puts a paper on the reading list, marks it finished, or takes it off. It shows at
+ * once; the host keeps it beside the PDF, through the tab reading it if one is. */
 export function setPaperStatus(paper: PaperRow, status: ReadingStatus | null): void {
   paper.status = status;
   post({ kind: 'paper-status', path: paper.path, status });
@@ -145,191 +104,98 @@ export function setPaperStatus(paper: PaperRow, status: ReadingStatus | null): v
 export function paperStatusFailed(): void {
   requested = true;
   post({ kind: 'paper-list' });
-  rerender();
 }
 
-/** How many PDFs are still to be read for their identifiers. */
-const unread = (): number => (list?.papers ?? []).filter(paper => !paper.identified).length;
+export const paperTitle = (paper: Pick<PaperRow, 'name' | 'entry'>): string =>
+  paper.entry?.title || paper.name.replace(/\.pdf$/i, '');
 
-function title(paper: PaperRow): string {
-  return paper.entry?.title || paper.name.replace(/\.pdf$/i, '');
-}
+/** Started and not finished: a place, a bookmark or a highlight is kept. */
+const underWay = (paper: PaperRow): boolean =>
+  paper.status !== 'finished' && (paper.page !== null || paper.bookmarks > 0 || paper.highlights > 0);
 
-function passes(paper: PaperRow, kind: PaperFilter): boolean {
-  switch (kind) {
-    case 'to-read':
-      if (paper.status !== 'to-read') return false;
-      break;
+function belongs(paper: PaperRow, collection: PaperCollection): boolean {
+  switch (collection) {
+    case 'all':
+      return true;
     case 'reading':
-      if (paper.status === 'finished') return false;
-      if (paper.page === null && paper.bookmarks === 0 && paper.highlights === 0) return false;
-      break;
+      return underWay(paper);
+    case 'to-read':
     case 'finished':
-      if (paper.status !== 'finished') return false;
-      break;
+      return paper.status === collection;
     case 'notes':
-      if (!paper.note) return false;
-      break;
+      return paper.note;
     case 'missing':
-      if (!paper.identified || paper.entry) return false;
-      break;
+      return paper.identified && !paper.entry;
   }
-  return true;
 }
 
-function matches(paper: PaperRow): boolean {
-  if (!passes(paper, filter)) return false;
+/** Where reading stands, in a word or two; empty for a paper not started. */
+export function paperProgress(paper: PaperRow): string {
+  if (paper.status === 'to-read') return t('reading.toRead', 'To Read');
+  if (paper.status === 'finished') return t('reading.finished', 'Finished');
+  return paper.page === null ? '' : t('reading.page', 'Page %@', paper.page);
+}
+
+/** What the paper was found to be. */
+export function paperIdentity(paper: PaperRow): string {
+  if (!paper.identified) return t('reading.notYetRead', 'Not yet identified');
+  if (paper.entry) return paper.entry.key;
+  return paper.identifier
+    ? t('reading.notInLibraryNamed', '%@ — not in My References', paper.identifier)
+    : t('reading.noIdentifier', 'No DOI or arXiv identifier found');
+}
+
+/** Whether every word of `query` is somewhere in `parts`. */
+export function found(query: string, parts: (string | null | undefined)[]): boolean {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return true;
-  const text = [
-    paper.name,
-    paper.folder,
-    paper.entry?.title,
-    paper.entry?.author,
-    paper.entry?.year,
-    paper.entry?.key,
-    paper.identifier,
-  ]
-    .filter(Boolean)
-    .join(' ')
-    .toLowerCase();
+  const text = parts.filter(Boolean).join(' ').toLowerCase();
   return words.every(word => text.includes(word));
 }
 
-/** Recently read first, then by title. */
-function order(a: PaperRow, b: PaperRow): number {
-  return (b.read ?? 0) - (a.read ?? 0) || title(a).localeCompare(title(b), undefined, { numeric: true });
-}
-
-function paperMenu(paper: PaperRow, event: MouseEvent): void {
-  const entry = paper.entry;
-  showMenu(
-    [
-      { label: t('reading.open', 'Open'), run: () => post({ kind: 'open-file', path: paper.path }) },
-      {
-        label: paper.note ? t('reading.openNote', 'Open Note') : t('reading.newNote', 'New Note'),
-        run: () => post({ kind: 'paper-open-note', path: paper.path }),
-      },
-      ...(entry
-        ? [
-            { label: t('reading.cite', 'Cite'), run: () => post({ kind: 'paper-cite', key: entry.key }) },
-            {
-              label: t('reading.copyKey', 'Copy Key'),
-              run: () => post({ kind: 'paper-copy-key', key: entry.key }),
-            },
-          ]
-        : []),
-      ...statusItems(paper),
-    ],
-    event.clientX,
-    event.clientY,
+/** The papers of a collection that match `query`, in the folder's order. */
+export function papersIn(collection: PaperCollection, query = ''): PaperRow[] {
+  return (list?.papers ?? []).filter(
+    paper =>
+      belongs(paper, collection) &&
+      found(query, [
+        paper.name,
+        paper.folder,
+        paper.entry?.title,
+        paper.entry?.author,
+        paper.entry?.year,
+        paper.entry?.key,
+        paper.identifier,
+      ]),
   );
 }
 
-/** The reading list, from a paper's menu: each item offered only when it changes something. */
-function statusItems(paper: PaperRow): { label: string; run: () => void }[] {
-  const items: { label: string; run: () => void }[] = [];
-  if (paper.status !== 'to-read')
-    items.push({
-      label: t('reading.addToList', 'Add to Reading List'),
-      run: () => setPaperStatus(paper, 'to-read'),
-    });
-  if (paper.status !== 'finished')
-    items.push({
-      label: t('reading.markFinished', 'Mark as Finished'),
-      run: () => setPaperStatus(paper, 'finished'),
-    });
-  if (paper.status)
-    items.push({
-      label: t('reading.removeFromList', 'Remove from Reading List'),
-      run: () => setPaperStatus(paper, null),
-    });
-  return items;
-}
+export const openPaper = (paper: PaperRow): void => post({ kind: 'open-file', path: paper.path });
+export const openPaperNote = (paper: PaperRow): void => post({ kind: 'paper-open-note', path: paper.path });
+export const noteLabel = (paper: PaperRow): string =>
+  paper.note ? t('reading.openNote', 'Open Note') : t('reading.newNote', 'New Note');
 
-function paperRow(paper: PaperRow): Row {
-  return {
-    key: paper.path,
-    render(element) {
-      element.classList.add('paper-row');
-      element.innerHTML = `${icon('file', 14)}<span class="label"></span><span class="paper-who"></span><span class="paper-marks"></span>`;
-      element.querySelector('.label')!.textContent = title(paper);
-      const entry = paper.entry;
-      element.querySelector('.paper-who')!.textContent = entry
-        ? [entry.author, entry.year].filter(Boolean).join(' ')
-        : '';
-      const marks: string[] = [];
-      if (paper.highlights)
-        marks.push(`<span class="paper-highlights"><span class="swatch"></span>${paper.highlights}</span>`);
-      if (paper.note) marks.push(icon('pen', 12));
-      if (paper.status === 'to-read') marks.push(`<span class="paper-status">${t('reading.toRead', 'To Read')}</span>`);
-      else if (paper.status === 'finished') marks.push(icon('check', 12));
-      else if (paper.page !== null) marks.push(`<span class="page-number">p. ${paper.page}</span>`);
-      element.querySelector('.paper-marks')!.innerHTML = marks.join('');
-      const status = !paper.identified
-        ? t('reading.notYetRead', 'Not yet identified')
-        : entry
-          ? `${entry.key}`
-          : paper.identifier
-            ? t('reading.notInLibraryNamed', '%@ — not in My Library', paper.identifier)
-            : t('reading.noIdentifier', 'No DOI or arXiv identifier found');
-      element.title = [paper.folder ? `${paper.folder}/${paper.name}` : paper.name, status].join('\n');
-      element.classList.toggle('paper-missing', paper.identified && !entry);
-    },
-    activate: () => post({ kind: 'open-file', path: paper.path }),
-    menu: event => paperMenu(paper, event),
-  };
-}
-
-/** The filter field and the choice of which papers to show. */
-export function papersControls(): HTMLElement[] {
-  filterInput.placeholder = t('latex.filter', 'Filter');
-  filterInput.value = query;
-  filterInput.oninput = () => {
-    query = filterInput.value;
-    rerender();
-  };
-  filterInput.onkeydown = event => {
-    if (event.key !== 'Escape') return;
-    filterInput.value = query = '';
-    rerender();
-  };
-  const choices = document.createElement('div');
-  choices.className = 'paper-filters';
-  const options: [PaperFilter, string][] = [
-    ['all', t('reading.filterAll', 'All')],
-    ['to-read', t('reading.toRead', 'To Read')],
-    ['reading', t('reading.filterReading', 'Reading')],
-    ['finished', t('reading.finished', 'Finished')],
-    ['notes', t('reading.filterNotes', 'Notes')],
-    ['missing', t('reading.filterMissing', 'Not in Library')],
+/** Cite and Copy Key, for a paper My References has. */
+export function citing(paper: PaperRow): MenuItem[] {
+  const key = paper.entry?.key;
+  if (!key) return [];
+  return [
+    { label: t('reading.cite', 'Cite'), run: () => post({ kind: 'paper-cite', key }) },
+    { label: t('reading.copyKey', 'Copy Key'), run: () => post({ kind: 'paper-copy-key', key }) },
   ];
-  for (const [value, label] of options) {
-    const button = document.createElement('button');
-    button.textContent = label;
-    button.dataset.filter = value;
-    button.setAttribute('aria-pressed', String(filter === value));
-    button.addEventListener('click', () => {
-      filter = value;
-      rerender();
-    });
-    choices.append(button);
-  }
-  return [filterInput, choices];
 }
 
-/** The rows to show, and what to say above or instead of them. */
-export function papersRows(): { rows: Row[]; empty: string; notes: string[] } {
-  if (list === undefined) return { rows: [], empty: t('reading.listing', 'Looking for PDFs…'), notes: [] };
-  if (list === null)
-    return { rows: [], empty: t('navigation.empty', 'Open a folder to see its documents here.'), notes: [] };
-  const rows = list.papers.filter(matches).sort(order).map(paperRow);
-  const notes: string[] = [];
-  const left = unread();
-  if (left) notes.push(t('reading.identifying', 'Identifying %@ PDFs…', String(left)));
-  if (list.truncated) notes.push(t('reading.truncated', 'Some PDFs in this folder are not listed.'));
-  const empty = list.papers.length
-    ? t('latex.noMatch', 'Nothing matches.')
-    : t('reading.noPapers', 'No PDFs in this folder.');
-  return { rows, empty, notes };
+/** A paper's right-click menu. Its reading status is offered only where it changes something. */
+export function paperMenu(paper: PaperRow): MenuItem[] {
+  const items: MenuItem[] = [
+    { label: t('reading.open', 'Open'), run: () => openPaper(paper) },
+    { label: noteLabel(paper), run: () => openPaperNote(paper) },
+    ...citing(paper),
+  ];
+  const status = (label: string, next: ReadingStatus | null) =>
+    items.push({ label, run: () => setPaperStatus(paper, next) });
+  if (paper.status !== 'to-read') status(t('reading.addToList', 'Add to Reading List'), 'to-read');
+  if (paper.status !== 'finished') status(t('reading.markFinished', 'Mark as Finished'), 'finished');
+  if (paper.status) status(t('reading.removeFromList', 'Remove from Reading List'), null);
+  return items;
 }

@@ -9,8 +9,8 @@ import type { ReviewItem } from '@lino/protocol/editor-host';
 
 // Window chrome holds presentation only. Folders, listings, search, preferences
 // and documents stay with the Rust host and the editor; the chrome draws them.
-/** The sidebar's pages: the folder's sections, the folder's PDFs, or Find in Folder. */
-export type SidebarPage = 'files' | 'papers' | 'highlights' | 'review' | 'search';
+/** The sidebar's pages: the folder's sections, or Find in Folder. */
+export type SidebarPage = 'files' | 'search';
 /** The inspector's tabs: what is in the document, and its open suggestions and comments. */
 export type InspectorTab = 'outline' | 'review';
 
@@ -91,6 +91,10 @@ export interface State {
   navigation: NavigationSnapshot | null;
   collapsed: boolean;
   page: SidebarPage;
+  /** This page is the Library window, which has no document. */
+  library: boolean;
+  /** The kind of document last worked on, which the Library's quotations are written for. */
+  citing: 'latex' | 'markdown';
   root: string | null;
   /** The open document, relative to the root, when it lives there. */
   current: string | null;
@@ -153,6 +157,8 @@ export const state: State = {
   navigation: null,
   collapsed: false,
   page: 'files',
+  library: false,
+  citing: 'markdown',
   root: null,
   current: null,
   headings: [],

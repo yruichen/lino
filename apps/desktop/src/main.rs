@@ -3,6 +3,8 @@
 //! runtime in this process.
 //! Document rules stay in the runtime and the editor; the host owns windows, menus,
 //! dialogs, files and message routing.
+#[cfg(target_os = "macos")]
+mod app_icon;
 mod assets;
 mod bibliography;
 mod documents;
@@ -12,6 +14,7 @@ mod host;
 mod i18n;
 mod latex;
 mod library;
+mod library_window;
 mod menus;
 #[cfg(target_os = "macos")]
 mod page_clicks;
@@ -26,9 +29,9 @@ mod theme;
 mod verification;
 mod welcome;
 
-use host::{Host, Options, TabId};
 #[cfg(target_os = "macos")]
-use host::{Initial, Placement};
+use host::Placement;
+use host::{Host, Options, TabId};
 use lino_runtime::DocumentRuntime;
 use std::{
     collections::{HashMap, HashSet},
@@ -223,6 +226,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         next_tab: 0,
         active: None,
         latex_recent: None,
+        document_recent: None,
         closing: HashSet::new(),
         data,
         presentation,
@@ -289,6 +293,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         host.active = Some(frame.active);
                         host.fit_menus();
                     }
+                    // With a fixed theme no window hears that the Mac's appearance changed.
+                    #[cfg(target_os = "macos")]
+                    app_icon::show(&host.preferences.values.app_icon);
                 }
                 WindowEvent::ThemeChanged(_) => {
                     for page in host
@@ -306,7 +313,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Event::Reopen {
                 has_visible_windows: false,
                 ..
-            } => host.pending.push((Placement::Window, Initial::Welcome)),
+            } => host.pending.push((Placement::Window, host.empty_start())),
             Event::UserEvent(event) => match event {
                 UserEvent::Page(id, body) => host.page_message(id, &body),
                 UserEvent::Menu(menu) => host.menu(None, &menu),

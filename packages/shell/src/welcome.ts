@@ -1,5 +1,6 @@
+import { textButton } from './controls.ts';
 import { askProject } from './entries.ts';
-import { icon, type IconName } from './icons.ts';
+import { fileIcon, icon, kindMark } from './icons.ts';
 import { t, keys as platformKeys } from './i18n.ts';
 import { lino, onChange, post, state } from './state.ts';
 
@@ -26,10 +27,10 @@ export interface Welcome {
 let page: HTMLElement | null = null;
 let rootWhenShown: string | null = null;
 
-function row(symbol: IconName, label: string, detail: string, run: () => void, title = ''): HTMLElement {
+function row(symbol: string, label: string, detail: string, run: () => void, title = ''): HTMLElement {
   const button = document.createElement('button');
   button.className = 'welcome-row';
-  button.innerHTML = `${icon(symbol, 16)}<span class="label"></span><span class="detail"></span>`;
+  button.innerHTML = `<i class="lead">${symbol}</i><span class="label"></span><span class="detail"></span>`;
   button.querySelector('.label')!.textContent = label;
   button.querySelector('.detail')!.textContent = platformKeys(detail);
   if (title) button.title = title;
@@ -53,13 +54,7 @@ function notice(text: string, action?: [string, () => void]): HTMLElement {
   const words = document.createElement('p');
   words.textContent = text;
   line.append(words);
-  if (action) {
-    const button = document.createElement('button');
-    button.className = 'welcome-button';
-    button.textContent = action[0];
-    button.addEventListener('click', action[1]);
-    line.append(button);
-  }
+  if (action) line.append(textButton(...action));
   return line;
 }
 
@@ -104,23 +99,29 @@ export function showWelcome(
   lead.textContent = t('setup.writeSubtitle', 'Start with a blank page, or open something you’re working on.');
 
   // The kind and the name are asked here; the host then asks for the place.
-  const project = row('sigma', `${t('workspace.newLatexProject', 'New LaTeX Project')}…`, '', () => {
+  const project = row(kindMark('latex'), `${t('workspace.newLatexProject', 'New LaTeX Project')}…`, '', () => {
     const { left, bottom } = project.getBoundingClientRect();
     askProject(left, bottom, (name, template) => post({ kind: 'place-latex-project', name, template }));
   });
   const start = section(
     t('welcome.start', 'Start'),
-    row('pen', t('setup.newDocument', 'New Document'), '', () => hideWelcome(true)),
+    row(kindMark('note'), t('setup.newDocument', 'New Document'), '', () => hideWelcome(true)),
     project,
-    row('file', t('setup.openFile', 'Open File…'), '⌘O', () => post({ kind: 'menu', id: 'open' })),
-    row('folder', t('workspace.openFolder', 'Open Folder…'), '⇧⌘O', () => post({ kind: 'choose-folder' })),
+    row(icon('file'), t('setup.openFile', 'Open File…'), '⌘O', () => post({ kind: 'menu', id: 'open' })),
+    row(icon('folder'), t('workspace.openFolder', 'Open Folder…'), '⇧⌘O', () => post({ kind: 'choose-folder' })),
   );
   const recents = [
     ...welcome.files.map(file =>
-      row('file', file.name, file.folder, () => post({ kind: 'open-file', path: file.path }), file.path),
+      row(fileIcon(file.name), file.name, file.folder, () => post({ kind: 'open-file', path: file.path }), file.path),
     ),
     ...welcome.folders.map(folder =>
-      row('folder', folder.name, folder.folder, () => post({ kind: 'switch-folder', root: folder.path }), folder.path),
+      row(
+        icon('folder'),
+        folder.name,
+        folder.folder,
+        () => post({ kind: 'switch-folder', root: folder.path }),
+        folder.path,
+      ),
     ),
   ];
   const recent = section(
@@ -167,7 +168,10 @@ export function showWelcome(
   );
   body.append(keys);
 
-  page.append(top, body);
+  const sheet = document.createElement('div');
+  sheet.className = 'welcome-page';
+  sheet.append(body);
+  page.append(top, sheet);
   document.getElementById('workspace')!.append(page);
   // The keyboard leaves the hidden document, so typing cannot reach it unseen.
   if (fresh) page.focus();

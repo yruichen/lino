@@ -1,0 +1,78 @@
+/* The text, buttons and fields of the editor's own panels and bars, drawn as the window's
+   are. The measures are the window's (the shell's controls.css), with their values here for
+   an editor on its own page; a panel's own stylesheet only lays it out. */
+:is(.ot-search, .ot-history, .ot-goto-line, .ot-speech-panel, .ot-contextual-controls, .ot-review) {
+  color: var(--ot-text);
+  font:
+    var(--font, 14px) / 1.45 var(--ui-font, system-ui),
+    sans-serif;
+}
+:is(.ot-search, .ot-history, .ot-goto-line, .ot-speech-panel, .ot-contextual-controls, .ot-review) button {
+  flex: none;
+  box-sizing: border-box;
+  height: var(--field, 28px);
+  padding: 0 var(--control-pad, 12px);
+  border: 1px solid var(--border, var(--ot-border));
+  border-radius: var(--radius, 4px);
+  background: none;
+  color: var(--ot-text);
+  font: inherit;
+  white-space: nowrap;
+  cursor: default;
+}
+:is(.ot-search, .ot-history, .ot-goto-line, .ot-speech-panel, .ot-contextual-controls, .ot-review)
+  button:hover:not(:disabled) {
+  background: var(--hover, var(--ot-active));
+}
+:is(.ot-search, .ot-history, .ot-goto-line, .ot-speech-panel, .ot-contextual-controls, .ot-review)
+  button:is(:active:not(:disabled), [aria-pressed='true']) {
+  background: var(--selection, var(--ot-active));
+}
+:is(.ot-search, .ot-history, .ot-goto-line, .ot-speech-panel, .ot-contextual-controls, .ot-review)
+  button:focus-visible {
+  outline: 2px solid var(--ot-focus);
+  outline-offset: 1px;
+}
+/* The one Return presses has a darker line, not a fill. */
+:is(.ot-goto-line, .ot-contextual-controls) button[type='submit'] {
+  border-color: color-mix(in srgb, var(--ot-text) 45%, transparent);
+  font-weight: 500;
+}
+:is(.ot-search, .ot-history, .ot-goto-line, .ot-contextual-controls) :is(button, input, select):disabled {
+  opacity: 0.45;
+}
+
+:is(
+  .ot-search-input,
+  .ot-history select,
+  .ot-goto-line input,
+  .ot-contextual-controls input:where(:not([type='checkbox']))
+) {
+  box-sizing: border-box;
+  min-width: 0;
+  height: var(--field, 28px);
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius, 4px);
+  background-color: var(--hover, var(--ot-input));
+  color: var(--ot-text);
+  font: inherit;
+}
+:is(.ot-search-input, .ot-goto-line input, .ot-contextual-controls input)::placeholder {
+  color: var(--ot-muted);
+}
+:is(.ot-search-input, .ot-history select, .ot-goto-line input, .ot-contextual-controls input):is(
+  :focus,
+  :focus-visible
+) {
+  outline: none;
+  border-color: color-mix(in srgb, var(--ot-text) 30%, transparent);
+  background-color: var(--ot-input);
+  box-shadow: none;
+}
+:is(.ot-search-input, .ot-goto-line input, .ot-contextual-controls input)[aria-invalid='true'] {
+  border-color: var(--ot-error);
+}
+:is(.ot-search, .ot-history, .ot-goto-line, .ot-contextual-controls) [hidden] {
+  display: none;
+}

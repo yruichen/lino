@@ -23,12 +23,12 @@ const draw = (row: { render(element: HTMLElement): void }) => {
 test('Find in Folder searches as you type, lists lines under their file and opens one', async () => {
   let drawn = 0;
   state.root = null;
-  let [field, choices] = folderSearchControls(() => drawn++);
+  let [box, choices] = folderSearchControls(() => drawn++);
   assert.match(folderSearchRows().empty, /Open a folder to search/);
 
   state.root = '/notes';
-  [field, choices] = folderSearchControls(() => drawn++);
-  const input = field as HTMLInputElement;
+  [box, choices] = folderSearchControls(() => drawn++);
+  const input = box.querySelector('input')!;
   assert.match(folderSearchRows().empty, /Type to search/);
   input.value = 'plan';
   input.dispatchEvent(new window.Event('input'));

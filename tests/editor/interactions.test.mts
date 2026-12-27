@@ -6,6 +6,8 @@ import { revealsSource } from '../../packages/editor/src/controls/pointer.ts';
 import { setupDOM, settleDOM } from './dom.mts';
 const fixture = setupDOM();
 const { MarkdownEditor } = await import('../../packages/editor/src/engine/editor.ts');
+const { LatexEditor } = await import('../../packages/editor/src/profiles/latex.ts');
+const { TextEditor } = await import('../../packages/editor/src/profiles/text.ts');
 after(() => fixture.dom.window.close());
 
 test('Enter on an empty quote line leaves the quote or callout with a blank line', () => {
@@ -199,6 +201,28 @@ test('visual code hides its fences and info, edits actual body text, and exposes
   } finally {
     editor.destroy();
     mount.remove();
+  }
+});
+
+test('Find in a LaTeX or text file shows a field to type in, and its matches', () => {
+  for (const make of [
+    (mount: HTMLElement) => new LatexEditor(mount, '\\section{cat} cat', () => {}),
+    (mount: HTMLElement) => new TextEditor(mount, 'cat = "cat"', 'a.py', () => {}),
+  ]) {
+    const mount = fixture.mount(),
+      editor = make(mount);
+    try {
+      assert(editor.command('find'));
+      const field = mount.querySelector<HTMLInputElement>('.ot-search input[name=search]')!;
+      assert.equal(field.hidden, false);
+      assert.equal(mount.querySelector<HTMLElement>('.ot-search-options')!.hidden, false);
+      field.value = 'cat';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      assert.equal(editor.status().search.count, 2);
+    } finally {
+      editor.destroy();
+      mount.remove();
+    }
   }
 });
 

@@ -108,7 +108,7 @@ pub struct PaperEntry {
     pub year: Option<String>,
 }
 
-/// The PDFs under a folder, for the sidebar's Papers page.
+/// The PDFs under a folder, for the Library window.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, TS)]
 pub struct PaperList {
     pub papers: Vec<PaperRow>,

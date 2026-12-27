@@ -5,7 +5,7 @@
 // itself is unchanged. Run it again on the same copy: the PDF reopens where reading stopped.
 // Uses a PDF with sections Introduction, Method and Results (a copy, never personal files):
 // paper.pdf from tests/fixtures/reading/paper.tex typeset twice with pdfLaTeX, in a folder
-// that also holds Preprints/ with preprint.pdf from preprint.tex; My Library (the
+// that also holds Preprints/ with preprint.pdf from preprint.tex; My References (the
 // `library_path` setting) is a copy of tests/fixtures/reading/library.bib.
 (async () => {
   const passed = [];
@@ -56,51 +56,25 @@
         'note-reopens-beside-the-pdf',
         await wait(() => document.body.classList.contains('note-beside') && document.querySelector('#editor .cm-line')),
       );
-      // The folder's Papers page: this PDF (in My Library, read, with a note and a
-      // highlight) and a preprint in a subfolder that names only its arXiv identifier.
-      window.shell.command('show-papers');
-      const paperRows = () => [...document.querySelectorAll('#sidebar .row.paper-row')];
-      const paperRow = text => paperRows().find(row => row.querySelector('.label')?.textContent.includes(text));
-      check('papers-lists-the-folders-pdfs', await wait(() => paperRows().length === 2));
-      // Rows are listed by file name first; each takes its entry's title once identified.
-      const read = () => paperRow('A Synthetic Paper');
+      // Papers opens in a window of its own, whose page runs library.js and hands its
+      // results over. The last thing it does is open the preprint, which comes here.
+      [...document.querySelectorAll('#sidebar .action')].find(item => item.textContent.trim() === 'Papers').click();
+      check('library-opens-its-window', await wait(() => window.verifiedLibrary, 40000));
+      passed.push(...(window.verifiedLibrary?.passed ?? []));
+      failed.push(...(window.verifiedLibrary?.failed ?? []));
       check(
-        'papers-shows-entry-place-note-and-highlights',
-        await wait(
-          () =>
-            read().querySelector('.paper-who')?.textContent === 'Test 2024' &&
-            /p\. \d+/.test(read().querySelector('.paper-marks')?.textContent ?? '') &&
-            read().querySelector('.paper-highlights') !== null &&
-            read().querySelector('.paper-marks svg') !== null,
-          10000,
-        ),
-      );
-      check(
-        'papers-identifies-the-unread-pdf',
-        await wait(() => paperRow('preprint')?.title.includes('arXiv:2101.00001 — not in My Library'), 10000),
-      );
-      const choose = filter => document.querySelector(`.paper-filters button[data-filter="${filter}"]`)?.click();
-      const shown = () => paperRows().map(row => row.querySelector('.label')?.textContent ?? '');
-      choose('missing');
-      check('papers-filter-not-in-library', await wait(() => shown().join() === 'preprint'));
-      choose('notes');
-      check('papers-filter-notes', await wait(() => shown().join() === 'A Synthetic Paper'));
-      choose('all');
-      await wait(() => paperRows().length === 2);
-      paperRow('preprint').click();
-      check(
-        'papers-row-opens-the-pdf',
+        'paper-opens-beside-the-documents',
         await wait(() => document.querySelector('.tabs')?.textContent.includes('preprint.pdf') ?? false, 6000),
       );
     } else {
       check('status-shows-the-page', status().includes('PDF') && status().includes('Page 1 of'));
-      // The PDF names its DOI; My Library lacks it. Adding goes online only when pressed,
+      // The PDF names its DOI; My References lacks it. Adding goes online only when pressed,
       // so the suite hands the host the entry a look-up would have previewed.
       check(
         'paper-is-identified-by-its-doi',
         await wait(() => paper().includes('10.5555/lino.reading.2024') && paper().includes('Not in library.bib'), 8000),
       );
-      check('paper-offers-adding', Boolean(paperButton('Add to My Library…')));
+      check('paper-offers-adding', Boolean(paperButton('Add to My References…')));
       shell({
         kind: 'paper-add',
         key: 'test2024',

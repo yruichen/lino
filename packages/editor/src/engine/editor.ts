@@ -65,6 +65,7 @@ import { SearchQuery, getSearchQuery, setSearchQuery } from '@codemirror/search'
 import { goToLine, lineNavigation } from '../features/navigation/line.ts';
 import { flashcardReview, reviewFlashcards } from '../features/flashcards/review.ts';
 import { clozeKeymap, insertCloze } from '../features/flashcards/cloze.ts';
+import '../controls/panels.css';
 import '../features/flashcards/flashcards.css';
 import { historyPanel, openVersionHistory } from '../features/compare/history.ts';
 import { multipleSelections, runSelectionCommand } from '../features/selection/cursors.ts';
@@ -82,7 +83,7 @@ import {
   toggleShowChanges,
 } from '../features/compare/compare.ts';
 import { editorTheme, preferredAppearance, themePreferences } from '../themes/editor.ts';
-import { bodyFont, selectedTheme } from '../themes/catalog.ts';
+import { bodyFont, codeFont, selectedTheme } from '../themes/catalog.ts';
 import { codeLanguageForMarkdown } from '../features/code/languages.ts';
 import { codeBlockAt, selectedCodeLines } from '../features/code/model.ts';
 import { codeControls, runCodeCommand, setCodeClipboard, type WriteClipboard } from '../features/code/controls.ts';
@@ -577,6 +578,7 @@ export class MarkdownEditor {
           indentUnit.of((values.indent_unit ?? '2') === 'tab' ? '\t' : ' '.repeat(Number(values.indent_unit ?? '2'))),
           EditorView.contentAttributes.of({ spellcheck: String(values.spell_check) }),
           EditorView.theme({
+            '&': { '--code-font': codeFont(values) },
             '& > .cm-scroller > .cm-content': {
               fontFamily: bodyFont(values),
               fontSize: `calc(${size}px * var(--ot-editor-scale, 1))`,

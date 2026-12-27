@@ -99,9 +99,16 @@ impl Host {
             // Restored drafts join the window in front, after its files.
             self.offer_drafts();
         }
-        // With nothing to open, the window starts on the welcome page.
         if self.pending.is_empty() {
-            self.pending.push((Placement::Tab, Initial::Welcome));
+            self.pending.push((Placement::Tab, self.empty_start()));
+        }
+    }
+    /// What a window with nothing to open starts with, as chosen in Settings: the welcome
+    /// page or a blank note.
+    pub fn empty_start(&self) -> Initial {
+        match self.preferences.values.start_with.as_str() {
+            "blank" => Initial::New,
+            _ => Initial::Welcome,
         }
     }
     /// A file to open while launching: the first opens in front and later ones keep their

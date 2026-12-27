@@ -49,7 +49,7 @@
     check('status-names-bibtex', document.querySelector('.status-mode')?.textContent === 'BibTeX');
     check(
       'toolbar-switches-library-and-source',
-      await wait(() => document.querySelector('.view-switch .chosen')?.textContent === 'Library'),
+      await wait(() => document.querySelector('.view-switch .chosen')?.textContent === 'References'),
     );
     check(
       'table-reads-authors-titles-years',

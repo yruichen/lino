@@ -11,7 +11,8 @@ import {
   isTable,
   isText,
 } from './preview.ts';
-import { lino, post } from './state.ts';
+import { findInLibrary } from './library.ts';
+import { lino, post, state } from './state.ts';
 import { t } from './i18n.ts';
 import { csvCommands } from './context.ts';
 import {
@@ -39,8 +40,14 @@ export interface CommandActions {
 
 export const editorCommand = (id: string) => () => void lino()?.command(id);
 const hostCommand = (id: string) => () => post({ kind: 'menu', id });
-// Zoom and Find act on the pane with the keyboard: the editor, or a PDF being read.
-export const zoomPane = (id: string) => (readingShown() && !noteFocused() ? readingCommand(id) : editorCommand(id)());
+const libraryCommand = (view: string) => () => post({ kind: 'open-library', view });
+// Zoom and Find act on the pane with the keyboard: the editor, or a PDF being read. Find
+// in the Papers window searches its list.
+export const zoomPane = (id: string) => {
+  if (state.library) return findInLibrary();
+  if (readingShown() && !noteFocused()) readingCommand(id);
+  else editorCommand(id)();
+};
 const zoomCommand = (id: string) => () => zoomPane(id);
 // A document's kind decides its tools: Markdown formats and previews in place; LaTeX stays
 // source and compiles to the PDF beside it; a bibliography is a library over its source;
@@ -85,8 +92,22 @@ const editing = new Set([
   'split-selection-lines',
   'paste-plain',
 ]);
+/** What the Papers window offers: with no document, only what opens, finds or sets something. */
+const inLibrary = new Set([
+  'new',
+  'open',
+  'open-folder',
+  'quick-open',
+  'my-library',
+  'settings',
+  'show-library',
+  'show-highlights',
+  'show-flashcards-due',
+  'find',
+]);
 export const commands = (actions: CommandActions): Command[] =>
   everyCommand(actions).filter(command => {
+    if (state.library) return inLibrary.has(command.id);
     const kind = documentKind();
     const note = kind === 'reading' && noteShown();
     if (command.mode && command.mode !== kind && !(note && command.mode === 'markdown')) return false;
@@ -104,7 +125,7 @@ const everyCommand = (actions: CommandActions): Command[] => [
   { id: 'save', title: t('menu.save', 'Save'), shortcut: '⌘S', run: hostCommand('save') },
   { id: 'save-as', title: t('menu.saveAs', 'Save As…'), shortcut: '⇧⌘S', run: hostCommand('save-as') },
   { id: 'quick-open', title: t('workspace.quick', 'Quick Open'), shortcut: '⌘P', run: () => actions.quickOpen() },
-  { id: 'my-library', title: t('library.title', 'My Library'), run: hostCommand('my-library') },
+  { id: 'my-library', title: t('library.title', 'My References'), run: hostCommand('my-library') },
   { id: 'settings', title: t('menu.settings', 'Settings'), shortcut: '⌘,', run: () => actions.settings() },
   {
     id: 'toggle-sidebar',
@@ -126,9 +147,9 @@ const everyCommand = (actions: CommandActions): Command[] => [
     shortcut: '⌥⌘I',
     run: toggleInspector,
   },
-  { id: 'show-papers', title: t('reading.showPapers', 'Show Papers'), run: () => setPage('papers') },
-  { id: 'show-highlights', title: t('library.showHighlights', 'Show Highlights'), run: () => setPage('highlights') },
-  { id: 'show-flashcards-due', title: t('library.showReview', 'Show Flashcards Due'), run: () => setPage('review') },
+  { id: 'show-library', title: t('library.show', 'Show Papers'), run: libraryCommand('all') },
+  { id: 'show-highlights', title: t('library.showHighlights', 'Show Highlights'), run: libraryCommand('highlights') },
+  { id: 'show-flashcards-due', title: t('library.showReview', 'Show Flashcards Due'), run: libraryCommand('review') },
   // In a PDF's tab, Find searches the PDF unless the keyboard is in its note.
   { id: 'find', title: t('menu.find', 'Find'), shortcut: '⌘F', run: zoomCommand('find') },
   { id: 'replace', title: t('menu.replace', 'Find and Replace'), run: editorCommand('replace') },
@@ -228,7 +249,7 @@ const everyCommand = (actions: CommandActions): Command[] => [
   ...latexCommands(actions),
   {
     id: 'toggle-library',
-    title: t('bibliography.toggle', 'Show Library or Source'),
+    title: t('bibliography.toggle', 'Show References or Source'),
     shortcut: '⌘/',
     mode: 'bibliography',
     run: editorCommand('toggle-source'),

@@ -1,8 +1,9 @@
 import type { LatexFileRole } from '@lino/protocol/generated/LatexFileRole';
 import type { LatexProjectFile } from '@lino/protocol/generated/LatexProjectFile';
-import { fileIcon, icon, type IconName } from './icons.ts';
+import { fileIcon, icon, kindMark } from './icons.ts';
 import type { Row } from './rows.ts';
 import { showMenu } from './context.ts';
+import { searchBox, textButton } from './controls.ts';
 import { baseName, lino, post, state, type DocumentInfo } from './state.ts';
 import { t, keys } from './i18n.ts';
 import { ENGINES, stateLabel } from './compile-state.ts';
@@ -17,6 +18,9 @@ import { previewActions } from './preview-actions.ts';
 // a label or citation writes a reference to it at the cursor.
 
 export const projectShown = () => state.document?.documentKind === 'latex' && state.project !== null;
+/** A LaTeX file just opened, whose project the host is still reading. */
+export const projectComing = () =>
+  state.document?.documentKind === 'latex' && state.document.hasFile && state.project === null;
 
 /** The project's name in the sidebar: its main file, or this file while none is chosen. */
 export const projectTitle = () => baseName(state.project?.main ?? state.project?.current ?? '');
@@ -24,9 +28,8 @@ export const projectTitle = () => baseName(state.project?.main ?? state.project?
 let allFilesOpen = false;
 let filter = '';
 const filterInput = document.createElement('input');
-filterInput.type = 'search';
 filterInput.className = 'sidebar-filter';
-filterInput.spellcheck = false;
+const filterBox = searchBox(filterInput, 'sidebar-search');
 
 /** Goes to a line of a project file: here when it is this document, else in its tab. */
 function goTo(file: string, line: number): void {
@@ -71,7 +74,7 @@ function groupRow(key: string, title: string, count: number, toggle?: { open: bo
       element.classList.add('row-group');
       element.classList.toggle('toggles', Boolean(toggle));
       element.style.paddingLeft = 'var(--edge)';
-      element.innerHTML = `${toggle ? `<i class="chevron">${icon(toggle.open ? 'chevronDown' : 'chevronRight', 12)}</i>` : ''}<span class="label"></span><span class="detail"></span>`;
+      element.innerHTML = `${toggle ? `<i class="lead">${icon(toggle.open ? 'chevronDown' : 'chevronRight', 12)}</i>` : ''}<span class="label"></span><span class="detail"></span>`;
       element.querySelector('.label')!.textContent = title;
       element.querySelector('.detail')!.textContent = count > 1 ? count.toLocaleString() : '';
     },
@@ -80,10 +83,10 @@ function groupRow(key: string, title: string, count: number, toggle?: { open: bo
 }
 
 /** The icon before a row's name, in the column every sidebar row keeps for one. */
-function lead(symbol: IconName): HTMLElement {
+function lead(markup: string): HTMLElement {
   const mark = document.createElement('i');
   mark.className = 'lead';
-  mark.innerHTML = icon(symbol, 15);
+  mark.innerHTML = markup;
   return mark;
 }
 
@@ -127,6 +130,15 @@ function fileRow(file: LatexProjectFile, indent: number, counts: ReturnType<type
         const badge = document.createElement('span');
         badge.className = `issue ${kind}`;
         badge.textContent = number.toLocaleString();
+        // The two differ on sight only in colour, so each says what it counts.
+        const one = kind === 'error' ? t('latex.errorOne', '1 error') : t('latex.warningOne', '1 warning');
+        const many =
+          kind === 'error'
+            ? t('latex.errorMany', '%ld errors', badge.textContent)
+            : t('latex.warningMany', '%ld warnings', badge.textContent);
+        badge.title = number === 1 ? one : many;
+        badge.setAttribute('role', 'img');
+        badge.setAttribute('aria-label', badge.title);
         badges.push(badge);
       }
       // The main file says so, being the one the PDF is made from; another file says
@@ -302,7 +314,7 @@ function outputRows(): Row[] {
       key: 'output:pdf',
       render(element) {
         fill(element, name, detail);
-        element.prepend(lead('file'));
+        element.prepend(lead(kindMark('pdf')));
         element.title = previewActions.hidden() ? t('latex.showPdf', 'Show PDF') : t('latex.hidePdf', 'Hide PDF');
       },
       activate: () => previewActions.toggle(),
@@ -363,11 +375,8 @@ export function projectNotes(): HTMLElement[] {
     text.textContent = t('latex.chooseMainTitle', 'Several main files include this file. Which one compiles it?');
     box.append(text);
     for (const candidate of project.candidates) {
-      const choose = document.createElement('button');
-      choose.className = 'pill';
-      choose.textContent = candidate;
+      const choose = textButton(candidate, () => post({ kind: 'choose-main', path: candidate }), 'small');
       choose.title = t('latex.setMain', 'Set as Main File');
-      choose.addEventListener('click', () => post({ kind: 'choose-main', path: candidate }));
       box.append(choose);
     }
     return [box];
@@ -488,7 +497,7 @@ export function structureFilter(rerender: () => void): HTMLElement {
     rerender();
     lino()?.focusEditor();
   };
-  return filterInput;
+  return filterBox;
 }
 
 /** What the Structure page says when it has no rows. */

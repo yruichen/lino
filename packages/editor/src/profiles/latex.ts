@@ -1,5 +1,5 @@
 import { toggleComment } from '@codemirror/commands';
-import { StreamLanguage, bracketMatching, codeFolding, foldGutter, foldKeymap } from '@codemirror/language';
+import { StreamLanguage, bracketMatching, codeFolding, foldKeymap } from '@codemirror/language';
 import { stex } from '@codemirror/legacy-modes/mode/stex';
 import { Compartment } from '@codemirror/state';
 import type { EditorView, ViewUpdate } from '@codemirror/view';
@@ -18,6 +18,7 @@ import { latexHighlighting } from '../features/latex/highlighting.ts';
 import { environmentSync, selectEnvironment, toggleStarredEnvironment } from '../features/latex/environments.ts';
 import { notices } from '../features/notice/notice.ts';
 import { navigateSourcePosition } from '../features/navigation/line.ts';
+import { foldMarks } from './fold-gutter.ts';
 import { SourceEditor } from './source.ts';
 import { setMediaHost, type MediaHost } from '../features/media/state.ts';
 import {
@@ -100,7 +101,7 @@ export class LatexEditor extends SourceEditor {
         visual.of([]),
         figureDrop(() => symbols.current.labels),
       ],
-      afterNumbers: [foldGutter(), bracketMatching(), latexDiagnostics],
+      afterNumbers: [foldMarks(), bracketMatching(), latexDiagnostics],
     });
     this.symbols = symbols;
     this.visual = visual;

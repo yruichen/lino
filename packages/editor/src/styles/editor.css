@@ -1,38 +1,43 @@
 :root {
   color-scheme: light dark;
-  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-  --ot-background: light-dark(#ffffff, #202124);
-  --ot-text: light-dark(#26282c, #e5e7eb);
-  --ot-caret: light-dark(#222222, #eeeeee);
-  --ot-selection: light-dark(#d6e7fb, #385473);
-  --ot-panel: light-dark(#f6f7f9, #292c31);
-  --ot-input: light-dark(#ffffff, #202124);
-  --ot-button: light-dark(#ffffff, #363b43);
-  --ot-border: light-dark(#d9dde3, #41464e);
-  --ot-muted: light-dark(#626a73, #bdc4ce);
-  --ot-focus: light-dark(#306fc1, #8bb8f4);
-  --ot-active: light-dark(#e6effb, #354a68);
-  --ot-error: light-dark(#ad2424, #ffaaaa);
-  --ot-match: light-dark(#ffe19a, #826125);
-  --ot-match-selected: light-dark(#f3b547, #a67625);
-  --ot-heading: light-dark(#175aac, #93c5fd);
-  --ot-link: light-dark(#1569bb, #8ec7ff);
-  --ot-keyword: light-dark(#8a2775, #e9a8ef);
-  --ot-string: light-dark(#216334, #a2d99a);
-  --ot-number: light-dark(#915b17, #f0c18a);
+  font-family: var(--ui-font, system-ui, sans-serif);
+  /* The Paper theme's colours, until a theme sets its own. */
+  --ot-background: light-dark(#ffffff, #1f1f1f);
+  --ot-text: light-dark(#242426, #dedee0);
+  --ot-caret: light-dark(#2a4e96, #93aedd);
+  --ot-selection: light-dark(#dfe5f1, #33435f);
+  --ot-panel: light-dark(#f7f7f6, #29292c);
+  --ot-input: light-dark(#ffffff, #1f1f1f);
+  --ot-button: light-dark(#f7f7f6, #29292c);
+  --ot-border: light-dark(#e3e3e2, #3a3a3d);
+  --ot-muted: light-dark(#66666b, #a2a2a8);
+  --ot-focus: light-dark(#2a4e96, #93aedd);
+  --ot-active: light-dark(#ebebea, #2e2e31);
+  --ot-error: light-dark(#b3362f, #ec9482);
+  --ot-match: light-dark(#f7e6a6, #5e5030);
+  --ot-match-selected: light-dark(#f3c963, #8a6a28);
+  --ot-heading: light-dark(#121214, #f4f4f5);
+  --ot-link: light-dark(#2a4e96, #93aedd);
+  --ot-keyword: light-dark(#8b4a73, #dda3c8);
+  --ot-string: light-dark(#3f7350, #9fcba8);
+  --ot-number: light-dark(#8f5e2b, #ddb88a);
   --ot-reading-width: max(720px, calc(100% / 1.618033988749895));
   --ot-active-line: color-mix(in srgb, var(--ot-text) 4%, transparent);
   --ot-focus-ring: 0 0 0 3px color-mix(in srgb, var(--ot-focus) 24%, transparent);
-  --ot-radius-small: 6px;
-  --ot-radius-medium: 10px;
-  --ot-radius-large: 14px;
-  --ot-shadow-panel: 0 12px 36px #0002;
+  --ot-radius-small: 4px;
+  --ot-radius-medium: 8px;
+  --ot-radius-large: 12px;
+  --ot-shadow-panel:
+    0 1px 2px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.3)), 0 6px 20px light-dark(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.4));
+  /* What floats over the text: the page's colour under a shadow, and lighter in the dark. */
+  --ot-raised: light-dark(var(--ot-background), var(--ot-panel));
   background: var(--ot-background);
   color: var(--ot-text);
 }
 .cm-editor {
   color-scheme: light dark;
-  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--ui-font, system-ui, sans-serif);
+  --ot-raised: light-dark(var(--ot-background), var(--ot-panel));
   /* Derived from the focus colour the editor actually uses (its theme sets it inline). */
   --ot-focus-ring: 0 0 0 3px color-mix(in srgb, var(--ot-focus) 24%, transparent);
   background: var(--ot-background);
@@ -68,15 +73,12 @@ body,
 }
 /* "Copied as rich text": a quiet note over the cursor that goes away by itself. */
 .cm-editor .cm-tooltip.ot-copy-hint {
-  padding: 4px 9px;
+  padding: 4px 8px;
   border: 1px solid color-mix(in srgb, var(--ot-text) 12%, transparent);
-  border-radius: 7px;
-  background: var(--ot-background);
+  border-radius: var(--ot-radius-small);
+  background: var(--ot-raised);
   color: var(--ot-muted);
-  font:
-    12px/1.4 -apple-system,
-    BlinkMacSystemFont,
-    sans-serif;
+  font: 12px/1.4 var(--ui-font, system-ui, sans-serif);
   box-shadow: 0 2px 10px rgb(0 0 0 / 0.08);
 }
 /* The formatting bar over a selection: a plain surface with a hairline and a soft
@@ -85,24 +87,22 @@ body,
 .cm-editor .cm-tooltip.ot-selection-toolbar {
   display: flex;
   align-items: center;
-  gap: 1px;
-  padding: 3px;
+  gap: 2px;
+  padding: 4px;
   border: 1px solid color-mix(in srgb, var(--ot-text) 12%, transparent);
-  border-radius: 8px;
-  background: var(--ot-background);
+  border-radius: var(--ot-radius-medium);
+  background: var(--ot-raised);
   color: var(--ot-text);
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 0.06),
-    0 4px 14px rgb(0 0 0 / 0.08);
+  box-shadow: var(--ot-shadow-panel);
 }
 .ot-selection-toolbar button {
   display: grid;
   place-items: center;
   width: 28px;
-  height: 26px;
+  height: 24px;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--ot-radius-small);
   background: transparent;
   color: color-mix(in srgb, var(--ot-text) 72%, transparent);
   cursor: default;
@@ -297,10 +297,7 @@ body,
 .markdown-table-summary {
   margin-top: 6px;
   color: var(--ot-muted);
-  font:
-    12px/1.4 -apple-system,
-    BlinkMacSystemFont,
-    sans-serif;
+  font: 12px/1.4 var(--ui-font, system-ui, sans-serif);
 }
 .markdown-table-summary[hidden] {
   display: none;
@@ -418,9 +415,9 @@ body,
   padding: 7px 9px;
   border: 1px solid color-mix(in srgb, var(--ot-text) 12%, transparent);
   border-radius: 8px;
-  background: var(--ot-background);
+  background: var(--ot-raised);
   color: var(--ot-text);
-  font-size: 13px;
+  font-size: var(--font, 14px);
   line-height: 1.45;
   box-shadow:
     0 1px 2px rgb(0 0 0 / 0.06),
@@ -428,46 +425,47 @@ body,
 }
 .ot-review-kind {
   color: color-mix(in srgb, var(--ot-text) 62%, transparent);
-  font-size: 12px;
+  font-size: var(--small, 12px);
 }
-.ot-review-note {
+.cm-tooltip.ot-review-card .ot-review-note {
   margin: 3px 0 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.ot-review-note.ot-review-empty {
+.cm-tooltip.ot-review-card .ot-review-empty {
   color: color-mix(in srgb, var(--ot-text) 55%, transparent);
   font-style: italic;
 }
-.ot-review-actions {
+.cm-tooltip.ot-review-card .ot-review-actions {
   display: flex;
   gap: 6px;
   margin-top: 7px;
 }
-.ot-review-actions button {
-  padding: 3px 10px;
-  border: 1px solid color-mix(in srgb, var(--ot-text) 16%, transparent);
-  border-radius: 6px;
+.cm-tooltip.ot-review-card button {
+  height: var(--control, 24px);
+  padding: 0 8px;
+  border: 1px solid var(--border, color-mix(in srgb, var(--ot-text) 16%, transparent));
+  border-radius: var(--radius, 4px);
   background: transparent;
   color: var(--ot-text);
   font: inherit;
+  font-size: var(--small, 12px);
   cursor: default;
 }
-.ot-review-actions .ot-review-accept {
-  border-color: transparent;
-  background: var(--ot-focus);
-  color: var(--ot-background);
+.cm-tooltip.ot-review-card .ot-review-accept {
+  border-color: color-mix(in srgb, var(--ot-text) 45%, transparent);
+  font-weight: 500;
 }
-.ot-review-actions button:hover {
-  filter: brightness(0.96);
+.cm-tooltip.ot-review-card button:hover {
+  background: var(--hover, var(--ot-active));
 }
-.ot-review-actions button:focus-visible {
+.cm-tooltip.ot-review-card button:focus-visible {
   outline: 2px solid var(--ot-focus);
   outline-offset: 1px;
 }
 .ot-inline-code {
   /* Its own typeface is mark enough; a chip behind it would interrupt the line. */
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--code-font, ui-monospace, SFMono-Regular, Menlo, monospace);
   font-size: 0.84em;
 }
 /* Raised and lowered text must not stretch the line box it sits in. */
@@ -487,7 +485,7 @@ body,
 }
 /* Metadata is set small and grey above the text, closed by a hairline, not boxed. */
 .cm-line.ot-frontmatter-line {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--code-font, ui-monospace, SFMono-Regular, Menlo, monospace);
   font-size: 0.76em;
 }
 .cm-line.ot-frontmatter-last {
@@ -566,7 +564,7 @@ body,
   border-radius: 999px;
   background: color-mix(in srgb, var(--ot-text) 5%, transparent);
   color: color-mix(in srgb, var(--ot-text) 62%, transparent);
-  font-family: system-ui, sans-serif;
+  font-family: var(--ui-font, system-ui, sans-serif);
   font-size: max(0.55em, 12px);
   font-weight: 500;
   line-height: 1.7;
@@ -581,9 +579,9 @@ body,
   padding: 0.3em 0.7em;
   border: 1px solid color-mix(in srgb, var(--ot-text) 14%, transparent);
   border-radius: 6px;
-  background: var(--ot-background, Canvas);
+  background: var(--ot-raised, Canvas);
   color: var(--ot-text);
-  font-family: system-ui, sans-serif;
+  font-family: var(--ui-font, system-ui, sans-serif);
   font-size: 12px;
   box-shadow: 0 4px 14px rgb(0 0 0 / 12%);
 }
@@ -602,6 +600,8 @@ body,
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: -0.02em;
+  /* Tighter letters, but not tighter words. */
+  word-spacing: 0.06em;
 }
 .cm-line.ot-heading-2 {
   padding-top: 0.75em;
@@ -775,9 +775,7 @@ body,
   background: var(--ot-panel);
   border: 1px solid var(--ot-border);
   border-radius: 4px;
-  font:
-    0.85em ui-monospace,
-    monospace;
+  font: 0.85em var(--code-font, ui-monospace, monospace);
   white-space: pre-wrap;
 }
 
@@ -796,7 +794,7 @@ body,
   opacity: 1;
 }
 .markdown-table .table-cell-preview code {
-  font-family: ui-monospace, monospace;
+  font-family: var(--code-font, ui-monospace, monospace);
 }
 
 .cm-editor[data-background-image='true']::before {
@@ -824,7 +822,7 @@ body,
   border-radius: 1px;
 }
 .cm-editor[data-mode='source'] .cm-content {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--code-font, ui-monospace, SFMono-Regular, Menlo, monospace);
   font-size: calc(0.94em * var(--ot-editor-scale, 1));
 }
 .cm-editor[data-mode='source'] .cm-activeLine {
@@ -848,9 +846,6 @@ body,
 .cm-editor ::-webkit-scrollbar-thumb:hover {
   background: color-mix(in srgb, var(--ot-muted) 58%, transparent);
   background-clip: padding-box;
-}
-.ot-contextual-controls button:active {
-  transform: translateY(1px);
 }
 .ot-preview[data-preview-state='loading'] .ot-preview-content {
   min-width: 2.5em;
@@ -894,9 +889,9 @@ body,
   padding: 0.5em 0.7em;
   border: 1px solid color-mix(in srgb, var(--ot-text) 14%, transparent);
   border-radius: 8px;
-  background: var(--ot-background);
+  background: var(--ot-raised);
   color: var(--ot-text);
-  font-family: system-ui, sans-serif;
+  font-family: var(--ui-font, system-ui, sans-serif);
   font-size: 12.5px;
   line-height: 1.4;
   box-shadow: 0 6px 18px rgb(0 0 0 / 14%);
@@ -951,9 +946,9 @@ body,
   padding: 0.5em 0.7em;
   border: 1px solid color-mix(in srgb, var(--ot-text) 14%, transparent);
   border-radius: 8px;
-  background: var(--ot-background);
+  background: var(--ot-raised);
   color: var(--ot-text);
-  font-family: system-ui, sans-serif;
+  font-family: var(--ui-font, system-ui, sans-serif);
   font-size: 12.5px;
   line-height: 1.4;
   box-shadow: 0 6px 18px rgb(0 0 0 / 14%);
@@ -977,60 +972,75 @@ body,
   cursor: pointer;
 }
 
-/* Templates: an empty document offers them under the caret, quietly. */
+/* Templates: an empty document offers them under the caret, each as a small drawing of the
+   page it makes. */
 .ot-template-starter {
-  margin-top: 0.6em;
-  color: color-mix(in srgb, var(--ot-text) 55%, transparent);
-  font-family: system-ui, sans-serif;
-  font-size: 13px;
+  margin-top: 24px;
+  color: var(--ot-muted);
+  font: var(--font, 14px) / 1.4 var(--ui-font, system-ui, sans-serif);
   user-select: none;
 }
 .ot-template-starter p {
-  margin: 0 0 0.5em;
+  margin: 0 0 16px;
 }
 .ot-template-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4em;
+  gap: 20px 12px;
 }
+/* The sheet and its name start on the text's edge. */
 .ot-template-list button {
-  padding: 0.25em 0.75em;
-  border: 1px solid color-mix(in srgb, var(--ot-text) 16%, transparent);
-  border-radius: 999px;
-  background: transparent;
-  color: color-mix(in srgb, var(--ot-text) 80%, transparent);
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 8px;
+  width: 92px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
   font: inherit;
-  cursor: pointer;
+  font-size: var(--small, 12px);
+  text-align: start;
+  cursor: default;
 }
-.ot-template-list button:hover,
-.ot-template-list button:focus-visible {
-  background: color-mix(in srgb, var(--ot-text) 7%, transparent);
+.ot-template-sheet {
+  display: block;
+  overflow: visible;
+  color: color-mix(in srgb, var(--ot-text) 24%, var(--ot-background));
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.ot-template-sheet .paper {
+  fill: var(--ot-raised);
+  stroke: color-mix(in srgb, var(--ot-text) 22%, var(--ot-background));
+  stroke-width: 1;
+}
+/* A document's title is in the ink of its kind; in a theme without one, in the text's. */
+.ot-template-sheet .title {
+  stroke: var(--kind, var(--ot-text));
+  stroke-width: 3;
+}
+.ot-template-list button:is(:hover, :focus-visible) {
   color: var(--ot-text);
   outline: none;
+  box-shadow: none;
 }
-.ot-notice {
-  max-width: 22rem;
-  padding: 0.5em 0.7em;
-  border: 1px solid color-mix(in srgb, var(--ot-text) 14%, transparent);
-  border-radius: 8px;
-  background: var(--ot-background);
-  color: var(--ot-text);
-  font-family: system-ui, sans-serif;
-  font-size: 12.5px;
-  line-height: 1.4;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 14%);
+.ot-template-list button:is(:hover, :focus-visible) .paper {
+  stroke: var(--ot-text);
 }
 
 /* A short note by the caret that says what a command did. */
 .ot-notice {
   max-width: 22rem;
-  padding: 0.5em 0.7em;
+  padding: 6px 8px;
   border: 1px solid color-mix(in srgb, var(--ot-text) 14%, transparent);
-  border-radius: 8px;
-  background: var(--ot-background);
+  border-radius: var(--ot-radius-small);
+  background: var(--ot-raised);
   color: var(--ot-text);
-  font-family: system-ui, sans-serif;
-  font-size: 12.5px;
+  font-family: var(--ui-font, system-ui, sans-serif);
+  font-size: var(--small, 12px);
   line-height: 1.4;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 14%);
+  box-shadow: var(--ot-shadow-panel);
 }

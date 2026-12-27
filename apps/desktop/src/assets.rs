@@ -64,8 +64,8 @@ fn respond(
 
 /// Each tab's last compiled PDF and log, served to its preview at
 /// `editor/compiled/<tab>.pdf` and `editor/compiled/<tab>.log`, and the PDF a reading
-/// tab shows, at `editor/reading/<tab>.pdf` (kept as `reading/<tab>.pdf`), and the PDF a
-/// tab's Papers page is reading for its identifier, at `editor/identify/<tab>.pdf`.
+/// tab shows, at `editor/reading/<tab>.pdf` (kept as `reading/<tab>.pdf`), and the PDF the
+/// Library is reading for its identifier, at `editor/identify/<tab>.pdf`.
 pub type CompiledPdfs = Arc<Mutex<HashMap<String, Arc<Vec<u8>>>>>;
 
 pub fn serve(request: Request<Vec<u8>>, pdfs: &CompiledPdfs) -> Response<Cow<'static, [u8]>> {

@@ -179,7 +179,7 @@ impl Host {
             let _ = proxy.send_event(UserEvent::Eval(id, script));
         });
     }
-    /// Puts a paper from the Papers page on the reading list, marks it finished, or takes
+    /// Puts a paper from the Library on the reading list, marks it finished, or takes
     /// it off. The page shows the change at once. The tab reading that PDF takes it, so its
     /// next write keeps it; otherwise the file beside the PDF is changed here, in turn with
     /// the readers' writes, and the page lists the folder again if that fails.

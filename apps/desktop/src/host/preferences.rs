@@ -42,6 +42,7 @@ impl Host {
             use tao::platform::macos::WindowExtMacOS;
             doc.window
                 .set_traffic_light_inset(super::traffic_lights(values));
+            crate::app_icon::show(&values.app_icon);
         }
         self.menus
             .compact

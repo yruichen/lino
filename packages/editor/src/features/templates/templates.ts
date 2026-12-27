@@ -133,6 +133,23 @@ export function runTemplateCommand(view: EditorView, command: TemplateCommand): 
   return applyTemplate(view, command.slice('template-'.length) as TemplateId);
 }
 
+// The page each template makes, drawn small on an 84 by 108 sheet: its title, then the rest.
+const drawings: Record<TemplateId, [title: string, rest: string]> = {
+  essay: ['M14 24h32', 'M14 39h56M14 47h56M14 55h40M14 68h56M14 76h56M14 84h28'],
+  paper: [
+    'M22 21h34',
+    'M32 30h14M22 41h40M22 48h40M14 61h24M14 69h24M14 77h24M14 85h24M46 61h24M46 69h24M46 77h24M46 85h15',
+  ],
+  reading: ['M14 24h38', 'M14 39h56M14 47h44M14 59v16M22 60h46M22 67h46M22 74h30M14 87h48'],
+  lecture: ['M14 24h30', 'M14 34h18M14 48h3M23 48h46M14 57h3M23 57h34M14 66h3M23 66h42M14 79h56M14 87h34'],
+  meeting: ['M14 24h40', 'M14 34h26M14 46h8v8h-8zM29 50h40M14 60h8v8h-8zM29 64h30M14 74h8v8h-8zM29 78h36'],
+  journal: ['M14 24h22', 'M14 39h56M14 47h56M14 55h56M14 63h22'],
+};
+function sheet(id: TemplateId): string {
+  const [title, rest] = drawings[id];
+  return `<svg class="ot-template-sheet" width="84" height="108" viewBox="0 0 84 108" aria-hidden="true"><path class="paper" d="M.5.5h83v107H.5z"/><path class="title" d="${title}"/><path d="${rest}"/></svg>`;
+}
+
 class Starter extends WidgetType {
   readonly locale: Locale;
   constructor(locale: Locale) {
@@ -156,7 +173,8 @@ class Starter extends WidgetType {
       const button = document.createElement('button');
       button.type = 'button';
       button.dataset.template = id;
-      button.textContent = tFor(this.locale, `templates.${id}`);
+      button.innerHTML = sheet(id);
+      button.append(tFor(this.locale, `templates.${id}`));
       // Keep the caret in the document until the click lands.
       button.addEventListener('mousedown', event => event.preventDefault());
       button.addEventListener('click', () => applyTemplate(view, id));

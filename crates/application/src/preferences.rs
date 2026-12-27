@@ -59,6 +59,20 @@ pub struct Preferences {
     pub window_layout: String,
     /// "comfortable" or "compact": how tightly native chrome such as the sidebar is spaced.
     pub interface_density: String,
+    /// "standard" or "large": the size of the window's own text; documents have `font_size`.
+    pub interface_text: String,
+    /// Whether menus, dialogs and panels ease in; off also when the system asks for less motion.
+    pub animations: bool,
+    /// Whether the status bar shows below the document.
+    pub show_status_bar: bool,
+    /// "welcome" or "blank": what a launch with no files to open starts with.
+    pub start_with: String,
+    /// The font of source, LaTeX and code; empty for the system's monospaced font.
+    pub code_font: String,
+    /// Line numbers beside LaTeX, BibTeX and other source documents.
+    pub line_numbers: bool,
+    /// "system", "light" or "dark": the app's icon in the macOS Dock while Lino runs.
+    pub app_icon: String,
     /// "xelatex", "lualatex", "pdflatex", or another engine's name such as "uplatex" or
     /// "context" (see `CompileProfile::engine`): the engine LaTeX documents compile with,
     /// unless a document names its own with `% !TEX program`.
@@ -158,6 +172,13 @@ impl Default for Preferences {
             open_in: "tab".into(),
             window_layout: "focus".into(),
             interface_density: "comfortable".into(),
+            interface_text: "standard".into(),
+            animations: true,
+            show_status_bar: true,
+            start_with: "welcome".into(),
+            code_font: String::new(),
+            line_numbers: true,
+            app_icon: "system".into(),
             latex_engine: "xelatex".into(),
             latex_auto_compile: false,
             latex_auto_compile_delay: 1500,
@@ -194,8 +215,10 @@ impl Preferences {
         {
             return Err("Invalid appearance or image insertion preference");
         }
-        if self.body_font.chars().any(char::is_control) {
-            return Err("Invalid body font name");
+        if self.body_font.chars().any(char::is_control)
+            || self.code_font.chars().any(char::is_control)
+        {
+            return Err("Invalid font name");
         }
         if self.library_path.chars().any(char::is_control) {
             return Err("Invalid library path");
@@ -216,6 +239,12 @@ impl Preferences {
         }
         if !["comfortable", "compact"].contains(&self.interface_density.as_str()) {
             return Err("Unsupported interface density");
+        }
+        if !["standard", "large"].contains(&self.interface_text.as_str())
+            || !["welcome", "blank"].contains(&self.start_with.as_str())
+            || !["system", "light", "dark"].contains(&self.app_icon.as_str())
+        {
+            return Err("Unsupported interface text, launch or app icon choice");
         }
         if crate::compile::CompileProfile::from_engine(&self.latex_engine)
             .is_none_or(|profile| profile.engine() != self.latex_engine)

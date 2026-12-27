@@ -1,5 +1,7 @@
 import { closeContextMenu, showMenu, type MenuItem } from './context.ts';
+import { textButton } from './controls.ts';
 import { revealLabel, t } from './i18n.ts';
+import { menuArrives } from './motion.ts';
 import { post, type Entry } from './state.ts';
 
 // What a right click in the Files page offers for a file or folder of the window's
@@ -39,6 +41,7 @@ function askName(title: string, initial: string, x: number, y: number): Promise<
   heading.className = 'name-prompt-title';
   heading.textContent = title;
   const input = document.createElement('input');
+  input.className = 'field';
   input.type = 'text';
   input.spellcheck = false;
   input.value = initial;
@@ -47,11 +50,9 @@ function askName(title: string, initial: string, x: number, y: number): Promise<
   detail.textContent = t('navigation.nameDetail', 'Choose a name. An existing file will not be replaced.');
   const buttons = document.createElement('div');
   buttons.className = 'name-prompt-buttons';
-  const cancel = document.createElement('button');
-  cancel.type = 'button';
-  cancel.textContent = t('button.cancel', 'Cancel');
-  cancel.addEventListener('click', () => closePrompt());
+  const cancel = textButton(t('button.cancel', 'Cancel'), () => closePrompt(), 'small');
   const confirm = document.createElement('button');
+  confirm.className = 'button small primary';
   confirm.type = 'submit';
   confirm.textContent = t('button.ok', 'OK');
   buttons.append(cancel, confirm);
@@ -73,6 +74,7 @@ function askName(title: string, initial: string, x: number, y: number): Promise<
   const { width, height } = panel.getBoundingClientRect();
   panel.style.left = `${Math.max(4, Math.min(x, innerWidth - width - 4))}px`;
   panel.style.top = `${Math.max(4, Math.min(y, innerHeight - height - 4))}px`;
+  menuArrives(panel);
   prompt = panel;
   check();
   input.focus();

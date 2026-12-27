@@ -1,21 +1,20 @@
-import { fileIcon, icon, type IconName } from './icons.ts';
-import { RowList, type Row } from './rows.ts';
+import { fileIcon, icon, kindMark } from './icons.ts';
+import { menuArrives } from './motion.ts';
+import { rowHeight, RowList, type Row } from './rows.ts';
 import { baseName, changed, lino, post, state, type Entry, type SidebarPage } from './state.ts';
 import { showMenu } from './context.ts';
 import { entryMenu, newItems } from './entries.ts';
 import { projectNotes, projectRows, projectShown } from './project.ts';
 import { keys, revealLabel, t } from './i18n.ts';
-import { choosePaperFilter, paperCounts, papersControls, papersCounted, papersDrawn, papersRows } from './papers.ts';
 import { folderSearchControls, folderSearchRows } from './folder-search.ts';
-import { highlightCount, highlightsControls, highlightsDrawn, highlightsRows } from './highlights.ts';
-import { cardsDueCount, reviewDrawn, reviewRows } from './review.ts';
+import { textButton } from './controls.ts';
+import { folderFoot } from './folder-foot.ts';
 
-// The sidebar: New, Search and Find in Folder, then the open folder in three
+// The sidebar: New, Search, Find in Folder and Papers, then the open folder in two
 // sections. Projects are its LaTeX projects, each a folder with a .tex file; the one the
 // document belongs to opens to its main file, chapters, bibliographies and figures.
-// Notes are the folder's other files, and Library counts its PDFs by where reading
-// stands, each count opening the papers it stands for, and gathers their highlights.
-// The folder is at the foot.
+// Notes are the folder's other files. Its PDFs are in Papers, a window of its own
+// (library.ts). The folder is at the foot.
 interface Folder {
   entries: Entry[];
   truncated: boolean;
@@ -23,6 +22,8 @@ interface Folder {
 const folders = new Map<string, Folder>();
 const expanded = new Set<string>();
 const requested = new Set<string>();
+/** Listings read before the folder last changed: they stay in view until read again. */
+const stale = new Set<string>();
 const list = new RowList();
 let menuOpen = false;
 let shownRoot: string | null = null;
@@ -63,14 +64,11 @@ export interface SidebarActions {
   setPage(page: SidebarPage): void;
 }
 
-/** The distance between list rows, which the stylesheet sets for each density. */
-const rowHeight = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--row-step')) || 34;
-
-function action(symbol: IconName, label: string, hint: string, chosen: boolean, run: () => void): HTMLElement {
+function action(symbol: string, label: string, hint: string, chosen: boolean, run: () => void): HTMLElement {
   const button = document.createElement('button');
   button.className = 'action';
   button.classList.toggle('chosen', chosen);
-  button.innerHTML = `${icon(symbol)}<span class="label"></span><kbd></kbd>`;
+  button.innerHTML = `<i class="lead">${symbol}</i><span class="label"></span><kbd></kbd>`;
   button.querySelector('.label')!.textContent = label;
   button.querySelector('kbd')!.textContent = keys(hint);
   button.addEventListener('click', run);
@@ -78,7 +76,7 @@ function action(symbol: IconName, label: string, hint: string, chosen: boolean, 
 }
 
 function request(relative: string): void {
-  if (folders.has(relative) || requested.has(relative)) return;
+  if ((folders.has(relative) && !stale.has(relative)) || requested.has(relative)) return;
   requested.add(relative);
   post({ kind: 'list', path: relative });
 }
@@ -92,9 +90,9 @@ function expand(folder: string): void {
   shareView();
 }
 
-/** How far each level sits in: the width of a row's leading icon and its gap, so a
- * folder's files line up under its name. */
-const STEP = 22;
+/** How far a level sits in: by the width of a row's leading icon and its gap for each, so
+ * a folder's files line up under its name. */
+const inset = (levels: number) => `${levels} * (16px + var(--gap))`;
 
 const none = () => false;
 const isTex = (entry: Entry) => !entry.directory && /\.tex$/i.test(entry.name);
@@ -131,10 +129,8 @@ function treeRows(relative = '', depth = 0, skip: (entry: Entry) => boolean = no
         key: entry.path,
         render(element) {
           element.classList.toggle('selected', entry.path === state.current);
-          element.style.paddingLeft = `calc(var(--edge) + ${depth * STEP}px)`;
-          const symbol = entry.directory
-            ? icon(open ? 'chevronDown' : 'chevronRight', 12)
-            : icon(fileIcon(entry.name), 15);
+          element.style.paddingLeft = `calc(var(--edge) + ${inset(depth)})`;
+          const symbol = entry.directory ? icon(open ? 'chevronDown' : 'chevronRight', 12) : fileIcon(entry.name);
           element.innerHTML = `<i class="lead">${symbol}</i><span class="label"></span>`;
           const shown =
             entry.directory || state.navigation?.values.show_extensions !== false
@@ -198,7 +194,7 @@ function indented(rows: Row[], steps: number): Row[] {
     ...row,
     render(element) {
       row.render(element);
-      element.style.paddingLeft = `calc(${element.style.paddingLeft || 'var(--edge)'} + ${steps * STEP}px)`;
+      element.style.paddingLeft = `calc(${element.style.paddingLeft || 'var(--edge)'} + ${inset(steps)})`;
     },
   }));
 }
@@ -245,37 +241,6 @@ function projectRow(folder: string, open: boolean, active: boolean): Row {
   };
 }
 
-function libraryRow(
-  kind: 'all' | 'reading' | 'to-read' | 'finished' | 'highlights' | 'review',
-  title: string,
-  count: number | null,
-): Row {
-  return {
-    key: `library:${kind}`,
-    render(element) {
-      element.classList.add('library-row', kind);
-      element.style.paddingLeft = 'var(--edge)';
-      const symbol =
-        kind === 'all'
-          ? icon('library', 15)
-          : kind === 'highlights'
-            ? icon('pen', 15)
-            : kind === 'review'
-              ? icon('cards', 15)
-              : '<span class="dot"></span>';
-      element.innerHTML = `<i class="lead">${symbol}</i><span class="label"></span><span class="detail"></span>`;
-      element.querySelector('.label')!.textContent = title;
-      // A count says something is there; an empty list says so by having none.
-      element.querySelector('.detail')!.textContent = count ? count.toLocaleString() : '';
-    },
-    activate() {
-      if (kind === 'highlights' || kind === 'review') return actions.setPage(kind);
-      choosePaperFilter(kind);
-      actions.setPage('papers');
-    },
-  };
-}
-
 /** The open document's project when no folder is open, or one that doesn't hold it: a
  * chapter opened on its own still shows the paper it belongs to. */
 function looseProjectRows(again: () => void): Row[] {
@@ -284,7 +249,7 @@ function looseProjectRows(again: () => void): Row[] {
   return rows;
 }
 
-/** The open folder in three sections: Projects, Notes and Library. */
+/** The open folder in two sections: Projects and Notes. */
 function folderRows(again: () => void): Row[] {
   request('');
   const active = activeProject();
@@ -321,19 +286,6 @@ function folderRows(again: () => void): Row[] {
     rows.push(sectionRow('notes', t('sidebar.notes', 'Notes')));
     if (!closedSections.has('notes')) rows.push(...treeRows('', 0, skip));
   }
-  papersCounted(again);
-  reviewDrawn(again);
-  const counts = paperCounts();
-  rows.push(sectionRow('library', t('sidebar.library', 'Library')));
-  if (!closedSections.has('library'))
-    rows.push(
-      libraryRow('all', t('sidebar.allPapers', 'All Papers'), counts?.all ?? null),
-      libraryRow('reading', t('reading.filterReading', 'Reading'), counts?.reading ?? null),
-      libraryRow('to-read', t('reading.toRead', 'To Read'), counts?.['to-read'] ?? null),
-      libraryRow('finished', t('reading.finished', 'Finished'), counts?.finished ?? null),
-      libraryRow('highlights', t('library.highlights', 'Highlights'), highlightCount()),
-      libraryRow('review', t('library.review', 'Review'), cardsDueCount() || null),
-    );
   return rows;
 }
 
@@ -383,11 +335,7 @@ function headNote(text: string): HTMLElement {
 /** A note that says why the page is empty, with Open Folder… to fill it. */
 function openFolderNote(text: string): HTMLElement {
   const empty = note(text);
-  const open = document.createElement('button');
-  open.className = 'pill';
-  open.textContent = t('workspace.openFolder', 'Open Folder…');
-  open.addEventListener('click', () => post({ kind: 'choose-folder' }));
-  empty.append(open);
+  empty.append(textButton(t('workspace.openFolder', 'Open Folder…'), () => post({ kind: 'choose-folder' })));
   return empty;
 }
 
@@ -399,6 +347,7 @@ export function renderSidebar(next: SidebarActions): void {
   if (state.root !== shownRoot) {
     shownRoot = state.root;
     folders.clear();
+    stale.clear();
     requested.clear();
     expanded.clear();
     projectsOpen.clear();
@@ -422,19 +371,17 @@ export function renderSidebar(next: SidebarActions): void {
   // Find in Folder is a page of its own; choosing it again comes back.
   const page = (which: SidebarPage) => () => actions.setPage(state.page === which ? 'files' : which);
   nav.append(
-    action('plus', t('menu.new', 'New'), '', false, () => post({ kind: 'menu', id: 'new' })),
-    action('search', t('workspace.quickSearch', 'Search'), '⌘P', false, () => actions.quickOpen()),
-    action('findText', t('search.inFiles', 'Find in Folder'), '⇧⌘F', state.page === 'search', page('search')),
+    action(icon('plus'), t('menu.new', 'New'), '', false, () => post({ kind: 'menu', id: 'new' })),
+    action(icon('search'), t('workspace.quickSearch', 'Search'), '⌘P', false, () => actions.quickOpen()),
+    action(icon('findText'), t('search.inFiles', 'Find in Folder'), '⇧⌘F', state.page === 'search', page('search')),
+    action(kindMark('pdf'), t('reading.papers', 'Papers'), '', false, () =>
+      post({ kind: 'open-library', view: 'all' }),
+    ),
   );
   // Away from the folder's sections, the heading leads back to them.
   const section = document.createElement('button');
   section.className = 'section back';
-  const heading =
-    state.page === 'papers' || state.page === 'highlights' || state.page === 'review'
-      ? t('sidebar.library', 'Library')
-      : state.page === 'search' && state.root
-        ? t('search.in', 'Search in %@', baseName(state.root))
-        : '';
+  const heading = state.root ? t('search.in', 'Search in %@', baseName(state.root)) : '';
   section.innerHTML = `${icon('chevronLeft', 13)}<span class="label"></span>`;
   section.querySelector('.label')!.textContent = heading;
   section.title = t('sidebar.back', 'Back to the folder');
@@ -448,24 +395,6 @@ export function renderSidebar(next: SidebarActions): void {
     body.push(...notes.map(text => headNote(text)));
     list.set(rows, rowHeight());
     body.push(rows.length ? list.element : state.root ? note(empty) : openFolderNote(empty));
-  } else if (state.page === 'papers' && state.root) {
-    papersDrawn(again);
-    const { rows, empty, notes } = papersRows();
-    body.push(...papersControls(), ...notes.map(text => headNote(text)));
-    list.set(rows, rowHeight());
-    body.push(rows.length ? list.element : note(empty));
-  } else if (state.page === 'highlights' && state.root) {
-    highlightsDrawn(again);
-    const { rows, empty, notes } = highlightsRows();
-    body.push(...highlightsControls(), ...notes.map(text => headNote(text)));
-    list.set(rows, rowHeight());
-    body.push(rows.length ? list.element : note(empty));
-  } else if (state.page === 'review' && state.root) {
-    reviewDrawn(again);
-    const { rows, empty, notes } = reviewRows();
-    body.push(...notes.map(text => headNote(text)));
-    list.set(rows, rowHeight());
-    body.push(rows.length ? list.element : note(empty));
   } else if (state.root) {
     if (latex) body.push(...projectNotes());
     list.set(folderRows(again), rowHeight());
@@ -477,26 +406,12 @@ export function renderSidebar(next: SidebarActions): void {
   } else {
     body.push(openFolderNote(t('navigation.empty', 'Open a folder to see its documents here.')));
   }
-  const footer = document.createElement('footer');
-  const folder = document.createElement('button');
-  folder.className = 'folder';
-  const title = state.root ? baseName(state.root) : t('sidebar.noFolder', 'No folder');
-  folder.innerHTML = `<span class="badge"></span><span class="label"></span>${icon('chevronDown', 12)}`;
-  folder.querySelector('.badge')!.textContent = title.slice(0, 1).toUpperCase();
-  folder.querySelector('.label')!.textContent = title;
-  folder.title = state.root ?? '';
-  folder.addEventListener('click', event => {
-    event.stopPropagation();
+  const footer = folderFoot(() => {
     menuOpen = !menuOpen;
     renderSidebar(actions);
+    const menu = element.querySelector('.menu');
+    if (menu) menuArrives(menu, 'below');
   });
-  const settings = document.createElement('button');
-  settings.className = 'icon-button settings';
-  settings.title = t('menu.settings', 'Settings…');
-  settings.setAttribute('aria-label', settings.title);
-  settings.innerHTML = icon('settings', 17);
-  settings.addEventListener('click', () => post({ kind: 'menu', id: 'settings' }));
-  footer.append(folder, settings);
   if (menuOpen) footer.append(folderMenu());
   body.push(footer);
   // A field being typed in, such as the structure's filter, keeps the keyboard.
@@ -529,13 +444,26 @@ export const sidebarHost = {
   },
   listing(relative: string, entries: Entry[], truncated: boolean): void {
     requested.delete(relative);
+    const reread = stale.delete(relative);
+    const before = folders.get(relative);
     folders.set(relative, { entries, truncated });
+    // A saved file changes its folder on disk but seldom what the folder lists. Other
+    // listings still to be read again are asked for by the redraw.
+    if (reread && !stale.size && before && sameListing(before, entries, truncated)) return;
     if (state.page === 'files') renderSidebar(actions);
   },
-  /** Folder contents changed on disk: forget cached listings and ask again for what is shown. */
+  /** Folder contents changed on disk: ask again for what is shown, which stays in view meanwhile. */
   refresh(): void {
-    folders.clear();
     requested.clear();
+    for (const path of folders.keys()) stale.add(path);
     for (const path of ['', ...expanded]) request(path);
   },
 };
+
+const sameListing = (before: Folder, entries: Entry[], truncated: boolean): boolean =>
+  before.truncated === truncated &&
+  before.entries.length === entries.length &&
+  before.entries.every((entry, index) => {
+    const next = entries[index];
+    return entry.path === next.path && entry.name === next.name && entry.directory === next.directory;
+  });

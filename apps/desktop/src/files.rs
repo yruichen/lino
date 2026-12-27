@@ -197,10 +197,14 @@ impl Host {
         // A reading tab stands for its PDF, whether or not its note is beside it.
         let path = match &doc.reading {
             Some(pdf) => pdf.to_string_lossy().into_owned(),
-            None => self
-                .runtime
-                .document_path(doc.document.session.as_deref()?)
-                .ok()??,
+            // A file still opening has its row already.
+            None => match &doc.coming {
+                Some(coming) => coming.canonicalize().ok()?.to_string_lossy().into_owned(),
+                None => self
+                    .runtime
+                    .document_path(doc.document.session.as_deref()?)
+                    .ok()??,
+            },
         };
         let root = self.root(id)?;
         let relative = Path::new(&path).strip_prefix(&root).ok()?;

@@ -98,13 +98,6 @@ export function select(options: [string, string][], current: string, choose: (va
   element.addEventListener('change', () => choose(element.value));
   return element;
 }
-export function button(label: string, run: () => void): HTMLElement {
-  const element = document.createElement('button');
-  element.className = 'pill';
-  element.textContent = label;
-  element.addEventListener('click', run);
-  return element;
-}
 export function buttons(...children: HTMLElement[]): HTMLElement {
   const element = document.createElement('div');
   element.className = 'setting-row';

@@ -1,7 +1,8 @@
-import { icon, type IconName } from './icons.ts';
+import { fileIcon, icon } from './icons.ts';
 import { lino, post, state, type QuickFile } from './state.ts';
 import { t, keys } from './i18n.ts';
 import { fileFolder } from './file-folder.ts';
+import { dialogArrives } from './motion.ts';
 
 // ⌘P opens files and this document's headings; ⇧⌘P (or a leading ">") lists commands.
 // File matching and ranking stay in the runtime; headings are filtered here.
@@ -14,9 +15,11 @@ export interface Command {
   run(): void;
 }
 interface Item {
-  icon: IconName;
+  /** What kind of thing it is, where a list mixes kinds; commands are all one. */
+  icon?: string;
   title: string;
   detail: string;
+  /** The group it is listed under; none for commands, which the ">" already names. */
   section: string;
   run(): void;
 }
@@ -56,6 +59,7 @@ export class Palette {
   show(commands: boolean): void {
     if (!this.visible) {
       document.getElementById('overlay')!.append(this.backdrop);
+      dialogArrives(this.backdrop, this.panel);
       this.visible = true;
       this.onVisibility(true);
     }
@@ -104,10 +108,9 @@ export class Palette {
         // it whatever language the titles are in.
         .filter(command => matches(command.title) || matches(command.id.replace(/-/g, ' ')))
         .map(command => ({
-          icon: 'command' as const,
           title: command.title,
           detail: keys(command.shortcut ?? ''),
-          section: t('workspace.commandPalette', 'Commands').replace('…', ''),
+          section: '',
           run: command.run,
         }));
     } else {
@@ -115,7 +118,7 @@ export class Palette {
         .filter(heading => matches(heading.title))
         .slice(0, query ? 8 : 12)
         .map(heading => ({
-          icon: 'heading' as const,
+          icon: icon('heading'),
           title: heading.title || t('analysis.untitled', 'Untitled heading'),
           detail: '',
           section: t('navigation.onThisPage', 'On this page'),
@@ -124,7 +127,7 @@ export class Palette {
           },
         }));
       const files = this.files.map(file => ({
-        icon: 'file' as const,
+        icon: fileIcon(file.name),
         title: file.name,
         detail: fileFolder(file.path, file.location || state.root || ''),
         // Before a query, the recent files come first, with no folder of their own named.
@@ -147,7 +150,7 @@ export class Palette {
       const row = document.createElement('div');
       row.className = 'palette-item';
       row.classList.toggle('selected', index === this.selected);
-      row.innerHTML = `${icon(item.icon)}<span class="label"></span><span class="detail"></span>`;
+      row.innerHTML = `${item.icon ?? ''}<span class="label"></span><span class="detail"></span>`;
       row.querySelector('.label')!.textContent = item.title;
       row.querySelector('.detail')!.textContent = item.detail;
       row.addEventListener('mousemove', () => {

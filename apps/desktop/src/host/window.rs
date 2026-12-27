@@ -174,8 +174,19 @@ impl Host {
             None => self.create_page(frame)?,
         };
         self.mark("tab");
+        let coming = match &initial {
+            Initial::Open(path) => Some(path.clone()),
+            _ => None,
+        };
+        let untitled = match &initial {
+            Initial::Open(_) | Initial::Library { .. } => 0,
+            Initial::New | Initial::Welcome | Initial::Restore(_) => self.next_untitled(),
+        };
         let ready = match self.tabs.get_mut(&id) {
             Some(tab) => {
+                tab.coming = coming;
+                tab.untitled = untitled;
+                tab.library = matches!(initial, Initial::Library { .. });
                 tab.initial = Some(initial);
                 tab.reveal = !first && !background;
                 tab.opening = true;
@@ -220,6 +231,7 @@ impl Host {
             .frames
             .get(&frame)
             .is_none_or(|entry| entry.spare.is_some())
+            || self.library_frame(frame)
         {
             return;
         }
@@ -335,8 +347,10 @@ impl Host {
                 opening: false,
                 close_when_open: false,
                 welcome: false,
+                coming: None,
                 untitled: 0,
                 reading: None,
+                library: false,
                 watch: None,
                 external: "unchanged".into(),
                 project: None,
@@ -358,8 +372,21 @@ impl Host {
             .and_then(|tab| self.tabs.get(&tab))
             .map(|tab| tab.frame)
             .filter(|_| placement != Placement::Window);
+        // The Library window holds no documents: they open where documents are.
+        let from_library = frame.is_some_and(|frame| self.library_frame(frame));
+        let frame = if from_library {
+            self.document_frame()
+        } else {
+            frame
+        };
         match frame {
-            Some(frame) => self.add_tab(frame, initial, placement == Placement::Background),
+            Some(frame) => {
+                let added = self.add_tab(frame, initial, placement == Placement::Background);
+                if let Some(entry) = self.frames.get(&frame).filter(|_| from_library) {
+                    self.bring_forward(&entry.window);
+                }
+                added
+            }
             None => self.create_window(target, initial),
         }
     }

@@ -58,6 +58,12 @@ fn main() {
     if pdfjs.is_file() {
         files.push(("licenses/PDF.js.txt".into(), pdfjs));
     }
+    // The window is set in Instrument Sans.
+    let font = repo.join("node_modules/@fontsource-variable/instrument-sans/LICENSE");
+    println!("cargo:rerun-if-changed={}", font.display());
+    if font.is_file() {
+        files.push(("licenses/Instrument Sans.txt".into(), font));
+    }
     // What PDF.js reads only for some PDFs (packages/shell/src/pdf.ts): CMaps for CJK
     // text, the standard fonts a PDF may name without embedding, and image decoders.
     let pdfjs = repo.join("node_modules/pdfjs-dist");

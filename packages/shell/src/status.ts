@@ -2,14 +2,33 @@
 // state and the document's kind; for a PDF being read, its page and zoom instead.
 import { isBibliography, isLatex, isText } from './preview.ts';
 import { lino, post, state, values, type DocumentInfo } from './state.ts';
-import { t } from './i18n.ts';
+import { t, wordCount } from './i18n.ts';
 import { readingPage, readingPages, readingProblem, readingShown, readingZoom } from './reading.ts';
 import { documentKind } from './commands.ts';
 
 const status = document.getElementById('status')!;
 
+/** A save shorter than this goes from "Edited" to "Saved" without a flicker of "Saving…". */
+const SAVING_SHOWS = 400;
+let savingSince: number | null = null;
+let savingTimer: ReturnType<typeof setTimeout> | undefined;
+
+function savingShows(document: DocumentInfo): boolean {
+  if (!document.saving) {
+    savingSince = null;
+    clearTimeout(savingTimer);
+    return false;
+  }
+  if (savingSince === null) {
+    savingSince = Date.now();
+    clearTimeout(savingTimer);
+    savingTimer = setTimeout(renderStatus, SAVING_SHOWS);
+  }
+  return Date.now() - savingSince >= SAVING_SHOWS;
+}
+
 function saveState(document: DocumentInfo): string {
-  if (document.saving) return t('navigation.saving', 'Saving…');
+  if (savingShows(document)) return t('navigation.saving', 'Saving…');
   if (document.autosaveError) return t('status.autosavePaused', 'Autosave paused');
   if (document.recoveryState === 'error') return t('status.draftUnprotected', 'Draft not protected');
   if (document.dirty) return document.hasFile ? t('status.edited', 'Edited') : t('status.notSaved', 'Not saved');
@@ -21,7 +40,21 @@ export function textFormat(label = state.document?.label ?? ''): string {
   const match = /\.([^./\\]+)$/.exec(label);
   return match ? match[1].toUpperCase() : 'Text';
 }
+/** Whether the line has something to say that must not be missed: a notice, a file changed
+ * elsewhere, or work that is not being kept. */
+function pressing(): boolean {
+  return Boolean(
+    state.notice ||
+      state.external === 'changed' ||
+      state.external === 'deleted' ||
+      state.document?.autosaveError ||
+      state.document?.recoveryState === 'error' ||
+      (readingShown() && readingProblem()),
+  );
+}
 export function renderStatus(): void {
+  // Hidden by choice, it still comes for as long as something is wrong.
+  status.hidden = values()?.show_status_bar === false && !pressing();
   if (readingShown()) return renderReadingStatus();
   const items: (string | HTMLElement)[] = [];
   if (state.notice) items.push(state.notice);
@@ -71,14 +104,19 @@ export function renderStatus(): void {
   }
   if (Math.abs(state.zoom - 1) > 0.001) items.push(`${Math.round(state.zoom * 100)}%`);
   // A bibliography counts entries in its library, not words.
-  if (state.words !== null && !isBibliography() && values()?.show_word_count !== false) {
-    if (state.selection) items.push(t('navigation.selectionWords', '%ld words selected', state.words.toLocaleString()));
+  if (state.document && state.words !== null && !isBibliography() && values()?.show_word_count !== false) {
+    if (state.selection)
+      items.push(
+        state.words === 1
+          ? t('navigation.selectionWordOne', '1 word selected')
+          : t('navigation.selectionWords', '%ld words selected', state.words.toLocaleString()),
+      );
     else if (state.projectWords) {
       const words = document.createElement('span');
       words.textContent = t('navigation.projectWords', '%ld words in project', state.words.toLocaleString());
       words.title = t('navigation.projectWordsHint', 'Counted across the main file and the files it reads in');
       items.push(words);
-    } else items.push(t('navigation.words', '%ld words', state.words.toLocaleString()));
+    } else items.push(wordCount(state.words));
   }
   // Suggest Edits changes what typing does, so it shows for as long as it is on.
   if (state.suggesting && documentKind() === 'markdown') {

@@ -21,7 +21,7 @@
   };
   const shell = message => window.ipc.postMessage(JSON.stringify({ ...message, channel: 'shell' }));
   const labels = selector => [...document.querySelectorAll(selector)].map(element => element.textContent.trim());
-  const title = () => document.querySelector('.document-title')?.firstChild?.textContent ?? '';
+  const title = () => document.querySelector('.document-title .label')?.textContent ?? '';
   const tabs = () => labels('.tabs .tab-label').join(',');
   const shown = () => !document.body.classList.contains('background');
   const status = () => document.getElementById('status').textContent;
@@ -53,9 +53,17 @@
     shell({ kind: 'menu', id: 'save' });
     check('save-writes-and-clears-edited', await wait(() => status().includes('Saved')));
 
+    // Every name the strip gives its tabs from here on, however briefly.
+    const named = new Set();
+    new MutationObserver(() => labels('.tabs .tab-label').forEach(name => named.add(name))).observe(
+      document.getElementById('toolbar'),
+      { childList: true, subtree: true, characterData: true },
+    );
+
     // A file opened from the sidebar takes a new tab, which hides this one.
     [...document.querySelectorAll('#sidebar .row')].find(row => row.textContent.includes('Ideas.md'))?.click();
     check('sidebar-click-opens-a-new-tab', await wait(() => tabs() === 'Writing.md,Ideas.md' && !shown()));
+    check('an-opening-file-goes-by-its-own-name', [...named].join(',') === 'Writing.md,Ideas.md');
 
     // Quick Open on a file that is already open shows its tab instead of adding one.
     window.shell.command('quick-open');
@@ -97,6 +105,12 @@
     check('settings-density-applies', await wait(() => document.documentElement.dataset.density === 'compact'));
     button('.settings-sheet .segmented button', 'Comfortable')?.click();
     check('settings-density-restores', await wait(() => document.documentElement.dataset.density === 'comfortable'));
+    const statusShows = () => document.getElementById('status').getBoundingClientRect().height > 0;
+    const statusSwitch = () => document.querySelector('.settings-sheet .switch[aria-label="Show the status bar"]');
+    statusSwitch()?.click();
+    check('settings-status-bar-hides', await wait(() => !statusShows()));
+    statusSwitch()?.click();
+    check('settings-status-bar-returns', await wait(statusShows));
     document.querySelector('.settings-close')?.click();
     check('settings-closes', !document.querySelector('.settings-sheet'));
 
@@ -198,8 +212,10 @@
     // A new file without an extension becomes a Markdown document in its folder and opens.
     rightClick(row('Chapters'));
     choose('New File…');
+    named.clear();
     await answer('plan');
     check('new-file-opens-in-a-new-tab', await wait(() => tabs() === 'Writing.md,plan.md' && !shown()));
+    check('a-new-file-goes-by-its-own-name', [...named].join(',') === 'Writing.md,plan.md');
     check('new-file-is-listed-in-its-folder', await wait(() => row('plan.md')));
     [...document.querySelectorAll('.tabs .tab')]
       .find(tab => tab.textContent.includes('plan.md'))
@@ -223,6 +239,10 @@
     check(
       'quick-new-tabs-choose-the-last-at-once',
       await wait(() => strip().length === 4 && strip().at(-1).classList.contains('active')),
+    );
+    check(
+      'new-tabs-are-numbered-from-the-start',
+      new Set(strip().map(tab => tab.querySelector('.tab-label').textContent)).size === 4,
     );
     for (const tab of strip().slice(1)) tab.querySelector('.tab-close')?.click();
     check('quick-new-tabs-close-while-opening', await wait(() => !document.querySelector('.tabs') && shown()));
@@ -259,7 +279,7 @@
     );
 
     // A reload finishes in the editor before the next document command is taken.
-    await wait(() => !document.querySelector('.status-action'));
+    check('reload-clears-the-notice', await wait(() => !document.querySelector('.status-action')));
     await sleep(500);
     shell({ kind: 'menu', id: 'export-html' });
     check('html-export-finishes', await wait(() => status().includes('Exported'), 10000));

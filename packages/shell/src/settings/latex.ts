@@ -1,8 +1,9 @@
-// The LaTeX page: the engine, when to compile, and My Library.
+// The LaTeX page: the engine, when to compile, and My References.
 import type { EditorPreferences } from '@lino/protocol/generated/EditorPreferences';
+import { textButton as button } from '../controls.ts';
 import { baseName, post } from '../state.ts';
 import { revealLabel, t } from '../i18n.ts';
-import { button, buttons, group, row, seconds_, segmented, select, set, switchRow } from './controls.ts';
+import { buttons, group, row, seconds_, segmented, select, set, switchRow } from './controls.ts';
 import { ENGINE_LIST } from '../compile-state.ts';
 
 const compileDelays = [500, 1000, 1500, 3000, 5000];
@@ -59,7 +60,7 @@ export function latex(value: EditorPreferences): HTMLElement[] {
   ];
 }
 
-// My Library is a .bib the user keeps; Settings shows where it is, and the host's dialogs
+// My References is a .bib the user keeps; Settings shows where it is, and the host's dialogs
 // create or choose it.
 function library(value: EditorPreferences): HTMLElement {
   const path = value.library_path;
@@ -70,7 +71,7 @@ function library(value: EditorPreferences): HTMLElement {
         button(t('library.changeButton', 'Change…'), () => post({ kind: 'library', action: 'change' })),
       )
     : buttons(button(t('library.setUp', 'Set Up…'), () => post({ kind: 'library' })));
-  const entry = row(path ? baseName(path) : t('library.none', 'No library yet'), actions, path ? '_' : undefined);
+  const entry = row(path ? baseName(path) : t('library.none', 'No file yet'), actions, path ? '_' : undefined);
   // The name is the label; under it, the folder, which breaks only after a slash.
   const folder = entry.querySelector('.setting-note');
   if (path && folder) {
@@ -79,7 +80,7 @@ function library(value: EditorPreferences): HTMLElement {
     folder.setAttribute('title', path);
   }
   return group(
-    t('library.title', 'My Library'),
+    t('library.title', 'My References'),
     [entry],
     t(
       'library.detail',

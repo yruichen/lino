@@ -29,7 +29,10 @@ impl Host {
             })
         };
         // The paper or note last shown, else the last one in this window's strip.
-        let frame = self.tabs.get(&from).map(|doc| doc.frame);
+        let frame = match self.tabs.get(&from) {
+            Some(tab) if tab.library => self.document_frame(),
+            tab => tab.map(|doc| doc.frame),
+        };
         let target = self
             .latex_recent
             .filter(|id| writing(self, id))

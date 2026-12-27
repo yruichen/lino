@@ -1,6 +1,6 @@
 // The title bar: the document's title or the strip of tabs, New, and the controls the
 // shown kind of document adds at the right.
-import { icon } from './icons.ts';
+import { fileIcon, fileKind, icon } from './icons.ts';
 import { isBibliography, isLatex, previewHidden, togglePreview } from './preview.ts';
 import { toggleInspector } from './inspector.ts';
 import { post, state } from './state.ts';
@@ -40,7 +40,8 @@ export function renderToolbar(actions: TitleBarActions): void {
     const title = document.createElement('div');
     title.className = 'document-title';
     title.dataset.drag = '';
-    title.textContent = label;
+    title.innerHTML = `${fileIcon(label)}<span class="label"></span>`;
+    title.querySelector('.label')!.textContent = label;
     if (state.document?.dirty) {
       const edited = document.createElement('span');
       edited.className = 'edited';
@@ -51,15 +52,15 @@ export function renderToolbar(actions: TitleBarActions): void {
   }
   // New sits at the right end, before any controls a kind of document adds.
   parts.push(newTab());
-  // A bibliography switches between its library and its source in the same place, and a
+  // A bibliography switches between its references and its source in the same place, and a
   // TeX file between its Document view and its source (⌘/ comments a line there).
   if (isBibliography() || isLatex()) {
     const latex = isLatex();
     viewSwitch.title = latex
       ? keys(`${t('latex.toggleDocument', 'Show Document or Source')} (⌥⌘/)`)
-      : keys(`${t('bibliography.toggle', 'Show Library or Source')} (⌘/)`);
+      : keys(`${t('bibliography.toggle', 'Show References or Source')} (⌘/)`);
     for (const [button, mode, name] of [
-      [libraryButton, 'visual', latex ? t('latex.document', 'Document') : t('bibliography.library', 'Library')],
+      [libraryButton, 'visual', latex ? t('latex.document', 'Document') : t('bibliography.library', 'References')],
       [sourceButton, 'source', latex ? t('latex.source', 'Source') : t('bibliography.source', 'Source')],
     ] as const) {
       button.textContent = name;
@@ -159,7 +160,7 @@ inspectorToggle.className = 'icon-button';
 inspectorToggle.innerHTML = icon('inspector', 17);
 inspectorToggle.addEventListener('click', () => toggleInspector());
 const inspectorTrailing = trailingWith(inspectorToggle);
-// A bibliography's Library/Source switch.
+// A bibliography's References/Source switch.
 const viewSwitch = document.createElement('div');
 viewSwitch.className = 'segmented view-switch';
 viewSwitch.setAttribute('role', 'group');
@@ -247,7 +248,9 @@ function tabItem(id: number): HTMLElement {
   // Closing a tab in the background does not choose it first; closing on the press keeps
   // quick closes from ending on the page that comes forward.
   onPress(close, () => post({ kind: 'tab-close', id }));
-  item.append(name, close);
+  const mark = document.createElement('i');
+  mark.className = 'tab-mark';
+  item.append(mark, name, close);
   item.addEventListener('mousedown', event => {
     if (event.button === 0 && id !== chosenTab()) post({ kind: 'tab-select', id });
   });
@@ -309,6 +312,9 @@ function renderTabs(): HTMLElement {
     // Two tabs of one name, such as two projects' main.tex, also show their folders.
     if (name.textContent !== tab.label + (tab.folder ?? '')) {
       name.textContent = tab.label;
+      item.querySelector('.tab-mark')!.innerHTML = fileIcon(tab.label);
+      // The rule under the open tab is in its document's ink.
+      item.dataset.kind = fileKind(tab.label);
       if (tab.folder) {
         const folder = document.createElement('span');
         folder.className = 'tab-folder';

@@ -33,7 +33,6 @@ class SearchPanel implements Panel {
   private readonly replaceAll: HTMLButtonElement;
   private readonly toggle: HTMLButtonElement;
   private readonly close: HTMLButtonElement;
-  private readonly help = document.createElement('span');
   private readonly optionsToggle: HTMLButtonElement;
   private locale: Locale;
   private matches: SearchMatches = { ranges: [], overflow: false };
@@ -58,8 +57,7 @@ class SearchPanel implements Panel {
     this.close = this.button('close', () => closeSearchPanel(view));
     this.result.className = 'ot-search-result';
     this.result.setAttribute('aria-live', 'polite');
-    row.append(this.find, this.result, this.previous, this.next, this.toggle, this.close);
-    const options = this.dom.appendChild(document.createElement('div'));
+    const options = document.createElement('div');
     options.className = 'ot-search-options';
     options.hidden = native;
     this.optionsToggle = this.button('options', () => {
@@ -68,11 +66,26 @@ class SearchPanel implements Panel {
     });
     this.optionsToggle.hidden = !native;
     this.optionsToggle.setAttribute('aria-expanded', String(!options.hidden));
-    row.insertBefore(this.optionsToggle, this.close);
     options.append(this.matchCase.label, this.wholeWord.label, this.regexp.label);
-    options.append(this.help);
-    this.help.className = 'ot-search-help';
-    this.replacementRow.className = 'ot-search-row';
+    if (native) {
+      // Under a system find bar, the options have a line of their own.
+      row.append(this.find, this.result, this.previous, this.next, this.toggle, this.optionsToggle, this.close);
+      this.dom.append(options);
+    } else {
+      // The count and the options are part of the field they are about.
+      const field = document.createElement('div');
+      field.className = 'ot-search-field';
+      field.append(this.find, this.result, options);
+      row.append(this.toggle, field, this.previous, this.next, this.close);
+    }
+    for (const [button, paths] of [
+      [this.toggle, 'm9.5 6 6 6-6 6'],
+      [this.previous, 'm6 14.5 6-6 6 6'],
+      [this.next, 'm6 9.5 6 6 6-6'],
+      [this.close, 'm6.5 6.5 11 11M17.5 6.5l-11 11'],
+    ] as const)
+      button.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths}"/></svg>`;
+    this.replacementRow.className = 'ot-search-row ot-replace-row';
     this.replace = this.button('replace-current', () => this.replaceSelection(false));
     this.replaceAll = this.button('replace-all', () => this.replaceSelection(true));
     this.replacementRow.append(this.replacement, this.replace, this.replaceAll);
@@ -131,26 +144,27 @@ class SearchPanel implements Panel {
     this.replacement.placeholder = tr('search.replacePlaceholder');
     for (const [option, text, title] of [
       [this.matchCase, 'Aa', tr('search.case')],
-      [this.wholeWord, tr('search.wordShort'), tr('search.word')],
+      [this.wholeWord, 'ab', tr('search.word')],
       [this.regexp, '.*', tr('search.regexp')],
     ] as const) {
       option.text.nodeValue = text;
       option.label.title = title;
       option.input.setAttribute('aria-label', title);
     }
-    for (const [button, text, title] of [
-      [this.toggle, tr('search.replace'), tr('search.replace')],
-      [this.previous, '↑', tr('search.previous')],
-      [this.next, '↓', tr('search.next')],
-      [this.close, tr('search.done'), tr('search.close')],
-      [this.replace, tr('search.replaceCurrent'), tr('search.replaceCurrent')],
-      [this.replaceAll, tr('search.replaceAll'), tr('search.replaceAllHelp')],
+    this.replace.textContent = tr('search.replaceCurrent');
+    this.replaceAll.textContent = tr('search.replaceAll');
+    for (const [button, title] of [
+      [this.toggle, tr('search.replace')],
+      [this.previous, tr('search.previous')],
+      [this.next, tr('search.next')],
+      [this.close, tr('search.close')],
+      [this.replace, tr('search.replaceCurrent')],
+      [this.replaceAll, tr('search.replaceAllHelp')],
     ] as const) {
-      button.textContent = text;
       button.title = title;
       button.setAttribute('aria-label', title);
     }
-    this.help.textContent = tr('search.help');
+    this.find.title = tr('search.help');
     this.optionsToggle.textContent = tr('search.options');
     this.optionsToggle.setAttribute('aria-label', tr('search.options'));
   }
@@ -183,7 +197,7 @@ class SearchPanel implements Panel {
     this.result.textContent = invalid
       ? tFor(this.locale, 'search.invalid')
       : !this.query.search
-        ? tFor(this.locale, 'search.empty')
+        ? ''
         : selected >= 0
           ? tFor(this.locale, 'search.selectedMatch', { index: selected + 1, count })
           : tFor(this.locale, 'search.matches', { count });

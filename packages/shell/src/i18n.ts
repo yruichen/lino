@@ -25,6 +25,11 @@ export function keys(text: string, onMac = mac): string {
   });
 }
 
+/** "1 word", "240 words". */
+export function wordCount(words: number): string {
+  return words === 1 ? t('navigation.wordOne', '1 word') : t('navigation.words', '%ld words', words.toLocaleString());
+}
+
 /** "Show in Finder" on macOS; elsewhere the file manager has no one name. */
 export function revealLabel(): string {
   return mac ? t('workspace.reveal', 'Show in Finder') : t('workspace.revealFolder', 'Show in Folder');

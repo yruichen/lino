@@ -42,11 +42,10 @@ impl Host {
         }
     }
     /// A save changed what the Library lists, such as a note's flashcards or a PDF's
-    /// highlights. Every other tab has its own copy of those lists; each reads them again
-    /// when it next comes into view.
-    pub fn lists_changed(&self, from: TabId) {
-        for id in self.tabs.keys().copied().filter(|id| *id != from) {
-            self.shell(id, "listsChanged()");
+    /// highlights: its window reads them again.
+    pub fn lists_changed(&self) {
+        if let Some(library) = self.library_tab() {
+            self.shell(library, "listsChanged()");
         }
     }
     pub fn eval(&self, id: TabId, script: &str) {
@@ -246,6 +245,14 @@ impl Host {
                     self.quote_in_note(id, text, page);
                 }
             }
+            "open-library" => self.open_library(id, message["view"].as_str().unwrap_or("all")),
+            "library-shown" => self.library_shown(id),
+            // The Library window's part of the reading suite, whose page reports it.
+            "verify-library" if self.options.verifying => {
+                for page in self.tabs.keys().filter(|page| **page != id) {
+                    self.eval(*page, &format!("window.verifiedLibrary = {message}"));
+                }
+            }
             "open-note" => self.toggle_note(id),
             "note-shown" => self.note_visibility(id, message["shown"] == json!(true)),
             // The Review page's notes are read with the papers' lists.
@@ -309,7 +316,7 @@ impl Host {
                     self.open_here(id, PathBuf::from(path));
                 }
             }
-            "lists-changed" => self.lists_changed(id),
+            "lists-changed" => self.lists_changed(),
             "open-review" => {
                 if let Some(path) = message["path"].as_str() {
                     self.open_review(id, PathBuf::from(path));

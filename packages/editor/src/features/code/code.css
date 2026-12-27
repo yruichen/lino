@@ -2,11 +2,7 @@
   position: relative;
   background: var(--ot-code-background, var(--ot-panel));
   /* Relative to the body size so editor zoom scales code with prose. */
-  font:
-    0.84em/1.65 ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    monospace;
+  font: 0.84em/1.65 var(--code-font, ui-monospace, SFMono-Regular, Menlo, monospace);
   padding-inline: 16px;
 }
 .cm-line.ot-code-nowrap {
@@ -31,10 +27,7 @@
   align-items: center;
   gap: 7px;
   padding: 9px 16px;
-  font:
-    12px/1.4 -apple-system,
-    BlinkMacSystemFont,
-    sans-serif;
+  font: 12px/1.4 var(--ui-font, system-ui, sans-serif);
   color: var(--ot-text);
   background: var(--ot-code-background, var(--ot-panel));
 }
@@ -69,16 +62,16 @@
 }
 /* Code is set on a plain grey ground; an outline as well would frame it twice. */
 .cm-editor .cm-line.ot-code-first {
-  border-radius: 8px 8px 0 0;
-  padding-top: 10px;
+  border-radius: var(--ot-radius-small) var(--ot-radius-small) 0 0;
+  padding-top: 12px;
   padding-inline-end: 7em;
 }
 .cm-editor .cm-line.ot-code-last {
-  border-radius: 0 0 8px 8px;
-  padding-bottom: 10px;
+  border-radius: 0 0 var(--ot-radius-small) var(--ot-radius-small);
+  padding-bottom: 12px;
 }
 .cm-line.ot-code-first.ot-code-last {
-  border-radius: 8px;
+  border-radius: var(--ot-radius-small);
 }
 .ot-code-language-anchor {
   position: relative;
@@ -91,28 +84,23 @@
 .ot-code-language {
   position: absolute;
   z-index: 1;
-  top: 7px;
+  top: 8px;
   right: 8px;
   display: inline-flex;
   align-items: center;
   gap: 4px;
   max-width: 9em;
-  height: 22px;
-  padding: 0 7px 0 8px;
+  height: 24px;
+  padding: 0 8px;
   overflow: hidden;
   white-space: nowrap;
   color: var(--ot-muted);
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 6px;
-  font:
-    500 11.5px/1 -apple-system,
-    BlinkMacSystemFont,
-    system-ui,
-    sans-serif;
-  letter-spacing: 0.01em;
+  border-radius: var(--ot-radius-small);
+  font: 500 var(--small, 12px) / 1 var(--ui-font, system-ui, sans-serif);
   text-overflow: ellipsis;
-  cursor: pointer;
+  cursor: default;
   transition:
     background-color 120ms ease,
     border-color 120ms ease,
@@ -164,11 +152,9 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: var(--field, 28px);
   padding: 0;
   border: 0;
-  border-radius: 7px;
   background: transparent;
   color: var(--ot-muted);
   font-size: 17px;
@@ -182,12 +168,12 @@
 .ot-code-input {
   display: flex;
   align-items: center;
-  height: 30px;
-  padding-inline-start: 26px;
+  height: var(--field, 28px);
+  padding-inline-start: 28px;
   border: 1px solid var(--ot-border);
-  border-radius: 7px;
+  border-radius: var(--ot-radius-small);
   background:
-    no-repeat 9px 50% / 12px 12px
+    no-repeat 8px 50% / 12px 12px
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23888' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='M11 11l3.5 3.5'/%3E%3C/svg%3E"),
     var(--ot-input);
   transition:
@@ -203,11 +189,7 @@
   min-width: 0;
   height: auto;
   background: transparent;
-  font:
-    13px/1.4 -apple-system,
-    BlinkMacSystemFont,
-    system-ui,
-    sans-serif;
+  font: 13px/1.4 var(--ui-font, system-ui, sans-serif);
 }
 .ot-code-input .cm-editor.cm-focused {
   outline: none;
@@ -240,24 +222,20 @@
   padding: 4px;
   border: 1px solid color-mix(in srgb, var(--ot-border) 88%, transparent);
   border-radius: var(--ot-radius-medium);
-  background: var(--ot-panel);
+  background: var(--ot-raised);
   color: var(--ot-text);
   box-shadow: var(--ot-shadow-panel);
 }
 .cm-editor .cm-tooltip.cm-tooltip-autocomplete.cm-tooltip-autocomplete > ul {
   max-height: 14em;
-  font:
-    13px/1.3 -apple-system,
-    BlinkMacSystemFont,
-    system-ui,
-    sans-serif;
+  font: 13px/1.3 var(--ui-font, system-ui, sans-serif);
 }
 .cm-editor .cm-tooltip.cm-tooltip-autocomplete.cm-tooltip-autocomplete > ul > li {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  padding: 6px 9px;
-  border-radius: 6px;
+  padding: 6px 8px;
+  border-radius: var(--ot-radius-small);
   line-height: 1.3;
 }
 .cm-editor .cm-tooltip.cm-tooltip-autocomplete.cm-tooltip-autocomplete > ul > li[aria-selected] {
@@ -284,7 +262,6 @@
 .ot-code-tools {
   border-radius: var(--ot-radius-medium);
   box-shadow: var(--ot-shadow-panel);
-  backdrop-filter: blur(16px);
 }
 .ot-code-tools button {
   transition:

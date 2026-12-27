@@ -24,6 +24,11 @@ export function bodyFont(values?: EditorPreferences): string {
     )
     .join(', ');
 }
+/** The font of code: the one chosen in Settings, then the system's monospaced font. */
+export function codeFont(values?: EditorPreferences): string {
+  const system = 'ui-monospace, SFMono-Regular, Menlo, monospace';
+  return values?.code_font ? `${JSON.stringify(values.code_font)}, ${system}` : system;
+}
 const roles: Record<string, string> = {
   background: 'bg',
   panel: 'surface',

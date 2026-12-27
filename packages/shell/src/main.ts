@@ -1,3 +1,5 @@
+import '@fontsource-variable/instrument-sans/wght.css';
+import '@fontsource-variable/instrument-sans/wght-italic.css';
 import { hostEventName } from '@lino/protocol/webkit';
 import type { EditorHostEvent } from '@lino/protocol/editor-host';
 import { Palette } from './palette.ts';
@@ -46,16 +48,20 @@ import {
   toggleBookmark,
   setReadingStatus,
 } from './reading.ts';
-import { paperFileIdentified, paperFileReady, paperList, paperStatusFailed, relistPapers } from './papers.ts';
-import { highlightList, relistHighlights } from './highlights.ts';
-import { cardNotes, relistReview, reviewCounted } from './review.ts';
+import { findInLibrary, focusLibrary, libraryChanged, openLibrary, renderLibrary } from './library.ts';
+import { paperFileIdentified, paperFileReady, paperList, paperStatusFailed } from './papers.ts';
+import { highlightList } from './highlights.ts';
+import { cardNotes } from './review.ts';
 import { folderResults } from './folder-search.ts';
-import { commands, zoomPane, type CommandActions } from './commands.ts';
+import { commands, documentKind, zoomPane, type CommandActions } from './commands.ts';
+import type { DocumentKind } from './icons.ts';
 import { findInFolder, savePresentation, setPage, toggleSidebar } from './presentation.ts';
 import { renderToolbar } from './titlebar.ts';
 import { forwardShortcuts } from './shortcuts.ts';
 import { renderStatus } from './status.ts';
+import './controls.css';
 import './styles.css';
+import './library.css';
 
 // One page for the whole window: sidebar, title bar, the editor and a status
 // line, with Quick Open and Settings drawn over them.
@@ -90,10 +96,35 @@ function applyTheme(): void {
   const colors = state.palette?.[dark ? 'dark' : 'light'];
   const root = document.documentElement;
   // Only the roles the chrome draws with; the palette also names editor-only colours such as `selection`.
-  for (const role of ['bg', 'sidebar', 'text', 'muted', 'border', 'accent'])
+  for (const role of ['bg', 'sidebar', 'surface', 'text', 'muted', 'border', 'accent'])
     if (colors?.[role]) root.style.setProperty(`--${role}`, colors[role]);
   root.style.colorScheme = dark ? 'dark' : 'light';
+  root.dataset.appearance = dark ? 'dark' : 'light';
   root.dataset.density = values()?.interface_density ?? 'comfortable';
+  root.dataset.text = values()?.interface_text ?? 'standard';
+  // Read by the editor's stylesheet too, which animates its own panels.
+  root.dataset.motion = values()?.animations === false ? 'off' : 'on';
+  // In the default theme the caret writes in the ink of the document in view; the others have
+  // a caret colour of their own.
+  if ((values()?.theme_family ?? 'paper') === 'paper') root.dataset.kind = windowKind();
+  else delete root.dataset.kind;
+}
+/** Whose ink the page writes in. The Papers window is all PDFs. */
+function windowKind(): DocumentKind {
+  if (state.library) return 'pdf';
+  switch (documentKind()) {
+    case 'reading':
+      return 'pdf';
+    case 'latex':
+      return 'latex';
+    case 'bibliography':
+      return 'references';
+    case 'table':
+    case 'text':
+      return 'text';
+    case 'markdown':
+      return 'note';
+  }
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => changed());
 
@@ -101,6 +132,12 @@ let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
 function render(): void {
   applyTheme();
+  if (state.library) {
+    renderLibrary();
+    settings.refresh();
+    palette.refresh();
+    return;
+  }
   document.body.classList.toggle('collapsed', state.collapsed);
   document.documentElement.style.setProperty('--sidebar-width', `${state.sidebarWidth}px`);
   renderSidebar({ quickOpen: () => palette.show(false), setPage });
@@ -123,6 +160,7 @@ window.addEventListener(hostEventName, event => {
       state.document = detail;
       if (sessionChanged) {
         state.headings = [];
+        state.headingToken = '';
         state.currentHeading = null;
         outlineOwner = undefined;
       }
@@ -141,7 +179,6 @@ window.addEventListener(hostEventName, event => {
       state.projectWords = !!detail.project;
       state.reviews = detail.reviews ?? 0;
       state.reviewItems = detail.reviewItems ?? [];
-      reviewCounted(detail.flashcards);
       renderStatus();
       if (outlineWanted() || state.inspectorTab === 'review') renderInspector();
       break;
@@ -185,8 +222,6 @@ document.addEventListener('mousedown', event => {
 });
 
 let layoutApplied: string | undefined;
-/** Another tab saved something the Library lists; this tab reads it again when shown. */
-let listsStale = false;
 Object.assign(window, {
   shell: {
     update({ sidebarView, ...partial }: Partial<typeof state> & { sidebarView?: SidebarView | null }): void {
@@ -202,17 +237,9 @@ Object.assign(window, {
       // it pauses animations meanwhile. A chosen tab comes into view transparent and
       // tells the host once a frame has drawn, so the window swaps it in already painted.
       const shown = state.tab !== null && state.activeTab === state.tab;
-      let relisted = false;
       if (shown === document.body.classList.contains('background')) {
         document.body.classList.toggle('background', !shown);
         if (shown) requestAnimationFrame(() => requestAnimationFrame(() => post({ kind: 'painted' })));
-        if (shown && listsStale) {
-          listsStale = false;
-          relisted = true;
-          relistPapers();
-          relistHighlights();
-          relistReview();
-        }
       }
       // The window layout is a preset: choosing it shows or hides the sidebar.
       const layout = values()?.window_layout;
@@ -241,17 +268,19 @@ Object.assign(window, {
         clearTimeout(noticeTimer);
         noticeTimer = setTimeout(() => {
           state.notice = '';
-          renderStatus();
+          if (state.library) renderLibrary();
+          else renderStatus();
         }, 4000);
       }
       if (partial.current !== undefined || partial.external !== undefined) closeContextMenu();
       if (sidebarView) sidebarHost.applyView(sidebarView);
       // The editor offers the project's labels and citation keys as they are read.
       if ('project' in partial) shareSymbols();
+      if (light && state.library) return;
       if (light && shape() === before) {
         // The Project page counts each file's errors and warnings from the compile.
         const counts = 'compile' in partial && projectShown() && state.page === 'files';
-        if (sidebarView || counts || relisted) renderSidebar({ quickOpen: () => palette.show(false), setPage });
+        if (sidebarView || counts) renderSidebar({ quickOpen: () => palette.show(false), setPage });
         renderToolbar(overlays);
         if ('compile' in partial) renderPreview();
         return;
@@ -268,9 +297,10 @@ Object.assign(window, {
     },
     readingKept,
     readingNotKept,
-    listsChanged(): void {
-      listsStale = true;
-    },
+    openLibrary,
+    focusLibrary,
+    findInLibrary,
+    listsChanged: libraryChanged,
     focusReader,
     noteAttached,
     toggleNote,
@@ -304,7 +334,6 @@ Object.assign(window, {
       else if (id === 'show-files') setPage('files');
       else if (id === 'show-outline') showInspector('outline');
       else if (id === 'toggle-inspector') toggleInspector();
-      else if (id === 'show-papers') setPage('papers');
       else if (id === 'find-in-folder') findInFolder();
       else if (id === 'compile') compileLatex();
       // Any other palette command by id, such as `--show add-by-doi`.
@@ -343,7 +372,7 @@ Object.assign(window, {
     },
     listing: (relative: string, entries: Entry[], truncated: boolean) =>
       sidebarHost.listing(relative, entries, truncated),
-    refresh: () => sidebarHost.refresh(),
+    refresh: () => (state.library ? libraryChanged() : sidebarHost.refresh()),
     backlinks: (session: string, links: Backlink[]) => {
       if (receiveBacklinks(session, links) && outlineWanted()) renderInspector();
     },

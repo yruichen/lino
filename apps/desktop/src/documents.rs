@@ -75,18 +75,18 @@ impl Host {
                 return self.begin_reading(id, path.clone());
             }
         }
+        if let Initial::Library { root, view } = &initial {
+            return self.begin_library(id, root.as_deref(), view);
+        }
         if let (Initial::Welcome, Some(tab)) = (&initial, self.tabs.get_mut(&id)) {
             tab.welcome = true;
-        }
-        // Taken now, so the number stays with this document while others open and close.
-        let number = self.next_untitled();
-        if let Some(tab) = self.tabs.get_mut(&id) {
-            tab.untitled = number;
         }
         let (opened, path) = match initial {
             Initial::Open(path) => (self.runtime.open_file(&path, None), Some(path)),
             Initial::Restore(key) => (self.runtime.restore_recovery(&key, None), None),
-            Initial::New | Initial::Welcome => (self.runtime.new_document(None), None),
+            Initial::New | Initial::Welcome | Initial::Library { .. } => {
+                (self.runtime.new_document(None), None)
+            }
         };
         let opened = opened
             .map_err(|error| error.message)
@@ -95,6 +95,11 @@ impl Host {
             // A file that cannot be opened still leaves a usable tab.
             if let Err(error) = &opened {
                 self.report(id, error);
+            }
+            let number = self.next_untitled();
+            if let Some(tab) = self.tabs.get_mut(&id) {
+                tab.coming = None;
+                tab.untitled = number;
             }
             let fallback = self
                 .runtime
@@ -168,6 +173,9 @@ impl Host {
         let kind_changed = next.latex != doc.document.latex
             || next.bibliography != doc.document.bibliography
             || next.text != doc.document.text;
+        if next.label.is_some() {
+            doc.coming = None;
+        }
         doc.document = next;
         let frame = doc.frame;
         if strip_changed {
@@ -288,6 +296,9 @@ impl Host {
     /// Opens `path` in this tab when it holds an untouched new document; otherwise in a new
     /// tab beside it.
     pub fn open_if_empty(&mut self, id: TabId, path: PathBuf) {
+        if self.is_library(id) {
+            return self.pending.push((Placement::Tab, Initial::Open(path)));
+        }
         // A document with a file or unsaved changes is never replaced; open beside it
         // without freezing its editor for the question.
         let kept = self
@@ -479,6 +490,9 @@ impl Host {
         // A reading tab's keyboard scrolls its PDF.
         if doc.reading.is_some() {
             return self.shell(id, "focusReader()");
+        }
+        if doc.library {
+            return self.shell(id, "focusLibrary()");
         }
         self.call(id, "focusEditor", vec![], |_, _, _| {});
     }

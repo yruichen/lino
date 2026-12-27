@@ -50,7 +50,9 @@ export const nativeAnalysisView = ViewPlugin.fromClass(
     private view: import('@codemirror/view').EditorView;
     constructor(view: import('@codemirror/view').EditorView) {
       this.view = view;
-      this.schedule();
+      // A document that has just opened is counted before its first frame, so the count
+      // does not appear beside a page already in view.
+      this.schedule(0);
     }
     update(update: ViewUpdate) {
       if (update.docChanged || syntaxTree(update.startState) !== syntaxTree(update.state)) {
@@ -81,12 +83,12 @@ export const nativeAnalysisView = ViewPlugin.fromClass(
       )
         this.schedule();
     }
-    private schedule() {
+    private schedule(delay = 50) {
       if (this.timer || this.disposed) return;
       this.timer = setTimeout(() => {
         this.timer = undefined;
         this.publish();
-      }, 50);
+      }, delay);
     }
     private publish() {
       if (this.disposed || !this.view.state.facet(nativeAnalysisUI)) return;

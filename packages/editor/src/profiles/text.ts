@@ -1,10 +1,11 @@
 import { Compartment } from '@codemirror/state';
 import { toggleComment } from '@codemirror/commands';
-import { LanguageDescription, bracketMatching, codeFolding, foldGutter, foldKeymap } from '@codemirror/language';
+import { LanguageDescription, bracketMatching, codeFolding, foldKeymap } from '@codemirror/language';
 import { languages } from '@codemirror/language-data';
 import type { ViewUpdate } from '@codemirror/view';
 import type { EditorCommand, EditorHostEvent } from '@lino/protocol/editor-host';
 import { countText } from '../features/analysis/model.ts';
+import { foldMarks } from './fold-gutter.ts';
 import { SourceEditor } from './source.ts';
 
 /** The language a file's name calls for, or none for plain text. CodeMirror's language
@@ -41,7 +42,7 @@ export class TextEditor extends SourceEditor {
       keys: [{ key: 'Mod-/', run: toggleComment }, ...foldKeymap],
       brackets: ['(', '[', '{', "'", '"', '`'],
       extensions: [language.of([]), codeFolding()],
-      afterNumbers: [foldGutter(), bracketMatching()],
+      afterNumbers: [foldMarks(), bracketMatching()],
     });
     this.language = language;
     this.languageReady = this.loadLanguage(label);

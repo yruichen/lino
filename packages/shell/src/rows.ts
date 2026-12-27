@@ -12,7 +12,11 @@ export interface Row {
 }
 
 /** The space above a row that opens a section. */
-const GAP = 14;
+const GAP = 16;
+
+/** The distance between rows, which controls.css sets for each density: a list's, or a table's. */
+export const rowHeight = (measure: '--row' | '--table-row' = '--row'): number =>
+  parseFloat(getComputedStyle(document.documentElement).getPropertyValue(measure)) || 30;
 
 export class RowList {
   readonly element = document.createElement('div');

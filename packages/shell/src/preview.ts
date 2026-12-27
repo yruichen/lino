@@ -1,6 +1,7 @@
 import { icon, type IconName } from './icons.ts';
 import { PdfView } from './pdf.ts';
 import { baseName, changed, lino, post, state, values, type CompileInfo, type DocumentInfo } from './state.ts';
+import { textButton } from './controls.ts';
 import { t, keys } from './i18n.ts';
 import { ENGINES, stateLabel } from './compile-state.ts';
 import { plainMessage } from './compile-messages.ts';
@@ -113,8 +114,8 @@ export function documentChanged(document: DocumentInfo): void {
   autoTimer = setTimeout(compileLatex, values()?.latex_auto_compile_delay ?? 1500);
 }
 
-/** A comfortable editor: line numbers and some forty-five characters of source. */
-const EDITOR_WIDTH = 560;
+/** A comfortable editor: line numbers and some forty-five characters of source, and the space around it. */
+const EDITOR_WIDTH = 576;
 
 function applyWidth(): void {
   // Half the panes by default, but the editor gets a comfortable line first: when the
@@ -266,7 +267,7 @@ export function renderPreview(): void {
   const spacer = document.createElement('span');
   spacer.className = 'preview-spacer';
   const run = document.createElement('button');
-  run.className = 'preview-compile';
+  run.className = 'button small preview-compile';
   run.title = keys(`${t('latex.compile', 'Compile LaTeX')}  ⌘B`);
   run.disabled = label.tone === 'busy';
   run.innerHTML = icon('play', 11);
@@ -346,17 +347,12 @@ function missingTex(): HTMLElement {
           'latex.missingDetail',
           'Lino compiles with latexmk from a TeX distribution: MacTeX on macOS, MiKTeX on Windows or TeX Live on Linux. Install one, then compile again; Lino finds it without restarting.',
         );
-  const get = document.createElement('button');
-  get.className = 'pill';
-  get.textContent = t('latex.getTex', 'Download TeX…');
-  get.addEventListener('click', () => post({ kind: 'get-tex' }));
-  const again = document.createElement('button');
-  again.className = 'pill';
-  again.textContent = t('latex.compileAgain', 'Compile Again');
-  again.addEventListener('click', compileLatex);
   const actions = document.createElement('div');
   actions.className = 'setting-row';
-  actions.append(get, again);
+  actions.append(
+    textButton(t('latex.getTex', 'Download TeX…'), () => post({ kind: 'get-tex' })),
+    textButton(t('latex.compileAgain', 'Compile Again'), () => compileLatex()),
+  );
   box.append(title, detail, actions);
   return box;
 }
