@@ -502,6 +502,12 @@ mod tests {
     fn a_translocated_app_cannot_replace_itself() {
         let path = PathBuf::from("/private/var/folders/x/AppTranslocation/ABC/d/Lino.app");
         assert_eq!(bundle_location(path), Location::Translocated);
+    }
+
+    // Elsewhere nothing counts as writable: Lino replaces itself only on macOS.
+    #[cfg(unix)]
+    #[test]
+    fn an_app_in_a_writable_folder_can_replace_itself() {
         let folder = tempfile::tempdir().unwrap();
         let app = folder.path().join("Lino.app");
         fs::create_dir_all(&app).unwrap();
