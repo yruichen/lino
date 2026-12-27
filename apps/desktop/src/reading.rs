@@ -23,6 +23,24 @@ pub struct ReadingWrites {
     gate: Arc<Mutex<()>>,
 }
 
+impl ReadingWrites {
+    /// Runs `work` while nothing is being written beside a PDF, so a copy made of one takes
+    /// its highlights whole, and one being removed is not written to.
+    pub fn between_writes<T>(&self, work: impl FnOnce() -> T) -> T {
+        let _gate = self
+            .gate
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        work()
+    }
+    /// What is still to be written beside `pdf` is dropped: it is being removed.
+    pub fn forget(&self, pdf: &Path) {
+        if let Ok(mut latest) = self.latest.lock() {
+            latest.remove(pdf);
+        }
+    }
+}
+
 /// Where a tab's PDF is served beside its page.
 pub fn served(id: TabId) -> String {
     format!("reading/{id}.pdf")

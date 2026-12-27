@@ -74,9 +74,12 @@ impl Host {
             if lino_runtime::reading::readable(path) {
                 return self.begin_reading(id, path.clone());
             }
+            if lino_runtime::pictures::viewable(path) {
+                return self.show_picture(id, path.clone());
+            }
         }
-        if let Initial::Library { root, view } = &initial {
-            return self.begin_library(id, root.as_deref(), view);
+        if let Initial::Library(view) = &initial {
+            return self.begin_library(id, view);
         }
         if let (Initial::Welcome, Some(tab)) = (&initial, self.tabs.get_mut(&id)) {
             tab.welcome = true;
@@ -84,7 +87,7 @@ impl Host {
         let (opened, path) = match initial {
             Initial::Open(path) => (self.runtime.open_file(&path, None), Some(path)),
             Initial::Restore(key) => (self.runtime.restore_recovery(&key, None), None),
-            Initial::New | Initial::Welcome | Initial::Library { .. } => {
+            Initial::New | Initial::Welcome | Initial::Library(_) => {
                 (self.runtime.new_document(None), None)
             }
         };
@@ -493,6 +496,9 @@ impl Host {
         }
         if doc.library {
             return self.shell(id, "focusLibrary()");
+        }
+        if doc.picture.is_some() {
+            return self.shell(id, "focusPicture()");
         }
         self.call(id, "focusEditor", vec![], |_, _, _| {});
     }

@@ -7,23 +7,14 @@ use crate::{
     host::{script_string, Host},
 };
 use lino_protocol::ThemeDefinition;
+use lino_runtime::pictures::{viewable, PICTURE_EXTENSIONS};
 use serde_json::{json, Value};
 use std::{io::Cursor, path::Path, path::PathBuf};
-
-const IMAGE_TYPES: &[&str] = &[
-    "png", "jpg", "jpeg", "gif", "webp", "tif", "tiff", "bmp", "svg", "heic", "heif", "avif",
-];
 
 /// The page a link's `#page=N` names, as a note's quotes write it.
 fn request_link_page(link: &str) -> Option<u32> {
     link.split_once('#')
         .and_then(|(_, fragment)| lino_runtime::reading::linked_page(fragment))
-}
-
-fn is_image(path: &Path) -> bool {
-    path.extension()
-        .and_then(|extension| extension.to_str())
-        .is_some_and(|extension| IMAGE_TYPES.contains(&extension.to_lowercase().as_str()))
 }
 
 fn clipboard_png() -> Result<Vec<u8>, String> {
@@ -43,7 +34,7 @@ fn clipboard_png() -> Result<Vec<u8>, String> {
     Ok(png.into_inner())
 }
 
-fn copy_image_to_clipboard(bytes: &[u8]) -> Result<(), String> {
+pub fn copy_image_to_clipboard(bytes: &[u8]) -> Result<(), String> {
     let decoded = image::load_from_memory(bytes)
         .map_err(|_| "This image cannot be copied.".to_string())?
         .to_rgba8();
@@ -64,7 +55,7 @@ impl Host {
         self.tabs.get(&id).map(|doc| doc.window.as_ref())
     }
     fn pick_image(&self, id: TabId) -> Option<PathBuf> {
-        let dialog = rfd::FileDialog::new().add_filter("Images", IMAGE_TYPES);
+        let dialog = rfd::FileDialog::new().add_filter("Images", PICTURE_EXTENSIONS);
         match self.window_ref(id) {
             Some(window) => dialog.set_parent(window).pick_file(),
             None => dialog.pick_file(),
@@ -100,9 +91,10 @@ impl Host {
             .map(|folder| Some(std::sync::Arc::new(folder)))
             .map_err(|error| error.message)
     }
-    /// The work for a note link's request, checked on the window thread and run off it:
+    /// The work for a request about the folder, checked on the window thread and run off it:
     /// `open-note` finds `[[Name]]` beside this document first, then anywhere in the
-    /// folder, and makes it when it is nowhere; `list-notes` lists the notes a `[[` link can name, as paths from the folder.
+    /// folder, and makes it when it is nowhere; `list-notes` lists the notes a `[[` link
+    /// can name, as paths from the folder; `list-citations` lists the entries an `@` can.
     #[allow(clippy::type_complexity)]
     fn note_job(
         &self,
@@ -118,6 +110,18 @@ impl Host {
             .clone()
             .filter(|session| message["sessionId"].as_str() == Some(session.as_str()))
             .ok_or("This belongs to a document that is no longer open.")?;
+        if operation == "list-citations" {
+            let named: Vec<String> = serde_json::from_str(payload).unwrap_or_default();
+            let runtime = self.runtime.clone();
+            return Ok(Box::new(move || {
+                let list = runtime
+                    .markdown_citations(&session, &named)
+                    .map_err(|error| error.message)?;
+                serde_json::to_string(&list)
+                    .map(Some)
+                    .map_err(|error| error.to_string())
+            }));
+        }
         let folder = self.notes_folder(id, &session)?;
         if operation == "list-notes" {
             return Ok(Box::new(move || {
@@ -192,8 +196,9 @@ impl Host {
         let payload = message["payload"].as_str().unwrap_or_default().to_owned();
         let file_ref = message["fileRef"].as_str().map(str::to_owned);
         let file = file_ref.as_deref();
-        // Note links walk the folder, which can take a while: off the window thread.
-        if matches!(operation, "open-note" | "list-notes") {
+        // Note links and citations walk the folder, which can take a while: off the window
+        // thread.
+        if matches!(operation, "open-note" | "list-notes" | "list-citations") {
             match self.note_job(id, message, operation, &payload) {
                 Ok(job) => {
                     let proxy = self.proxy.clone();
@@ -325,15 +330,6 @@ impl Host {
                         .map(Some)
                         .map_err(|error| error.message)
                 }
-                "list-citations" => {
-                    let named: Vec<String> = serde_json::from_str(&payload).unwrap_or_default();
-                    let list = runtime
-                        .markdown_citations(&session, &named)
-                        .map_err(|error| error.message)?;
-                    serde_json::to_string(&list)
-                        .map(Some)
-                        .map_err(|error| error.to_string())
-                }
                 "save-svg" => {
                     if payload.len() > 4 * 1024 * 1024 || !payload.contains("<svg") {
                         return Err("This is not a diagram image.".into());
@@ -395,19 +391,36 @@ impl Host {
         }
     }
 
-    /// Files dropped on a window: pictures go into the document where they land,
-    /// documents open as if chosen in the sidebar.
+    /// Files dropped on a window: pictures go into the document where they land, or open
+    /// where there is none to take them; documents open as if chosen in the sidebar. The
+    /// Papers tab takes PDFs and `.bib` files into the library.
     pub fn drop_files(&mut self, id: TabId, paths: Vec<PathBuf>, position: (i32, i32)) {
+        let paths = if self.is_library(id) {
+            self.drop_on_library(id, paths)
+        } else {
+            paths
+        };
         let scale = self
             .window_ref(id)
             .map(|window| window.scale_factor())
             .unwrap_or(1.0);
         let (images, documents): (Vec<_>, Vec<_>) =
-            paths.into_iter().partition(|path| is_image(path));
+            paths.into_iter().partition(|path| viewable(path));
         for path in documents {
             self.open_path(Some(id), path);
         }
         if images.is_empty() {
+            return;
+        }
+        // A picture, the papers or a PDF without its note.
+        if self
+            .tabs
+            .get(&id)
+            .is_some_and(|tab| tab.document.session.is_none())
+        {
+            for path in images {
+                self.open_picture(path, false);
+            }
             return;
         }
         let x = position.0 as f64 / scale;

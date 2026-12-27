@@ -28,10 +28,17 @@ impl Host {
                     .tabs
                     .iter()
                     .filter_map(|id| self.tabs.get(id))
-                    .filter_map(|tab| match (&tab.reading, &tab.document.session) {
-                        (Some(pdf), _) => Some(pdf.to_string_lossy().into_owned()),
-                        (None, Some(session)) => self.runtime.document_path(session).ok().flatten(),
-                        (None, None) => None,
+                    .filter_map(|tab| {
+                        match (
+                            tab.reading.as_ref().or(tab.picture.as_ref()),
+                            &tab.document.session,
+                        ) {
+                            (Some(file), _) => Some(file.to_string_lossy().into_owned()),
+                            (None, Some(session)) => {
+                                self.runtime.document_path(session).ok().flatten()
+                            }
+                            (None, None) => None,
+                        }
                     })
                     .collect::<Vec<_>>()
             })

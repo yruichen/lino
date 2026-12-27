@@ -125,7 +125,8 @@ pub struct EditorPreferences {
     pub latex_auto_compile_delay: u32,
     #[serde(default = "compile_on_save")]
     pub latex_compile_on_save: bool,
-    /// The `.bib` file that is My Library, chosen by the host; empty until set up.
+    /// The `.bib` file earlier versions kept references in; its entries become the first
+    /// papers of the literature library. Nothing sets it any more.
     #[serde(default)]
     pub library_path: String,
     /// The user's own snippets, typed as `;name` and expanded with Tab.

@@ -369,7 +369,7 @@ button.section svg {
   display: flex;
   margin-top: 12px;
 }
-/* The foot of the sidebar, and of the Papers window's: the folder, and where to change it. */
+/* The foot of the sidebar: the folder, and where to change it. */
 .folder-foot {
   flex: none;
   position: relative;
@@ -726,6 +726,95 @@ body.reading #reader {
 }
 #reader {
   position: relative;
+}
+
+/* So does a picture, and the papers (library.css). */
+body:is(.picture, .library) :is(#editor, #divider, #preview, #reader) {
+  display: none;
+}
+#picture {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+/* The pictures beside it, its size, and what to do with it: the size stays in the middle. */
+.picture-bar {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  height: var(--header);
+  padding: 0 var(--inset);
+  border-bottom: 1px solid var(--hairline);
+}
+.picture-bar > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.picture-bar > div[hidden] {
+  display: none;
+}
+.picture-size {
+  grid-column: 2;
+}
+.picture-rest {
+  grid-column: 3;
+  justify-content: flex-end;
+}
+/* As wide as its widest, so the buttons beside it stay under the pointer. */
+.picture-percent {
+  min-width: 48px;
+  height: var(--control);
+  border-radius: var(--radius);
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+}
+.picture-percent:hover {
+  background: var(--hover);
+}
+.picture-size .button {
+  margin: 0 4px;
+}
+@container (max-width: 560px) {
+  .picture-rest {
+    display: none !important;
+  }
+}
+.picture-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: auto;
+  outline: none;
+}
+.picture-view.pans {
+  cursor: grab;
+}
+.picture-view.panning {
+  cursor: grabbing;
+}
+.picture-stage {
+  position: relative;
+  flex: none;
+  margin: auto;
+}
+/* What is see-through shows as squares, as picture editors draw it. */
+.picture-stage img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: none;
+  background: repeating-conic-gradient(var(--hover) 0 25%, transparent 0 50%) 0 0 / 16px 16px;
 }
 
 /* The paper's note beside its PDF: the PDF on the left, the note on the right. */

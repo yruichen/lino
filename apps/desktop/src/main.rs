@@ -14,11 +14,12 @@ mod host;
 mod i18n;
 mod latex;
 mod library;
-mod library_window;
+mod library_tab;
 mod menus;
 #[cfg(target_os = "macos")]
 mod page_clicks;
 mod papers;
+mod pictures;
 mod print;
 mod projects;
 mod reading;
@@ -71,10 +72,21 @@ pub enum UserEvent {
     TabPainted(TabId),
     /// A new window's first tab did not report drawing in time; show the window anyway.
     Reveal(WindowId),
+    /// The Mac's icon style or its appearance changed.
+    #[cfg(target_os = "macos")]
+    IconStyle,
     /// A LaTeX compile of a main file ended, whether it succeeded, failed or was cancelled.
     Compiled(PathBuf, Arc<lino_runtime::CompileJob>),
     /// A reading tab's PDF was read, or why it could not be.
     Reading(TabId, Result<lino_protocol::OpenedReading, String>, PathBuf),
+    /// A tab's picture was read, or why it could not be; the number tells the latest read.
+    Picture(TabId, u64, Result<pictures::PictureRead, String>),
+    /// The file a tab shows as a picture changed on disk.
+    PictureChanged(TabId),
+    /// Work on the literature library that a tab asked for ended.
+    Library(TabId, library::LibraryNews),
+    /// The library as its Papers tabs list it.
+    PapersListed(String),
     /// A tab's LaTeX project was read; the number tells the latest read.
     Project(TabId, u64, Result<Box<lino_runtime::LatexProject>, String>),
     FileChanged(TabId),
@@ -161,7 +173,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     runtime
         .configure_navigation(&data.join("navigation.json"), vec![])
         .map_err(|error| error.message)?;
-    runtime.configure_papers(&data.join("papers.json"));
+    let isolated = option(&arguments, "--data-dir").is_some();
+    runtime.configure_literature(
+        &data.join("literature.json"),
+        library::usual_library(isolated.then_some(data.as_path())),
+    );
     let presentation = std::fs::read(data.join("window.json"))
         .ok()
         .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
@@ -198,6 +214,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     menus.bar.init_for_nsapp();
     #[cfg(target_os = "macos")]
     page_clicks::install();
+    #[cfg(target_os = "macos")]
+    {
+        let proxy = proxy.clone();
+        app_icon::watch(move || {
+            let _ = proxy.send_event(UserEvent::IconStyle);
+        });
+    }
     let menu_proxy = Mutex::new(proxy.clone());
     muda::MenuEvent::set_event_handler(Some(Arc::new(move |event: muda::MenuEvent| {
         if let Ok(proxy) = menu_proxy.lock() {
@@ -242,7 +265,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         next_tab: 0,
         active: None,
         latex_recent: None,
-        document_recent: None,
         closing: HashSet::new(),
         data,
         presentation,
@@ -258,6 +280,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             verify_bibliography,
             verify_reading,
             background,
+            isolated,
         },
         pending: Vec::new(),
         launched: false,
@@ -270,6 +293,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         print_requests: Vec::new(),
         reading_writes: Default::default(),
         next_reading_write: 0,
+        paper_lists: Default::default(),
         reading_jumps: HashMap::new(),
         notes_hidden: HashSet::new(),
         notes_attaching: HashSet::new(),
@@ -311,9 +335,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         host.fit_menus();
                         host.check_for_updates_if_due();
                     }
-                    // With a fixed theme no window hears that the Mac's appearance changed.
-                    #[cfg(target_os = "macos")]
-                    app_icon::show(&host.preferences.values.app_icon);
                 }
                 WindowEvent::ThemeChanged(_) => {
                     for page in host
@@ -346,9 +367,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 UserEvent::Spare(frame) => host.prepare_spare(frame),
                 UserEvent::TabPainted(id) => host.tab_painted(id),
                 UserEvent::Reveal(frame) => host.reveal(frame),
+                #[cfg(target_os = "macos")]
+                UserEvent::IconStyle => app_icon::show(&host.preferences.values.app_icon),
                 UserEvent::Compiled(main, job) => host.compiled(main, job),
                 UserEvent::Project(id, read, project) => host.project_read(id, read, project),
                 UserEvent::Reading(id, opened, path) => host.reading_loaded(id, opened, path),
+                UserEvent::Picture(id, read, picture) => host.picture_read(id, read, picture),
+                UserEvent::PictureChanged(id) => host.read_picture(id),
+                UserEvent::Library(id, news) => host.library_news(id, news),
+                UserEvent::PapersListed(list) => host.papers_listed(&list),
                 UserEvent::FileChanged(id) => host.check_external(id),
                 UserEvent::ExternalState(id, state) => host.external_state(id, state),
                 UserEvent::Drop(id, paths, position) => host.drop_files(id, paths, position),
@@ -378,7 +405,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             host.start_print(target, request);
         }
         if host.exit {
-            host.runtime.keep_papers();
             host.finish_updates();
             *control_flow = ControlFlow::Exit;
         }

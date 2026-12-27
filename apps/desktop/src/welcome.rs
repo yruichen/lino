@@ -71,6 +71,7 @@ impl Host {
                 doc.editor_ready
                     && doc.reading.is_none()
                     && !doc.library
+                    && doc.picture.is_none()
                     && !doc.document.has_file
                     && !doc.document.dirty
             })

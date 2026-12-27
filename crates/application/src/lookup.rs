@@ -138,7 +138,7 @@ pub struct TidyEntry {
 
 /// The fields a library keeps, in the order they are written; registries send more
 /// (ISSN, keywords, licence) than a bibliography uses.
-const KEPT: [&str; 25] = [
+pub(crate) const KEPT: [&str; 25] = [
     "author",
     "editor",
     "title",
@@ -165,7 +165,7 @@ const KEPT: [&str; 25] = [
     "eprint",
     "archiveprefix",
 ];
-const MONTHS: [&str; 12] = [
+pub(crate) const MONTHS: [&str; 12] = [
     "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
 ];
 
@@ -364,7 +364,7 @@ fn untagged(value: &str) -> String {
 }
 
 /// `&`, `%` and `#` escaped, as LaTeX would otherwise read them as commands.
-fn escaped(value: &str) -> String {
+pub(crate) fn escaped(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     let mut previous = ' ';
     for char in value.chars() {
@@ -380,7 +380,7 @@ fn escaped(value: &str) -> String {
 /// Words with a capital after their first letter braced, so a style that changes a
 /// title's case keeps `LaTeX`, `DNA` or `iPhone` as written. Text already in braces, and
 /// commands, are left alone.
-fn protected(title: &str) -> String {
+pub(crate) fn protected(title: &str) -> String {
     let mut out = String::with_capacity(title.len() + 8);
     let mut depth = 0usize;
     let mut word = String::new();
@@ -430,7 +430,7 @@ fn protected(title: &str) -> String {
 
 /// `surnameYEAR` in plain ASCII letters: `lamport1978`, `godel1931`. Without an author,
 /// the title's first word stands in; without either, `ref`.
-fn key(names: Option<&str>, title: Option<&str>, year: Option<&str>) -> String {
+pub(crate) fn key(names: Option<&str>, title: Option<&str>, year: Option<&str>) -> String {
     let first = names
         .and_then(|names| names.split(" and ").next())
         .and_then(surname)

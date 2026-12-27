@@ -1,43 +1,47 @@
-// The Papers window's page: collections on the left, the chosen one's papers (or
-// highlights, or notes with flashcards) as a list in the middle, and the selected item
-// with what can be done with it on the right. One click selects, two open. Papers open in
-// the window documents are in, so the library stays beside them (decision 0026).
+// The Papers tab, the literature library: collections and tags on the left, the chosen one's
+// papers (or highlights, or notes with flashcards) as a list in the middle, and the selected
+// one's details on the right. One click selects, two open, in a tab beside this one. PDFs
+// dropped here are copied into the library (decision 0029).
 import type { HighlightRow } from '@lino/protocol/generated/HighlightRow';
+import type { LookupFailure } from '@lino/protocol/generated/LookupFailure';
 import type { PaperRow } from '@lino/protocol/generated/PaperRow';
-import type { ReadingStatus } from '@lino/protocol/generated/ReadingStatus';
 import { showMenu, type MenuItem } from './context.ts';
-import { t } from './i18n.ts';
-import { icon, kindMark } from './icons.ts';
+import { searchBox, textButton } from './controls.ts';
 import {
   dragsQuotation,
   highlightCopies,
   highlightMenu,
   highlightsDrawn,
   highlightsMatching,
-  highlightsOf,
   listedHighlights,
   openHighlight,
   passage,
   relistHighlights,
 } from './highlights.ts';
+import { t } from './i18n.ts';
+import { icon, kindMark } from './icons.ts';
+import { dayOf, paperDetails, text } from './paper-details.ts';
 import {
-  citing,
+  collectionOf,
+  listedCollections,
   listedPapers,
-  noteLabel,
+  listedTags,
+  lookupFailure,
   openPaper,
-  openPaperNote,
-  paperCollections,
-  paperIdentity,
+  paperCounts,
   paperMenu,
+  paperOf,
   paperProgress,
   papersDrawn,
   papersIn,
   papersUnread,
   paperTitle,
+  paperViews,
+  placePaper,
   relistPapers,
-  setPaperStatus,
-  type PaperCollection,
+  type PaperView,
 } from './papers.ts';
+import { KeptParts, placeChildren } from './place.ts';
 import {
   cardsDueCount,
   listedNotes,
@@ -49,13 +53,11 @@ import {
   someNotesUnread,
   type CountedNote,
 } from './review.ts';
-import { searchBox } from './controls.ts';
-import { folderFoot } from './folder-foot.ts';
 import { rowHeight, RowList, type Row } from './rows.ts';
-import { baseName, changed, post, state, values } from './state.ts';
+import { changed, post, state } from './state.ts';
 
-type View = PaperCollection | 'highlights' | 'review';
-type Column = 'title' | 'author' | 'year' | 'progress' | 'highlights' | 'read';
+type View = PaperView | 'highlights' | 'review';
+type Column = 'title' | 'author' | 'year' | 'progress' | 'read' | 'added';
 
 /** One thing the middle list shows: what it is, how it opens, and its details. */
 interface Item {
@@ -63,30 +65,50 @@ interface Item {
   render(element: HTMLElement): void;
   open(): void;
   menu: () => MenuItem[];
-  details: () => HTMLElement[];
+  details: () => HTMLElement;
   /** A paper's heading above its highlights: passed over by the arrow keys. */
   heading?: boolean;
 }
 
 let view: View = 'all';
 let query = '';
-/** Recently read first, until a column's heading is pressed. */
-let sort: { column: Column; descending: boolean } = { column: 'read', descending: true };
+/** What was added last comes first, until a column's heading is pressed. */
+let sort: { column: Column; descending: boolean } = { column: 'added', descending: true };
 /** The selected item's key in each view, so coming back finds it again. */
 const selected = new Map<View, string>();
 let items: Item[] = [];
+/** A collection being named: which one, or a new one, for `paper` when there is one. */
+let naming: { collection: number | null; paper?: number } | null = null;
+/** A paper just added, to be selected once it is listed. */
+let wished: number | null = null;
 
 const element = document.createElement('div');
 element.id = 'library';
+const page = document.createElement('div');
+page.className = 'library-page';
 const nav = document.createElement('nav');
 nav.className = 'library-nav';
+const navParts = new KeptParts();
 const main = document.createElement('section');
 main.className = 'library-main';
 const details = document.createElement('aside');
 details.className = 'library-details';
+const detailParts = new KeptParts();
 const heading = document.createElement('h1');
 const search = document.createElement('input');
 search.className = 'library-search';
+const add = textButton('', () => {
+  const { right, bottom } = add.getBoundingClientRect();
+  showMenu(addMenu(), right, bottom + 4);
+});
+const finder = document.createElement('div');
+finder.className = 'library-finder';
+const identifier = document.createElement('input');
+identifier.className = 'field';
+identifier.spellcheck = false;
+const finding = document.createElement('span');
+finding.setAttribute('role', 'status');
+finder.append(identifier, finding);
 const columns = document.createElement('div');
 columns.className = 'library-columns';
 const note = document.createElement('p');
@@ -98,40 +120,61 @@ list.element.tabIndex = 0;
 list.element.setAttribute('role', 'listbox');
 {
   const bar = document.createElement('header');
-  bar.dataset.drag = heading.dataset.drag = '';
-  bar.append(heading, searchBox(search));
-  main.append(bar, columns, list.element, empty, note);
-  element.append(nav, main, details);
+  bar.append(heading, searchBox(search), add);
+  main.append(bar, finder, columns, list.element, empty, note);
+  page.append(nav, main, details);
+  element.append(page);
 }
 
-const views: readonly string[] = [...paperCollections, 'highlights', 'review'];
-const papersShown = (which: View): which is PaperCollection => which !== 'highlights' && which !== 'review';
-const viewTitle = (which: View): string =>
-  ({
-    all: t('sidebar.allPapers', 'All Papers'),
-    reading: t('reading.filterReading', 'Reading'),
-    'to-read': t('reading.toRead', 'To Read'),
-    finished: t('reading.finished', 'Finished'),
-    notes: t('library.withNotes', 'With Notes'),
-    missing: t('reading.filterMissing', 'Not in References'),
-    highlights: t('library.highlights', 'Highlights'),
-    review: t('library.review', 'Review'),
-  })[which];
+const papersShown = (which: View): which is PaperView => which !== 'highlights' && which !== 'review';
 
-/** The host shows the window, or a window already open at another view. */
+function viewTitle(which: View): string {
+  switch (which) {
+    case 'all':
+      return t('sidebar.allPapers', 'All Papers');
+    case 'reading':
+      return t('reading.filterReading', 'Reading');
+    case 'to-read':
+      return t('reading.toRead', 'To Read');
+    case 'finished':
+      return t('reading.finished', 'Finished');
+    case 'notes':
+      return t('library.withNotes', 'With Notes');
+    case 'unsorted':
+      return t('library.unsorted', 'Unsorted');
+    case 'highlights':
+      return t('library.highlights', 'Highlights');
+    case 'review':
+      return t('library.review', 'Review');
+  }
+  if (which.startsWith('tag:')) return which.slice('tag:'.length);
+  return listedCollections().find(collection => collection.id === collectionOf(which))?.name ?? '';
+}
+
+/** Whether there is such a view: a collection or tag may have been removed meanwhile. */
+function known(which: string): which is View {
+  if ((paperViews as readonly string[]).includes(which) || which === 'highlights' || which === 'review') return true;
+  if (which.startsWith('tag:')) return listedTags().includes(which.slice('tag:'.length));
+  return listedCollections().some(collection => collection.id === collectionOf(which));
+}
+
+/** The host made this tab the Papers tab, or it is one already and shows another view. */
 export function openLibrary(next: string): void {
   state.library = true;
   document.body.classList.add('library');
-  if (!element.isConnected) document.getElementById('app')!.append(element);
-  if (views.includes(next)) choose(next as View);
+  if (!element.isConnected) document.getElementById('panes')!.append(element);
+  if (known(next)) choose(next);
   relist();
   changed();
   post({ kind: 'library-shown' });
 }
 
 function choose(next: View): void {
-  if (view !== next) query = '';
+  if (view === next) return;
+  query = '';
   view = next;
+  // PDFs dropped on an open collection go into it.
+  post({ kind: 'paper-view', collection: collectionOf(view) });
 }
 
 export const focusLibrary = (): void => list.element.focus();
@@ -140,6 +183,28 @@ export function findInLibrary(): void {
   search.select();
 }
 
+/** The host added this paper: selects it, in the view shown if it is there. The list with it
+ * may still be on its way. */
+export function showPaper(id: number): void {
+  wished = id;
+  closeFinder();
+  renderLibrary();
+}
+
+function takeWish(): void {
+  const paper = wished === null ? undefined : paperOf(wished);
+  if (!paper) return;
+  wished = null;
+  if (!papersShown(view) || !papersIn(view, query).includes(paper)) {
+    query = '';
+    if (!papersShown(view) || !papersIn(view).includes(paper)) choose('all');
+  }
+  selected.set(view, paperKey(paper.id));
+  pending = true;
+}
+/** The selected row is to be scrolled to once the list is drawn. */
+let pending = false;
+
 function relist(): void {
   relistPapers();
   relistHighlights();
@@ -147,7 +212,7 @@ function relist(): void {
 }
 
 let relistTimer: ReturnType<typeof setTimeout> | undefined;
-/** A file or a reading state in the folder changed. A run of saves is read once, after it. */
+/** A paper's reading state, a note or the folder changed. A run of saves is read once, after it. */
 export function libraryChanged(): void {
   clearTimeout(relistTimer);
   relistTimer = setTimeout(() => {
@@ -157,14 +222,20 @@ export function libraryChanged(): void {
 }
 
 export function renderLibrary(): void {
+  if (!state.library) return;
   papersDrawn(renderLibrary);
   highlightsDrawn(renderLibrary);
   reviewDrawn(renderLibrary);
+  if (listedPapers() && !known(view)) choose('all');
+  takeWish();
   renderNav();
   heading.textContent = viewTitle(view);
   search.placeholder = t('workspace.quickSearch', 'Search');
   search.setAttribute('aria-label', search.placeholder);
   if (search.value !== query) search.value = query;
+  add.textContent = t('navigation.add', 'Add');
+  add.hidden = !!listedPapers()?.problem;
+  renderFinder();
   items = viewItems();
   main.dataset.view = papersShown(view) ? 'papers' : view;
   if (!items.some(item => item.key === selected.get(view) && !item.heading)) {
@@ -177,43 +248,100 @@ export function renderLibrary(): void {
   list.element.hidden = !items.length;
   empty.hidden = !!items.length;
   list.set(items.map(itemRow), tableRow());
+  if (pending && items.length) {
+    pending = false;
+    list.scrollToRow(items.findIndex(item => item.key === selected.get(view)));
+  }
   if (!items.length) renderEmpty();
-  // What a command did, for a moment; else what is still being worked out.
-  note.textContent = state.notice || viewNote();
+  note.textContent = viewNote();
   note.hidden = !note.textContent;
   renderDetails();
 }
 
 const tableRow = () => rowHeight('--table-row');
 
-function button(label: string, run: () => void, className = 'button'): HTMLButtonElement {
-  const made = document.createElement('button');
-  made.className = className;
-  made.textContent = label;
-  made.addEventListener('click', run);
-  return made;
+export const addFiles = (): void => post({ kind: 'paper-add-files', collection: collectionOf(view) });
+export const addFolder = (): void => post({ kind: 'paper-add-folder', collection: collectionOf(view) });
+export const importBibliography = (): void => post({ kind: 'paper-import' });
+/** Writes the papers of the collection shown, or all of them, to a .bib file. */
+export function exportBibliography(collection = collectionOf(view)): void {
+  const shown = listedCollections().find(({ id }) => id === collection);
+  post({
+    kind: 'paper-export',
+    collection: shown?.id ?? null,
+    name: shown?.name ?? t('reading.papers', 'Papers'),
+  });
 }
 
-function text(tag: string, className: string, content: string): HTMLElement {
-  const made = document.createElement(tag);
-  made.className = className;
-  made.textContent = content;
-  return made;
-}
+const addMenu = (): MenuItem[] => [
+  { label: t('library.addPdfs', 'Add PDFs…'), run: addFiles },
+  { label: t('library.addFolder', 'Add PDFs in a Folder…'), run: addFolder },
+  { label: t('library.addIdentifier', 'Add by DOI or arXiv…'), run: addByIdentifier },
+  { label: t('library.importBib', 'Import .bib File…'), run: importBibliography, rule: true },
+  { label: t('library.exportBib', 'Export .bib File…'), run: () => exportBibliography() },
+];
 
+/** The line under the title where a DOI or arXiv identifier is typed, and how it went. */
+let finderState: 'closed' | 'open' | 'waiting' | LookupFailure = 'closed';
+export function addByIdentifier(): void {
+  if (finderState === 'closed') finderState = 'open';
+  renderFinder();
+  identifier.focus();
+}
+function closeFinder(): void {
+  if (finderState === 'closed') return;
+  const typing = finder.contains(document.activeElement);
+  finderState = 'closed';
+  identifier.value = '';
+  renderFinder();
+  if (typing) focusLibrary();
+}
+/** The identifier typed was not found; it stays, to be put right. */
+export function paperNotFound(reason: LookupFailure): void {
+  if (finderState === 'waiting') finderState = reason;
+  renderFinder();
+}
+function renderFinder(): void {
+  finder.hidden = finderState === 'closed';
+  identifier.placeholder = t('library.identifierHint', 'DOI, arXiv identifier or link');
+  identifier.setAttribute('aria-label', identifier.placeholder);
+  identifier.readOnly = finderState === 'waiting';
+  const failed = finderState !== 'closed' && finderState !== 'open' && finderState !== 'waiting';
+  if (failed) identifier.setAttribute('aria-invalid', 'true');
+  else identifier.removeAttribute('aria-invalid');
+  finding.textContent =
+    finderState === 'waiting'
+      ? t('library.lookingUp', 'Looking up…')
+      : failed
+        ? lookupFailure(finderState as LookupFailure)
+        : '';
+}
+identifier.addEventListener('input', () => {
+  finderState = 'open';
+  renderFinder();
+});
+identifier.addEventListener('keydown', event => {
+  if (event.isComposing) return;
+  if (event.key === 'Escape') closeFinder();
+  else if (event.key === 'Enter' && identifier.value.trim() && finderState !== 'waiting') {
+    finderState = 'waiting';
+    renderFinder();
+    post({ kind: 'paper-add-identifier', identifier: identifier.value.trim(), collection: collectionOf(view) });
+  } else return;
+  event.preventDefault();
+});
+
+/** Rows that look the same as before stay in place, so the list keeps where it is scrolled to. */
 function renderNav(): void {
-  const bar = document.createElement('header');
-  bar.dataset.drag = '';
-  const body = document.createElement('div');
-  body.className = 'library-collections';
-  const collection = (which: View, symbol: string | null, count: number | null) => {
+  const counts = paperCounts();
+  const entry = (which: View, symbol: string, count: number | null) => {
     const row = document.createElement('button');
     row.className = 'action library-collection';
     row.dataset.view = which;
     row.setAttribute('aria-current', String(view === which));
-    row.innerHTML = `<i class="lead">${symbol ?? `<span class="dot ${which}"></span>`}</i><span class="label"></span><span class="count"></span>`;
-    row.querySelector('.label')!.textContent = viewTitle(which);
-    // A count says something is there; an empty collection says so by having none.
+    row.innerHTML = `<i class="lead">${symbol}</i><span class="label"></span><span class="count"></span>`;
+    row.querySelector('.label')!.textContent = row.title = viewTitle(which);
+    // A count says something is there; an empty view says so by having none.
     row.querySelector('.count')!.textContent = count ? count.toLocaleString() : '';
     row.addEventListener('click', () => {
       choose(which);
@@ -222,49 +350,129 @@ function renderNav(): void {
     });
     return row;
   };
-  const papers = (which: PaperCollection, symbol: string | null) => collection(which, symbol, papersIn(which).length);
-  body.append(
-    text('h2', '', t('reading.papers', 'Papers')),
+  const papers = (which: PaperView, symbol: string) =>
+    navParts.part(which, entry(which, symbol, counts.get(which) ?? null));
+  const dot = (which: string) => `<span class="dot ${which}"></span>`;
+  const title = (name: string, label: string) => navParts.part(name, text('h2', '', label));
+  const collections = listedCollections();
+  const tags = listedTags();
+  placeChildren(nav, [
     papers('all', kindMark('pdf')),
-    papers('reading', null),
-    papers('to-read', null),
-    papers('finished', null),
+    papers('reading', dot('reading')),
+    papers('to-read', dot('to-read')),
+    papers('finished', dot('finished')),
     papers('notes', icon('pen')),
-    papers('missing', null),
-    text('h2', '', t('library.study', 'Study')),
-    collection('highlights', icon('highlight'), listedHighlights()?.highlights.length ?? null),
-    collection('review', icon('cards'), cardsDueCount()),
-    text('h2', '', t('library.references', 'References')),
-  );
-  // My References is a .bib document: it opens as one, beside the papers.
-  const references = document.createElement('button');
-  references.className = 'action library-collection';
-  references.innerHTML = `<i class="lead">${kindMark('references')}</i><span class="label"></span>`;
-  references.querySelector('.label')!.textContent = t('library.title', 'My References');
-  references.title = listedPapers()?.library ?? '';
-  references.addEventListener('click', () => post({ kind: 'menu', id: 'my-library' }));
-  body.append(references);
-  const foot = folderFoot(folder => {
-    const box = folder.getBoundingClientRect();
+    // Where the papers not yet put anywhere are, once there is somewhere to put them.
+    ...(collections.length ? [papers('unsorted', dot('unsorted'))] : []),
+    navParts.part('h-collections', collectionsHeading()),
+    ...collections.map(({ id }) =>
+      naming?.collection === id
+        ? navParts.part(`name-${id}`, nameField(id))
+        : navParts.part(
+            `collection:${id}`,
+            takesPapers(entry(`collection:${id}`, icon('folder'), counts.get(`collection:${id}`) ?? null), id),
+          ),
+    ),
+    ...(naming && naming.collection === null ? [navParts.part('name-new', nameField(null))] : []),
+    ...(tags.length ? [title('h-tags', t('library.tags', 'Tags'))] : []),
+    ...tags.map(tag => papers(`tag:${tag}`, '<span class="hash">#</span>')),
+    title('h-study', t('library.study', 'Study')),
+    navParts.part('highlights', entry('highlights', icon('highlight'), listedHighlights()?.highlights.length ?? null)),
+    navParts.part('review', entry('review', icon('cards'), cardsDueCount())),
+  ]);
+}
+
+function collectionsHeading(): HTMLElement {
+  const made = text('h2', '', t('library.collections', 'Collections'));
+  const more = document.createElement('button');
+  more.className = 'icon-button';
+  more.title = t('library.newCollection', 'New Collection…');
+  more.setAttribute('aria-label', more.title);
+  more.innerHTML = icon('plus', 14);
+  more.hidden = !!listedPapers()?.problem;
+  more.addEventListener('click', () => nameCollection(null));
+  made.append(more);
+  return made;
+}
+
+/** Opens the field a collection is named in: a new one, with `paper` in it, or one there is. */
+function nameCollection(collection: number | null, paper?: number): void {
+  naming = { collection, paper };
+  renderNav();
+  const field = nav.querySelector<HTMLInputElement>('.library-name');
+  field?.focus();
+  field?.select();
+  field?.scrollIntoView({ block: 'nearest' });
+}
+export const newCollection = (): void => nameCollection(null);
+
+function nameField(collection: number | null): HTMLElement {
+  const field = document.createElement('input');
+  field.className = 'field library-name';
+  field.spellcheck = false;
+  field.placeholder = t('library.collectionName', 'Collection Name');
+  field.setAttribute('aria-label', field.placeholder);
+  const was = listedCollections().find(({ id }) => id === collection)?.name ?? '';
+  field.value = was;
+  const done = (keep: boolean) => {
+    if (!naming) return;
+    const { paper } = naming;
+    const name = field.value.normalize('NFC').trim();
+    naming = null;
+    if (keep && name && name !== was)
+      post(
+        collection === null
+          ? { kind: 'paper-collection', action: 'add', name, ...(paper === undefined ? {} : { id: paper }) }
+          : { kind: 'paper-collection', action: 'rename', collection, name },
+      );
+    renderNav();
+  };
+  field.addEventListener('keydown', event => {
+    if (event.isComposing || (event.key !== 'Enter' && event.key !== 'Escape')) return;
+    event.preventDefault();
+    done(event.key === 'Enter');
+    focusLibrary();
+  });
+  field.addEventListener('blur', () => done(true));
+  return field;
+}
+
+/** What a paper being dragged is known by, so nothing else dropped here is taken for one. */
+const DRAGGED = 'application/x-lino-paper';
+function takesPapers(row: HTMLElement, collection: number): HTMLElement {
+  row.addEventListener('contextmenu', event => {
+    event.preventDefault();
     showMenu(
       [
-        ...(state.navigation?.values.locations ?? [])
-          .filter(location => location !== state.root)
-          .map(location => ({
-            label: baseName(location),
-            run: () => post({ kind: 'switch-folder', root: location }),
-          })),
+        { label: t('navigation.rename', 'Rename…'), run: () => nameCollection(collection) },
+        { label: t('library.exportBib', 'Export .bib File…'), run: () => exportBibliography(collection) },
         {
-          label: t('workspace.openFolder', 'Open Folder…'),
-          run: () => post({ kind: 'choose-folder' }),
+          label: t('library.removeCollection', 'Delete Collection'),
+          run: () => post({ kind: 'paper-collection', action: 'remove', collection }),
           rule: true,
         },
       ],
-      box.left,
-      box.top,
+      event.clientX,
+      event.clientY,
     );
   });
-  nav.replaceChildren(bar, body, foot);
+  const over = (event: DragEvent) => {
+    if (!event.dataTransfer?.types.includes(DRAGGED)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+    row.classList.add('taking');
+  };
+  row.addEventListener('dragenter', over);
+  row.addEventListener('dragover', over);
+  row.addEventListener('dragleave', () => row.classList.remove('taking'));
+  row.addEventListener('drop', event => {
+    row.classList.remove('taking');
+    const id = Number(event.dataTransfer?.getData(DRAGGED));
+    if (!id) return;
+    event.preventDefault();
+    placePaper(id, collection, true);
+  });
+  return row;
 }
 
 function sortValue(paper: PaperRow, column: Column): string | number {
@@ -272,38 +480,46 @@ function sortValue(paper: PaperRow, column: Column): string | number {
     case 'title':
       return paperTitle(paper);
     case 'author':
-      return paper.entry?.author ?? '';
+      return paper.author ?? '';
     case 'year':
-      return paper.entry?.year ?? '';
+      return paper.year ?? '';
     case 'progress':
       // Under way, then waiting, then done; a paper not started comes last.
       return paper.status === 'to-read' ? 2 : paper.status === 'finished' ? 1 : paper.page === null ? 0 : 3;
-    case 'highlights':
-      return paper.highlights;
     case 'read':
       return paper.read ?? 0;
+    case 'added':
+      return paper.added;
   }
 }
 
-function inOrder(a: PaperRow, b: PaperRow): number {
-  const [x, y] = [sortValue(a, sort.column), sortValue(b, sort.column)];
-  // A paper with nothing in the column goes last whichever way it is sorted.
-  if (!x !== !y) return x ? -1 : 1;
-  const order =
-    typeof x === 'number' && typeof y === 'number'
-      ? x - y
-      : String(x).localeCompare(String(y), undefined, { numeric: true });
-  return (sort.descending ? -order : order) || paperTitle(a).localeCompare(paperTitle(b), undefined, { numeric: true });
+const names = new Intl.Collator(undefined, { numeric: true });
+/** The papers in view, by the chosen column, those alike by title. Choosing one with the
+ * arrow keys does not match and sort them all again. */
+let ordered: { of: unknown[]; papers: PaperRow[] } | undefined;
+function orderedPapers(which: PaperView): PaperRow[] {
+  const { column, descending } = sort;
+  const of = [listedPapers(), which, query, column, descending];
+  if (ordered && of.every((value, index) => value === ordered!.of[index])) return ordered.papers;
+  const papers = papersIn(which, query).sort((a, b) => {
+    const [x, y] = [sortValue(a, column), sortValue(b, column)];
+    // One with nothing in the column goes last whichever way it is sorted.
+    if (!x !== !y) return x ? -1 : 1;
+    const order = typeof x === 'number' && typeof y === 'number' ? x - y : names.compare(String(x), String(y));
+    return (descending ? -order : order) || names.compare(paperTitle(a), paperTitle(b));
+  });
+  ordered = { of, papers };
+  return papers;
 }
 
 function viewItems(): Item[] {
-  if (papersShown(view)) return papersIn(view, query).sort(inOrder).map(paperItem);
+  if (papersShown(view)) return orderedPapers(view).map(paperItem);
   if (view === 'review') return notesMatching(query).map(noteItem);
   const shown = highlightsMatching(query);
-  const counts = new Map<string, number>();
-  for (const row of shown) counts.set(row.path, (counts.get(row.path) ?? 0) + 1);
+  const counts = new Map<number, number>();
+  for (const { entry } of shown) counts.set(entry.id, (counts.get(entry.id) ?? 0) + 1);
   return shown.flatMap((row, index) => [
-    ...(shown[index - 1]?.path === row.path ? [] : [highlightedPaper(row, counts.get(row.path) ?? 0)]),
+    ...(shown[index - 1]?.entry.id === row.entry.id ? [] : [highlightedPaper(row, counts.get(row.entry.id) ?? 0)]),
     highlightItem(row),
   ]);
 }
@@ -344,8 +560,8 @@ const columnTitles = (): [Column, string][] => [
   ['author', t('library.columnAuthor', 'Author')],
   ['year', t('library.columnYear', 'Year')],
   ['progress', t('library.columnStatus', 'Status')],
-  ['highlights', t('library.highlights', 'Highlights')],
   ['read', t('library.lastRead', 'Last Read')],
+  ['added', t('library.columnAdded', 'Added')],
 ];
 
 function renderColumns(): void {
@@ -354,17 +570,16 @@ function renderColumns(): void {
   columns.replaceChildren(
     ...columnTitles().map(([column, title]) => {
       const chosen = sort.column === column;
-      const head = button(
-        title,
-        () => {
-          // Numbers and dates start from the most; names from A.
-          const most = column !== 'title' && column !== 'author';
-          sort = { column, descending: chosen ? !sort.descending : most };
-          renderLibrary();
-        },
-        `cell ${column}`,
-      );
+      const head = document.createElement('button');
+      head.className = `cell ${column}`;
+      head.textContent = title;
       head.dataset.column = column;
+      head.addEventListener('click', () => {
+        // Dates and years start from the latest; names from A.
+        const latest = column !== 'title' && column !== 'author';
+        sort = { column, descending: chosen ? !sort.descending : latest };
+        renderLibrary();
+      });
       if (chosen) {
         head.dataset.sorted = sort.descending ? 'descending' : 'ascending';
         head.insertAdjacentHTML('beforeend', icon('chevronDown', 11));
@@ -374,59 +589,53 @@ function renderColumns(): void {
   );
 }
 
-/** When it was last read, in the interface language: the day, with its year when another. */
-function lastRead(paper: PaperRow): string {
-  if (!paper.read) return '';
-  const day = new Date(paper.read * 1000);
-  const year = day.getFullYear() === new Date().getFullYear() ? undefined : 'numeric';
-  const language = values()?.language;
-  return day.toLocaleDateString(language && language !== 'system' ? language : undefined, {
-    month: 'short',
-    day: 'numeric',
-    year,
-  });
-}
-
+const paperKey = (id: number): string => `paper:${id}`;
 function paperItem(paper: PaperRow): Item {
   return {
-    key: paper.path,
+    key: paperKey(paper.id),
     render(row) {
       row.classList.add('paper-item');
+      row.classList.toggle('bare', !paper.path);
       const cells: Record<Column, string> = {
         title: paperTitle(paper),
-        author: paper.entry?.author ?? '',
-        year: paper.entry?.year ?? '',
+        author: paper.author ?? '',
+        year: paper.year ?? '',
         progress: paperProgress(paper),
-        highlights: paper.highlights ? paper.highlights.toLocaleString() : '',
-        read: lastRead(paper),
+        read: dayOf(paper.read),
+        added: dayOf(paper.added),
       };
       row.append(...columnTitles().map(([column]) => text('span', `cell ${column}`, cells[column])));
-      row.title = paper.folder ? `${paper.folder}/${paper.name}` : paper.name;
+      row.title = cells.title;
+      row.draggable = true;
+      row.ondragstart = event => {
+        event.dataTransfer?.setData(DRAGGED, String(paper.id));
+        if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
+      };
     },
-    open: () => openPaper(paper),
-    menu: () => paperMenu(paper),
-    details: () => paperDetails(paper),
+    // Read from the list as it is then: a row that looks the same outlasts its paper's changes.
+    open: () => openPaper(paperOf(paper.id) ?? paper),
+    menu: () => paperMenu(paperOf(paper.id) ?? paper, view),
+    details: () => paperDetails(paper, id => nameCollection(null, id)),
   };
 }
 
 function highlightedPaper(row: HighlightRow, count: number): Item {
   const open = () => post({ kind: 'open-file', path: row.path });
   return {
-    key: `paper:${row.path}`,
+    key: `of:${row.entry.id}`,
     heading: true,
     render(element) {
-      element.append(text('span', 'label', paperTitle(row)), text('span', 'count', count.toLocaleString()));
-      element.title = row.name;
+      element.append(text('span', 'label', paperTitle(row.entry)), text('span', 'count', count.toLocaleString()));
     },
     open,
     menu: () => [{ label: t('reading.open', 'Open'), run: open }],
-    details: () => [],
+    details: () => document.createElement('div'),
   };
 }
 
 function highlightItem(row: HighlightRow): Item {
   return {
-    key: `${row.path}#${row.id}`,
+    key: `${row.entry.id}#${row.id}`,
     render(element) {
       element.classList.add('highlight-item');
       element.append(
@@ -441,12 +650,12 @@ function highlightItem(row: HighlightRow): Item {
     details: () => {
       const quote = text('blockquote', '', row.text.trim());
       dragsQuotation(quote, row);
-      return [
+      return detail(`${row.entry.id}#${row.id}`, [
         quote,
         ...(row.comment ? [text('p', 'comment', row.comment)] : []),
-        text('p', 'byline', `${paperTitle(row)}, ${t('reading.page', 'Page %@', row.page)}`),
+        text('p', 'byline', `${paperTitle(row.entry)}, ${t('reading.page', 'Page %@', row.page)}`),
         actions([{ label: t('reading.open', 'Open'), run: () => openHighlight(row) }, ...highlightCopies(row)]),
-      ];
+      ]);
     },
   };
 }
@@ -470,134 +679,72 @@ function noteItem(counted: CountedNote): Item {
     },
     open: () => openNote(counted),
     menu: () => [{ label: openLabel(counted), run: () => openNote(counted) }],
-    details: () => [
-      text('h2', '', noteTitle(counted)),
-      text(
-        'p',
-        'byline',
-        t(
-          'library.cardsInNote',
-          '%1$ld cards, %2$ld due today',
-          counted.total.toLocaleString(),
-          counted.due.toLocaleString(),
+    details: () =>
+      detail(counted.path, [
+        text('h2', '', noteTitle(counted)),
+        text(
+          'p',
+          'byline',
+          t(
+            'library.cardsInNote',
+            '%1$ld cards, %2$ld due today',
+            counted.total.toLocaleString(),
+            counted.due.toLocaleString(),
+          ),
         ),
-      ),
-      actions([{ label: openLabel(counted), run: () => openNote(counted) }]),
-      facts([[t('library.file', 'File'), counted.relative]]),
-    ],
+        text('p', 'byline', counted.relative),
+        actions([{ label: openLabel(counted), run: () => openNote(counted) }]),
+      ]),
   };
 }
 
 const openLabel = (counted: CountedNote): string =>
   counted.due ? t('library.reviewCards', 'Review Cards') : t('reading.open', 'Open');
 
+function detail(key: string, parts: HTMLElement[]): HTMLElement {
+  const body = document.createElement('div');
+  body.className = 'library-detail';
+  body.dataset.of = key;
+  body.append(...parts);
+  return detailParts.part('detail', body);
+}
+
 function actions(offered: MenuItem[]): HTMLElement {
   const row = document.createElement('div');
   row.className = 'library-actions';
-  row.append(...offered.map(item => button(item.label, item.run)));
+  row.append(...offered.map(item => textButton(item.label, item.run)));
   return row;
 }
 
-function facts(entries: [string, string | HTMLElement][]): HTMLElement {
-  const table = document.createElement('dl');
-  for (const [name, value] of entries) {
-    if (!value) continue;
-    const about = document.createElement('dd');
-    about.append(value);
-    table.append(text('dt', '', name), about);
-  }
-  return table;
-}
-
-/** To Read and Finished, as two buttons that press in; pressing one again clears it. */
-function statusChoice(paper: PaperRow): HTMLElement {
-  const choice = document.createElement('div');
-  choice.className = 'library-status';
-  for (const [status, label] of [
-    ['to-read', t('reading.toRead', 'To Read')],
-    ['finished', t('reading.finished', 'Finished')],
-  ] as [ReadingStatus, string][]) {
-    const chosen = paper.status === status;
-    const option = button(label, () => setPaperStatus(paper, chosen ? null : status), 'button small');
-    option.dataset.status = status;
-    option.setAttribute('aria-pressed', String(chosen));
-    choice.append(option);
-  }
-  return choice;
-}
-
-function paperDetails(paper: PaperRow): HTMLElement[] {
-  const entry = paper.entry;
-  const who = [entry?.author, entry?.year].filter(Boolean).join(', ');
-  const marked = highlightsOf(paper.path);
-  const [cite, copyKey] = citing(paper);
-  // Copy Key sits with the key it copies.
-  const reference = document.createElement('span');
-  reference.append(paperIdentity(paper));
-  if (copyKey) reference.append(button(copyKey.label, copyKey.run, 'link-button library-link'));
-  return [
-    text('h2', '', paperTitle(paper)),
-    ...(who ? [text('p', 'byline', who)] : []),
-    actions([
-      { label: t('reading.open', 'Open'), run: () => openPaper(paper) },
-      { label: noteLabel(paper), run: () => openPaperNote(paper) },
-      ...(cite ? [cite] : []),
-    ]),
-    facts([
-      [t('library.columnStatus', 'Status'), statusChoice(paper)],
-      [t('library.stoppedAt', 'Stopped at'), paper.page === null ? '' : t('reading.page', 'Page %@', paper.page)],
-      [t('library.lastRead', 'Last Read'), lastRead(paper)],
-      [t('library.reference', 'Reference'), reference],
-      [t('library.file', 'File'), paper.folder ? `${paper.folder}/${paper.name}` : paper.name],
-    ]),
-    ...(marked.length ? [text('h3', '', t('library.highlights', 'Highlights')), ...marked.map(markedPassage)] : []),
-  ];
-}
-
-/** A highlight under its paper's details: a click opens the PDF there. */
-function markedPassage(row: HighlightRow): HTMLElement {
-  const made = button('', () => openHighlight(row), 'library-passage');
-  made.append(text('span', 'passage', passage(row)), text('span', 'count', t('reading.page', 'Page %@', row.page)));
-  if (row.comment) made.append(text('span', 'comment', row.comment));
-  dragsQuotation(made, row);
-  made.addEventListener('contextmenu', event => {
-    event.preventDefault();
-    showMenu(highlightMenu(row), event.clientX, event.clientY);
-  });
-  return made;
-}
-
-let detailed = '';
 function renderDetails(): void {
   const item = items.find(item => item.key === selected.get(view) && !item.heading);
-  const bar = document.createElement('header');
-  bar.dataset.drag = '';
-  const body = document.createElement('div');
-  body.className = 'library-detail';
-  body.append(...(item?.details() ?? []));
-  // Drawn again for the same item, as when its status changes, it stays where it was.
-  const key = item?.key ?? '';
-  const top = key === detailed ? (details.querySelector('.library-detail')?.scrollTop ?? 0) : 0;
-  detailed = key;
-  details.replaceChildren(bar, body);
-  body.scrollTop = top;
+  placeChildren(details, item ? [item.details()] : []);
 }
 
 /** Said under the list: what is still being read, and what was left out. */
 function viewNote(): string {
   const left = papersUnread();
-  const lines: string[] = [];
-  if (papersShown(view) && left) lines.push(t('reading.identifying', 'Identifying %@ PDFs…', left));
-  if (view === 'review' ? someNotesUnread() : listedPapers()?.truncated)
-    lines.push(
-      view === 'review'
-        ? t('library.notesLeftOut', 'Some notes in this folder were not read.')
-        : t('reading.truncated', 'Some PDFs in this folder are not listed.'),
-    );
-  return lines.join(' ');
+  if (papersShown(view) && left) return t('reading.identifying', 'Identifying %@ PDFs…', left);
+  if (view === 'review' && someNotesUnread()) return t('library.notesLeftOut', 'Some notes were not read.');
+  return '';
 }
 
 function renderEmpty(): void {
+  const parts = emptyParts();
+  empty.replaceChildren(...parts.said.map(line => text('p', '', line)));
+  if (parts.offered.length) empty.append(actions(parts.offered));
+}
+
+function emptyParts(): { said: string[]; offered: MenuItem[] } {
+  const papers = listedPapers();
+  if (papers?.problem)
+    return {
+      said: [papers.problem],
+      offered: [
+        { label: t('library.locate', 'Choose Folder…'), run: () => post({ kind: 'library', action: 'change' }) },
+        { label: t('library.startNew', 'New Library'), run: () => post({ kind: 'library', action: 'new' }) },
+      ],
+    };
   const [listed, waiting, none] =
     view === 'highlights'
       ? [
@@ -611,21 +758,31 @@ function renderEmpty(): void {
             t('library.counting', 'Counting flashcards…'),
             t('library.noCards', 'Write a card in a note as Term :: definition, and it shows here when it is due.'),
           ]
-        : [
-            listedPapers()?.papers,
-            t('reading.listing', 'Looking for PDFs…'),
-            t('reading.noPapers', 'No PDFs in this folder.'),
-          ];
-  if (!state.root) {
-    empty.replaceChildren(
-      text('p', '', t('library.noFolder', 'Open a folder to see its papers here.')),
-      button(t('workspace.openFolder', 'Open Folder…'), () => post({ kind: 'choose-folder' })),
-    );
-    return;
-  }
-  const said = !listed ? waiting : listed.length && query ? t('latex.noMatch', 'Nothing matches.') : none;
-  const kept = listed?.length && !query ? t('library.nothingHere', 'Nothing here yet.') : said;
-  empty.replaceChildren(text('p', '', kept));
+        : [papers?.papers, '', ''];
+  if (!listed) return { said: [waiting], offered: [] };
+  if (query && listed.length) return { said: [t('latex.noMatch', 'Nothing matches.')], offered: [] };
+  if (!papersShown(view)) return { said: [none], offered: [] };
+  if (!listed.length)
+    return {
+      said: [
+        t(
+          'library.empty',
+          'Drop PDFs here. Each is copied into your library, and its title, authors and year are filled in from its DOI or arXiv identifier.',
+        ),
+      ],
+      offered: [
+        { label: t('library.addPdfs', 'Add PDFs…'), run: addFiles },
+        { label: t('library.importBib', 'Import .bib File…'), run: importBibliography },
+      ],
+    };
+  return {
+    said: [
+      collectionOf(view) === null
+        ? t('library.nothingHere', 'Nothing here yet.')
+        : t('library.emptyCollection', 'Drag papers onto this collection’s name, or drop PDFs here.'),
+    ],
+    offered: [],
+  };
 }
 
 search.addEventListener('input', () => {
@@ -665,7 +822,7 @@ list.element.addEventListener('keydown', event => {
   list.scrollToRow(items.indexOf(next));
 });
 
-// Reading moves on in the other windows; coming back shows where it stands now.
+// Reading moves on in other tabs and windows; coming back shows where it stands now.
 window.addEventListener('focus', () => {
   if (state.library) libraryChanged();
 });

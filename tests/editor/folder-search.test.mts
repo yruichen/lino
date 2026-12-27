@@ -10,8 +10,16 @@ const posted: Record<string, unknown>[] = [];
   },
 };
 const { state } = await import('../../packages/shell/src/state.ts');
-const { folderResults, folderSearchControls, folderSearchRows, markMatches, matcher, nearMatch, runFolderSearch } =
-  await import('../../packages/shell/src/folder-search.ts');
+const {
+  adoptFolderSearch,
+  folderResults,
+  folderSearchControls,
+  folderSearchRows,
+  markMatches,
+  matcher,
+  nearMatch,
+  runFolderSearch,
+} = await import('../../packages/shell/src/folder-search.ts');
 after(() => fixture.dom.window.close());
 
 const draw = (row: { render(element: HTMLElement): void }) => {
@@ -85,6 +93,31 @@ test('Find in Folder searches as you type, lists lines under their file and open
   assert.match(folderSearchRows().empty, /Type to search/);
   assert(drawn > 0);
   runFolderSearch();
+});
+
+test('a finished search goes to the tab a match opens in, and is taken over there', () => {
+  state.root = '/notes';
+  const [box] = folderSearchControls(() => {});
+  const input = box.querySelector('input')!;
+  input.value = 'plan';
+  input.dispatchEvent(new window.Event('input'));
+  runFolderSearch();
+  const answer = { hits: [{ path: 'Inbox.md', line: 3, preview: 'the plan' }], truncated: false, skipped: 0 };
+  folderResults(Number(posted.at(-1)!.id), answer);
+  const shared = posted.at(-1)!;
+  assert.equal(shared.kind, 'sidebar-search');
+  const view = shared.value as Parameters<typeof adoptFolderSearch>[0];
+  assert.deepEqual([view.root, view.text, view.result], ['/notes', 'plan', answer]);
+
+  // The other tab's page: its own search gives way to this one, without searching again.
+  posted.length = 0;
+  adoptFolderSearch({ ...view, id: view.id + 1, text: 'draft', folded: ['Inbox.md'] });
+  assert.equal(folderSearchControls(() => {})[0].querySelector('input')!.value, 'draft');
+  assert.equal(folderSearchRows().rows.length, 1, 'its folded file stays folded');
+  assert.deepEqual(posted, []);
+  // One made in another folder does not belong here.
+  adoptFolderSearch({ ...view, id: view.id + 2, root: '/other', text: 'elsewhere' });
+  assert.equal(folderSearchControls(() => {})[0].querySelector('input')!.value, 'draft');
 });
 
 test('matches are marked the way the search found them', () => {

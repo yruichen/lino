@@ -8,6 +8,16 @@ use std::sync::Arc;
 pub struct DocumentWatch {
     _watch: lino_adapters::watcher::FileWatch,
 }
+impl DocumentWatch {
+    pub(crate) fn new(
+        path: &std::path::Path,
+        changed: Arc<dyn Fn() + Send + Sync>,
+    ) -> Result<Self, lino_application::ports::StorageError> {
+        Ok(Self {
+            _watch: lino_adapters::watcher::FileWatch::new(path, changed)?,
+        })
+    }
+}
 impl DocumentRuntime {
     pub fn reload_document(
         &self,
@@ -59,10 +69,7 @@ impl DocumentRuntime {
             ));
         }
         let path = self.resources.path(file).map_err(storage_error)?;
-        Ok(DocumentWatch {
-            _watch: lino_adapters::watcher::FileWatch::new(&path, changed)
-                .map_err(storage_error)?,
-        })
+        DocumentWatch::new(&path, changed).map_err(storage_error)
     }
     /// Notifications merely invalidate. Disk inspection and binding identity decide.
     pub fn external_change(&self, session: &str, expected_file: &str) -> Result<String, WireError> {

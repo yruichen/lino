@@ -48,7 +48,8 @@ latex_engine: string,
  */
 latex_auto_compile: boolean, latex_auto_compile_delay: number, latex_compile_on_save: boolean,
 /**
- * The `.bib` file that is My Library, chosen by the host; empty until set up.
+ * The `.bib` file earlier versions kept references in; its entries become the first
+ * papers of the literature library. Nothing sets it any more.
  */
 library_path: string,
 /**

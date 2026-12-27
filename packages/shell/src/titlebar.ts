@@ -1,9 +1,10 @@
 // The title bar: the document's title or the strip of tabs, New, and the controls the
 // shown kind of document adds at the right.
-import { fileIcon, fileKind, icon } from './icons.ts';
+import { fileIcon, fileKind, icon, kindMark } from './icons.ts';
 import { isBibliography, isLatex, previewHidden, togglePreview } from './preview.ts';
 import { toggleInspector } from './inspector.ts';
-import { post, state } from './state.ts';
+import { pictureName, pictureShown } from './picture.ts';
+import { post, state, type TabInfo } from './state.ts';
 import { t, keys } from './i18n.ts';
 import {
   noteShown,
@@ -16,6 +17,7 @@ import {
   toggleBookmark,
 } from './reading.ts';
 import { editorCommand } from './commands.ts';
+import { placeChildren } from './place.ts';
 import { toggleSidebar } from './presentation.ts';
 
 /** What the title bar's controls open over the page. */
@@ -25,22 +27,29 @@ export interface TitleBarActions {
 
 const toolbar = document.getElementById('toolbar')!;
 
+/** What the tab goes by. An untitled document has the numbered name the host gives its tab
+ * ("Untitled 2"). */
+function tabName(): string {
+  if (state.library) return t('reading.papers', 'Papers');
+  if (pictureShown()) return pictureName();
+  if (readingShown()) return readingName();
+  return (
+    state.document?.label ?? state.tabs.find(tab => tab.id === state.tab)?.label ?? t('document.untitled', 'Untitled')
+  );
+}
+const tabKind = (tab: TabInfo) => (tab.kind === 'papers' ? 'pdf' : fileKind(tab.label));
+
 export function renderToolbar(actions: TitleBarActions): void {
   const parts: HTMLElement[] = [];
   if (state.collapsed) parts.push(toolbarLeading(actions));
-  // An untitled document goes by the numbered name the host gives its tab ("Untitled 2").
-  const label = readingShown()
-    ? readingName()
-    : (state.document?.label ??
-      state.tabs.find(tab => tab.id === state.tab)?.label ??
-      t('document.untitled', 'Untitled'));
+  const label = tabName();
   // One document keeps a quiet title beside the controls; a second tab brings up the strip.
   if (state.tabs.length > 1) parts.push(renderTabs());
   else {
     const title = document.createElement('div');
     title.className = 'document-title';
     title.dataset.drag = '';
-    title.innerHTML = `${fileIcon(label)}<span class="label"></span>`;
+    title.innerHTML = `${state.library ? kindMark('pdf') : fileIcon(label)}<span class="label"></span>`;
     title.querySelector('.label')!.textContent = label;
     if (state.document?.dirty) {
       const edited = document.createElement('span');
@@ -112,18 +121,9 @@ export function renderToolbar(actions: TitleBarActions): void {
   window.document.title = label;
 }
 
-/** Puts `nodes` in `parent` in order, leaving those already in place untouched: the title
- * bar redraws while a button may be held down (a press that takes focus from the editor
- * sends status updates), and a button replaced between press and release loses its click. */
-function placeChildren(parent: HTMLElement, nodes: HTMLElement[]): void {
-  const kept = new Set<Element>(nodes);
-  for (const child of [...parent.children]) if (!kept.has(child)) child.remove();
-  nodes.forEach((node, index) => {
-    if (parent.children[index] !== node) parent.insertBefore(node, parent.children[index] ?? null);
-  });
-}
-
-// The title bar's controls are made once and updated in place, so a held press survives a redraw.
+// The title bar's controls are made once and updated in place: it redraws while a button may
+// be held down (a press that takes focus from the editor sends status updates), and a button
+// replaced between press and release loses its click.
 let leadingControls: HTMLElement | undefined;
 function toolbarLeading(actions: TitleBarActions): HTMLElement {
   if (leadingControls) return leadingControls;
@@ -312,9 +312,9 @@ function renderTabs(): HTMLElement {
     // Two tabs of one name, such as two projects' main.tex, also show their folders.
     if (name.textContent !== tab.label + (tab.folder ?? '')) {
       name.textContent = tab.label;
-      item.querySelector('.tab-mark')!.innerHTML = fileIcon(tab.label);
+      item.querySelector('.tab-mark')!.innerHTML = kindMark(tabKind(tab));
       // The rule under the open tab is in its document's ink.
-      item.dataset.kind = fileKind(tab.label);
+      item.dataset.kind = tabKind(tab);
       if (tab.folder) {
         const folder = document.createElement('span');
         folder.className = 'tab-folder';

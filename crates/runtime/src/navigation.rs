@@ -54,15 +54,17 @@ pub fn editable_file(name: &str) -> bool {
         lino_application::navigation::supported_document_extension(&extension.to_string_lossy())
     })
 }
-/// The extensions an Open dialog offers: every document the editor opens, then PDFs.
+/// The extensions an Open dialog offers: every document the editor opens, then PDFs and
+/// pictures.
 pub fn openable_extensions() -> Vec<&'static str> {
-    use lino_application::document_types::DocumentKind;
+    use lino_application::{document_types::DocumentKind, navigation::PICTURE_EXTENSIONS};
     [
         DocumentKind::MARKDOWN_EXTENSIONS,
         DocumentKind::LATEX_EXTENSIONS,
         DocumentKind::BIBLIOGRAPHY_EXTENSIONS,
         DocumentKind::TEXT_EXTENSIONS,
         &["pdf"],
+        PICTURE_EXTENSIONS,
     ]
     .concat()
 }

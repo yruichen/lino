@@ -38,8 +38,8 @@ sections: Array<LatexProjectSection>, labels: Array<LatexProjectLabel>, citation
  */
 cited: Array<string>,
 /**
- * My Library's entries whose keys the project's own `.bib` files lack; choosing one
- * copies it into the project. Empty when there is no library or the project reads it.
+ * The literature library's papers whose keys the project's own `.bib` files lack;
+ * choosing one copies its entry into the project.
  */
 library: Array<LatexCitation>,
 /**

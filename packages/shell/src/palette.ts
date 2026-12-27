@@ -11,7 +11,7 @@ export interface Command {
   title: string;
   shortcut?: string;
   /** Offered only for this kind of document; otherwise for any. */
-  mode?: 'markdown' | 'latex' | 'bibliography' | 'table' | 'reading';
+  mode?: 'markdown' | 'latex' | 'bibliography' | 'table' | 'reading' | 'picture' | 'papers';
   run(): void;
 }
 interface Item {
@@ -72,8 +72,8 @@ export class Palette {
     if (!this.visible) return;
     this.visible = false;
     this.backdrop.remove();
-    this.onVisibility(false);
     lino()?.focusEditor();
+    this.onVisibility(false);
   }
   /** File results from the runtime; older requests are ignored. */
   results(id: number, files: QuickFile[]): void {

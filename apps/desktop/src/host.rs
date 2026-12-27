@@ -40,11 +40,8 @@ pub enum Initial {
     Welcome,
     Open(PathBuf),
     Restore(String),
-    /// The Library window, on the folder at `root` (see library_window.rs).
-    Library {
-        root: Option<String>,
-        view: String,
-    },
+    /// The folder's papers, at one of their views (see library_tab.rs).
+    Library(String),
 }
 
 /// Where a requested document opens.
@@ -88,9 +85,11 @@ pub struct Frame {
     /// A loaded, hidden page with no document, outside the strip. Loading a page takes a
     /// few hundred milliseconds, so the next new tab takes this one and opens at once.
     pub spare: Option<TabId>,
-    /// The sidebar's open folders and scroll position, shared by the window's tabs so
-    /// switching tabs keeps the sidebar where it was.
+    /// The sidebar's open folders, closed sections and scroll position, shared by the
+    /// window's tabs so opening or switching tabs keeps the sidebar where it was.
     pub sidebar_view: Value,
+    /// The last Find in Folder search and its matches, shared the same way.
+    pub sidebar_search: Value,
     /// Whether the window can be seen. A new window stays transparent until its first
     /// document, background and fonts have drawn, so it appears once, whole.
     pub revealed: bool,
@@ -133,8 +132,15 @@ pub struct Tab {
     pub untitled: u32,
     /// The PDF this tab reads. A reading tab has no editor document.
     pub reading: Option<PathBuf>,
-    /// The Library window's one tab, which never holds a document.
+    /// The Papers tab, which never holds a document.
     pub library: bool,
+    /// The collection open in it, which dropped PDFs go into.
+    pub collection: Option<u32>,
+    /// The picture this tab shows, watched for changes; there is no document either.
+    pub picture: Option<PathBuf>,
+    pub picture_watch: Option<DocumentWatch>,
+    /// Counts reads of the picture, so only the latest one is shown.
+    pub picture_reads: u64,
     /// The watched file and its watcher; replaced when the document's file changes.
     pub watch: Option<(String, String, DocumentWatch)>,
     pub external: String,
@@ -194,6 +200,8 @@ pub struct Options {
     /// no Dock icon, never active, windows transparent and passing clicks through, so
     /// the person at the computer keeps working while the page lays out and draws.
     pub background: bool,
+    /// `--data-dir`: everything Lino keeps stays in that folder, the library too.
+    pub isolated: bool,
 }
 
 pub struct Host {
@@ -209,8 +217,6 @@ pub struct Host {
     /// The paper (LaTeX) or note (Markdown) last shown, in any window: a bibliography's
     /// Cite writes there.
     pub latex_recent: Option<TabId>,
-    /// The window holding documents that was last active: what the Library opens goes there.
-    pub document_recent: Option<WindowId>,
     /// Windows closing tab by tab; cancelling any tab's close keeps the rest.
     pub closing: HashSet<WindowId>,
     pub data: PathBuf,
@@ -240,6 +246,7 @@ pub struct Host {
     /// Reading state writes beside PDFs, one at a time, latest first.
     pub reading_writes: crate::reading::ReadingWrites,
     pub next_reading_write: u64,
+    pub paper_lists: crate::library::PaperLists,
     /// The page a link asked a PDF to open at, until its reading tab has begun.
     pub reading_jumps: HashMap<PathBuf, u32>,
     /// Reading tabs whose note is attached but put away; and those attaching one.

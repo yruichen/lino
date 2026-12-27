@@ -1,5 +1,4 @@
-// The foot of the sidebar and of the Papers window's collections: the folder shown, which
-// a press changes, and Settings.
+// The foot of the sidebar: the folder shown, which a press changes, and Settings.
 import { icon } from './icons.ts';
 import { t } from './i18n.ts';
 import { baseName, post, state } from './state.ts';

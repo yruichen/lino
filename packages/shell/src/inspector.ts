@@ -5,6 +5,7 @@ import { showMenu } from './context.ts';
 import { t, wordCount } from './i18n.ts';
 import { backlinkRows, requestBacklinks } from './links.ts';
 import { panelArrives } from './motion.ts';
+import { KeptParts, placeChildren } from './place.ts';
 import { savePresentation } from './presentation.ts';
 import {
   projectComing,
@@ -32,7 +33,10 @@ import {
 // highlights and contents. It shows beside the document, never in place of it, and
 // remembers whether it shows and which tab, as the sidebar does.
 const element = document.getElementById('inspector')!;
-const list = new RowList();
+/** What each tab lists, which keeps its own place: the outline, a project's structure, a
+ * PDF's marks and contents, and the review marks. */
+const lists = { outline: new RowList(), structure: new RowList(), reading: new RowList(), review: new RowList() };
+const parts = new KeptParts();
 
 /** Whether the inspector is in view: chosen, and with a document or PDF to inspect. */
 export const inspectorShown = (): boolean => state.inspector && (state.document !== null || readingShown());
@@ -267,19 +271,23 @@ export function renderInspector(): void {
   close.innerHTML = icon('close', 14);
   close.addEventListener('click', toggleInspector);
   header.append(close);
-  const body: HTMLElement[] = [header];
+  const body: HTMLElement[] = [parts.part('header', header)];
+  /** A row to bring into view, when the reader has moved to another one. */
+  let arrived: [RowList, number] | undefined;
   if (shownTab() === 'review') {
     const rows = reviewRows();
-    list.set(rows, rowHeight());
+    lists.review.set(rows, rowHeight());
     body.push(
-      rows.length ? list.element : note(t('inspector.noReviews', 'No suggestions or comments in this document.')),
+      rows.length
+        ? lists.review.element
+        : note(t('inspector.noReviews', 'No suggestions or comments in this document.')),
     );
   } else if (readingShown()) {
     const rows = readingRows();
-    list.set(rows, rowHeight());
+    lists.reading.set(rows, rowHeight());
     body.push(
       rows.length
-        ? list.element
+        ? lists.reading.element
         : note(
             t(
               'reading.empty',
@@ -289,25 +297,25 @@ export function renderInspector(): void {
     );
   } else if (projectShown()) {
     body.push(structureFilter(again));
+    const moved = structureMoved();
     const { rows, current } = structureRows();
-    list.set(rows, rowHeight());
-    body.push(rows.length ? list.element : note(structureEmpty()));
-    if (current >= 0) list.scrollToRow(current);
+    lists.structure.set(rows, rowHeight());
+    body.push(rows.length ? lists.structure.element : note(structureEmpty()));
+    if (moved && current >= 0) arrived = [lists.structure, current];
   } else {
     // The note's headings, then the notes that link to it.
     requestBacklinks();
     const links = backlinkRows();
-    list.set([...outlineRows(), ...links], rowHeight());
+    lists.outline.set([...outlineRows(), ...links], rowHeight());
     // Only once the editor has read them: a page just opened does not say it has none.
     if (!state.headings.length && state.headingToken)
       body.push(note(t('analysis.empty', 'No headings in this document.')));
-    if (state.headings.length || links.length) body.push(list.element);
+    if (state.headings.length || links.length) body.push(lists.outline.element);
   }
-  // A field being typed in, such as the structure's filter, keeps the keyboard.
-  const focused = document.activeElement;
-  element.replaceChildren(...body);
-  if (focused instanceof HTMLInputElement && focused !== document.activeElement && element.contains(focused))
-    focused.focus();
+  const away = Object.values(lists).filter(list => !list.element.isConnected);
+  placeChildren(element, body);
+  for (const list of away) list.returned();
+  arrived?.[0].scrollToRow(arrived[1]);
 }
 
 /** Whether the editor should publish its headings: the Outline tab shows them. */
@@ -317,12 +325,18 @@ export const outlineWanted = (): boolean => inspectorShown() && shownTab() === '
 export function cursorMoved(): void {
   if (!inspectorShown() || shownTab() !== 'outline' || !projectShown() || !structureMoved()) return;
   const { rows, current } = structureRows();
-  list.set(rows, rowHeight());
-  if (current >= 0) list.scrollToRow(current);
+  lists.structure.set(rows, rowHeight());
+  if (current >= 0) lists.structure.scrollToRow(current);
 }
 
+/** The heading the outline last went to. Typing moves headings along without leaving the
+ * section, and an outline scrolled elsewhere then stays there. */
+let followed: string | undefined;
 export function scrollToCurrentHeading(): void {
   if (!outlineWanted()) return;
   const index = state.headings.findIndex(heading => heading.from === state.currentHeading);
-  if (index >= 0) list.scrollToRow(index);
+  const heading = state.headings[index]?.id;
+  if (!heading || heading === followed) return;
+  followed = heading;
+  lists.outline.scrollToRow(index);
 }

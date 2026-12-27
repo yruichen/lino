@@ -41,7 +41,7 @@ fn base64(bytes: &[u8]) -> String {
 }
 
 /// The bytes of standard base64, as the editor hands over a Word document.
-fn decode_base64(text: &str) -> Result<Vec<u8>, String> {
+pub fn decode_base64(text: &str) -> Result<Vec<u8>, String> {
     let value = |byte: u8| match byte {
         b'A'..=b'Z' => Some(byte - b'A'),
         b'a'..=b'z' => Some(byte - b'a' + 26),

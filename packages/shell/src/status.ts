@@ -1,5 +1,7 @@
 // The status line: notices, a file changed elsewhere, the cursor, zoom, word count, save
-// state and the document's kind; for a PDF being read, its page and zoom instead.
+// state and the document's kind; for a PDF being read, its page and zoom instead, and for a
+// picture its size.
+import { pictureBytes, pictureFormat, pictureShown, pictureSize, pictureZoom } from './picture.ts';
 import { isBibliography, isLatex, isText } from './preview.ts';
 import { lino, post, state, values, type DocumentInfo } from './state.ts';
 import { t, wordCount } from './i18n.ts';
@@ -72,6 +74,14 @@ export function renderStatus(): void {
   // Hidden by choice, it still comes for as long as something is wrong.
   status.hidden = values()?.show_status_bar === false && !pressing();
   if (readingShown()) return renderReadingStatus();
+  if (pictureShown())
+    return renderPlainStatus(pictureFormat(), [
+      state.notice,
+      pictureSize(),
+      pictureBytes(),
+      pictureSize() && `${Math.round(pictureZoom() * 100)}%`,
+    ]);
+  if (state.library) return renderPlainStatus('', [state.notice]);
   const items: (string | HTMLElement)[] = [...updateReady()];
   if (state.notice) items.push(state.notice);
   if (state.external === 'changed' || state.external === 'deleted') {
@@ -164,18 +174,25 @@ export function renderStatus(): void {
 
 /** A PDF being read: its kind, the page, the zoom, and whether its notes can be kept. */
 function renderReadingStatus(): void {
-  const mode = document.createElement('span');
-  mode.className = 'status-mode reading';
-  mode.textContent = 'PDF';
-  const items = [mode, ...updateReady()];
-  const text = (value: string) => {
+  renderPlainStatus('PDF', [
+    state.notice,
+    readingPages() ? t('reading.pageOf', 'Page %@ of %@', String(readingPage() + 1), String(readingPages())) : '',
+    Math.abs(readingZoom() - 1) > 0.001 ? `${Math.round(readingZoom() * 100)}%` : '',
+    readingProblem(),
+  ]);
+}
+
+/** A tab without a document: what it shows, and what there is to say about it. */
+function renderPlainStatus(kind: string, said: string[]): void {
+  const span = (value: string, className = '') => {
     const item = document.createElement('span');
+    if (className) item.className = className;
     item.textContent = value;
-    items.push(item);
+    return item;
   };
-  if (state.notice) text(state.notice);
-  if (readingPages()) text(t('reading.pageOf', 'Page %@ of %@', String(readingPage() + 1), String(readingPages())));
-  if (Math.abs(readingZoom() - 1) > 0.001) text(`${Math.round(readingZoom() * 100)}%`);
-  if (readingProblem()) text(readingProblem());
-  status.replaceChildren(...items);
+  status.replaceChildren(
+    ...(kind ? [span(kind, 'status-mode reading')] : []),
+    ...updateReady(),
+    ...said.filter(Boolean).map(value => span(value)),
+  );
 }

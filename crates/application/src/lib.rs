@@ -7,6 +7,7 @@ pub mod documents;
 pub mod export;
 pub mod jobs;
 pub mod library;
+pub mod literature;
 pub mod lookup;
 pub mod notes;
 pub mod papers;

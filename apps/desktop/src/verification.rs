@@ -5,6 +5,7 @@ use crate::{
     host::{script_string, Host, TabId},
     UserEvent,
 };
+use lino_protocol::{EntryLookup, LookupFailure};
 use serde_json::{json, Value};
 use std::{
     path::PathBuf,
@@ -14,6 +15,29 @@ use std::{
     },
     time::Duration,
 };
+
+/// The identifier the reading suite's paper.pdf names.
+const FIXTURE_DOI: &str = "10.5555/lino.reading.2024";
+
+/// Stands in for doi.org in automated runs, which never go online: it knows the entry of
+/// the reading suite's paper and nothing else.
+pub fn look_up_fixture(identifier: &str) -> EntryLookup {
+    if identifier != FIXTURE_DOI {
+        return EntryLookup::Failed {
+            reason: LookupFailure::Unreachable,
+        };
+    }
+    EntryLookup::Found {
+        key: "test2024".into(),
+        text: format!(
+            "@article{{test2024,\n  author = {{Test, Ada}},\n  title = {{A Synthetic Paper}},\n  year = {{2024}},\n  doi = {{{FIXTURE_DOI}}},\n}}\n"
+        ),
+        doi: FIXTURE_DOI.into(),
+        title: Some("A Synthetic Paper".into()),
+        author: Some("Test".into()),
+        year: Some("2024".into()),
+    }
+}
 
 /// Whether an automated run has shown its first document.
 static FIRST_SHOWN: AtomicBool = AtomicBool::new(false);
@@ -94,12 +118,6 @@ impl Host {
     /// Captures what the window shows: its chosen tab, which other files opened at launch
     /// may have replaced since the first document appeared.
     pub fn take_snapshot(&self, id: TabId) {
-        // A library that `--show` asked for is what the picture is of.
-        let id = self
-            .tabs
-            .iter()
-            .find(|(_, tab)| tab.library)
-            .map_or(id, |(library, _)| *library);
         let id = self
             .tabs
             .get(&id)
@@ -179,18 +197,21 @@ impl Host {
                     .and_then(|tab| tab.document.label.as_deref())
                     .is_some_and(|label| label.ends_with(".pdf")),
             );
-            // The added paper is in My Library's file under a key of its own, after the
-            // entry that had its key, which is left as it was.
-            let library = self
-                .runtime
-                .library_file()
-                .and_then(|library| std::fs::read_to_string(library).ok())
-                .unwrap_or_default();
+            // The added paper joined those of the references file an earlier version kept,
+            // under a key of its own; the file itself is left as it was.
+            let papers = self.runtime.paper_list().papers;
+            let added = papers
+                .iter()
+                .find(|paper| paper.identifier.as_deref() == Some(FIXTURE_DOI));
             check(
-                "paper-is-added-to-my-library",
-                library.contains("@book{test2024,\n  author = {Other, Author},")
-                    && library.matches("@article{test2024b,").count() == 1
-                    && library.contains("10.5555/lino.reading.2024"),
+                "paper-is-added-to-the-library",
+                papers.iter().any(|paper| paper.key == "test2024")
+                    && added.is_some_and(|paper| paper.key == "test2024b" && paper.path.is_some()),
+            );
+            let old = PathBuf::from(&self.preferences.values.library_path);
+            check(
+                "earlier-references-file-is-left-alone",
+                std::fs::read_to_string(old).is_ok_and(|text| !text.contains(FIXTURE_DOI)),
             );
             check(
                 "pdf-is-unchanged",
@@ -249,43 +270,47 @@ impl Host {
                     open && quotes(&edited) == 2,
                 );
             } else {
-                // The Library window: the preprint it read is remembered in the data
-                // folder, nothing new is beside it, and its row opened it in this window.
-                let preprint = path
-                    .as_deref()
-                    .and_then(std::path::Path::parent)
-                    .map(|folder| folder.join("Preprints").join("preprint.pdf"))
+                // The Papers tab: the preprint dropped on it was copied in and read, nothing
+                // new is beside the original, and its row opened the copy in this window,
+                // where the Papers tab is too.
+                let original = self
+                    .data
+                    .canonicalize()
+                    .ok()
+                    .and_then(|data| Some(data.parent()?.join("Preprints")))
                     .unwrap_or_default();
-                self.runtime.keep_papers();
-                let cache =
-                    std::fs::read_to_string(self.data.join("papers.json")).unwrap_or_default();
+                let preprint = self
+                    .runtime
+                    .paper_list()
+                    .papers
+                    .into_iter()
+                    .find(|paper| paper.identifier.as_deref() == Some("arXiv:2101.00001"))
+                    .and_then(|paper| paper.path)
+                    .map(PathBuf::from)
+                    .unwrap_or_default();
                 check(
-                    "identified-pdfs-are-remembered-in-the-data-folder",
-                    cache.contains("preprint.pdf")
-                        && cache.contains("arXiv:2101.00001")
-                        && cache.contains("10.5555/lino.reading.2024"),
+                    "dropped-pdf-is-copied-into-the-library",
+                    self.runtime.in_library(&preprint)
+                        && std::fs::read(&preprint).ok()
+                            == std::fs::read(original.join("preprint.pdf")).ok(),
                 );
-                let beside = std::fs::read_dir(preprint.parent().unwrap_or(&preprint))
+                let beside = std::fs::read_dir(&original)
                     .map(|entries| entries.count())
                     .unwrap_or_default();
-                check("nothing-is-written-beside-an-identified-pdf", beside == 1);
+                check("nothing-is-written-beside-the-original", beside == 1);
                 let frame =
                     |id: Option<TabId>| id.and_then(|id| self.tabs.get(&id)).map(|tab| tab.frame);
                 let opened = frame(self.reading_tab_of(&preprint));
                 check(
-                    "library-paper-opens-in-the-documents-window",
+                    "library-paper-opens-in-the-same-window",
                     opened.is_some() && opened == frame(Some(id)),
                 );
-                let library = frame(self.library_tab());
+                let libraries: Vec<TabId> = self.library_tabs().collect();
                 check(
-                    "library-window-holds-no-document",
-                    library.is_some_and(|library| {
-                        Some(library) != opened
-                            && self
-                                .frames
-                                .get(&library)
-                                .is_some_and(|frame| frame.tabs.len() == 1 && frame.spare.is_none())
-                    }),
+                    "library-is-one-tab-of-the-same-window",
+                    libraries.len() == 1
+                        && frame(Some(libraries[0])) == frame(Some(id))
+                        && self.frames.len() == 1,
                 );
             }
             println!("{}", json!({ "passed": passed, "failed": failed }));

@@ -32,6 +32,7 @@
   --latex: light-dark(#2a4e96, #93aedd);
   --references: light-dark(#74407f, #c29bcc);
   --pdf: light-dark(#a5304a, #e08a9a);
+  --picture: light-dark(#1f7468, #7fc4b6);
   --plain-text: light-dark(#5d6470, #9ba3b0);
   /* The window has three layers. The frame (--frame) lies behind: title bar, sidebar, status
      line and side panels. The page (--bg) is the document or list, and runs to the window's
@@ -139,6 +140,9 @@
 [data-kind='pdf'] {
   --kind: var(--pdf);
 }
+[data-kind='picture'] {
+  --kind: var(--picture);
+}
 [data-kind='text'] {
   --kind: var(--plain-text);
 }
@@ -164,7 +168,7 @@ button {
   cursor: default;
 }
 /* The keyboard is here: the same line around whatever is pressed with it. */
-:is(#sidebar, #toolbar, #library, #inspector, #preview, #reader, #overlay, .welcome, .menu, .context-menu)
+:is(#sidebar, #toolbar, #library, #inspector, #preview, #reader, #picture, #overlay, .welcome, .menu, .context-menu)
   :is(button, summary):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
@@ -427,7 +431,7 @@ select:hover {
 .group h4,
 .welcome-section h2,
 .palette-section,
-.library-collections h2,
+.library-nav h2,
 .library-detail h3 {
   font-size: var(--small);
   font-weight: 500;

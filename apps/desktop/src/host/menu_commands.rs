@@ -41,12 +41,11 @@ impl Host {
     /// LaTeX tab shown becomes the one a bibliography cites into.
     pub fn fit_menus(&mut self) {
         let tab = self.active.and_then(|id| self.tabs.get(&id));
-        if let Some(tab) = tab.filter(|tab| !tab.library) {
-            self.document_recent = Some(tab.frame);
-        }
         let document = tab.map(|doc| &doc.document);
         let tools = match document {
-            _ if tab.is_some_and(|tab| tab.library) => menus::Tools::Reading,
+            _ if tab.is_some_and(|tab| tab.library || tab.picture.is_some()) => {
+                menus::Tools::Reading
+            }
             // A note beside the PDF takes the Markdown tools while it is in view.
             _ if tab.is_some_and(|tab| tab.reading.is_some())
                 && !self.active.is_some_and(|id| self.note_shown(id)) =>
@@ -110,7 +109,7 @@ impl Host {
                 }
             }
             "restore-draft" => self.restore_drafts(),
-            "my-library" => self.my_library(target),
+            "show-library" => return self.open_library(target, "all"),
             "clear-recent" => {
                 if let Err(error) = self.runtime.clear_navigation_recent() {
                     eprintln!("recent: {}", error.message);
@@ -132,7 +131,8 @@ impl Host {
         if self.tabs[&id].opening && menu != "close" {
             return;
         }
-        if self.reading_menu(id, menu) || self.library_menu(id, menu) {
+        if self.reading_menu(id, menu) || self.library_menu(id, menu) || self.picture_menu(id, menu)
+        {
             return;
         }
         // Editor commands go through the page, which leaves a focused text field alone.
@@ -141,7 +141,6 @@ impl Host {
         }
         match menu {
             "open-folder" => self.choose_folder(id),
-            "show-library" => self.open_library(id, "all"),
             "find" if self.is_library(id) => self.shell(id, "findInLibrary()"),
             "save" => self.save_command(id, false),
             "save-as" => self.save_command(id, true),

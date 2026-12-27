@@ -121,6 +121,7 @@ impl Host {
         }
         entry.folder = folder;
         entry.sidebar_view = Value::Null;
+        entry.sidebar_search = Value::Null;
         for page in entry.pages() {
             self.push_folders(page);
         }
@@ -195,7 +196,7 @@ impl Host {
     pub fn current_entry(&self, id: TabId) -> Option<String> {
         let doc = self.tabs.get(&id)?;
         // A reading tab stands for its PDF, whether or not its note is beside it.
-        let path = match &doc.reading {
+        let path = match doc.reading.as_ref().or(doc.picture.as_ref()) {
             Some(pdf) => pdf.to_string_lossy().into_owned(),
             // A file still opening has its row already.
             None => match &doc.coming {
@@ -224,6 +225,9 @@ impl Host {
         if lino_runtime::reading::readable(path) {
             return self.reading_tab_of(path);
         }
+        if lino_runtime::pictures::viewable(path) {
+            return self.picture_tab_of(path);
+        }
         let Ok(Some(session)) = self.runtime.file_session(path) else {
             return None;
         };
@@ -234,7 +238,7 @@ impl Host {
     }
     /// Shows the tab that already has `path`, bringing its window forward; true when there
     /// was one.
-    fn focus_open(&mut self, path: &Path) -> bool {
+    pub fn focus_open(&mut self, path: &Path) -> bool {
         let Some((id, doc)) = self
             .open_tab_of(path)
             .and_then(|id| Some((id, self.tabs.get(&id)?)))
@@ -251,6 +255,9 @@ impl Host {
     pub fn open_here(&mut self, id: TabId, path: PathBuf) {
         if lino_runtime::reading::readable(&path) {
             return self.open_reading(path, false);
+        }
+        if lino_runtime::pictures::viewable(&path) {
+            return self.open_picture(path, false);
         }
         if !editable_file(&path.to_string_lossy()) {
             return open_externally(&path, false);
@@ -269,14 +276,17 @@ impl Host {
         self.open_path_in(origin, path, own_window);
     }
     /// Where a file opens: the tab that already has it, else this tab when it holds an
-    /// untouched new document, else a new tab. PDFs open in a reading tab of their own;
-    /// pictures open in their default app.
+    /// untouched new document, else a new tab. PDFs and pictures open in a tab of their own;
+    /// other kinds open in their default app.
     pub fn open_path(&mut self, origin: Option<TabId>, path: PathBuf) {
         self.open_path_in(origin, path, false);
     }
     fn open_path_in(&mut self, origin: Option<TabId>, path: PathBuf, own_window: bool) {
         if lino_runtime::reading::readable(&path) {
             return self.open_reading(path, own_window);
+        }
+        if lino_runtime::pictures::viewable(&path) {
+            return self.open_picture(path, own_window);
         }
         if !editable_file(&path.to_string_lossy()) {
             return open_externally(&path, false);

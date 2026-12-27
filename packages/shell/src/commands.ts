@@ -11,11 +11,22 @@ import {
   isTable,
   isText,
 } from './preview.ts';
-import { findInLibrary } from './library.ts';
+import {
+  addByIdentifier,
+  addFiles,
+  addFolder,
+  exportBibliography,
+  findInLibrary,
+  importBibliography,
+  newCollection,
+} from './library.ts';
+import { pictureActions, pictureCommand, pictureShown } from './picture.ts';
 import { lino, post, state } from './state.ts';
 import { t } from './i18n.ts';
 import { csvCommands } from './context.ts';
 import {
+  addPaper,
+  canAddPaper,
   highlightSelection,
   noteFocused,
   noteShown,
@@ -41,10 +52,11 @@ export interface CommandActions {
 export const editorCommand = (id: string) => () => void lino()?.command(id);
 const hostCommand = (id: string) => () => post({ kind: 'menu', id });
 const libraryCommand = (view: string) => () => post({ kind: 'open-library', view });
-// Zoom and Find act on the pane with the keyboard: the editor, or a PDF being read. Find
-// in the Papers window searches its list.
+// Zoom and Find act on the pane with the keyboard: the editor, or a PDF being read. A
+// picture only zooms, and Find in the Papers tab searches its list.
 export const zoomPane = (id: string) => {
-  if (state.library) return findInLibrary();
+  if (state.library) return id === 'find' ? findInLibrary() : undefined;
+  if (pictureShown()) return pictureCommand(id);
   if (readingShown() && !noteFocused()) readingCommand(id);
   else editorCommand(id)();
 };
@@ -52,21 +64,23 @@ const zoomCommand = (id: string) => () => zoomPane(id);
 // A document's kind decides its tools: Markdown formats and previews in place; LaTeX stays
 // source and compiles to the PDF beside it; a bibliography is a library over its source;
 // a PDF is read, never edited, and its Markdown note beside it takes Markdown's tools; a
-// CSV or TSV file is a table over its source; any other text file is plain source with the
-// shared tools alone.
+// CSV or TSV file is a table over its source; a picture is only looked at; any other text
+// file is plain source with the shared tools alone.
 // None offers another's commands.
 export const documentKind = () =>
   readingShown()
     ? 'reading'
-    : isLatex()
-      ? 'latex'
-      : isBibliography()
-        ? 'bibliography'
-        : isTable()
-          ? 'table'
-          : isText()
-            ? 'text'
-            : 'markdown';
+    : pictureShown()
+      ? 'picture'
+      : isLatex()
+        ? 'latex'
+        : isBibliography()
+          ? 'bibliography'
+          : isTable()
+            ? 'table'
+            : isText()
+              ? 'text'
+              : 'markdown';
 /** Commands that act on an editor document, which a reading tab has only with its note. */
 const editing = new Set([
   'save',
@@ -92,26 +106,31 @@ const editing = new Set([
   'split-selection-lines',
   'paste-plain',
 ]);
-/** What the Papers window offers: with no document, only what opens, finds or sets something. */
+/** What the Papers tab offers: with no document, only what opens, finds or sets something. */
 const inLibrary = new Set([
   'new',
   'open',
   'open-folder',
   'quick-open',
-  'my-library',
   'settings',
+  'toggle-sidebar',
+  'show-files',
+  'find-in-folder',
   'show-library',
   'show-highlights',
   'show-flashcards-due',
   'find',
 ]);
+/** What a picture has no use for, besides what edits. */
+const notForPictures = new Set(['show-outline', 'toggle-inspector', 'snippet-settings']);
 export const commands = (actions: CommandActions): Command[] =>
   everyCommand(actions).filter(command => {
-    if (state.library) return inLibrary.has(command.id);
+    if (state.library) return command.mode === 'papers' || inLibrary.has(command.id);
     const kind = documentKind();
     const note = kind === 'reading' && noteShown();
     if (command.mode && command.mode !== kind && !(note && command.mode === 'markdown')) return false;
-    return !(kind === 'reading' && !note && editing.has(command.id));
+    if (kind === 'picture' && notForPictures.has(command.id)) return false;
+    return !((kind === 'picture' || (kind === 'reading' && !note)) && editing.has(command.id));
   });
 const everyCommand = (actions: CommandActions): Command[] => [
   { id: 'new', title: t('menu.new', 'New Document'), shortcut: '⌘N', run: hostCommand('new') },
@@ -125,7 +144,6 @@ const everyCommand = (actions: CommandActions): Command[] => [
   { id: 'save', title: t('menu.save', 'Save'), shortcut: '⌘S', run: hostCommand('save') },
   { id: 'save-as', title: t('menu.saveAs', 'Save As…'), shortcut: '⇧⌘S', run: hostCommand('save-as') },
   { id: 'quick-open', title: t('workspace.quick', 'Quick Open'), shortcut: '⌘P', run: () => actions.quickOpen() },
-  { id: 'my-library', title: t('library.title', 'My References'), run: hostCommand('my-library') },
   { id: 'settings', title: t('menu.settings', 'Settings'), shortcut: '⌘,', run: () => actions.settings() },
   {
     id: 'toggle-sidebar',
@@ -244,6 +262,8 @@ const everyCommand = (actions: CommandActions): Command[] => [
     mode: 'reading',
     run: () => post({ kind: 'open-note' }),
   },
+  ...paperCommands(),
+  ...pictureActions().map(({ id, label, run }) => ({ id, title: label, mode: 'picture' as const, run })),
   ...readingListCommands(),
   ...readAloudCommands(),
   ...latexCommands(actions),
@@ -288,6 +308,33 @@ const everyCommand = (actions: CommandActions): Command[] => [
     title: t('settings.editSnippets', 'Edit Snippets…'),
     run: () => actions.settings('snippets'),
   },
+];
+/** What puts papers in the library: from the PDF being read, or in the Papers tab. */
+const paperCommands = (): Command[] => [
+  ...(canAddPaper()
+    ? [{ id: 'add-paper', title: t('library.addPaper', 'Add to Library'), mode: 'reading' as const, run: addPaper }]
+    : []),
+  { id: 'add-pdfs', title: t('library.addPdfs', 'Add PDFs…'), mode: 'papers', run: addFiles },
+  { id: 'add-folder', title: t('library.addFolder', 'Add PDFs in a Folder…'), mode: 'papers', run: addFolder },
+  {
+    id: 'add-by-identifier',
+    title: t('library.addIdentifier', 'Add by DOI or arXiv…'),
+    mode: 'papers',
+    run: addByIdentifier,
+  },
+  {
+    id: 'import-bibliography',
+    title: t('library.importBib', 'Import .bib File…'),
+    mode: 'papers',
+    run: importBibliography,
+  },
+  {
+    id: 'export-bibliography',
+    title: t('library.exportBib', 'Export .bib File…'),
+    mode: 'papers',
+    run: () => exportBibliography(),
+  },
+  { id: 'new-collection', title: t('library.newCollection', 'New Collection…'), mode: 'papers', run: newCollection },
 ];
 /** The paper being read on the reading list: each offered only when it changes something. */
 const readingListCommands = (): Command[] => {

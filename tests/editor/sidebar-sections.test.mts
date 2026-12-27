@@ -82,25 +82,49 @@ test('the folder shows as its LaTeX projects and its notes', async () => {
   sidebarHost.listing('journal', [file('journal/monday.md')], false);
   await settleDOM();
 
-  // Projects are closed until opened; notes leave out projects and PDFs.
+  // Projects are closed until opened; the files are all the rest, PDFs among them.
   // A section after the first is set off from the rows above it by more than a row.
   const top = (text: string) => Number(row(text).style.transform.match(/translateY\((\d+)px\)/)![1]);
   const step = top('surveyLaTeX') - top('Projects');
-  assert.ok(top('Notes') - top('thesisLaTeX') > step);
-  assert.equal(top('journal') - top('Notes'), step);
-  assert.deepEqual(rows(), ['Projects', 'surveyLaTeX', 'thesisLaTeX', 'Notes', 'journal', 'ideas.md']);
+  assert.ok(top('Files') - top('thesisLaTeX') > step);
+  assert.equal(top('journal') - top('Files'), step);
+  assert.deepEqual(rows(), ['Projects', 'surveyLaTeX', 'thesisLaTeX', 'Files', 'journal', 'ideas.md', 'paper.pdf']);
 
   row('surveyLaTeX').click();
   assert.deepEqual(rows().slice(0, 5), ['Projects', 'surveyLaTeX', 'main.tex', 'refs.bib', 'thesisLaTeX']);
 
   // A section closes to its heading, and opens again.
-  row('Notes').click();
-  assert.equal(rows().at(-1), 'Notes');
-  row('Notes').click();
-  assert.equal(rows().at(-1), 'ideas.md');
+  row('Files').click();
+  assert.equal(rows().at(-1), 'Files');
+  row('Files').click();
+  assert.equal(rows().at(-1), 'paper.pdf');
 });
 
-test('Papers opens its own window and leaves the sidebar on the folder', () => {
+test('the list stays where it is scrolled to, in this tab and in the one a file opens in', async () => {
+  const list = document.querySelector<HTMLElement>('#sidebar .rows')!;
+  Object.assign(state, { tab: 1, activeTab: 1 });
+  list.scrollTop = 40;
+  list.dispatchEvent(new window.Event('scroll'));
+  // A press may open a tab: where the list is reaches the host before the tab does.
+  posted.length = 0;
+  row('ideas.md').dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true }));
+  row('ideas.md').click();
+  assert.deepEqual(
+    posted.map(message => message.kind),
+    ['sidebar-view', 'open-entry'],
+  );
+  assert.equal((posted[0].value as { scroll: number }).scroll, 40);
+  // The document is another one now: the same list is in the page, where it was.
+  state.current = 'ideas.md';
+  renderSidebar(actions);
+  assert.equal(document.querySelector('#sidebar .rows'), list);
+  assert.equal(list.scrollTop, 40);
+  assert.ok(row('ideas.md').classList.contains('selected'));
+  state.current = null;
+  renderSidebar(actions);
+});
+
+test('Papers opens in a tab and leaves the sidebar on the folder', () => {
   const shown = rows();
   posted.length = 0;
   [...document.querySelectorAll<HTMLElement>('#sidebar .action')]
@@ -166,7 +190,7 @@ test('a folder read again keeps its rows until the new ones are in', () => {
   sidebarHost.listing('drafts', [file('drafts/one.md')], false);
   row('drafts').click();
   const before = rows();
-  assert.deepEqual(before, ['Notes', 'drafts', 'one.md', 'ideas.md']);
+  assert.deepEqual(before, ['Files', 'drafts', 'one.md', 'ideas.md']);
 
   // A file was made: nothing leaves the list while the folders are read once more.
   posted.length = 0;
@@ -231,5 +255,7 @@ test('a chapter opened on its own shows its whole paper, with no folder or anoth
   // Another folder is open: the paper comes above that folder's own sections.
   state.root = '/elsewhere';
   renderSidebar(actions);
-  assert.deepEqual(rows().slice(0, paper.length + 1), [...paper, 'Notes']);
+  assert.deepEqual(rows(), paper, 'the sections wait until the folder is listed');
+  sidebarHost.listing('', [file('ideas.md')], false);
+  assert.deepEqual(rows(), [...paper, 'Files', 'ideas.md']);
 });

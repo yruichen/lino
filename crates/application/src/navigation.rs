@@ -69,14 +69,18 @@ impl NavigationPreferences {
 pub fn supported_document_extension(extension: &str) -> bool {
     crate::document_types::DocumentKind::supports_extension(extension)
 }
-/// Browsable files include native, read-only media; editable documents remain UTF-8.
+/// Pictures, shown in a tab of their own.
+pub const PICTURE_EXTENSIONS: &[&str] = &[
+    "png", "jpg", "jpeg", "gif", "webp", "tif", "tiff", "bmp", "svg", "heic", "heif", "avif",
+];
+pub fn supported_picture_extension(extension: &str) -> bool {
+    PICTURE_EXTENSIONS.contains(&extension.to_lowercase().as_str())
+}
+/// Browsable files include read-only PDFs and pictures; editable documents remain UTF-8.
 pub fn supported_browsing_extension(extension: &str) -> bool {
     supported_document_extension(extension)
-        || [
-            "pdf", "png", "jpg", "jpeg", "gif", "webp", "tif", "tiff", "bmp", "svg", "heic",
-            "heif", "avif",
-        ]
-        .contains(&extension.to_lowercase().as_str())
+        || extension.eq_ignore_ascii_case("pdf")
+        || supported_picture_extension(extension)
 }
 pub fn file_score(query: &str, name: &str, _title: &str, path: &str) -> Option<u32> {
     let query = query.trim().to_lowercase();

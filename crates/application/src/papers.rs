@@ -1,12 +1,6 @@
 //! Which paper a PDF is: its DOI or arXiv identifier, read from the PDF's own metadata
-//! and first page, and the entry a bibliography has for it (decision 0023). Nothing
-//! here goes online; looking up a paper a library lacks is the reader's choice.
-use std::collections::HashMap;
-
-use crate::{
-    lookup::{identify, Identifier},
-    projects::{bib_blocks, bib_entries, field, BibEntry},
-};
+//! and first page (decision 0023). Nothing here goes online.
+use crate::lookup::{identify, Identifier};
 
 /// How much of a PDF's text is read for its identifier: its metadata and first page.
 pub const MAX_IDENTITY_TEXT: usize = 64 * 1024;
@@ -85,93 +79,6 @@ pub fn normal_doi(doi: &str) -> String {
     .to_owned()
 }
 
-/// A library's entries by the papers they are: by normalized DOI (an arXiv paper's
-/// included, as `10.48550/arxiv.<id>`) and by arXiv identifier from `eprint` or an
-/// arXiv link. Built in one pass; the first entry for a paper wins.
-pub struct LibraryIndex {
-    entries: Vec<BibEntry>,
-    by_doi: HashMap<String, usize>,
-    by_arxiv: HashMap<String, usize>,
-}
-
-impl LibraryIndex {
-    pub fn new(bib: &str) -> Self {
-        let entries = bib_entries(bib);
-        let position: HashMap<&str, usize> = entries
-            .iter()
-            .enumerate()
-            .rev()
-            .map(|(index, entry)| (entry.key.as_str(), index))
-            .collect();
-        let mut by_doi = HashMap::new();
-        let mut by_arxiv = HashMap::new();
-        for block in bib_blocks(bib) {
-            let Some((key, fields)) = block.entry(bib) else {
-                continue;
-            };
-            let Some(&index) = position.get(key) else {
-                continue;
-            };
-            if let Some(doi) = field(fields, "doi") {
-                by_doi.entry(normal_doi(&doi)).or_insert(index);
-            }
-            let arxiv = field(fields, "eprint")
-                .and_then(|eprint| {
-                    identify(&format!(
-                        "arXiv:{}",
-                        eprint.trim().trim_start_matches("arXiv:")
-                    ))
-                })
-                .or_else(|| field(fields, "url").and_then(|url| identify(&url)));
-            if let Some(Identifier::Arxiv(id)) = arxiv {
-                by_arxiv.entry(id.to_lowercase()).or_insert(index);
-            }
-        }
-        Self {
-            entries,
-            by_doi,
-            by_arxiv,
-        }
-    }
-
-    /// The entry for this paper: the same DOI, or for an arXiv paper the same arXiv
-    /// identifier.
-    pub fn find(&self, paper: &Identifier) -> Option<&BibEntry> {
-        let by_doi = self.by_doi.get(&normal_doi(&paper.doi()));
-        let by_arxiv = match paper {
-            Identifier::Arxiv(id) => self.by_arxiv.get(&id.to_lowercase()),
-            Identifier::Doi(_) => None,
-        };
-        by_doi.or(by_arxiv).map(|&index| &self.entries[index])
-    }
-}
-
-/// `base`, or with the first free letter (then number) after it, as the library view
-/// keeps keys unique.
-pub fn unique_key(base: &str, taken: &[String]) -> String {
-    let free = |key: &str| !taken.iter().any(|other| other.eq_ignore_ascii_case(key));
-    if free(base) {
-        return base.to_owned();
-    }
-    ('b'..='z')
-        .map(|letter| format!("{base}{letter}"))
-        .chain((2..).map(|number| format!("{base}{number}")))
-        .find(|key| free(key))
-        .unwrap_or_else(|| base.to_owned())
-}
-
-/// The entry `text` (one `@kind{key,`) with another key.
-pub fn with_key(text: &str, key: &str) -> String {
-    let Some(block) = bib_blocks(text).next() else {
-        return text.to_owned();
-    };
-    let Some((old, _)) = block.entry(text) else {
-        return text.to_owned();
-    };
-    let start = block.body.start + text[block.body.clone()].find(old).unwrap_or(0);
-    format!("{}{key}{}", &text[..start], &text[start + old.len()..])
-}
-
 fn floor(text: &str, limit: usize) -> usize {
     let mut end = limit.min(text.len());
     while !text.is_char_boundary(end) {
@@ -213,39 +120,11 @@ mod tests {
     }
 
     #[test]
-    fn the_library_entry_is_found_by_doi_or_arxiv_identifier() {
-        let bib = "@article{knuth1984,\n  title = {Literate Programming},\n  author = {Knuth, Donald},\n  year = {1984},\n  doi = {https://doi.org/10.1093/COMJNL/27.2.97},\n}\n@misc{vaswani2017,\n  title = {Attention Is All You Need},\n  eprint = {1706.03762v2},\n  archivePrefix = {arXiv},\n}\n";
-        let library = LibraryIndex::new(bib);
-        let knuth = library
-            .find(&Identifier::Doi("10.1093/comjnl/27.2.97".into()))
-            .unwrap();
-        assert_eq!(knuth.key, "knuth1984");
-        assert_eq!(knuth.title.as_deref(), Some("Literate Programming"));
-        let vaswani = library
-            .find(&Identifier::Arxiv("1706.03762".into()))
-            .unwrap();
-        assert_eq!(vaswani.key, "vaswani2017");
-        assert!(library
-            .find(&Identifier::Doi("10.1000/other".into()))
-            .is_none());
-        // An arXiv paper is also found by the arXiv DOI an entry gives.
-        let by_doi = LibraryIndex::new("@misc{a,\n  doi = {10.48550/arXiv.2101.00001},\n}\n");
+    fn a_doi_is_compared_without_its_resolver_or_letter_case() {
         assert_eq!(
-            by_doi
-                .find(&Identifier::Arxiv("2101.00001".into()))
-                .map(|entry| entry.key.as_str()),
-            Some("a")
+            normal_doi("https://doi.org/10.1093/COMJNL/27.2.97"),
+            "10.1093/comjnl/27.2.97"
         );
-    }
-
-    #[test]
-    fn a_new_key_stays_unique_and_replaces_the_entrys_own() {
-        let taken = vec!["smith2020".to_owned(), "Smith2020b".to_owned()];
-        assert_eq!(unique_key("smith2020", &taken), "smith2020c");
-        assert_eq!(unique_key("jones2021", &taken), "jones2021");
-        assert_eq!(
-            with_key("@article{smith2020,\n  title = {X},\n}\n", "smith2020c"),
-            "@article{smith2020c,\n  title = {X},\n}\n"
-        );
+        assert_eq!(normal_doi(" doi:10.1000/a "), "10.1000/a");
     }
 }

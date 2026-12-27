@@ -1,34 +1,27 @@
-// Every passage marked in the folder's PDFs, which the Papers window gathers in one list,
-// paper by paper and page by page. Copied or dragged into a document, a highlight goes in
-// as a quotation with its citation, written for that kind of document.
+// Every passage marked in the library's PDFs, which the Papers tab gathers in one list, paper
+// by paper and page by page. Copied or dragged into a document, a highlight goes in as a
+// quotation with its citation, written for that kind of document.
 import type { HighlightList } from '@lino/protocol/generated/HighlightList';
 import type { HighlightRow } from '@lino/protocol/generated/HighlightRow';
 import type { MenuItem } from './context.ts';
 import { t } from './i18n.ts';
-import { found, paperTitle } from './papers.ts';
+import { found } from './papers.ts';
 import { post, state } from './state.ts';
 
-/** Undefined until the host has gathered them; null when there is no folder. */
+/** Undefined until the host has gathered them; null when the library cannot be read. */
 let list: HighlightList | null | undefined;
-let listedRoot: string | null | undefined;
 let requested = false;
 let redraw: () => void = () => {};
 
-/** The window is drawn: gathers the highlights when they have not been, or the folder changed. */
+/** The tab is drawn: gathers the highlights when they have not been. */
 export function highlightsDrawn(again: () => void): void {
   redraw = again;
-  if (listedRoot !== state.root) {
-    listedRoot = state.root;
-    list = undefined;
-    requested = false;
-  }
-  if (!requested) {
-    requested = true;
-    post({ kind: 'paper-highlights' });
-  }
+  if (requested) return;
+  requested = true;
+  post({ kind: 'paper-highlights' });
 }
 
-/** Gathers them again the next time the window is drawn. */
+/** Gathers them again the next time the tab is drawn. */
 export function relistHighlights(): void {
   requested = false;
 }
@@ -43,28 +36,19 @@ export const listedHighlights = (): HighlightList | null | undefined => list;
 /** The highlights that match `query`: in the passage, its comment or its paper. */
 export const highlightsMatching = (query: string): HighlightRow[] =>
   (list?.highlights ?? []).filter(row =>
-    found(query, [
-      row.text,
-      row.comment,
-      row.name,
-      row.entry?.title,
-      row.entry?.author,
-      row.entry?.year,
-      row.entry?.key,
-    ]),
+    found(query, [row.text, row.comment, row.entry.title, row.entry.author, row.entry.year, row.entry.key]),
   );
 
-export const highlightsOf = (path: string): HighlightRow[] => (list?.highlights ?? []).filter(row => row.path === path);
+export const highlightsOf = (paper: number): HighlightRow[] =>
+  (list?.highlights ?? []).filter(row => row.entry.id === paper);
 
 export const passage = (row: HighlightRow): string => row.text.replace(/\s+/g, ' ').trim();
 
-/** The highlight as a quotation for a kind of document, cited when the paper is in My References. */
+/** The highlight as a quotation with its citation, for a kind of document. */
 export function quotation(row: HighlightRow, kind: string | undefined): string {
   const text = passage(row);
-  const key = row.entry?.key;
-  if (kind === 'latex')
-    return key ? `\`\`${text}'' \\cite[p.~${row.page}]{${key}}` : `\`\`${text}'' (${paperTitle(row)}, p.~${row.page})`;
-  return key ? `“${text}” [@${key}, p. ${row.page}]` : `“${text}” (${paperTitle(row)}, p. ${row.page})`;
+  const { key } = row.entry;
+  return kind === 'latex' ? `\`\`${text}'' \\cite[p.~${row.page}]{${key}}` : `“${text}” [@${key}, p. ${row.page}]`;
 }
 
 export const openHighlight = (row: HighlightRow): void =>

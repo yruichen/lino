@@ -59,6 +59,7 @@ export function runFolderSearch(): void {
   if (!text.trim() || !state.root) {
     pending = 0;
     result = null;
+    if (sharedId) share();
     return rerender();
   }
   pending = nextId();
@@ -77,6 +78,44 @@ export function folderResults(id: number, answer: FolderResult): void {
   pending = 0;
   result = answer;
   rerender();
+  share();
+}
+
+/** A finished search. A line opens in a tab, which is a page of its own: the search goes
+ * there through the host, so the other matches are still listed beside the file. */
+export interface FolderSearchView {
+  id: number;
+  root: string | null;
+  text: string;
+  options: FolderSearchOptions;
+  result: FolderResult | null;
+  folded: string[];
+}
+let sharedId = 0;
+function share(): void {
+  sharedId = nextId();
+  const value: FolderSearchView = {
+    id: sharedId,
+    root: state.root,
+    text,
+    options: { ...options },
+    result,
+    folded: [...folded],
+  };
+  post({ kind: 'sidebar-search', value });
+}
+/** Takes over the search another tab of this window finished. */
+export function adoptFolderSearch(view: FolderSearchView): void {
+  if (view.id === sharedId || view.root !== state.root) return;
+  clearTimeout(timer);
+  sharedId = view.id;
+  pending = 0;
+  text = view.text;
+  Object.assign(options, view.options);
+  result = view.result;
+  searchedRoot = view.root;
+  folded.clear();
+  for (const path of view.folded) folded.add(path);
 }
 
 /** Puts the keyboard in the page's field, with what was typed before selected. */
@@ -221,6 +260,7 @@ export function folderSearchRows(): { rows: Row[]; notes: string[]; empty: strin
         if (open) folded.add(path);
         else folded.delete(path);
         rerender();
+        share();
       },
     });
     if (!open) continue;

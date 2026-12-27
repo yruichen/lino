@@ -1,6 +1,6 @@
-// The flashcards due today across the folder's notes, which the Library window lists. The
-// host reads the notes that may hold cards; the editor counts their cards the way a review
-// shows them. A note with cards due opens with its review started.
+// The flashcards due today in the open folder's notes and those kept with papers, which the
+// Papers tab lists. The host reads the notes that may hold cards; the editor counts their
+// cards the way a review shows them. A note with cards due opens with its review started.
 import type { CardNotes } from '@lino/protocol/generated/CardNotes';
 import { found } from './papers.ts';
 import { lino, post, state } from './state.ts';
@@ -13,8 +13,8 @@ export interface CountedNote {
   due: number;
 }
 
-/** Undefined until the host has read the notes; null when there is no folder. */
-let notes: CountedNote[] | null | undefined;
+/** Undefined until the host has read the notes. */
+let notes: CountedNote[] | undefined;
 /** The notes read but not yet counted, while the editor's script is still loading. */
 let uncounted: CardNotes | null = null;
 let truncated = false;
@@ -22,7 +22,7 @@ let listedRoot: string | null | undefined;
 let requested = false;
 let redraw: () => void = () => {};
 
-/** The window is drawn: reads the notes when they have not been, or the folder changed. */
+/** The tab is drawn: reads the notes when they have not been, or the folder changed. */
 export function reviewDrawn(again: () => void): void {
   redraw = again;
   if (listedRoot !== state.root) {
@@ -38,7 +38,7 @@ export function reviewDrawn(again: () => void): void {
   count();
 }
 
-/** Reads the notes again the next time the window is drawn. */
+/** Reads the notes again the next time the tab is drawn. */
 export function relistReview(): void {
   requested = false;
 }
@@ -63,20 +63,19 @@ function count(): void {
   truncated = read.truncated;
 }
 
-export function cardNotes(next: CardNotes | null): void {
+export function cardNotes(next: CardNotes): void {
   uncounted = next;
-  if (!next) notes = null;
   redraw();
 }
 
-export const listedNotes = (): CountedNote[] | null | undefined => notes;
+export const listedNotes = (): CountedNote[] | undefined => notes;
 export const someNotesUnread = (): boolean => truncated;
 
 /** The notes with cards whose path matches `query`, those with cards due first. */
 export const notesMatching = (query: string): CountedNote[] =>
   (notes ?? []).filter(note => found(query, [note.relative]));
 
-/** How many cards are due today across the folder; null until counted. */
+/** How many cards are due today; null until counted. */
 export const cardsDueCount = (): number | null => (notes ? notes.reduce((sum, note) => sum + note.due, 0) : null);
 
 export const noteTitle = (note: CountedNote): string => note.name.replace(/\.(md|markdown|mdown|mkd)$/i, '');

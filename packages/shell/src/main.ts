@@ -37,7 +37,7 @@ import {
   openReading,
   identifyPaper,
   paperIdentified,
-  paperLookedUp,
+  readingMoved,
   toggleNote,
   readingCommand,
   readingFailed,
@@ -48,11 +48,20 @@ import {
   toggleBookmark,
   setReadingStatus,
 } from './reading.ts';
-import { findInLibrary, focusLibrary, libraryChanged, openLibrary, renderLibrary } from './library.ts';
-import { paperFileIdentified, paperFileReady, paperList, paperStatusFailed } from './papers.ts';
+import { focusPicture, openPicture, pictureCommand, pictureFailed, pictureShown, renderPicture } from './picture.ts';
+import {
+  findInLibrary,
+  focusLibrary,
+  libraryChanged,
+  openLibrary,
+  paperNotFound,
+  renderLibrary,
+  showPaper,
+} from './library.ts';
+import { paperFileReady, paperList, paperLookedUpAs, paperStatusFailed } from './papers.ts';
 import { highlightList } from './highlights.ts';
 import { cardNotes } from './review.ts';
-import { folderResults } from './folder-search.ts';
+import { adoptFolderSearch, folderResults, type FolderSearchView } from './folder-search.ts';
 import { commands, documentKind, zoomPane, type CommandActions } from './commands.ts';
 import type { DocumentKind } from './icons.ts';
 import { findInFolder, savePresentation, setPage, toggleSidebar } from './presentation.ts';
@@ -86,7 +95,12 @@ function syncOutline(): void {
 }
 const palette = new Palette(
   () => commands(overlays),
-  () => syncOutline(),
+  open => {
+    syncOutline();
+    // The keyboard goes back to what the tab shows when that is no document.
+    if (!open && state.library) focusLibrary();
+    else if (!open && pictureShown()) focusPicture();
+  },
 );
 const settings = new Settings();
 
@@ -109,12 +123,14 @@ function applyTheme(): void {
   if ((values()?.theme_family ?? 'paper') === 'paper') root.dataset.kind = windowKind();
   else delete root.dataset.kind;
 }
-/** Whose ink the page writes in. The Papers window is all PDFs. */
+/** Whose ink the page writes in. The Papers tab is all PDFs. */
 function windowKind(): DocumentKind {
   if (state.library) return 'pdf';
   switch (documentKind()) {
     case 'reading':
       return 'pdf';
+    case 'picture':
+      return 'picture';
     case 'latex':
       return 'latex';
     case 'bibliography':
@@ -132,12 +148,6 @@ let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
 function render(): void {
   applyTheme();
-  if (state.library) {
-    renderLibrary();
-    settings.refresh();
-    palette.refresh();
-    return;
-  }
   document.body.classList.toggle('collapsed', state.collapsed);
   document.documentElement.style.setProperty('--sidebar-width', `${state.sidebarWidth}px`);
   renderSidebar({ quickOpen: () => palette.show(false), setPage });
@@ -145,6 +155,8 @@ function render(): void {
   renderStatus();
   renderPreview();
   renderInspector();
+  renderLibrary();
+  renderPicture();
   settings.refresh();
   palette.refresh();
   syncOutline();
@@ -224,7 +236,11 @@ document.addEventListener('mousedown', event => {
 let layoutApplied: string | undefined;
 Object.assign(window, {
   shell: {
-    update({ sidebarView, ...partial }: Partial<typeof state> & { sidebarView?: SidebarView | null }): void {
+    update({
+      sidebarView,
+      sidebarSearch,
+      ...partial
+    }: Partial<typeof state> & { sidebarView?: SidebarView | null; sidebarSearch?: FolderSearchView | null }): void {
       // Update progress arrives often and touches only the status line and Settings.
       if (!sidebarView && Object.keys(partial).length === 1 && partial.updates !== undefined) {
         state.updates = partial.updates;
@@ -246,7 +262,15 @@ Object.assign(window, {
       const shown = state.tab !== null && state.activeTab === state.tab;
       if (shown === document.body.classList.contains('background')) {
         document.body.classList.toggle('background', !shown);
-        if (shown) requestAnimationFrame(() => requestAnimationFrame(() => post({ kind: 'painted' })));
+        // Papers were read in other tabs meanwhile.
+        if (shown && state.library) libraryChanged();
+        // Once this update has asked for the folders its sidebar shows, they are waited for.
+        if (shown)
+          queueMicrotask(() =>
+            sidebarHost.whenListed(() =>
+              requestAnimationFrame(() => requestAnimationFrame(() => post({ kind: 'painted' }))),
+            ),
+          );
       }
       // The window layout is a preset: choosing it shows or hides the sidebar.
       const layout = values()?.window_layout;
@@ -275,15 +299,14 @@ Object.assign(window, {
         clearTimeout(noticeTimer);
         noticeTimer = setTimeout(() => {
           state.notice = '';
-          if (state.library) renderLibrary();
-          else renderStatus();
+          renderStatus();
         }, 4000);
       }
       if (partial.current !== undefined || partial.external !== undefined) closeContextMenu();
+      if (sidebarSearch) adoptFolderSearch(sidebarSearch);
       if (sidebarView) sidebarHost.applyView(sidebarView);
       // The editor offers the project's labels and citation keys as they are read.
       if ('project' in partial) shareSymbols();
-      if (light && state.library) return;
       if (light && shape() === before) {
         // The Project page counts each file's errors and warnings from the compile.
         const counts = 'compile' in partial && projectShown() && state.page === 'files';
@@ -302,6 +325,10 @@ Object.assign(window, {
       if (command.startsWith('zoom-') || command === 'find') zoomPane(command);
       else readingCommand(command);
     },
+    openPicture,
+    pictureFailed,
+    pictureCommand,
+    focusPicture,
     readingKept,
     readingNotKept,
     openLibrary,
@@ -312,15 +339,17 @@ Object.assign(window, {
     noteAttached,
     toggleNote,
     paperIdentified,
-    paperLookedUp,
+    identifyPaper,
+    readingMoved,
+    setReadingStatus,
     paperList,
+    showPaper,
+    paperNotFound,
+    paperLookedUpAs,
+    paperStatusFailed,
+    paperFileReady,
     highlightList,
     cardNotes,
-    paperStatusFailed,
-    setReadingStatus,
-    paperFileReady,
-    paperFileIdentified,
-    identifyPaper,
     /** The welcome page over this tab's new document, with what the host knows. */
     welcome(welcome: Welcome): void {
       showWelcome(welcome, {
@@ -359,7 +388,7 @@ Object.assign(window, {
         (focused.matches('input, textarea') || focused.isContentEditable)
       )
         return void document.execCommand('insertText', false, text);
-      if (readingShown() && !noteFocused()) return;
+      if ((readingShown() && !noteFocused()) || pictureShown() || state.library) return;
       lino()?.pastePlain?.(text);
     },
     /** A menu's editor command. Its shortcut reaches the menu before the page, so a text
@@ -379,7 +408,11 @@ Object.assign(window, {
     },
     listing: (relative: string, entries: Entry[], truncated: boolean) =>
       sidebarHost.listing(relative, entries, truncated),
-    refresh: () => (state.library ? libraryChanged() : sidebarHost.refresh()),
+    refresh: () => {
+      sidebarHost.refresh();
+      // The folder's notes may have flashcards.
+      if (state.library) libraryChanged();
+    },
     backlinks: (session: string, links: Backlink[]) => {
       if (receiveBacklinks(session, links) && outlineWanted()) renderInspector();
     },
