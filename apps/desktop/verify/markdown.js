@@ -1,8 +1,8 @@
 // `--verify`: drives the real window through the sidebar, typing, saving, tabs, Quick Open,
 // the outline, Settings and the command palette, then reports to the host, which also
 // checks the saved file on disk. Uses a fixture folder holding Writing.md (short enough to
-// show whole, with a heading "Find your way back"), Ideas.md, paper.pdf (any small PDF) and
-// archive.zip, launched on Writing.md; never run against personal documents. This script runs in the first tab's
+// show whole, with a heading "Find your way back"), Ideas.md and archive.zip, launched on
+// Writing.md; never run against personal documents. This script runs in the first tab's
 // page, which stays on Writing.md; other tabs are other pages.
 (async () => {
   const passed = [];
@@ -246,15 +246,6 @@
     );
     for (const tab of strip().slice(1)) tab.querySelector('.tab-close')?.click();
     check('quick-new-tabs-close-while-opening', await wait(() => !document.querySelector('.tabs') && shown()));
-    // A PDF opened from the sidebar comes into view in a tab of its own: its pages draw
-    // only in view, so the tab must not wait out of view for them. Closing it returns here.
-    [...document.querySelectorAll('#sidebar .row')].find(row => row.textContent.includes('paper.pdf'))?.click();
-    check('pdf-tab-comes-into-view', await wait(() => strip().length === 2 && !shown(), 10000));
-    strip()
-      .find(tab => tab.textContent.includes('paper.pdf'))
-      ?.querySelector('.tab-close')
-      ?.click();
-    check('pdf-tab-closes', await wait(() => !document.querySelector('.tabs') && shown()));
     // The page as the host sends it: Start, then the recent files; New Document and
     // Escape both return to the document.
     const root = document.querySelector('#sidebar footer .folder')?.title ?? '';

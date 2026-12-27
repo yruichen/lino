@@ -44,12 +44,9 @@ Lino is released for **macOS 14 or later on Apple Silicon**.
 brew install --cask yruichen/tap/lino
 ```
 
-Or download [Lino v0.5.0](https://github.com/yruichen/lino/releases/tag/v0.5.0) and move **Lino.app** to Applications. The app isn't notarized yet, so macOS may block its first launch: allow it in **System Settings ▸ Privacy & Security ▸ Open Anyway**.
+Or download [Lino v0.6.0](https://github.com/yruichen/lino/releases/tag/v0.6.0) and move **Lino.app** to Applications. The app isn't notarized yet, so macOS may block its first launch: allow it in **System Settings ▸ Privacy & Security ▸ Open Anyway**.
 
 To compile LaTeX you also need a TeX distribution with `latexmk`, such as [MacTeX](https://www.tug.org/mactex/).
-
-> [!NOTE]
-> v0.5.0 is older than most of what this page shows. The Document view, the Projects, Notes and Library sidebar, the twelve engines and the new design are on `main` and come in the next release. To try them now, build from source.
 
 ## Build from source
 

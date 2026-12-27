@@ -44,12 +44,9 @@ Lino 目前发布 **macOS 14 及以上、Apple Silicon** 版本。
 brew install --cask yruichen/tap/lino
 ```
 
-也可以下载 [Lino v0.5.0](https://github.com/yruichen/lino/releases/tag/v0.5.0)，把 **Lino.app** 拖进“应用程序”。应用还没有公证，macOS 可能拦下第一次启动：到 **系统设置 ▸ 隐私与安全性 ▸ 仍要打开** 里允许即可。
+也可以下载 [Lino v0.6.0](https://github.com/yruichen/lino/releases/tag/v0.6.0)，把 **Lino.app** 拖进“应用程序”。应用还没有公证，macOS 可能拦下第一次启动：到 **系统设置 ▸ 隐私与安全性 ▸ 仍要打开** 里允许即可。
 
 编译 LaTeX 还需要一个带 `latexmk` 的 TeX 发行版，例如 [MacTeX](https://www.tug.org/mactex/)。
-
-> [!NOTE]
-> v0.5.0 比本页介绍的大部分功能都早。“文档”视图、“项目 / 笔记 / 资料库”侧栏、十二种引擎和新设计都已在 `main` 上，会随下一个版本发布。想现在就用，请从源码构建。
 
 ## 从源码构建
 
