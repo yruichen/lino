@@ -263,6 +263,8 @@ export type EditorHostEvent =
       counts: { words: number; characters: number; nonWhitespace: number; lines: number };
       selection: boolean;
       visible: boolean;
+      /** A LaTeX main file's count takes in the files it reads in. */
+      project?: boolean;
       /** A Markdown document's flashcards, and how many of them are due today. */
       flashcards?: { total: number; due: number };
       /** Suggestions and comments still open in a Markdown document. */
@@ -297,7 +299,7 @@ export type EditorHostEvent =
   /** Look up a DOI or arXiv identifier; the answer comes back through `lookupResult`. */
   | { kind: 'look-up'; requestId: string; input: string }
   /** Show a line of another file of the LaTeX project, such as where a citation's entry is. */
-  | { kind: 'open-project-file'; path: string; line: number }
+  | { kind: 'open-project-file'; path: string; line?: number }
   /** `html`, when given, goes on the clipboard beside the text, for apps that paste formatting. */
   | { kind: 'clipboard-write'; requestId: string; text: string; html?: string }
   | {

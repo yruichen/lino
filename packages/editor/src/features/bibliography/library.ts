@@ -47,13 +47,6 @@ export interface LibraryHost {
 
 type Column = 'key' | 'authors' | 'title' | 'year' | 'type';
 const COLUMNS: Column[] = ['key', 'authors', 'title', 'year', 'type'];
-const COLUMN_ICONS: Record<Column, IconName> = {
-  key: 'key',
-  authors: 'person',
-  title: 'text',
-  year: 'calendar',
-  type: 'select',
-};
 
 interface Row {
   entry: BibEntry;
@@ -69,7 +62,6 @@ interface Row {
 /** Characters BibTeX ends a key at, or treats specially in one. */
 const KEY = /^[^\s,{}"#%'()=\\]+$/;
 const FIELD = /^[A-Za-z][\w:.-]*$/;
-const ROW_HEIGHT = 34;
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 function element<K extends keyof HTMLElementTagNameMap>(
@@ -87,12 +79,6 @@ function element<K extends keyof HTMLElementTagNameMap>(
 function fitHeight(value: HTMLTextAreaElement): void {
   value.style.height = 'auto';
   value.style.height = `${value.scrollHeight}px`;
-}
-
-function typeTag(type: string): HTMLElement {
-  const tag = element('span', 'ot-library-tag', type);
-  tag.dataset.type = type;
-  return tag;
 }
 
 /** The entry around `position`, else the next one, else the last. */
@@ -209,7 +195,10 @@ export class Library {
     this.notice.hidden = true;
     const list = element('div', 'ot-library-list');
     list.append(...(this.lookup ? [this.lookup.element] : []), this.notice, table);
-    this.element.append(top, list, this.detail);
+    // The page is laid out by the pane's width, which the side panels change.
+    const page = element('div', 'ot-library-page');
+    page.append(top, list, this.detail);
+    this.element.append(page);
     parent.append(this.element);
     new ResizeObserver(() => this.schedule()).observe(this.body);
     this.label();
@@ -386,7 +375,6 @@ export class Library {
     this.header.replaceChildren(
       ...COLUMNS.map(column => {
         const cell = element('button', `ot-library-cell ${column}`);
-        cell.innerHTML = icon(COLUMN_ICONS[column], 14);
         cell.append(element('span', '', t(`bibliography.${column}`)));
         cell.setAttribute('role', 'columnheader');
         const sorted = this.sort?.column === column;
@@ -397,9 +385,14 @@ export class Library {
       }),
     );
   }
+  /** The distance between rows: the window's, which its density sets, at this zoom. */
+  private rowHeight(): number {
+    const row = parseFloat(getComputedStyle(this.element).getPropertyValue('--table-row')) || 34;
+    return Math.round(row * this.scale);
+  }
   /** Only the rows in view and a few around them exist, so a long file stays quick. */
   private renderRows(): void {
-    const height = Math.round(ROW_HEIGHT * this.scale);
+    const height = this.rowHeight();
     const index = this.shown.findIndex(row => row.entry === this.selected);
     if (this.reveal && index >= 0) {
       const top = index * height;
@@ -426,12 +419,10 @@ export class Library {
       item.setAttribute('aria-selected', String(chosen));
       if (chosen) item.id = 'ot-library-selected';
       for (const column of COLUMNS) {
-        const cell = element('div', `ot-library-cell ${column}`, column === 'type' ? undefined : row[column]);
+        const cell = element('div', `ot-library-cell ${column}`, row[column]);
         cell.setAttribute('role', 'gridcell');
         if (column === 'key' && (this.keys.get(row.key.toLowerCase()) ?? 0) > 1) cell.classList.add('repeated');
         if (column === 'title' && this.twins.has(row.entry)) cell.classList.add('twin');
-        // A type reads as a tag in its own colour, so kinds of work stand apart at a glance.
-        if (column === 'type') cell.append(typeTag(row.type));
         item.append(cell);
       }
       items.push(item);
@@ -446,7 +437,7 @@ export class Library {
   }
   private tableKey(event: KeyboardEvent): void {
     const index = this.shown.findIndex(row => row.entry === this.selected);
-    const page = Math.max(1, Math.floor(this.body.clientHeight / Math.round(ROW_HEIGHT * this.scale)) - 1);
+    const page = Math.max(1, Math.floor(this.body.clientHeight / this.rowHeight()) - 1);
     const moves: Record<string, number> = {
       ArrowDown: index + 1,
       ArrowUp: index - 1,
@@ -463,7 +454,12 @@ export class Library {
     } else if (event.key === 'Enter' && this.selected) {
       event.preventDefault();
       this.host.cite(this.selected.key);
-    } else if (event.key === 'Backspace' && event.metaKey && this.selected && !this.host.readOnly()) {
+    } else if (
+      // ⌘⌫ on a Mac; Ctrl+Backspace or Delete elsewhere.
+      ((event.key === 'Backspace' && (event.metaKey || event.ctrlKey)) || event.key === 'Delete') &&
+      this.selected &&
+      !this.host.readOnly()
+    ) {
       event.preventDefault();
       this.removeEntry(this.selected);
     } else if (event.key.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey) {
@@ -513,7 +509,7 @@ export class Library {
     }
   }
   private form(entry: BibEntry, readOnly: boolean): HTMLElement[] {
-    // Actions sit quietly at the top, with Cite the one coloured button.
+    // Actions sit quietly at the top, with Cite the one labelled button.
     const actions = element('div', 'ot-library-actions');
     const action = (name: IconName, label: string, run: (current: BibEntry) => void, writes = true) => {
       const button = element('button', 'ot-library-icon');
@@ -591,7 +587,6 @@ export class Library {
     const type = element('select', 'ot-library-type');
     type.id = 'ot-library-field-type';
     type.dataset.field = '@type';
-    type.dataset.type = entry.type;
     type.disabled = readOnly;
     for (const name of new Set([entry.type, ...NEW_ENTRY_TYPES]))
       type.append(new Option(name, name, false, name === entry.type));

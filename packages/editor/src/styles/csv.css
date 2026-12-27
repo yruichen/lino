@@ -24,10 +24,7 @@
   background: var(--ot-background);
   color: var(--ot-text);
   font:
-    var(--csv-size) / 1.4 -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    system-ui,
+    var(--csv-size) / 1.4 var(--ui-font, system-ui),
     sans-serif;
   -webkit-font-smoothing: antialiased;
 }

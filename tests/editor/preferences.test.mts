@@ -47,6 +47,13 @@ const values = {
   open_in: 'tab',
   window_layout: 'focus',
   interface_density: 'comfortable',
+  interface_text: 'standard',
+  animations: true,
+  show_status_bar: true,
+  start_with: 'welcome',
+  code_font: '',
+  line_numbers: true,
+  app_icon: 'system',
   latex_engine: 'xelatex',
   latex_auto_compile: false,
   auto_save_delay: 2,
@@ -221,7 +228,7 @@ test('list continuation follows the effective preference without changing ordina
     editor.view.contentDOM.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }),
     );
-    assert.equal(editor.read(), '- item\n');
+    assert.equal(editor.read(), '- item\n\n');
     editor.command('undo');
     assert.equal(editor.read(), '- item\n- ');
     editor.command('undo');
@@ -342,6 +349,16 @@ test('LaTeX source follows the editing and appearance settings', async () => {
     await settleDOM();
     assert.equal(mount.querySelector('.cm-activeLine'), null);
     assert.match(fixture.dom.window.getComputedStyle(content).fontFamily, /^"Iosevka"/);
+    // A code font is for source, so it comes before the text's.
+    await editor.applyPreferences({ ...values, body_font: 'Iosevka', code_font: 'Fira Code' });
+    await settleDOM();
+    assert.match(fixture.dom.window.getComputedStyle(content).fontFamily, /^"Fira Code"/);
+    assert.ok(mount.querySelector('.cm-lineNumbers'));
+    // The numbers go, and the fold marks beside them stay.
+    await editor.applyPreferences({ ...values, line_numbers: false });
+    await settleDOM();
+    assert.equal(mount.querySelector('.cm-lineNumbers'), null);
+    assert.ok(mount.querySelector('.cm-foldGutter'));
   } finally {
     editor.destroy();
     mount.remove();

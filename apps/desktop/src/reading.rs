@@ -117,6 +117,7 @@ impl Host {
         if !self.tabs.contains_key(&id) {
             return self.end_reading(id);
         }
+        self.mark("reading-loaded");
         match opened {
             Ok(opened) => {
                 let _ = self.runtime.note_navigation_file(&path);
@@ -126,6 +127,14 @@ impl Host {
             }
             Err(message) => {
                 self.shell(id, &format!("readingFailed({})", script_string(&message)));
+            }
+        }
+        // PDF pages draw on animation frames, which WebKit holds back in a page out of view,
+        // so a new reading tab comes into view now (if it is still the chosen tab) rather
+        // than once its pages have drawn; it is swapped in once its page has painted.
+        if let Some(tab) = self.tabs.get_mut(&id) {
+            if std::mem::take(&mut tab.reveal) {
+                self.bring_into_view(id);
             }
         }
     }
@@ -169,16 +178,17 @@ impl Host {
             if !current {
                 return;
             }
-            if let Err(error) = reading::save_reading_state(&path, state) {
-                let script = format!(
+            let script = match reading::save_reading_state(&path, state) {
+                Ok(()) => "window.shell?.readingKept()".to_owned(),
+                Err(error) => format!(
                     "window.shell?.readingNotKept({})",
                     script_string(&error.message)
-                );
-                let _ = proxy.send_event(UserEvent::Eval(id, script));
-            }
+                ),
+            };
+            let _ = proxy.send_event(UserEvent::Eval(id, script));
         });
     }
-    /// Puts a paper from the Papers page on the reading list, marks it finished, or takes
+    /// Puts a paper from the Library on the reading list, marks it finished, or takes
     /// it off. The page shows the change at once. The tab reading that PDF takes it, so its
     /// next write keeps it; otherwise the file beside the PDF is changed here, in turn with
     /// the readers' writes, and the page lists the folder again if that fails.
@@ -331,10 +341,11 @@ impl Host {
         };
         self.notes_attaching.insert(id);
         self.notes_hidden.remove(&id);
+        let key = self.view_key(&json);
         self.call(
             id,
             "attachDocument",
-            vec![json!(json)],
+            vec![json!(json), key],
             move |host, id, result| {
                 host.notes_attaching.remove(&id);
                 if let Err(error) = result {

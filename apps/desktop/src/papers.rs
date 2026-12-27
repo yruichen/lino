@@ -1,12 +1,12 @@
-//! Which paper a reading tab's PDF is, and its entry in My Library: the page sends the
+//! Which paper a reading tab's PDF is, and its entry in My References: the page sends the
 //! PDF's metadata and first page, and shows what the runtime makes of them. Cite writes
 //! the entry's key into the LaTeX document last shown, as the library's Cite does. A
-//! paper My Library lacks is looked up at doi.org only when the reader asks, previewed
+//! paper My References lacks is looked up at doi.org only when the reader asks, previewed
 //! by the page, and added at the library's end: as an edit in its tab when it is open,
 //! else to its file.
 //!
-//! The sidebar's Papers page lists a folder's PDFs (decision 0024). The list is read off
-//! the window thread; PDFs not yet identified are handed to that page one at a time, at
+//! The Papers window lists a folder's PDFs (decisions 0024, 0026). The list is read off
+//! the window thread; PDFs not yet identified are handed to its page one at a time, at
 //! `identify/<tab>.pdf`, for it to read as a reading tab reads its own.
 use crate::{
     host::{Host, TabId},
@@ -50,12 +50,12 @@ impl Host {
         });
     }
 
-    /// Adds a previewed entry to My Library, then the page identifies its paper again.
+    /// Adds a previewed entry to My References, then the page identifies its paper again.
     pub fn add_paper(&mut self, id: TabId, entry: &str, key: &str) {
         let Some(library) = self.runtime.library_file() else {
             let notice = self.text(
                 "reading.noLibrary",
-                "Choose My Library first (File ▸ My Library).",
+                "Set up My References first (File ▸ My References).",
                 &[],
             );
             return self.notice(id, &notice);
@@ -101,7 +101,7 @@ impl Host {
         );
     }
 
-    /// Cites the paper's My Library entry in the LaTeX document last shown.
+    /// Cites the paper's My References entry in the LaTeX document last shown.
     pub fn cite_paper(&mut self, id: TabId, key: &str) {
         let library = self.runtime.library_file();
         self.cite_from(id, key, library);
@@ -169,8 +169,7 @@ impl Host {
         true
     }
 
-    /// Whether `path` is a PDF in the tab's folder: the Papers page reads and opens only
-    /// those.
+    /// Whether `path` is a PDF in the tab's folder: the Library reads and opens only those.
     fn in_folder(&self, id: TabId, path: &Path) -> bool {
         let Some(root) = self.root(id) else {
             return false;
@@ -238,6 +237,17 @@ impl Host {
         });
     }
 
+    /// Opens a note from the Review page with its review started: at once when it is open
+    /// already, else once its text is in the editor.
+    pub fn open_review(&mut self, id: TabId, path: PathBuf) {
+        if let Some(tab) = self.open_tab_of(&path) {
+            self.open_here(id, path);
+            return self.command(tab, "review-flashcards");
+        }
+        self.review_arrival = path.canonicalize().ok();
+        self.open_here(id, path);
+    }
+
     fn paper_identified(&self, id: TabId, path: &Path, identity: PaperIdentity) {
         let found = PaperFileIdentity {
             path: path.to_string_lossy().into_owned(),
@@ -247,7 +257,7 @@ impl Host {
         self.shell(id, &format!("paperFileIdentified({json})"));
     }
 
-    /// The Papers page asks which paper `pdf` is: answered from what was remembered, or
+    /// The Library asks which paper `pdf` is: answered from what was remembered, or
     /// the PDF is read off the window thread and handed to the page to read its text.
     pub fn read_paper(&mut self, id: TabId, pdf: PathBuf) {
         if !self.in_folder(id, &pdf) {

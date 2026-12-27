@@ -74,5 +74,7 @@ impl Host {
     fn cancel_quit(&mut self) {
         self.quitting = false;
         self.closing.clear();
+        // Restart to Update waits for the next quit.
+        self.updates.restart = false;
     }
 }

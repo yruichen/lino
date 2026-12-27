@@ -148,6 +148,7 @@ fn queries_honor_unicode_regex_case_whole_word_and_cancel_before_or_after_dispat
     )
     .unwrap();
     fs::write(dir.path().join("binary"), [0, 255]).unwrap();
+    fs::write(dir.path().join("figure.pdf"), b"%PDF-1.7 hello").unwrap();
     let workspace = WorkspaceRuntime::open(dir.path()).unwrap();
     let names = workspace.search(1, options("中文", false)).unwrap();
     assert_eq!(names.hits[0].path, "nested/中文.md");
@@ -158,7 +159,8 @@ fn queries_honor_unicode_regex_case_whole_word_and_cancel_before_or_after_dispat
         results.hits.iter().map(|h| h.line).collect::<Vec<_>>(),
         [1, 3]
     );
-    assert_eq!(results.skipped, 1);
+    // A binary file or a PDF isn't text to search, not a file that "could not be read".
+    assert_eq!(results.skipped, 0);
     query.case_sensitive = true;
     assert!(workspace.search(3, query).unwrap().hits.is_empty());
     let mut regex = options("^你.+$", true);

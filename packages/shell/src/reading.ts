@@ -9,7 +9,8 @@ import { PdfView } from './pdf.ts';
 import { readingFind } from './reading-find.ts';
 import { changed, post } from './state.ts';
 import { showMenu } from './context.ts';
-import { t } from './i18n.ts';
+import { textButton } from './controls.ts';
+import { t, keys } from './i18n.ts';
 import { readAloud, speechAvailable, stopReading, type SpeechTarget } from './reading-speech.ts';
 
 // A PDF read in its own tab. The host serves the file to this page and keeps the reader's
@@ -60,6 +61,16 @@ export const pageBookmarked = (): boolean => bookmarks.some(bookmark => bookmark
 function state(): ReadingState {
   return { position: { page: page + 1, fraction }, bookmarks, highlights, ...(status ? { status } : {}) };
 }
+/** A mark or a status changed here that the Papers window lists too. */
+let listed = false;
+
+/** The host wrote the state beside the PDF: the Papers window gathers it again. */
+export function readingKept(): void {
+  if (!listed) return;
+  listed = false;
+  post({ kind: 'lists-changed' });
+}
+
 /** Marks are kept at once; the place once scrolling pauses. */
 function keep(now: boolean): void {
   clearTimeout(saveTimer);
@@ -146,9 +157,10 @@ export function readingFailed(message: string): void {
 }
 
 /** Puts this paper on the reading list, marks it finished, or takes it off: from the
- * paper bar, the palette, or the Papers page while this tab reads it. */
+ * paper bar, the palette, or the Papers window while this tab reads it. */
 export function setReadingStatus(next: ReadingStatus | null): void {
   status = next;
+  listed = true;
   keep(true);
   renderPaper();
   changed();
@@ -304,6 +316,7 @@ export function highlightSelection(): boolean {
     ...pieces.map(piece => ({ id: newId(), page: piece.index + 1, rects: piece.rects, text: piece.text })),
   ];
   drawMarks();
+  listed = true;
   keep(true);
   document.getSelection()?.removeAllRanges();
   hideSelectionMenu();
@@ -317,6 +330,7 @@ export function removeHighlight(id: string): void {
   highlights = highlights.filter(mark => mark.id !== id);
   if (commentBox?.dataset.mark === id) closeComment();
   drawMarks();
+  listed = true;
   keep(true);
   changed();
 }
@@ -348,6 +362,7 @@ export function setComment(id: string, comment: string): void {
     const { comment: _, ...rest } = mark;
     return text ? { ...rest, comment: text } : rest;
   });
+  listed = true;
   keep(true);
   drawMarks();
   changed();
@@ -372,6 +387,7 @@ export function editComment(id: string, x: number, y: number): void {
   quote.className = 'reader-comment-quote';
   quote.textContent = mark.text.split(/\s+/).join(' ').trim();
   const field = document.createElement('textarea');
+  field.className = 'field';
   field.value = mark.comment ?? '';
   field.placeholder = t('reading.commentPlaceholder', 'What do you make of this passage?');
   field.maxLength = 4000;
@@ -387,21 +403,17 @@ export function editComment(id: string, x: number, y: number): void {
   };
   const buttons = document.createElement('div');
   buttons.className = 'reader-comment-buttons';
-  const button = (label: string, run: () => void, primary = false) => {
-    const element = document.createElement('button');
-    element.textContent = label;
-    element.classList.toggle('primary', primary);
-    element.addEventListener('click', run);
-    return element;
-  };
   if (mark.comment)
     buttons.append(
-      button(t('reading.removeComment', 'Remove'), () => {
+      textButton(t('reading.removeComment', 'Remove'), () => {
         field.value = '';
         save();
       }),
     );
-  buttons.append(button(t('button.cancel', 'Cancel'), cancel), button(t('button.save', 'Save'), save, true));
+  buttons.append(
+    textButton(t('button.cancel', 'Cancel'), cancel),
+    textButton(t('button.save', 'Save'), save, 'primary'),
+  );
   // Return makes a new line; ⌘Return saves, as in a message; Escape leaves it as it was.
   field.addEventListener('keydown', event => {
     if (event.isComposing) return;
@@ -427,21 +439,21 @@ export function editComment(id: string, x: number, y: number): void {
 const selectionMenu = document.createElement('div');
 selectionMenu.className = 'reader-selection-menu';
 selectionMenu.hidden = true;
-const highlightButton = document.createElement('button');
-highlightButton.textContent = t('reading.highlight', 'Highlight');
-highlightButton.title = `${t('reading.highlightTitle', 'Highlight and quote in the note')} (⌃⌘H)`;
+const highlightButton = textButton(t('reading.highlight', 'Highlight'), () => highlightSelection(), 'small');
+highlightButton.title = keys(`${t('reading.highlightTitle', 'Highlight and quote in the note')} (⌃⌘H)`);
 // Keeps the selection: a press on the button would otherwise clear it first.
 highlightButton.addEventListener('mousedown', event => event.preventDefault());
-highlightButton.addEventListener('click', () => highlightSelection());
 selectionMenu.append(highlightButton);
 // Reads the selected text aloud, where the system has a voice.
-const readButton = document.createElement('button');
-readButton.textContent = t('reading.readAloud', 'Read Aloud');
+const readButton = textButton(
+  t('reading.readAloud', 'Read Aloud'),
+  () => {
+    hideSelectionMenu();
+    void readAloud(speechTarget);
+  },
+  'small',
+);
 readButton.addEventListener('mousedown', event => event.preventDefault());
-readButton.addEventListener('click', () => {
-  hideSelectionMenu();
-  void readAloud(speechTarget);
-});
 if (speechAvailable()) selectionMenu.append(readButton);
 
 /** What Read Aloud reads from: this tab's paper, from the first line in view. */
@@ -526,8 +538,8 @@ document.addEventListener('keydown', event => {
   }
 });
 
-// Which paper this is, above its pages: My Library's entry with Cite, or the identifier
-// the PDF names with Add to My Library, looked up online only when pressed.
+// Which paper this is, above its pages: My References' entry with Cite, or the identifier
+// the PDF names with Add to My References, looked up online only when pressed.
 const paperBar = document.createElement('div');
 paperBar.className = 'reader-paper';
 paperBar.hidden = true;
@@ -538,7 +550,7 @@ let lookup: 'waiting' | EntryLookup | undefined;
 
 export const paperIdentity = (): PaperIdentity | undefined => identity;
 
-/** Asks the host which paper this is, again after My Library changes. */
+/** Asks the host which paper this is, again after My References changes. */
 export function identifyPaper(): void {
   if (identityText) post({ kind: 'paper-identity', text: identityText });
 }
@@ -555,12 +567,7 @@ export function paperLookedUp(found: EntryLookup): void {
   renderPaper();
 }
 
-function paperButton(label: string, run: () => void): HTMLButtonElement {
-  const button = document.createElement('button');
-  button.textContent = label;
-  button.addEventListener('click', run);
-  return button;
-}
+const paperButton = (label: string, run: () => void): HTMLButtonElement => textButton(label, run, 'small');
 
 function paperText(className: string, value: string, title = value): HTMLSpanElement {
   const span = document.createElement('span');
@@ -598,7 +605,7 @@ function renderPaper(): void {
     if (who) parts.push(paperText('paper-who', who));
     parts.push(paperText('paper-title', found.title ?? found.doi));
     parts.push(
-      paperButton(t('reading.addEntry', 'Add to %@', identity?.library ?? 'My Library'), () => {
+      paperButton(t('reading.addEntry', 'Add to %@', identity?.library ?? 'My References'), () => {
         lookup = undefined;
         post({ kind: 'paper-add', entry: found.text, key: found.key });
         renderPaper();
@@ -618,11 +625,11 @@ function renderPaper(): void {
           'paper-title',
           identity?.library
             ? t('reading.notInLibrary', 'Not in %@', identity.library)
-            : t('reading.noLibraryYet', 'No library chosen'),
+            : t('reading.noLibraryYet', 'My References is not set up'),
         ),
       );
     parts.push(
-      paperButton(t('reading.lookUp', 'Add to My Library…'), () => {
+      paperButton(t('reading.lookUp', 'Add to My References…'), () => {
         lookup = 'waiting';
         post({ kind: 'paper-look-up', identifier });
         renderPaper();

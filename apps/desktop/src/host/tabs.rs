@@ -61,6 +61,7 @@ impl Host {
                 "tab": id,
                 "activeTab": id,
                 "chosenTab": id,
+                "current": self.current_entry(id),
                 "presentation": self.presentation,
                 "sidebarView": self.frames.get(&frame).map(|entry| &entry.sidebar_view),
             }),
@@ -130,11 +131,14 @@ impl Host {
         let next = entry.tabs[(index + if forward { 1 } else { count - 1 }) % count];
         self.select_tab(next);
     }
-    /// What a tab is called: its file's name, or "Untitled", "Untitled 2", … by the
-    /// number its untitled document took.
+    /// What a tab is called: its file's name, also while the file is still opening, or
+    /// "Untitled", "Untitled 2", … by the number its untitled document took.
     pub fn tab_label(&self, tab: &Tab) -> String {
         if let Some(label) = &tab.document.label {
             return label.clone();
+        }
+        if let Some(name) = tab.coming.as_ref().and_then(|path| path.file_name()) {
+            return name.to_string_lossy().into_owned();
         }
         let untitled = self.text("document.untitled", "Untitled", &[]);
         match tab.untitled {
@@ -159,13 +163,28 @@ impl Host {
             .get(&frame)
             .map(|entry| entry.tabs.as_slice())
             .unwrap_or_default();
+        let labels: Vec<(TabId, String)> = tabs
+            .iter()
+            .filter_map(|id| Some((*id, self.tab_label(self.tabs.get(id)?))))
+            .collect();
         Value::Array(
-            tabs.iter()
-                .filter_map(|id| {
+            labels
+                .iter()
+                .filter_map(|(id, label)| {
                     let tab = self.tabs.get(id)?;
+                    // Projects each have a main.tex: two tabs of one name also say which
+                    // folder each is in.
+                    let shared = labels.iter().filter(|(_, other)| other == label).count() > 1;
+                    let folder = shared
+                        .then(|| tab.coming.clone().or_else(|| self.document_file(*id)))
+                        .flatten()
+                        .and_then(|path| {
+                            Some(path.parent()?.file_name()?.to_string_lossy().into_owned())
+                        });
                     Some(json!({
                         "id": id,
-                        "label": self.tab_label(tab),
+                        "label": label,
+                        "folder": folder,
                         "dirty": tab.document.dirty,
                     }))
                 })
@@ -213,7 +232,7 @@ impl Host {
         if tab.reading.is_some() {
             self.end_reading(id);
         }
-        // A PDF its Papers page was reading for its identifier.
+        // A PDF the Library was reading for its identifier.
         if let Ok(mut files) = self.pdfs.lock() {
             files.remove(&format!("identify/{id}.pdf"));
         }

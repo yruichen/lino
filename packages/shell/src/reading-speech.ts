@@ -11,6 +11,7 @@ import {
   type SpokenSentence,
   type TextPlace,
 } from './pdf-speech.ts';
+import { textButton } from './controls.ts';
 import { t } from './i18n.ts';
 
 /** The voice: the system's speech synthesis in the app, a stand-in in tests. */
@@ -67,13 +68,8 @@ bar.setAttribute('role', 'toolbar');
 bar.hidden = true;
 const label = document.createElement('span');
 label.className = 'reader-speech-label';
-const pauseButton = document.createElement('button');
-pauseButton.type = 'button';
-pauseButton.addEventListener('click', () => pauseReading());
-const stopButton = document.createElement('button');
-stopButton.type = 'button';
-stopButton.className = 'reader-speech-stop';
-stopButton.addEventListener('click', () => stopReading());
+const pauseButton = textButton('', () => pauseReading(), 'small');
+const stopButton = textButton('', () => stopReading(), 'small');
 for (const button of [pauseButton, stopButton]) button.addEventListener('mousedown', event => event.preventDefault());
 bar.append(label, pauseButton, stopButton);
 

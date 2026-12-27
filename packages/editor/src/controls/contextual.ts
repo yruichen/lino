@@ -63,6 +63,15 @@ export function contextualControls<Value>(
   ];
 }
 
+/** Suggestions and cards stay inside the editor: the window holds more than the editor
+ * (the sidebar, a LaTeX document's PDF beside it), and what spills over is hidden under it. */
+export const tooltipRoom = tooltips({
+  tooltipSpace: view => {
+    const rect = view.scrollDOM.getBoundingClientRect();
+    return { left: rect.left + 12, right: rect.right - 12, top: rect.top + 8, bottom: rect.bottom - 8 };
+  },
+});
+
 export const contextualViewport = [
   contextOwner,
   EditorView.domEventHandlers({
@@ -77,10 +86,5 @@ export const contextualViewport = [
       return false;
     },
   }),
-  tooltips({
-    tooltipSpace: view => {
-      const rect = view.scrollDOM.getBoundingClientRect();
-      return { left: rect.left + 12, right: rect.right - 12, top: rect.top + 8, bottom: rect.bottom - 8 };
-    },
-  }),
+  tooltipRoom,
 ];

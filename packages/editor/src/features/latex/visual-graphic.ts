@@ -26,13 +26,23 @@ export function graphicsPaths(doc: Text): string[] {
   return paths;
 }
 
-/** The files to try for an \includegraphics path, in order; empty when it can't be drawn. */
-export function graphicCandidates(path: string, folders: readonly string[]): string[] {
+/** The files to try for an \includegraphics path, in order; empty when it can't be drawn.
+ * `main` leads from this file's folder to its main file's, like `../` for a chapter in its own
+ * folder: TeX runs in the main file's folder, so a chapter's figures are found from there. */
+export function graphicCandidates(path: string, folders: readonly string[], main = ''): string[] {
   const extension = /\.[A-Za-z0-9]+$/.exec(path.replace(/^.*\//, ''));
   if (extension && !DRAWN.test(path)) return [];
   const names = extension ? [path] : EXTENSIONS.map(ending => path + ending);
-  const roots = path.startsWith('/') ? [''] : ['', ...folders];
-  return roots.flatMap(root => names.map(name => root + name)).slice(0, 24);
+  const here = ['', ...folders];
+  const roots = path.startsWith('/') ? [''] : main ? [...here.map(root => main + root), ...here] : here;
+  return roots.flatMap(root => names.map(name => root + name)).slice(0, 36);
+}
+
+/** The way from a file the main file reads in, named from the main file's folder, back to
+ * that folder: `../` for `chapters/intro.tex`. */
+export function mainFolder(current: string | undefined): string {
+  if (!current || current.startsWith('/') || current.startsWith('../')) return '';
+  return '../'.repeat(current.split('/').length - 1);
 }
 
 /** The width an option list asks for, as a share of the text width, like `width=0.8\linewidth`. */

@@ -5,7 +5,8 @@ import type { EditorPreferences } from '@lino/protocol/generated/EditorPreferenc
 import type { UserSnippet } from '@lino/protocol/generated/UserSnippet';
 import { lino, setPreference } from '../state.ts';
 import { t } from '../i18n.ts';
-import { button, buttons, group, row, segmented } from './controls.ts';
+import { textButton as button } from '../controls.ts';
+import { buttons, group, row, segmented } from './controls.ts';
 
 type Language = 'markdown' | 'latex';
 interface Draft {
@@ -87,7 +88,7 @@ function save(value: EditorPreferences): void {
 function form(value: EditorPreferences): HTMLElement {
   const current = draft!;
   const name = document.createElement('input');
-  name.className = 'text-input snippet-name';
+  name.className = 'field text-input snippet-name';
   name.placeholder = 'table';
   name.value = current.snippet.name;
   name.spellcheck = false;
@@ -97,13 +98,13 @@ function form(value: EditorPreferences): HTMLElement {
   prefixed.className = 'snippet-prefix';
   prefixed.append(';', name);
   const description = document.createElement('input');
-  description.className = 'text-input';
+  description.className = 'field text-input';
   description.placeholder = t('settings.snippetDescriptionPlaceholder', 'Shown in the list');
   description.value = current.snippet.description;
   description.maxLength = 80;
   description.addEventListener('input', () => (current.snippet.description = description.value));
   const body = document.createElement('textarea');
-  body.className = 'snippet-body';
+  body.className = 'field snippet-body';
   body.rows = 6;
   body.spellcheck = false;
   body.value = current.snippet.body;

@@ -2,8 +2,9 @@
 // Typing searches after a short pause; the host walks the folder on a worker thread and
 // answers with the matching lines, which are listed under their file. Choosing a line
 // opens the file there. A newer search replaces the one before it.
+import { searchBox } from './controls.ts';
 import { t } from './i18n.ts';
-import { icon } from './icons.ts';
+import { fileIcon, icon } from './icons.ts';
 import type { Row } from './rows.ts';
 import { post, state } from './state.ts';
 
@@ -39,10 +40,9 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 let rerender: () => void = () => {};
 
 const field = document.createElement('input');
-field.className = 'sidebar-filter folder-search-field';
-field.type = 'search';
-field.spellcheck = false;
+field.className = 'folder-search-field';
 field.autocomplete = 'off';
+const box = searchBox(field, 'sidebar-search');
 
 /** Ids grow across windows and reloads, since the host drops an id it has seen. */
 function nextId(): number {
@@ -116,6 +116,18 @@ export function markMatches(element: HTMLElement, line: string, pattern: RegExp 
   if (at < line.length) element.append(line.slice(at));
 }
 
+/** A long line, shown from a little before its first match, so the narrow sidebar row
+ * shows the match and not only the words ahead of it. */
+export function nearMatch(line: string, pattern: RegExp | null, lead = 16): string {
+  if (!pattern) return line;
+  pattern.lastIndex = 0;
+  const first = [...line.matchAll(pattern)].find(match => match[0])?.index ?? 0;
+  pattern.lastIndex = 0;
+  if (first <= lead + 8) return line;
+  const start = line.lastIndexOf(' ', first - lead) + 1 || first - lead;
+  return `…${line.slice(start)}`;
+}
+
 function baseName(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1);
 }
@@ -142,7 +154,7 @@ export function folderSearchControls(again: () => void): HTMLElement[] {
     }
   };
   const choices = document.createElement('div');
-  choices.className = 'paper-filters folder-search-options';
+  choices.className = 'folder-search-options';
   const toggles: [keyof FolderSearchOptions, string, string][] = [
     ['caseSensitive', 'Aa', t('search.matchCase', 'Match Case')],
     ['wholeWord', 'ab', t('search.wholeWord', 'Whole Words')],
@@ -160,7 +172,7 @@ export function folderSearchControls(again: () => void): HTMLElement[] {
     });
     choices.append(button);
   }
-  return [field, choices];
+  return [box, choices];
 }
 
 /** The rows to show, and what to say above or instead of them. */
@@ -197,7 +209,7 @@ export function folderSearchRows(): { rows: Row[]; notes: string[]; empty: strin
       key: `file:${path}`,
       render(element) {
         element.classList.add('search-file');
-        element.innerHTML = `${icon(open ? 'chevronDown' : 'chevronRight', 12)}${icon('file', 14)}<span class="label"></span><span class="search-folder"></span><span class="search-count"></span>`;
+        element.innerHTML = `${icon(open ? 'chevronDown' : 'chevronRight', 12)}${fileIcon(path)}<span class="label"></span><span class="search-folder"></span><span class="search-count"></span>`;
         element.querySelector('.label')!.textContent = baseName(path);
         element.querySelector('.search-folder')!.textContent = path.includes('/')
           ? path.slice(0, path.lastIndexOf('/'))
@@ -220,7 +232,7 @@ export function folderSearchRows(): { rows: Row[]; notes: string[]; empty: strin
           element.innerHTML = '<span class="search-line"></span><span class="label"></span>';
           element.querySelector('.search-line')!.textContent = String(hit.line);
           const preview = hit.preview.trimStart();
-          markMatches(element.querySelector<HTMLElement>('.label')!, preview, pattern);
+          markMatches(element.querySelector<HTMLElement>('.label')!, nearMatch(preview, pattern), pattern);
           element.title = `${path}:${hit.line}\n${preview}`;
         },
         activate: () => post({ kind: 'open-hit', path, line: hit.line }),

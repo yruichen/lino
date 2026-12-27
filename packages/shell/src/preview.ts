@@ -1,8 +1,11 @@
 import { icon, type IconName } from './icons.ts';
 import { PdfView } from './pdf.ts';
-import { changed, lino, post, state, values, type CompileInfo, type DocumentInfo } from './state.ts';
-import { t } from './i18n.ts';
+import { baseName, changed, lino, post, state, values, type CompileInfo, type DocumentInfo } from './state.ts';
+import { textButton } from './controls.ts';
+import { t, keys } from './i18n.ts';
 import { ENGINES, stateLabel } from './compile-state.ts';
+import { plainMessage } from './compile-messages.ts';
+import { engineMenu } from './engine-menu.ts';
 import { previewActions } from './preview-actions.ts';
 
 // A LaTeX document's PDF beside its source: a header with the compile's state, the
@@ -111,11 +114,15 @@ export function documentChanged(document: DocumentInfo): void {
   autoTimer = setTimeout(compileLatex, values()?.latex_auto_compile_delay ?? 1500);
 }
 
+/** A comfortable editor: line numbers and some forty-five characters of source, and the space around it. */
+const EDITOR_WIDTH = 576;
+
 function applyWidth(): void {
-  // Half the panes by default; the editor keeps at least a readable column.
+  // Half the panes by default, but the editor gets a comfortable line first: when the
+  // inspector opens or the window is small, the PDF gives up the room.
   const inspector = document.getElementById('inspector');
   const total = panes.clientWidth - (inspector?.offsetWidth ?? 0);
-  const chosen = width || total / 2;
+  const chosen = width || Math.min(total / 2, total - EDITOR_WIDTH);
   const clamped = Math.round(Math.min(Math.max(chosen, 240), Math.max(240, total - 320)));
   preview.style.width = `${clamped}px`;
 }
@@ -157,7 +164,7 @@ function button(
 ): HTMLButtonElement {
   const element = document.createElement('button');
   element.className = 'icon-button';
-  element.title = options.shortcut ? `${label}  ${options.shortcut}` : label;
+  element.title = options.shortcut ? keys(`${label}  ${options.shortcut}`) : label;
   element.setAttribute('aria-label', label);
   if (options.pressed !== undefined) element.setAttribute('aria-pressed', String(options.pressed));
   element.disabled = options.enabled === false;
@@ -186,7 +193,7 @@ function forward(compile: CompileInfo | null): void {
       .map(item => ({
         line: item.line!,
         severity: item.severity === 'error' ? 'error' : 'warning',
-        message: item.message,
+        message: plainMessage(item.message),
       })),
   );
   shareSymbols();
@@ -218,6 +225,9 @@ export function shareSymbols(): void {
     })),
     sites: project?.labels.map(({ name, file, line }) => ({ name, file, line })),
     current: project?.current,
+    preamble: project?.preamble,
+    included: project?.included,
+    numbers: Object.fromEntries((forwarded?.symbols?.numbers ?? []).map(({ label, number }) => [label, number])),
     // A key is known to be missing only when every `.bib` the project names was read,
     // and a label only when the whole project, from its main file, was.
     complete: {
@@ -244,14 +254,21 @@ export function renderPreview(): void {
   const status = document.createElement('span');
   status.className = `preview-state ${label.tone}`;
   status.textContent = label.text;
-  const engine = document.createElement('span');
+  const engine = document.createElement('button');
   engine.className = 'preview-engine';
   engine.textContent = compile?.engine ? (ENGINES[compile.engine] ?? '') : '';
+  engine.title = t('latex.chooseEngine', 'Choose the engine');
+  engine.setAttribute('aria-haspopup', 'menu');
+  engine.hidden = !engine.textContent;
+  engine.addEventListener('click', () => {
+    const { left, bottom } = engine.getBoundingClientRect();
+    engineMenu(left, bottom + 4);
+  });
   const spacer = document.createElement('span');
   spacer.className = 'preview-spacer';
   const run = document.createElement('button');
-  run.className = 'preview-compile';
-  run.title = `${t('latex.compile', 'Compile LaTeX')}  ⌘B`;
+  run.className = 'button small preview-compile';
+  run.title = keys(`${t('latex.compile', 'Compile LaTeX')}  ⌘B`);
   run.disabled = label.tone === 'busy';
   run.innerHTML = icon('play', 11);
   const runLabel = document.createElement('span');
@@ -323,24 +340,19 @@ function missingTex(): HTMLElement {
     engine === 'tectonic' || engine === 'context'
       ? t(
           'latex.missingEngineDetail',
-          'This project compiles with %@, which was not found on this computer. Install it, or choose another engine in the Compile section of the Project page.',
+          'This project compiles with %@, which was not found on this computer. Install it, or click its name above to choose another engine.',
           ENGINES[engine],
         )
       : t(
           'latex.missingDetail',
           'Lino compiles with latexmk from a TeX distribution: MacTeX on macOS, MiKTeX on Windows or TeX Live on Linux. Install one, then compile again; Lino finds it without restarting.',
         );
-  const get = document.createElement('button');
-  get.className = 'pill';
-  get.textContent = t('latex.getTex', 'Download TeX…');
-  get.addEventListener('click', () => post({ kind: 'get-tex' }));
-  const again = document.createElement('button');
-  again.className = 'pill';
-  again.textContent = t('latex.compileAgain', 'Compile Again');
-  again.addEventListener('click', compileLatex);
   const actions = document.createElement('div');
   actions.className = 'setting-row';
-  actions.append(get, again);
+  actions.append(
+    textButton(t('latex.getTex', 'Download TeX…'), () => post({ kind: 'get-tex' })),
+    textButton(t('latex.compileAgain', 'Compile Again'), () => compileLatex()),
+  );
   box.append(title, detail, actions);
   return box;
 }
@@ -357,14 +369,17 @@ function problemRows(): HTMLElement[] {
       const line = item.line;
       const row = document.createElement(line ? 'button' : 'div');
       row.className = `preview-problem ${item.severity}`;
+      const message = document.createElement('span');
+      message.className = 'preview-message';
+      message.textContent = plainMessage(item.message);
       const where = document.createElement('span');
       where.className = 'preview-line';
       // A line in another file of the project names that file.
-      where.textContent = line ? (own ? `${line}` : `${item.file!.replace(/^\.\//, '')}:${line}`) : '';
-      const message = document.createElement('span');
-      message.className = 'preview-message';
-      message.textContent = item.message;
-      row.append(where, message);
+      const at = line ? t('latex.lineNumber', 'Line %ld', line.toLocaleString()) : '';
+      where.textContent = line && !own ? `${baseName(item.file!)} · ${at}` : at;
+      // TeX's own words, which are the ones to search for.
+      row.title = item.message;
+      row.append(message, where);
       // Another file of the project opens at the line.
       if (line)
         row.addEventListener('click', () => {

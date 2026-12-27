@@ -154,6 +154,12 @@ class Writer {
       }
       case 'Image':
         return this.graphic(node);
+      case 'NoteLink': {
+        // Another note isn't part of the .tex, so `[[note]]` and `[[note|label]]` read as
+        // their words, as they do in every other export; `[[#Heading]]` as the heading's.
+        const shown = node.getChild('NoteLabel') ?? node.getChild('NoteTarget');
+        return shown ? escapeLatex(this.slice(shown).trim().replace(/^#\s*/, '')) : '';
+      }
       case 'Citation':
         return this.citation(node);
       case 'CrossReference':
@@ -537,19 +543,25 @@ export function markdownToLatex(text: string, options: LatexOptions): string {
     writer.footnotes.get(id)!.body = writer.footnoteBody(body).trim();
   }
 
-  // The title: the front matter's, or a document's one top heading when it opens it.
+  // The title: the front matter's, or a document's one top heading when it opens it. A
+  // note with both, the heading repeating the front matter's title, gets it once.
   const fmTitle = frontMatterValue(source, 'title');
-  if (fmTitle) writer.title = markdownText(fmTitle, options);
-  else {
-    const headings: SyntaxNode[] = [];
-    for (let child = top.firstChild; child; child = child.nextSibling)
-      if (/Heading1$/.test(child.name)) headings.push(child);
-    let first = top.firstChild;
-    while (first && first.name === 'FrontMatter') first = first.nextSibling;
-    if (headings.length === 1 && first?.from === headings[0].from && !headings[0].getChild('CrossLabel')) {
-      writer.title = writer.inline(headings[0], headings[0].from, headings[0].to, new Set(['HeaderMark'])).trim();
-      writer.skipped.add(headings[0].from);
-    }
+  const headings: SyntaxNode[] = [];
+  for (let child = top.firstChild; child; child = child.nextSibling)
+    if (/Heading1$/.test(child.name)) headings.push(child);
+  let first = top.firstChild;
+  while (first && first.name === 'FrontMatter') first = first.nextSibling;
+  const openingTitle =
+    headings.length === 1 && first?.from === headings[0].from && !headings[0].getChild('CrossLabel')
+      ? writer.inline(headings[0], headings[0].from, headings[0].to, new Set(['HeaderMark'])).trim()
+      : null;
+  const same = (a: string, b: string) => a.replace(/\s+/g, ' ').toLowerCase() === b.replace(/\s+/g, ' ').toLowerCase();
+  if (fmTitle) {
+    writer.title = markdownText(fmTitle, options);
+    if (openingTitle !== null && same(openingTitle, writer.title)) writer.skipped.add(headings[0].from);
+  } else if (openingTitle !== null) {
+    writer.title = openingTitle;
+    writer.skipped.add(headings[0].from);
   }
 
   // A closing References heading with nothing under it is where the list goes.

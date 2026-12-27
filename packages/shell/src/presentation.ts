@@ -1,10 +1,8 @@
 // The sidebar's presentation: its page, whether it shows and its width, which the edge
 // beside it drags to change; and whether the inspector shows, and which of its tabs.
 import { changed, post, state, type SidebarPage } from './state.ts';
-import { relistPapers } from './papers.ts';
-import { relistHighlights } from './highlights.ts';
-import { relistReview } from './review.ts';
 import { focusFolderSearch } from './folder-search.ts';
+import { panelArrives } from './motion.ts';
 
 /** Remembers the sidebar's width, page and visibility for new windows and the next launch. */
 export function savePresentation(): void {
@@ -19,13 +17,15 @@ export function savePresentation(): void {
     },
   });
 }
+function sidebarArrives(): void {
+  panelArrives(document.getElementById('sidebar')!, 'left');
+}
 export function setPage(page: SidebarPage): void {
-  if (page === 'papers') relistPapers();
-  if (page === 'highlights') relistHighlights();
-  if (page === 'review') relistReview();
+  const hidden = state.collapsed;
   state.page = page;
   state.collapsed = false;
   changed();
+  if (hidden) sidebarArrives();
   savePresentation();
 }
 /** Find in Folder: shows its page with the keyboard in its field. */
@@ -36,6 +36,7 @@ export function findInFolder(): void {
 export function toggleSidebar(): void {
   state.collapsed = !state.collapsed;
   changed();
+  if (!state.collapsed) sidebarArrives();
   savePresentation();
 }
 

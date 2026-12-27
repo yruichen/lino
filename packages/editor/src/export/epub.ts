@@ -76,6 +76,8 @@ nav.contents ul, nav#toc ol { list-style: none; padding-left: 1em; }
 .footnotes { font-size: 0.9em; }
 `;
 
+const MATHML = 'http://www.w3.org/1998/Math/MathML';
+
 /** Formulas as their MathML, which KaTeX renders beside its own HTML. */
 function keepMathML(root: Element): void {
   for (const formula of [...root.querySelectorAll('.katex-display, .katex')]) {
@@ -83,8 +85,35 @@ function keepMathML(root: Element): void {
     const math = formula.querySelector('math');
     if (!math) continue;
     if (formula.classList.contains('katex-display')) math.setAttribute('display', 'block');
+    annotateSource(math);
     formula.replaceWith(math);
   }
+}
+
+/** The page's sanitizer drops KaTeX's `<semantics>` and `<annotation>` tags but keeps the
+ * TeX source they held, so it stands as loose text in the formula, which a reader shows
+ * after the typeset formula ("O(nk)O(nk)"). In a book the MathML is all there is, so the
+ * source goes back into an annotation, which readers keep for copying and leave unseen. */
+function annotateSource(math: Element): void {
+  const loose = [...math.childNodes].filter(node => node.nodeType === 3);
+  if (!loose.length) return;
+  const source = loose
+    .map(node => node.textContent ?? '')
+    .join('')
+    .trim();
+  for (const node of loose) node.remove();
+  if (!source) return;
+  const document = math.ownerDocument;
+  const semantics = document.createElementNS(MATHML, 'semantics');
+  const only = math.childNodes.length === 1 ? math.firstElementChild : null;
+  const presentation = only ?? document.createElementNS(MATHML, 'mrow');
+  if (!only) presentation.append(...math.childNodes);
+  semantics.append(presentation);
+  const annotation = document.createElementNS(MATHML, 'annotation');
+  annotation.setAttribute('encoding', 'application/x-tex');
+  annotation.textContent = source;
+  semantics.append(annotation);
+  math.append(semantics);
 }
 
 /** What reads well in a book: no scroll boxes, checkboxes as marks, pictures as files. */

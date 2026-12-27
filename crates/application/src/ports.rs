@@ -48,6 +48,16 @@ pub trait CompilerPort: Send + Sync {
     /// reruns only what changed. Without one, every compile starts from nothing.
     fn configure_cache(&self, _root: std::path::PathBuf) {}
 
+    /// What a cached earlier build of `root` with `profile` left, so a project reopened
+    /// later shows its last result, warnings included, before it recompiles.
+    fn last_build(
+        &self,
+        _root: &std::path::Path,
+        _profile: crate::compile::CompileProfile,
+    ) -> Option<crate::compile::CachedBuild> {
+        None
+    }
+
     fn compile(
         &self,
         request: &CompileRequest,

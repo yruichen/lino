@@ -713,3 +713,20 @@ test('a save requested during another save waits for it, then commits the newer 
     h.dispose();
   }
 });
+test('undoing back to the saved text leaves a saved document clean', async () => {
+  const h = harness(1000, { file_ref: '1', label: 'note.md', saved_revision: '0' });
+  try {
+    h.setText('x');
+    const first = await h.request();
+    h.reply(first, applied('1', '1', { file_ref: '1', saved_revision: '0' }));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert(h.session.dirty);
+    h.setText('');
+    const second = await h.request();
+    h.reply(second, applied('2', '2', { file_ref: '1', saved_revision: '0', dirty: false }));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert(!h.session.dirty);
+  } finally {
+    h.dispose();
+  }
+});

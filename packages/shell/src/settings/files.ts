@@ -4,7 +4,8 @@ import type { EditorPreferences } from '@lino/protocol/generated/EditorPreferenc
 import { icon } from '../icons.ts';
 import { baseName, post, state } from '../state.ts';
 import { t } from '../i18n.ts';
-import { button, buttons, group, row, segmented, select, set, switchRow } from './controls.ts';
+import { searchBox, textButton } from '../controls.ts';
+import { buttons, group, row, segmented, select, set, switchRow } from './controls.ts';
 
 let folderFilter = '';
 
@@ -42,19 +43,17 @@ function folderList(): HTMLElement {
     for (const { row, text } of rows) row.hidden = !!query && !text.includes(query);
     empty.hidden = !query || rows.some(({ row }) => !row.hidden);
   };
-  const header = buttons(button(t('navigation.addFolder', 'Add Folder…'), () => post({ kind: 'choose-folder' })));
+  const header = buttons(textButton(t('navigation.addFolder', 'Add Folder…'), () => post({ kind: 'choose-folder' })));
   const parts: HTMLElement[] = [header];
   if (locations.length > 6) {
     const search = document.createElement('input');
-    search.type = 'search';
-    search.className = 'text-input';
     search.placeholder = t('settings.filterFolders', 'Filter folders');
     search.value = folderFilter;
     search.addEventListener('input', () => {
       folderFilter = search.value;
       filter();
     });
-    header.append(search);
+    header.append(searchBox(search));
   } else folderFilter = '';
   filter();
   if (locations.length) parts.push(list, empty);

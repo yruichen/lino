@@ -1,6 +1,7 @@
 import { icon, type IconName } from './icons.ts';
 import { post, state } from './state.ts';
 import { t } from './i18n.ts';
+import { dialogArrives } from './motion.ts';
 import { readingShown } from './reading.ts';
 
 // Export: one sheet that lists the formats this document can be saved as, each with what
@@ -126,7 +127,7 @@ function render(): void {
   const close = document.createElement('button');
   close.className = 'icon-button settings-close';
   close.title = t('menu.close', 'Close');
-  close.innerHTML = icon('close', 18);
+  close.innerHTML = icon('close', 16);
   close.addEventListener('click', closeExport);
   header.append(title, close);
   const list = document.createElement('div');
@@ -169,6 +170,8 @@ export function showExport(): void {
   if (!shown.length) return;
   const last = shown.findIndex(format => format.id === recall());
   chosen = Math.max(0, last);
-  if (!backdrop.isConnected) document.getElementById('overlay')!.append(backdrop);
+  const opening = !backdrop.isConnected;
+  if (opening) document.getElementById('overlay')!.append(backdrop);
   render();
+  if (opening) dialogArrives(backdrop, backdrop.firstElementChild!);
 }

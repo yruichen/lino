@@ -1,4 +1,4 @@
-//! My Library: the user's own `.bib` of references, opened from File ▸ My Library, the
+//! My References: the user's own `.bib`, "the library" in the code, opened from File, the
 //! Dock menu, the command palette or Settings. Settings keep only its path; the file is
 //! an ordinary document the user can see, back up, sync and open in other tools. The
 //! first use creates `Documents/Lino/library.bib` or adopts a `.bib` the user picks.
@@ -11,7 +11,7 @@ fn default_library() -> Option<PathBuf> {
 }
 
 impl Host {
-    /// Opens My Library, or sets it up first when there is none or it has gone missing.
+    /// Opens My References, or sets it up first when there is none or it has gone missing.
     pub fn my_library(&mut self, origin: Option<TabId>) {
         let saved = PathBuf::from(&self.preferences.values.library_path);
         if saved.is_file() {
@@ -20,13 +20,13 @@ impl Host {
         let description = if saved.as_os_str().is_empty() {
             self.text(
                 "library.intro",
-                "My Library is a BibTeX file of your references, kept like any other document: you can back it up, sync it and open it in other apps. Lino can create one in Documents ▸ Lino, or use a .bib file you already have.",
+                "My References is a BibTeX file, kept like any other document: you can back it up, sync it and open it in other apps. Lino can create one in Documents ▸ Lino, or use a .bib file you already have.",
                 &[],
             )
         } else {
             self.text(
                 "library.missing",
-                "My Library can't be found at %@. It may have been moved, renamed or deleted.",
+                "My References can't be found at %@. It may have been moved, renamed or deleted.",
                 &[&saved.to_string_lossy()],
             )
         };
@@ -36,7 +36,7 @@ impl Host {
     pub fn change_library(&mut self, id: TabId) {
         let description = self.text(
             "library.change",
-            "Create a new library in Documents ▸ Lino, or choose another .bib file. The current file stays where it is.",
+            "Create a new file in Documents ▸ Lino, or choose another .bib file. The current file stays where it is.",
             &[],
         );
         self.set_up_library(Some(id), description);
@@ -50,14 +50,14 @@ impl Host {
 
     fn set_up_library(&mut self, origin: Option<TabId>, description: String) {
         let created = default_library();
-        let create = self.text("library.create", "Create Library", &[]);
+        let create = self.text("library.create", "Create File", &[]);
         let choose = self.text("library.choose", "Choose File…", &[]);
         let cancel = self.text("button.cancel", "Cancel", &[]);
         let window = origin
             .and_then(|id| self.tabs.get(&id))
             .map(|doc| doc.window.clone());
         let dialog = rfd::MessageDialog::new()
-            .set_title(self.text("library.title", "My Library", &[]))
+            .set_title(self.text("library.title", "My References", &[]))
             .set_description(description);
         let dialog = match &window {
             Some(window) => dialog.set_parent(window.as_ref()),
@@ -119,7 +119,7 @@ impl Host {
         let keep = self.text("library.useFile", "Use This File", &[]);
         let dialog = rfd::MessageDialog::new()
             .set_level(rfd::MessageLevel::Warning)
-            .set_title(self.text("library.title", "My Library", &[]))
+            .set_title(self.text("library.title", "My References", &[]))
             .set_description(self.text(
                 "library.kept",
                 "%@ keeps this file up to date and will replace changes made in Lino the next time it exports. Add and edit references in %@, and cite them from Lino.",

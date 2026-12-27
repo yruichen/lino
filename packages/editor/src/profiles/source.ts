@@ -28,18 +28,22 @@ import { currentLocale } from '../localization/index.ts';
 import { sourceDocument } from '../transactions/line-endings.ts';
 import { documentSearch } from '../features/search/panel.ts';
 import { replacementVisible, runSearchCommand } from '../features/search/commands.ts';
-import { nativeSearchUI, searchProjection } from '../features/search/state.ts';
+import { searchProjection } from '../features/search/state.ts';
 import { goToLine, lineNavigation } from '../features/navigation/line.ts';
 import { multipleSelections, runSelectionCommand } from '../features/selection/cursors.ts';
 import { editorLocalization } from '../localization/editor.ts';
+import { tooltipRoom } from '../controls/contextual.ts';
 import { editorTheme, preferredAppearance, themePreferences } from '../themes/editor.ts';
 import { userSnippets } from '../features/snippets/snippets.ts';
-import { selectedTheme } from '../themes/catalog.ts';
+import { bodyFont, codeFont, selectedTheme } from '../themes/catalog.ts';
 import { textSelection } from '../view/selection/text-selection.ts';
 import { t } from '../localization/index.ts';
 
-/** Source reads as code: monospace unless the user picked a font of their own. */
-const SOURCE_FONT = 'ui-monospace, SFMono-Regular, Menlo, monospace';
+/** Source reads as code: in the code font, or in the text's when that is the only one chosen. */
+const sourceFont = (values?: EditorPreferences): string =>
+  values?.body_font && !values.code_font
+    ? `${JSON.stringify(values.body_font)}, ${codeFont(values)}`
+    : codeFont(values);
 const scaleTheme = (zoom: number) => EditorView.theme({ '&': { '--ot-editor-scale': String(zoom) } });
 
 export interface SourceProfile {
@@ -103,12 +107,10 @@ export class SourceEditor {
           textSelection,
           multipleSelections,
           editorLocalization(),
+          tooltipRoom,
           ...profile.extensions,
-          lineNumbers(),
-          highlightActiveLineGutter(),
           ...(profile.afterNumbers ?? []),
           documentSearch,
-          nativeSearchUI.of(true),
           lineNavigation,
           EditorView.lineWrapping,
           EditorView.updateListener.of(update => {
@@ -134,11 +136,14 @@ export class SourceEditor {
     return [
       ...(values ? [preferredAppearance.of(values.theme), themePreferences.of(values)] : []),
       values?.auto_pair === false ? [] : [closeBrackets(), keymap.of(closeBracketsKeymap)],
+      // Ahead of the profile's own gutters, which stand between the numbers and the text.
+      values?.line_numbers === false ? [] : [lineNumbers(), highlightActiveLineGutter()],
       values?.highlight_current_line === false ? [] : highlightActiveLine(),
       indentUnit.of(unit === 'tab' ? '\t' : ' '.repeat(Number(unit))),
       userSnippets.of(values?.snippets ?? []),
       EditorView.contentAttributes.of({ spellcheck: String(values?.spell_check ?? false) }),
       EditorView.theme({
+        '&': { '--code-font': codeFont(values) },
         // Source fills its pane like a code editor: line numbers at the left edge, text
         // beside them to the right edge, instead of a centred reading column like prose.
         // The reading width settings shape Markdown only.
@@ -147,7 +152,11 @@ export class SourceEditor {
         // CodeMirror measured them and their numbers would sit a row off.
         '& > .cm-scroller': { justifyContent: 'flex-start', overflowY: 'scroll' },
         '& > .cm-scroller > .cm-content': {
-          fontFamily: values?.body_font ? `${JSON.stringify(values.body_font)}, ${SOURCE_FONT}` : SOURCE_FONT,
+          fontFamily: sourceFont(values),
+          // A view that draws the source as prose (TeX's Document view) reads in the font
+          // Markdown would use.
+          '--lino-prose-font': bodyFont(values),
+          '--lino-prose-size': `calc(${size}px * var(--ot-editor-scale, 1))`,
           fontSize,
           lineHeight,
           maxWidth: 'none',
@@ -161,7 +170,7 @@ export class SourceEditor {
           backgroundColor: 'transparent',
           border: 'none',
           color: 'var(--ot-muted)',
-          fontFamily: SOURCE_FONT,
+          fontFamily: codeFont(values),
           fontSize,
           lineHeight,
           fontVariantNumeric: 'tabular-nums',
@@ -170,7 +179,8 @@ export class SourceEditor {
         '& .cm-lineNumbers .cm-gutterElement': { padding: '0 6px 0 4px', opacity: '0.55' },
         '& .cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--ot-text)' },
         '& .cm-lineNumbers .cm-activeLineGutter': { opacity: '1' },
-        '& .cm-foldGutter .cm-gutterElement': { opacity: '0.6' },
+        '& .cm-foldGutter .cm-gutterElement': { display: 'grid', placeItems: 'center', opacity: '0.7' },
+        '& .ot-fold-mark': { display: 'grid' },
       }),
     ];
   }

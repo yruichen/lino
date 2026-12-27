@@ -1,6 +1,7 @@
 import { EditorView, WidgetType } from '@codemirror/view';
 import { previewRenderer } from '../../renderers/previews.ts';
-import { WORDS, unitText } from './visual-text.ts';
+import { t } from '../../localization/index.ts';
+import { WORDS, siunitxMath, unitText } from './visual-text.ts';
 
 // A tabular in the Document view: read into rows and cells and drawn as a table, with its
 // rules and column alignment. Only what is read with certainty is drawn: a column type or
@@ -181,8 +182,20 @@ export function typeset(
   input: { text: string; block: boolean; macros: Record<string, string>; dark: boolean },
   view: EditorView | null,
 ): void {
-  const request = { kind: 'math' as const, ...input };
-  const ready = previewRenderer.cached(request) ?? previewRenderer.immediate(request);
+  const request = { kind: 'math' as const, ...input, text: siunitxMath(input.text) };
+  let ready;
+  try {
+    ready = previewRenderer.cached(request) ?? previewRenderer.immediate(request);
+  } catch (error) {
+    // A formula the typesetter can't read keeps its source, marked, so the rest of the
+    // document still draws: an exception here would leave the view half updated.
+    element.textContent = input.text;
+    element.classList.add('cm-tex-formula-pending', 'cm-tex-formula-error');
+    element.title = t('latex.mathPreviewError', {
+      message: error instanceof Error ? error.message.replace(/^KaTeX parse error:\s*/, '') : String(error),
+    });
+    return;
+  }
   if (ready) {
     element.innerHTML = ready.html;
     return;
@@ -318,6 +331,14 @@ function code(parent: HTMLElement, text: string, from: number, to: number): numb
 
 const BORDER = { thin: '1px solid currentColor', thick: '1.5px solid currentColor' } as const;
 
+/** Whether two macro sets define the same names the same way: a chapter's formulas draw
+ * again once the main file's macros arrive. */
+export function sameMacros(a: Record<string, string>, b: Record<string, string>): boolean {
+  if (a === b) return true;
+  const names = Object.keys(a);
+  return names.length === Object.keys(b).length && names.every(name => a[name] === b[name]);
+}
+
 export class TableWidget extends WidgetType {
   readonly source: string;
   readonly table: Table;
@@ -331,7 +352,7 @@ export class TableWidget extends WidgetType {
     this.dark = dark;
   }
   override eq(other: TableWidget): boolean {
-    return other.source === this.source && other.dark === this.dark;
+    return other.source === this.source && other.dark === this.dark && sameMacros(other.macros, this.macros);
   }
   toDOM(view: EditorView): HTMLElement {
     const wrap = document.createElement('div');

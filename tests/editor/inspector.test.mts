@@ -122,6 +122,9 @@ test('a document with no review marks shows only its outline, and the close butt
     ['Outline'],
   );
   assert.ok(tabs()[0].classList.contains('chosen'), 'Review falls back to the outline');
+  assert.doesNotMatch(panel().textContent!, /No headings/, 'not said before the page has reported its headings');
+  state.headingToken = 's2:0';
+  inspector.renderInspector();
   assert.match(panel().textContent!, /No headings in this document/);
   panel().querySelector<HTMLButtonElement>('.inspector-header .icon-button')!.click();
   assert.equal(state.inspector, false);

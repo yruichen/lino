@@ -1,24 +1,26 @@
-//! PDF export and printing, as the macOS host does them: Paged.js paginates the exported
-//! page in a hidden window, WebKit draws each measured page as one PDF page, and PDFKit
-//! joins them and prints that same document. Other platforms report that it is missing.
+//! PDF export and printing. On macOS, as the macOS host does them: Paged.js paginates the
+//! exported page in a hidden window, WebKit draws each measured page as one PDF page, and
+//! PDFKit joins them and prints that same document. On Linux, WebKitGTK prints the page in
+//! a hidden window itself, to a PDF file or through the system's print dialog, laying it
+//! out by the page's print styles. Other platforms report that it is missing.
 use crate::{export::Format, host::Host, UserEvent};
 use lino_protocol::SaveTarget;
 use lino_runtime::export::ExportJob;
 #[cfg(target_os = "macos")]
 use serde_json::{json, Value};
 use std::sync::Arc;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 use std::sync::Mutex;
 use tao::{event_loop::EventLoopWindowTarget, window::WindowId};
 
 pub struct PrintRequest {
     pub owner: crate::host::TabId,
-    // Only the macOS pagination reads the page and its format.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    // Only the macOS and Linux surfaces read the page and its format.
+    #[cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]
     pub format: Format,
     pub job: Arc<ExportJob>,
     pub target: Option<SaveTarget>,
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]
     pub html: String,
 }
 
@@ -32,8 +34,40 @@ pub struct PrintSurface {
     next: usize,
     document: objc2::rc::Retained<objc2_pdf_kit::PDFDocument>,
 }
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
+pub struct PrintSurface {
+    request: PrintRequest,
+    _window: tao::window::Window,
+    view: wry::WebView,
+    /// Where WebKit writes the PDF, read back and removed when it has finished.
+    file: std::path::PathBuf,
+    operation: Option<webkit2gtk::PrintOperation>,
+}
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 pub struct PrintSurface;
+
+/// The two GTK print-settings calls the Linux surface needs, from the GTK that WebKitGTK
+/// (and so every Linux build of Lino) already loads.
+#[cfg(target_os = "linux")]
+mod gtk_print {
+    use std::ffi::{c_char, c_void};
+    #[link(name = "gtk-3")]
+    extern "C" {
+        pub fn gtk_print_settings_new() -> *mut c_void;
+        pub fn gtk_print_settings_set(
+            settings: *mut c_void,
+            key: *const c_char,
+            value: *const c_char,
+        );
+        pub fn gtk_page_setup_new() -> *mut c_void;
+        pub fn gtk_page_setup_set_top_margin(setup: *mut c_void, margin: f64, unit: i32);
+        pub fn gtk_page_setup_set_bottom_margin(setup: *mut c_void, margin: f64, unit: i32);
+        pub fn gtk_page_setup_set_left_margin(setup: *mut c_void, margin: f64, unit: i32);
+        pub fn gtk_page_setup_set_right_margin(setup: *mut c_void, margin: f64, unit: i32);
+    }
+    /// `GTK_UNIT_MM`.
+    pub const MM: i32 = 3;
+}
 
 #[cfg(target_os = "macos")]
 #[derive(Clone, Copy)]
@@ -79,7 +113,7 @@ impl Host {
         });
     }
 
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     pub fn start_print(&mut self, _: &EventLoopWindowTarget<UserEvent>, request: PrintRequest) {
         self.finish_export(
             request.owner,
@@ -88,12 +122,221 @@ impl Host {
             Err("PDF export and printing are not available on this platform yet.".into()),
         );
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     pub fn print_loaded(&mut self, _: WindowId) {}
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     pub fn print_message(&mut self, _: WindowId, _: &str) {}
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     pub fn print_page(&mut self, _: WindowId, _: Result<Vec<u8>, String>) {}
+
+    /// A hidden window holds the page while WebKitGTK prints it.
+    #[cfg(target_os = "linux")]
+    pub fn start_print(
+        &mut self,
+        target: &EventLoopWindowTarget<UserEvent>,
+        request: PrintRequest,
+    ) {
+        use tao::{dpi::LogicalSize, platform::unix::WindowBuilderExtUnix, window::WindowBuilder};
+        let failed = |host: &mut Self, request: PrintRequest, error: String| {
+            host.finish_export(request.owner, &request.job, request.target, Err(error))
+        };
+        // Letter at 96 pixels an inch; WebKit lays the pages out by the paper, not the window.
+        let size = LogicalSize::new(816.0, 1056.0);
+        // A child web view needs a window the system has drawn; this one is shown far off
+        // screen, kept out of the taskbar and never focused, so nothing visible changes.
+        let window = match WindowBuilder::new()
+            .with_decorations(false)
+            .with_focused(false)
+            .with_skip_taskbar(true)
+            .with_position(tao::dpi::LogicalPosition::new(-20_000.0, -20_000.0))
+            .with_inner_size(size)
+            .build(target)
+        {
+            Ok(window) => window,
+            Err(error) => return failed(self, request, error.to_string()),
+        };
+        let id = window.id();
+        let load_proxy = Mutex::new(self.proxy.clone());
+        let view = wry::WebViewBuilder::new()
+            .with_html(request.html.clone())
+            .with_focused(false)
+            .with_bounds(wry::Rect {
+                position: tao::dpi::LogicalPosition::new(0.0, 0.0).into(),
+                size: size.into(),
+            })
+            .with_on_page_load_handler(move |event, _| {
+                if matches!(event, wry::PageLoadEvent::Finished) {
+                    if let Ok(proxy) = load_proxy.lock() {
+                        let _ = proxy.send_event(UserEvent::PrintLoaded(id));
+                    }
+                }
+            })
+            .build_as_child(&window);
+        let view = match view {
+            Ok(view) => view,
+            Err(error) => return failed(self, request, error.to_string()),
+        };
+        let file = std::env::temp_dir().join(format!(
+            "lino-export-{}-{}.pdf",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|time| time.as_nanos())
+                .unwrap_or_default()
+        ));
+        self.prints.insert(
+            id,
+            PrintSurface {
+                request,
+                _window: window,
+                view,
+                file,
+                operation: None,
+            },
+        );
+    }
+    /// The page has loaded. WebKitGTK paints the page's background only inside the paper's
+    /// margins, so a light theme's off-white would print as a tinted box: it becomes white.
+    /// A dark theme keeps its colours, which its light text needs.
+    #[cfg(target_os = "linux")]
+    pub fn print_loaded(&mut self, id: WindowId) {
+        let Some(surface) = self.prints.get(&id) else {
+            return;
+        };
+        let proxy = Mutex::new(self.proxy.clone());
+        let script = "(() => { const [r, g, b] = (getComputedStyle(document.documentElement).backgroundColor.match(/\\d+/g) || [255, 255, 255]).map(Number); \
+            if (r + g + b > 600) for (const element of [document.documentElement, document.body]) element.style.setProperty('background', '#fff', 'important'); return true; })()";
+        let sent = surface
+            .view
+            .evaluate_script_with_callback(script, move |_| {
+                if let Ok(proxy) = proxy.lock() {
+                    let _ = proxy.send_event(UserEvent::PrintMessage(id, String::new()));
+                }
+            });
+        if let Err(error) = sent {
+            self.end_print(id, Err(error.to_string()));
+        }
+    }
+    /// The page is ready: print it to the PDF file, or ask where to print it.
+    #[cfg(target_os = "linux")]
+    pub fn print_message(&mut self, id: WindowId, _: &str) {
+        use webkit2gtk::glib::translate::ToGlibPtr;
+        use webkit2gtk::PrintOperationExt;
+        use wry::WebViewExtUnix;
+        let Some(surface) = self.prints.get_mut(&id) else {
+            return;
+        };
+        if surface.operation.is_some() {
+            return;
+        }
+        let operation = webkit2gtk::PrintOperation::new(&surface.view.webview());
+        let (done, failed) = (
+            Mutex::new(self.proxy.clone()),
+            Mutex::new(self.proxy.clone()),
+        );
+        operation.connect_finished(move |_| {
+            if let Ok(proxy) = done.lock() {
+                let _ = proxy.send_event(UserEvent::PrintPage(id, Ok(Vec::new())));
+            }
+        });
+        operation.connect_failed(move |_, error| {
+            if let Ok(proxy) = failed.lock() {
+                let _ = proxy.send_event(UserEvent::PrintPage(id, Err(error.to_string())));
+            }
+        });
+        let pointer: *mut webkit2gtk::ffi::WebKitPrintOperation = operation.to_glib_none().0;
+        // The paper is the locale's own (A4 or Letter), with the margins a printed paper has,
+        // where GTK's default leaves the text almost at the edge.
+        // SAFETY: a new page setup, handed to the operation, which keeps its own reference.
+        unsafe {
+            let setup = gtk_print::gtk_page_setup_new();
+            gtk_print::gtk_page_setup_set_top_margin(setup, 20.0, gtk_print::MM);
+            gtk_print::gtk_page_setup_set_bottom_margin(setup, 20.0, gtk_print::MM);
+            gtk_print::gtk_page_setup_set_left_margin(setup, 20.0, gtk_print::MM);
+            gtk_print::gtk_page_setup_set_right_margin(setup, 20.0, gtk_print::MM);
+            webkit2gtk::ffi::webkit_print_operation_set_page_setup(pointer, setup.cast());
+            webkit2gtk::glib::gobject_ffi::g_object_unref(setup.cast());
+        }
+        if surface.request.format == Format::Pdf {
+            let uri = format!("file://{}", surface.file.display());
+            let (Ok(uri), Ok(printer)) = (
+                std::ffi::CString::new(uri),
+                std::ffi::CString::new("Print to File"),
+            ) else {
+                return self.end_print(id, Err("The PDF cannot be written.".into()));
+            };
+            // SAFETY: a new settings object, filled with NUL-terminated strings and handed
+            // to the operation, which keeps its own reference; ours is released after.
+            unsafe {
+                let settings = gtk_print::gtk_print_settings_new();
+                for (key, value) in [
+                    (c"printer".as_ptr(), printer.as_ptr()),
+                    (c"output-file-format".as_ptr(), c"pdf".as_ptr()),
+                    (c"output-uri".as_ptr(), uri.as_ptr()),
+                ] {
+                    gtk_print::gtk_print_settings_set(settings, key, value);
+                }
+                webkit2gtk::ffi::webkit_print_operation_set_print_settings(
+                    pointer,
+                    settings.cast(),
+                );
+                webkit2gtk::glib::gobject_ffi::g_object_unref(settings.cast());
+            }
+            operation.print();
+            surface.operation = Some(operation);
+            return;
+        }
+        if let Err(error) = surface.request.job.begin_print() {
+            return self.end_print(id, Err(error.message));
+        }
+        // SAFETY: the operation is alive; a null parent shows the dialog on its own.
+        let response = unsafe {
+            webkit2gtk::ffi::webkit_print_operation_run_dialog(pointer, std::ptr::null_mut())
+        };
+        if response == webkit2gtk::ffi::WEBKIT_PRINT_OPERATION_RESPONSE_PRINT {
+            surface.operation = Some(operation);
+            return;
+        }
+        let Some(surface) = self.prints.remove(&id) else {
+            return;
+        };
+        let _ = surface.request.job.finish_print(false);
+        let owner = surface.request.owner;
+        self.call(owner, "cancelExport", vec![], |_, _, _| {});
+        self.end(owner);
+        self.notice(owner, "Printing cancelled");
+    }
+    /// WebKit has finished (or failed) printing.
+    #[cfg(target_os = "linux")]
+    pub fn print_page(&mut self, id: WindowId, outcome: Result<Vec<u8>, String>) {
+        self.end_print(id, outcome.map(|_| ()));
+    }
+    #[cfg(target_os = "linux")]
+    fn end_print(&mut self, id: WindowId, printed: Result<(), String>) {
+        let Some(surface) = self.prints.remove(&id) else {
+            return;
+        };
+        let PrintSurface { request, file, .. } = surface;
+        let PrintRequest {
+            owner,
+            format,
+            job,
+            target,
+            ..
+        } = request;
+        if format == Format::Pdf {
+            let bytes = printed.and_then(|()| {
+                std::fs::read(&file)
+                    .ok()
+                    .filter(|bytes| bytes.starts_with(b"%PDF-"))
+                    .ok_or_else(|| "The PDF cannot be written.".to_string())
+            });
+            let _ = std::fs::remove_file(&file);
+            return self.finish_export(owner, &job, target, bytes);
+        }
+        let _ = job.finish_print(printed.is_ok());
+        self.finish_export(owner, &job, None, printed.map(|()| Vec::new()));
+    }
 
     /// A hidden window sized like the paper gives the page normal layout without
     /// touching the document window.

@@ -1,5 +1,7 @@
 import { findInPages, type FoundMatch, type PageText } from './pdf-find.ts';
+import { searchBox } from './controls.ts';
 import { t } from './i18n.ts';
+import { icon, type IconName } from './icons.ts';
 
 // Find in a PDF: a bar above the pages with the words to find, how many there are and
 // which one is in view. Every page is searched, drawn or not; matches are framed on the
@@ -37,16 +39,16 @@ export function readingFind(pdf: () => FindTarget | undefined, page: () => numbe
   element.hidden = true;
   element.setAttribute('role', 'search');
   const input = document.createElement('input');
-  input.type = 'search';
-  input.spellcheck = false;
+  const box = searchBox(input);
   input.placeholder = t('reading.find', 'Find in PDF');
   input.setAttribute('aria-label', input.placeholder);
   const count = document.createElement('output');
   count.setAttribute('aria-live', 'polite');
-  const button = (label: string, text: string, run: () => void) => {
+  const button = (label: string, glyph: IconName, run: () => void) => {
     const node = document.createElement('button');
     node.type = 'button';
-    node.textContent = text;
+    node.className = 'icon-button';
+    node.innerHTML = icon(glyph, 14);
     node.title = label;
     node.setAttribute('aria-label', label);
     // The words keep the keyboard while a button is pressed.
@@ -54,11 +56,10 @@ export function readingFind(pdf: () => FindTarget | undefined, page: () => numbe
     node.addEventListener('click', run);
     return node;
   };
-  const previous = button(`${t('reading.findPrevious', 'Previous Match')} (⇧↩)`, '‹', () => step(true));
-  const next = button(`${t('reading.findNext', 'Next Match')} (↩)`, '›', () => step(false));
-  const close = button(t('reading.findClose', 'Close'), '×', () => hide());
-  close.className = 'reader-find-close';
-  element.append(input, count, previous, next, close);
+  const previous = button(`${t('reading.findPrevious', 'Previous Match')} (⇧↩)`, 'chevronLeft', () => step(true));
+  const next = button(`${t('reading.findNext', 'Next Match')} (↩)`, 'chevronRight', () => step(false));
+  const close = button(t('reading.findClose', 'Close'), 'close', () => hide());
+  element.append(box, count, previous, next, close);
 
   let matches: FoundMatch[] = [];
   let current = -1;

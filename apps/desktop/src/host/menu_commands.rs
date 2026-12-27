@@ -24,6 +24,8 @@ impl Host {
                 }
                 self.menus = menus;
                 self.fit_menus();
+                self.menus
+                    .fit_updates(self.updates.status.phase == lino_protocol::UpdatePhase::Ready);
                 self.refresh_recent();
             }
             Err(error) => eprintln!("menus: {error}"),
@@ -39,8 +41,12 @@ impl Host {
     /// LaTeX tab shown becomes the one a bibliography cites into.
     pub fn fit_menus(&mut self) {
         let tab = self.active.and_then(|id| self.tabs.get(&id));
+        if let Some(tab) = tab.filter(|tab| !tab.library) {
+            self.document_recent = Some(tab.frame);
+        }
         let document = tab.map(|doc| &doc.document);
         let tools = match document {
+            _ if tab.is_some_and(|tab| tab.library) => menus::Tools::Reading,
             // A note beside the PDF takes the Markdown tools while it is in view.
             _ if tab.is_some_and(|tab| tab.reading.is_some())
                 && !self.active.is_some_and(|id| self.note_shown(id)) =>
@@ -56,8 +62,12 @@ impl Host {
             Some(document) if document.text => menus::Tools::Text,
             _ => menus::Tools::Markdown,
         };
-        if tools == menus::Tools::Latex {
+        // A note beside a PDF is left out: Cite writes to documents in a tab of their own.
+        let writing = matches!(tools, menus::Tools::Latex | menus::Tools::Markdown)
+            && tab.is_some_and(|tab| tab.reading.is_none() && tab.document.session.is_some());
+        if writing {
             self.latex_recent = self.active;
+            self.tell_library_what_is_written();
         }
         self.menus.fit(tools);
     }
@@ -82,6 +92,7 @@ impl Host {
         let target = origin.or(self.active);
         match menu {
             "quit" => self.quit_all(),
+            "check-updates" => self.update_menu(),
             "new" => self.pending.push((Placement::Tab, Initial::New)),
             "new-window" => self.pending.push((Placement::Window, Initial::New)),
             "welcome" => self.open_welcome(target),
@@ -121,7 +132,7 @@ impl Host {
         if self.tabs[&id].opening && menu != "close" {
             return;
         }
-        if self.reading_menu(id, menu) {
+        if self.reading_menu(id, menu) || self.library_menu(id, menu) {
             return;
         }
         // Editor commands go through the page, which leaves a focused text field alone.
@@ -130,6 +141,8 @@ impl Host {
         }
         match menu {
             "open-folder" => self.choose_folder(id),
+            "show-library" => self.open_library(id, "all"),
+            "find" if self.is_library(id) => self.shell(id, "findInLibrary()"),
             "save" => self.save_command(id, false),
             "save-as" => self.save_command(id, true),
             "close" => self.close_tab(id),
@@ -145,7 +158,7 @@ impl Host {
             "compile" => self.compile(id),
             "print" => self.export(id, crate::export::Format::Print),
             "quick-open" | "command-palette" | "settings" | "toggle-sidebar" | "show-files"
-            | "show-outline" | "toggle-inspector" | "show-papers" | "find-in-folder" | "export" => {
+            | "show-outline" | "toggle-inspector" | "find-in-folder" | "export" => {
                 self.shell(id, &format!("command({})", script_string(menu)));
             }
             "word-count" => {

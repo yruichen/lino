@@ -36,6 +36,10 @@ keep_blank_lines: boolean, indent_unit: string, open_in: string,
  */
 window_layout: string, interface_density: string,
 /**
+ * Settings written before these seven keep the window, launch and source as they were.
+ */
+interface_text: string, animations: boolean, show_status_bar: boolean, start_with: string, code_font: string, line_numbers: boolean, app_icon: string,
+/**
  * The TeX engine LaTeX documents compile with, unless one names its own.
  */
 latex_engine: string,

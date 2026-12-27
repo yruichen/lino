@@ -12,6 +12,7 @@ import {
   snippetSource,
 } from '../../packages/editor/src/features/snippets/snippets.ts';
 import type { EditorView } from '@codemirror/view';
+import { tableCellFocus } from '../../packages/editor/src/features/tables/state.ts';
 
 const dom = setupDOM();
 after(() => dom.dom.window.close());
@@ -45,21 +46,35 @@ test('the list opens for ;name at the start of a word, never after a word or in 
   }
 });
 
-test('Tab after a ;name in Markdown puts the snippet in and moves through its fields', () => {
+test(';table puts in a grid with its first cell ready to type in', () => {
   const mount = dom.mount();
   const editor = new MarkdownEditor(mount, 'Intro\n\n', () => {});
   try {
     const { view } = editor;
     view.dispatch({ changes: { from: 7, insert: ';table' }, selection: { anchor: 13 } });
     tab(view);
-    assert.equal(editor.read(), 'Intro\n\n| Column | Column |\n| --- | --- |\n|  |  |\n');
-    const selected = () => view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to);
-    assert.equal(selected(), 'Column');
-    assert.equal(view.state.selection.main.from, 9);
+    assert.equal(editor.read(), 'Intro\n\n| New column 1 | New column 2 |\n| --- | --- |\n|   |   |');
+    assert.deepEqual(view.state.field(tableCellFocus), { tableFrom: 7, row: 0, column: 0 });
+  } finally {
+    editor.destroy();
+  }
+});
+
+test('Tab after a ;name in Markdown puts the snippet in and moves through its fields', () => {
+  const mount = dom.mount();
+  const editor = new MarkdownEditor(mount, 'Intro\n\n', () => {});
+  try {
+    const { view } = editor;
+    view.dispatch({ changes: { from: 7, insert: ';code' }, selection: { anchor: 12 } });
     tab(view);
-    assert.equal(view.state.selection.main.from, 18);
-    view.dispatch(view.state.replaceSelection('Year'));
-    assert.match(editor.read(), /\| Column \| Year \|/);
+    assert.equal(editor.read(), 'Intro\n\n```language\n\n```\n');
+    const selected = () => view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to);
+    assert.equal(selected(), 'language');
+    assert.equal(view.state.selection.main.from, 10);
+    tab(view);
+    assert.equal(view.state.selection.main.from, 19);
+    view.dispatch(view.state.replaceSelection('x = 1'));
+    assert.match(editor.read(), /```language\nx = 1\n```/);
     // A ;date becomes today's date; an unknown name leaves Tab alone.
     view.dispatch({
       changes: { from: view.state.doc.length, insert: '\n;date' },

@@ -76,7 +76,12 @@ function preview(text: string, block: boolean) {
       node.innerHTML = html;
       return node;
     };
-    const ready = previewRenderer.immediate(input);
+    let ready;
+    try {
+      ready = previewRenderer.immediate(input);
+    } catch {
+      return null;
+    }
     if (ready) return show(ready.html);
     return previewRenderer.request(input, new AbortController().signal).then(
       result => show(result.html),

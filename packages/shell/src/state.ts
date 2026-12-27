@@ -6,11 +6,12 @@ import type { CompileDiagnostic } from '@lino/protocol/generated/CompileDiagnost
 import type { CompileJobState } from '@lino/protocol/generated/CompileJobState';
 import type { LatexProjectView } from '@lino/protocol/generated/LatexProjectView';
 import type { ReviewItem } from '@lino/protocol/editor-host';
+import type { UpdateStatus } from '@lino/protocol/generated/UpdateStatus';
 
 // Window chrome holds presentation only. Folders, listings, search, preferences
 // and documents stay with the Rust host and the editor; the chrome draws them.
-/** The sidebar's pages: the folder's sections, the folder's PDFs, or Find in Folder. */
-export type SidebarPage = 'files' | 'papers' | 'highlights' | 'review' | 'search';
+/** The sidebar's pages: the folder's sections, or Find in Folder. */
+export type SidebarPage = 'files' | 'search';
 /** The inspector's tabs: what is in the document, and its open suggestions and comments. */
 export type InspectorTab = 'outline' | 'review';
 
@@ -63,7 +64,7 @@ export interface CompileInfo {
   /** This document within its project; diagnostics name files from the main file's
    * folder, as `./chapters/intro.tex`. */
   file?: string;
-  symbols?: { labels: string[]; citations: string[] };
+  symbols?: { labels: string[]; citations: string[]; numbers?: { label: string; number: string }[] };
 }
 export interface DocumentInfo {
   documentKind?: string;
@@ -80,6 +81,8 @@ export interface DocumentInfo {
 export interface TabInfo {
   id: number;
   label: string;
+  /** The folder it is in, when another tab has the same name. */
+  folder?: string | null;
   dirty: boolean;
 }
 export interface State {
@@ -89,6 +92,10 @@ export interface State {
   navigation: NavigationSnapshot | null;
   collapsed: boolean;
   page: SidebarPage;
+  /** This page is the Library window, which has no document. */
+  library: boolean;
+  /** The kind of document last worked on, which the Library's quotations are written for. */
+  citing: 'latex' | 'markdown';
   root: string | null;
   /** The open document, relative to the root, when it lives there. */
   current: string | null;
@@ -107,6 +114,8 @@ export interface State {
   /** Suggest Edits is on in the Markdown document. */
   suggesting: boolean;
   selection: boolean;
+  /** The words count a LaTeX main file and the files it reads in. */
+  projectWords: boolean;
   mode: 'visual' | 'source';
   cursor: { line: number; column: number } | null;
   zoom: number;
@@ -140,6 +149,8 @@ export interface State {
   compile: CompileInfo | null;
   /** A LaTeX document's project: its main file, files, sections, labels and citations. */
   project: LatexProjectView | null;
+  /** Where updating Lino stands, as the host last reported it. */
+  updates: UpdateStatus | null;
 }
 
 export const state: State = {
@@ -149,6 +160,8 @@ export const state: State = {
   navigation: null,
   collapsed: false,
   page: 'files',
+  library: false,
+  citing: 'markdown',
   root: null,
   current: null,
   headings: [],
@@ -162,6 +175,7 @@ export const state: State = {
   inspectorTab: 'outline',
   suggesting: false,
   selection: false,
+  projectWords: false,
   mode: 'visual',
   cursor: null,
   zoom: 1,
@@ -178,6 +192,7 @@ export const state: State = {
   chosenTab: null,
   compile: null,
   project: null,
+  updates: null,
 };
 
 export const post = postToShell;
@@ -218,6 +233,9 @@ export interface Lino {
       sites?: { name: string; file: string; line: number }[];
       current?: string;
       complete: { citations: boolean; labels: boolean };
+      preamble?: string;
+      included?: { path: string; text: string }[];
+      numbers?: Record<string, string>;
     },
   ): void;
   insertLatexReference?(owner: string, kind: 'ref' | 'cite', key: string): boolean;

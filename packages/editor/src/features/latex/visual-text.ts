@@ -87,3 +87,70 @@ export const WORDS: Record<string, string> = {
   texttrademark: '™',
   textdegree: '°',
 };
+
+/** A siunitx number as it prints, so \num{1e-3} reads 1 × 10⁻³; null when it is not a plain number. */
+export function numberText(value: string): string | null {
+  const match = /^([-+]?[\d.,]+)(?:\s*[eE]\s*([-+]?\d+))?$/.exec(value.trim());
+  if (!match) return null;
+  const [, mantissa, exponent] = match;
+  const sign = mantissa.startsWith('-') ? '−' + mantissa.slice(1) : mantissa;
+  return exponent === undefined ? sign : `${sign} × 10${superscript(Number(exponent))}`;
+}
+
+/** A formula with its siunitx commands written as the typesetter can draw them: KaTeX
+ * knows none of \num, \si, \unit, \SI or \qty. A command it can't read stays as it is. */
+export function siunitxMath(tex: string): string {
+  if (!/\\(?:num|si|unit|SI|qty)\b/.test(tex)) return tex;
+  let out = '';
+  let index = 0;
+  const pattern = /\\(num|si|unit|SI|qty)(?![A-Za-z])\s*(?:\[[^\]\n]*\]\s*)?\{/g;
+  for (let match = pattern.exec(tex); match; match = pattern.exec(tex)) {
+    const command = match[1];
+    const open = match.index + match[0].length - 1;
+    const close = braceClose(tex, open);
+    if (close === -1) break;
+    const first = tex.slice(open + 1, close);
+    let end = close + 1;
+    let drawn: string | null = null;
+    if (command === 'num') drawn = numberMath(first);
+    else if (command === 'si' || command === 'unit') drawn = unitMath(first);
+    else {
+      const second = /^\s*(?:\[[^\]\n]*\]\s*)?\{/.exec(tex.slice(end));
+      const secondOpen = second ? end + second[0].length - 1 : -1;
+      const secondClose = secondOpen === -1 ? -1 : braceClose(tex, secondOpen);
+      const number = numberMath(first);
+      const unit = secondClose === -1 ? null : unitMath(tex.slice(secondOpen + 1, secondClose));
+      if (number !== null && unit !== null) {
+        drawn = `${number}\\,${unit}`;
+        end = secondClose + 1;
+      }
+    }
+    if (drawn === null) continue;
+    out += tex.slice(index, match.index) + `{${drawn}}`;
+    index = end;
+    pattern.lastIndex = end;
+  }
+  return out + tex.slice(index);
+}
+
+function numberMath(value: string): string | null {
+  const match = /^([-+]?[\d.,]+)(?:\s*[eE]\s*([-+]?\d+))?$/.exec(value.trim());
+  if (!match) return null;
+  return match[2] === undefined ? match[1] : `${match[1]}\\times 10^{${match[2]}}`;
+}
+
+function unitMath(value: string): string | null {
+  const text = unitText(value);
+  return text === null ? null : `\\text{${text.replace(/[\\{}$&#^_%~]/g, '')}}`;
+}
+
+function braceClose(source: string, open: number): number {
+  let depth = 0;
+  for (let index = open; index < source.length; index++) {
+    const char = source[index];
+    if (char === '\\') index++;
+    else if (char === '{') depth++;
+    else if (char === '}' && --depth === 0) return index;
+  }
+  return -1;
+}

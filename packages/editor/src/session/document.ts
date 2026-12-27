@@ -84,7 +84,10 @@ export class DocumentSession {
     if (this.status.dirty) this.persistence.accepted();
   }
   get dirty(): boolean {
-    return this.status.dirty || this.pending || this.source.composing();
+    if (this.pending || this.source.composing()) return true;
+    // Undoing back to the saved text leaves nothing to save, though the revision moved on.
+    if (this.status.dirty && this.saved !== null && this.accepted === this.saved) return false;
+    return this.status.dirty;
   }
   private async request(operation: Request) {
     try {

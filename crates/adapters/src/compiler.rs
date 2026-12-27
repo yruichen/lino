@@ -10,7 +10,10 @@ mod synctex;
 mod toolchain;
 
 use lino_application::{
-    compile::{CompileError, CompileOutcome, CompileOutput, CompileProfile, CompileRequest},
+    compile::{
+        CachedBuild, CachedReport, CompileDiagnostic, CompileDiagnosticSeverity, CompileError,
+        CompileOutcome, CompileOutput, CompileProfile, CompileRequest, SyncIndex,
+    },
     ports::CompilerPort,
 };
 use std::{
@@ -18,7 +21,7 @@ use std::{
     fs::{self, File},
     io::{self, Read},
     path::{Path, PathBuf},
-    process::Stdio,
+    process::{Child, Stdio},
     sync::{
         atomic::{AtomicBool, AtomicU64, Ordering},
         Arc, Mutex, TryLockError,
@@ -78,6 +81,15 @@ impl LatexCompiler {
             .map_err(|_| CompileError::OutputLimit)
     }
 
+    /// The cache folder that keeps `project`'s builds, named for its path.
+    fn cached_folder(cache: &Path, project: &Path) -> PathBuf {
+        let project = project
+            .canonicalize()
+            .unwrap_or_else(|_| project.to_owned());
+        let key = blake3::hash(project.to_string_lossy().as_bytes()).to_hex();
+        cache.join(&key.as_str()[..16])
+    }
+
     fn workspace(
         &self,
         project: &Path,
@@ -86,11 +98,7 @@ impl LatexCompiler {
         let cache = self.cache.lock().ok().and_then(|cache| cache.clone());
         let (folder, temporary) = match cache.clone() {
             Some(cache) => {
-                let project = project
-                    .canonicalize()
-                    .unwrap_or_else(|_| project.to_owned());
-                let key = blake3::hash(project.to_string_lossy().as_bytes()).to_hex();
-                let folder = cache.join(&key.as_str()[..16]);
+                let folder = Self::cached_folder(&cache, project);
                 fs::create_dir_all(&folder).map_err(map_io)?;
                 // The marker's time orders folders for pruning.
                 fs::write(folder.join("used"), []).map_err(map_io)?;
@@ -170,6 +178,25 @@ impl LatexCompiler {
 /// graphicx's dvipdfmx driver writes; dvipdfmx itself can.
 const DVIPDFMX: &str = "$dvipdf = q/dvipdfmx %O -o %D %S/";
 
+/// Stops a compile and every program it started (the engine, BibTeX, the PDF driver).
+fn stop(child: &mut Child) {
+    #[cfg(unix)]
+    if let Ok(group) = i32::try_from(child.id()) {
+        // The compile leads its own group (see where it starts), so the group is its id.
+        unsafe { libc::kill(-group, libc::SIGKILL) };
+    }
+    #[cfg(windows)]
+    {
+        let _ = std::process::Command::new("taskkill")
+            .args(["/T", "/F", "/PID", &child.id().to_string()])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
 /// What latexmk is told for each engine. The DVI routes and the plain TeX engines reuse
 /// latexmk's own rules with the engine's command in place of LaTeX's; pLaTeX and upLaTeX
 /// also take the bibliography and index programs made for Japanese.
@@ -240,6 +267,45 @@ impl CompilerPort for LatexCompiler {
         if let Ok(mut cache) = self.cache.lock() {
             *cache = Some(root);
         }
+    }
+
+    fn last_build(&self, root: &Path, profile: CompileProfile) -> Option<CachedBuild> {
+        let cache = self.cache.lock().ok()?.clone()?;
+        // TeX named the build copy by its real path, which positions and messages carry.
+        let folder = Self::cached_folder(&cache, root.parent()?)
+            .canonicalize()
+            .ok()?;
+        let source = folder.join("src");
+        let output = folder.join(format!("out-{}", profile.engine()));
+        let file = |extension: &str| {
+            root.file_name()
+                .map(|name| output.join(Path::new(name).with_extension(extension)))
+        };
+        let modified = |path: &Path| fs::metadata(path).and_then(|metadata| metadata.modified());
+        let pdf = file("pdf").and_then(|path| {
+            let written = modified(&path).ok()?;
+            let bytes = fs::read(&path).ok()?;
+            bytes.starts_with(b"%PDF-").then_some((bytes, written))
+        });
+        let report = file("log").and_then(|path| {
+            let written = modified(&path).ok()?;
+            let log = read_log(&path).ok()?;
+            let diagnostics = project_diagnostics(&log, &source);
+            Some(CachedReport {
+                log,
+                written,
+                diagnostics,
+            })
+        });
+        if pdf.is_none() && report.is_none() {
+            return None;
+        }
+        Some(CachedBuild {
+            pdf,
+            report,
+            sync: file("synctex").and_then(|path| read_sync(&path, &source)),
+            symbols: symbols::collect(&output, &[]),
+        })
     }
 
     fn compile(
@@ -342,6 +408,11 @@ impl CompilerPort for LatexCompiler {
                     .current_dir(&workspace.source);
             }
         }
+        // latexmk runs the engine as a process of its own: the compile gets a group of its
+        // own, so stopping it stops the engine too, not just latexmk, and an engine left
+        // behind can't write into the folder the next compile uses.
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::process_group(&mut command, 0);
         let mut child = command
             // Unwrapped log lines keep each message whole for the diagnostics.
             .env("max_print_line", "10000")
@@ -359,13 +430,11 @@ impl CompilerPort for LatexCompiler {
         let clock = Instant::now();
         loop {
             if cancelled.load(Ordering::Relaxed) {
-                let _ = child.kill();
-                let _ = child.wait();
+                stop(&mut child);
                 return Err(CompileError::Cancelled);
             }
             if clock.elapsed() >= MAX_COMPILE_TIME {
-                let _ = child.kill();
-                let _ = child.wait();
+                stop(&mut child);
                 return Err(CompileError::TimedOut);
             }
             if child.try_wait().map_err(map_io)?.is_some() {
@@ -382,19 +451,21 @@ impl CompilerPort for LatexCompiler {
         let fresh = fs::metadata(&tex_log)
             .and_then(|metadata| metadata.modified())
             .is_ok_and(|modified| modified >= started);
-        let log = read_log(if fresh || status.success() {
+        let mut log = read_log(if fresh || status.success() {
             &tex_log
         } else {
             &console_path
         })
         .or_else(|_| read_log(&console_path))?;
-        let mut diagnostics = log::parse(&log);
-        // ConTeXt names files by their full path in the build copy; the project names them
-        // from its own folder.
-        for diagnostic in &mut diagnostics {
-            if let Some(file) = &diagnostic.file {
-                if let Ok(relative) = Path::new(file).strip_prefix(&workspace.source) {
-                    diagnostic.file = Some(format!("./{}", relative.display()));
+        let mut diagnostics = project_diagnostics(&log, &workspace.source);
+        // With nothing changed since a failed run, latexmk doesn't run TeX again and only
+        // says that it failed before: the error is in the log TeX left then.
+        if !fresh && !status.success() && !has_error(&diagnostics) {
+            if let Ok(earlier) = read_log(&tex_log) {
+                let found = project_diagnostics(&earlier, &workspace.source);
+                if has_error(&found) {
+                    log = earlier;
+                    diagnostics = found;
                 }
             }
         }
@@ -410,11 +481,7 @@ impl CompilerPort for LatexCompiler {
                 symbols,
             });
         }
-        let sync = fs::metadata(output("synctex"))
-            .ok()
-            .filter(|metadata| metadata.len() <= MAX_SYNC_BYTES)
-            .and_then(|_| fs::read_to_string(output("synctex")).ok())
-            .map(|text| Arc::new(synctex::parse(&text, &workspace.source.to_string_lossy())));
+        let sync = read_sync(&output("synctex"), &workspace.source);
 
         Ok(CompileOutcome::Succeeded(CompileOutput {
             artifact: self.next_artifact()?,
@@ -433,6 +500,44 @@ impl CompilerPort for LatexCompiler {
 
 fn map_io(error: io::Error) -> CompileError {
     CompileError::Io(error.to_string())
+}
+
+/// The messages of a log. ConTeXt names files by their full path in the build copy
+/// `source`; the project names them from its own folder.
+fn project_diagnostics(log: &str, source: &Path) -> Vec<CompileDiagnostic> {
+    let mut diagnostics = log::parse(log);
+    for diagnostic in &mut diagnostics {
+        if let Some(file) = &diagnostic.file {
+            if let Ok(relative) = Path::new(file).strip_prefix(source) {
+                diagnostic.file = Some(format!("./{}", relative.display()));
+            }
+        }
+    }
+    // A run that stopped at an error never got to the bibliography or to later labels, so
+    // what it calls undefined may well be there; the next full run says.
+    if has_error(&diagnostics) {
+        diagnostics.retain(|item| {
+            item.severity == CompileDiagnosticSeverity::Error
+                || !(item.message.starts_with("Citation ")
+                    || item.message.starts_with("Reference "))
+        });
+    }
+    diagnostics
+}
+
+fn has_error(diagnostics: &[CompileDiagnostic]) -> bool {
+    diagnostics
+        .iter()
+        .any(|item| item.severity == CompileDiagnosticSeverity::Error)
+}
+
+fn read_sync(path: &Path, source: &Path) -> Option<Arc<SyncIndex>> {
+    let size = fs::metadata(path).ok()?.len();
+    if size > MAX_SYNC_BYTES {
+        return None;
+    }
+    let text = fs::read_to_string(path).ok()?;
+    Some(Arc::new(synctex::parse(&text, &source.to_string_lossy())))
 }
 
 fn read_log(path: &Path) -> Result<String, CompileError> {
@@ -568,7 +673,64 @@ fn remove_stale(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lino_application::compile::CompileDiagnosticSeverity;
+
+    #[test]
+    fn a_reopened_project_finds_its_last_pdf_warnings_and_label_numbers() {
+        let project = tempfile::tempdir().unwrap();
+        let cache = tempfile::tempdir().unwrap();
+        let main = project.path().join("main.tex");
+        fs::write(&main, "x").unwrap();
+        let compiler = LatexCompiler::new();
+        compiler.configure_cache(cache.path().to_owned());
+        assert!(compiler
+            .last_build(&main, CompileProfile::LatexmkXelatex)
+            .is_none());
+        let output = LatexCompiler::cached_folder(cache.path(), project.path()).join("out-xelatex");
+        fs::create_dir_all(output.join("chapters")).unwrap();
+        fs::write(output.join("main.pdf"), b"%PDF-1.7").unwrap();
+        fs::write(
+            output.join("chapters/one.aux"),
+            "\\newlabel{tab:one}{{3.1}{5}{Caption}{table.3.1}{}}\n",
+        )
+        .unwrap();
+        fs::write(
+            output.join("main.log"),
+            "LaTeX Warning: Citation `gone' on page 1 undefined on input line 8.\n",
+        )
+        .unwrap();
+        let last = compiler
+            .last_build(&main, CompileProfile::LatexmkXelatex)
+            .unwrap();
+        assert_eq!(last.pdf.unwrap().0, b"%PDF-1.7");
+        assert_eq!(
+            last.symbols.numbers,
+            [("tab:one".to_owned(), "3.1".to_owned())]
+        );
+        let report = last.report.unwrap();
+        assert_eq!(report.diagnostics.len(), 1);
+        assert!(report.diagnostics[0].message.contains("gone"));
+
+        // A run stopped by an error, with no PDF yet: the error, and not what TeX called
+        // undefined before it could look.
+        fs::remove_file(output.join("main.pdf")).unwrap();
+        fs::write(
+            output.join("main.log"),
+            "LaTeX Warning: Citation `there' on page 1 undefined on input line 3.\n./main.tex:6: Undefined control sequence.\nl.6 \\oops\n",
+        )
+        .unwrap();
+        let last = compiler
+            .last_build(&main, CompileProfile::LatexmkXelatex)
+            .unwrap();
+        assert!(last.pdf.is_none());
+        let messages: Vec<_> = last
+            .report
+            .unwrap()
+            .diagnostics
+            .into_iter()
+            .map(|item| item.message)
+            .collect();
+        assert_eq!(messages, ["Undefined control sequence \\oops"]);
+    }
 
     #[test]
     fn a_build_cache_inside_the_project_is_not_mirrored_into_itself() {
@@ -724,16 +886,22 @@ mod tests {
                     )
                 }
             }
-            match compile_with(&compiler, project.path(), profile, bad) {
-                CompileOutcome::Failed { diagnostics, .. } => {
-                    let error = diagnostics
-                        .iter()
-                        .find(|item| item.severity == CompileDiagnosticSeverity::Error)
-                        .unwrap_or_else(|| panic!("{profile:?}: no error in {diagnostics:?}"));
-                    assert_eq!(error.file.as_deref(), Some("./main.tex"), "{profile:?}");
-                    assert_eq!(error.line, Some(3), "{profile:?}");
+            // Compiled again unchanged, the error is still named: latexmk alone would only
+            // say that it failed before.
+            for round in 1..=2 {
+                match compile_with(&compiler, project.path(), profile, bad) {
+                    CompileOutcome::Failed { diagnostics, .. } => {
+                        let error = diagnostics
+                            .iter()
+                            .find(|item| item.severity == CompileDiagnosticSeverity::Error)
+                            .unwrap_or_else(|| {
+                                panic!("{profile:?}, round {round}: no error in {diagnostics:?}")
+                            });
+                        assert_eq!(error.file.as_deref(), Some("./main.tex"), "{profile:?}");
+                        assert_eq!(error.line, Some(3), "{profile:?}");
+                    }
+                    CompileOutcome::Succeeded(_) => panic!("{profile:?} compiled an error"),
                 }
-                CompileOutcome::Succeeded(_) => panic!("{profile:?} compiled an error"),
             }
         }
     }

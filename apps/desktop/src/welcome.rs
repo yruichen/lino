@@ -70,6 +70,7 @@ impl Host {
             self.tabs.get(id).is_some_and(|doc| {
                 doc.editor_ready
                     && doc.reading.is_none()
+                    && !doc.library
                     && !doc.document.has_file
                     && !doc.document.dirty
             })

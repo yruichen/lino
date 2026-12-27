@@ -27,7 +27,14 @@ impl Host {
             return;
         }
         doc.watch = None;
-        doc.external = "unchanged".into();
+        // The page hears of it too, or a reloaded document goes on asking to be reloaded.
+        if doc.external != "unchanged" {
+            doc.external = "unchanged".into();
+            self.shell_update(id, json!({ "external": "unchanged" }));
+        }
+        let Some(doc) = self.tabs.get_mut(&id) else {
+            return;
+        };
         if let Some((session, file)) = binding {
             let watch = runtime.watch_document(
                 &session,

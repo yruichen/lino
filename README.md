@@ -28,7 +28,7 @@ Writing LaTeX usually means choosing between reading raw source all day and hand
 - **LaTeX projects:** chapters in reading order, bibliographies, figures and warnings in the sidebar; citation and label completion; new projects from an article, thesis or slides template.
 - **Notes:** Markdown that formats as you type, with linked notes, math, tables, diagrams, tasks and flashcards.
 - **Papers:** read PDFs, highlight, comment, and drop quotes into your writing with their citations.
-- **References:** `.bib` files as an editable library, DOI and arXiv lookup, and one My Library shared by all your papers.
+- **References:** `.bib` files as an editable table, DOI and arXiv lookup, and one My References file shared by all your papers.
 - **Review:** tracked suggestions and comments, changes since you saved, and version history.
 - **Export:** PDF, Word, HTML, EPUB, slides, and LaTeX from Markdown.
 
@@ -44,12 +44,9 @@ Lino is released for **macOS 14 or later on Apple Silicon**.
 brew install --cask yruichen/tap/lino
 ```
 
-Or download [Lino v0.5.0](https://github.com/yruichen/lino/releases/tag/v0.5.0) and move **Lino.app** to Applications. The app isn't notarized yet, so macOS may block its first launch: allow it in **System Settings ▸ Privacy & Security ▸ Open Anyway**.
+Or download [Lino v0.6.0](https://github.com/yruichen/lino/releases/tag/v0.6.0) and move **Lino.app** to Applications. The app isn't notarized yet, so macOS may block its first launch: allow it in **System Settings ▸ Privacy & Security ▸ Open Anyway**.
 
 To compile LaTeX you also need a TeX distribution with `latexmk`, such as [MacTeX](https://www.tug.org/mactex/).
-
-> [!NOTE]
-> v0.5.0 is older than most of what this page shows. The Document view, the Projects, Notes and Library sidebar, the twelve engines and the new design are on `main` and come in the next release. To try them now, build from source.
 
 ## Build from source
 

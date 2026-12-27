@@ -1,0 +1,435 @@
+/* The window's measures and the controls every screen shares. A screen's own stylesheet
+   places these; it does not draw its own button, field or panel, or set a size of its own.
+
+   The look is a set page: flat, ruled with thin lines, and coloured only in ink.
+   - Space, inside a control and between things: 2 4 6 8 12 16 20 24 32 48. Nothing between.
+   - Lines: a hairline divides. A heavy rule, twice as thick, marks the open one of a few things
+     side by side: a tab, a view, a panel's page. In a list, the open row is filled instead.
+   - Colour is ink: on the mark of a kind of document, its tab's rule and the caret. No surface
+     is tinted, and no colour says something that a shape or a word does not say too.
+   - Contrast: text at least 4.5:1 on what it lies on, marks and lines that tell something 3:1. */
+/* light-dark() follows the appearance chosen in Settings, not the system's. */
+:root {
+  color-scheme: light dark;
+}
+:root[data-appearance='light'] {
+  color-scheme: light;
+}
+:root[data-appearance='dark'] {
+  color-scheme: dark;
+}
+:root {
+  /* The theme palette the host sends replaces these seven. */
+  --bg: #ffffff;
+  --sidebar: #f6f6f5;
+  --surface: #f7f7f6;
+  --text: #242426;
+  --muted: #66666b;
+  --border: #e3e3e2;
+  --accent: #2a4e96;
+  /* Each kind of document has an ink. */
+  --note: light-dark(#a06600, #d9a748);
+  --latex: light-dark(#2a4e96, #93aedd);
+  --references: light-dark(#74407f, #c29bcc);
+  --pdf: light-dark(#a5304a, #e08a9a);
+  --plain-text: light-dark(#5d6470, #9ba3b0);
+  /* The window has three layers. The frame (--frame) lies behind: title bar, sidebar, status
+     line and side panels. The page (--bg) is the document or list, and runs to the window's
+     edge. What floats (--raised) is in front: menus, dialogs and Find. Light tells floating
+     things apart by their shadow; the dark, where shadows hardly show, by a lighter fill.
+     --recessed is the frame's part inside a dialog. */
+  --frame: var(--sidebar);
+  --raised: light-dark(var(--bg), var(--surface));
+  --recessed: light-dark(var(--frame), var(--bg));
+  /* Names in lists: quieter than the document's text, louder than notes about them. */
+  --label: color-mix(in srgb, var(--text) 88%, transparent);
+  --hover: color-mix(in srgb, var(--text) 5%, transparent);
+  --selection: color-mix(in srgb, var(--text) 9%, transparent);
+  --hairline: color-mix(in srgb, var(--border) 85%, transparent);
+  /* What a colour says is the same everywhere it is used. */
+  --good: light-dark(#2c7246, #86c79c);
+  --warning: light-dark(#a87c1b, #dcb765);
+  --warning-text: light-dark(#85600f, #dcb765);
+  --bad: light-dark(#b0432b, #ec9482);
+  --mark: rgb(230 190 0);
+
+  /* Lino's own typeface, on every platform. The system's is no substitute: macOS draws it bold
+     everywhere for people with Bold Text on, and then no weight or size stands out from another.
+     Scripts it lacks, such as Chinese, come from the system. The editor uses it too. */
+  --ui-font: 'Instrument Sans Variable', system-ui, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Corners: a control or row, a panel that floats, a dialog. What meets the window's edge or
+     another surface has none. */
+  --radius: 4px;
+  --radius-panel: 8px;
+  --radius-sheet: 12px;
+  /* A close shadow draws the edge, a wide one the height. */
+  --shadow-panel:
+    0 1px 2px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.3)), 0 6px 20px light-dark(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.4));
+  --shadow-sheet:
+    0 2px 6px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.3)),
+    0 20px 56px light-dark(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.5));
+  --scrim: light-dark(rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.4));
+  --rule: 2px;
+  --traffic-lights: 82px;
+  --sidebar-width: 264px;
+
+  /* Text comes in four sizes: everything, notes about it, a page's title, the welcome. */
+  --font: 14px;
+  --small: 12px;
+  --title: 16px;
+  --display: 32px;
+  /* Lists and tables. A row is drawn 2 less than its pitch, which leaves a line between two. */
+  --row: 30px;
+  --table-row: 34px;
+  --dialog-row: 36px;
+  /* Controls: one that stands on its own or in a page's bar, and one in the window's bars. */
+  --field: 28px;
+  --control: 24px;
+  --control-pad: 12px;
+  /* Bars */
+  --titlebar: 44px;
+  --header: 40px;
+  --status: 28px;
+  --dialog-header: 52px;
+  /* Space */
+  --inset: 8px;
+  --edge: 8px;
+  --gap: 8px;
+  --page: 32px;
+  --setting-row: 52px;
+  --setting-pad: 12px;
+  --group: 24px;
+}
+/* Compact fits more on the screen by taking height out of rows, controls and bars. Text keeps
+   its size and its left edge, so it reads as well as above and lists stay in line.
+   Pages that are read, such as settings, tighten less than lists do. */
+:root[data-density='compact'] {
+  --row: 26px;
+  --table-row: 28px;
+  --dialog-row: 32px;
+  --field: 24px;
+  --control: 22px;
+  --control-pad: 8px;
+  --titlebar: 36px;
+  --header: 32px;
+  --status: 24px;
+  --dialog-header: 44px;
+  --setting-row: 44px;
+  --setting-pad: 8px;
+  --group: 16px;
+}
+
+/* Large sets the window's own text one step up. Rows and bars have the room for it already. */
+:root[data-text='large'] {
+  --font: 15px;
+  --small: 13px;
+  --title: 18px;
+}
+
+[data-kind='note'] {
+  --kind: var(--note);
+}
+[data-kind='latex'] {
+  --kind: var(--latex);
+}
+[data-kind='references'] {
+  --kind: var(--references);
+}
+[data-kind='pdf'] {
+  --kind: var(--pdf);
+}
+[data-kind='text'] {
+  --kind: var(--plain-text);
+}
+/* A mark keeps its ink wherever it stands, whatever colour the icons beside it take. */
+.kind-mark {
+  stroke: var(--kind);
+}
+.kind-mark .solid {
+  fill: var(--kind);
+}
+/* The caret writes in the document's ink. The shell names the window's kind for the default
+   theme only; the others bring a caret of their own. */
+:root[data-kind] #editor .cm-editor {
+  --ot-caret: var(--kind) !important;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: default;
+}
+/* The keyboard is here: the same line around whatever is pressed with it. */
+:is(#sidebar, #toolbar, #library, #inspector, #preview, #reader, #overlay, .welcome, .menu, .context-menu)
+  :is(button, summary):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+/* A labelled button is one thin outline. The one Return presses has a darker line, not a fill. */
+.button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--field);
+  padding: 0 var(--control-pad);
+  border: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.button.primary {
+  border-color: color-mix(in srgb, var(--text) 60%, transparent);
+}
+/* In a bar, or beside what it acts on. */
+.button.small {
+  height: var(--control);
+  padding: 0 8px;
+  font-size: var(--small);
+}
+.button:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--text) 40%, transparent);
+}
+.button.primary:hover:not(:disabled) {
+  border-color: var(--text);
+}
+.button:is(:active, [aria-pressed='true']):not(:disabled) {
+  background: var(--selection);
+}
+.button:disabled {
+  opacity: 0.45;
+}
+:is(.button, .icon-button, .search)[hidden] {
+  display: none;
+}
+
+.icon-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: var(--control);
+  border-radius: var(--radius);
+  color: var(--muted);
+}
+.icon-button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+.icon-button:active:not(:disabled) {
+  background: var(--selection);
+}
+.icon-button:disabled {
+  opacity: 0.45;
+}
+
+.link-button {
+  color: var(--accent);
+}
+.link-button:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* A field is a soft grey well until it is used; then it shows its box. A select reads as its
+   value and a chevron. */
+.field,
+select {
+  height: var(--field);
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: var(--hover);
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+.field::placeholder,
+.search input::placeholder {
+  color: var(--muted);
+}
+textarea.field {
+  height: auto;
+  padding: 6px 8px;
+  line-height: 1.45;
+  resize: vertical;
+}
+.field:hover {
+  border-color: var(--hairline);
+}
+.field:focus,
+.search:focus-within,
+select:focus-visible {
+  border-color: color-mix(in srgb, var(--text) 45%, transparent);
+  background-color: var(--bg);
+}
+.field[aria-invalid],
+.search:has([aria-invalid]) {
+  border-color: var(--bad);
+}
+select {
+  appearance: none;
+  padding-right: 24px;
+  background: transparent
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9.5 6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right 8px center;
+  text-align: right;
+}
+select:hover {
+  background-color: var(--hover);
+}
+
+/* The one search box: a field with a glass in it, wherever something is searched. */
+.search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  height: var(--field);
+  padding: 0 var(--edge);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: var(--hover);
+  color: var(--muted);
+}
+.search svg {
+  flex: none;
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+.search input::-webkit-search-cancel-button {
+  opacity: 0.5;
+}
+/* An empty field keeps no room for the button that clears it, so its hint fits. */
+.search input:placeholder-shown {
+  text-overflow: ellipsis;
+}
+.search input:placeholder-shown::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* One of a few choices side by side, all in view: plain words, the chosen one in full ink over
+   a heavy rule. Every word has one weight, so choosing moves nothing. */
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+}
+.segmented button,
+.inspector-tab {
+  position: relative;
+  height: var(--field);
+  color: var(--muted);
+  font-weight: 500;
+}
+.segmented button:hover,
+.inspector-tab:hover {
+  color: var(--text);
+}
+.segmented button.chosen,
+.inspector-tab.chosen {
+  color: var(--text);
+}
+.segmented button.chosen::after,
+.inspector-tab.chosen::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--rule);
+  background: currentColor;
+}
+
+.switch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  margin: 0;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--text) 24%, transparent);
+  transition: background 0.15s;
+}
+.switch::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: light-dark(#fff, var(--bg));
+  transition: transform 0.15s;
+}
+/* On is ink: a page of settings has many switches, and colour is for kinds of document. */
+.switch:checked {
+  background: var(--text);
+}
+.switch:checked::before {
+  transform: translateX(14px);
+}
+.switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The page. */
+#editor,
+#reader,
+#preview,
+.welcome-page,
+.library-main {
+  background: var(--bg);
+  overflow: hidden;
+}
+/* What floats over the window: a menu, a prompt, Find, a bar beside a selection; and a dialog. */
+.menu,
+.context-menu,
+.name-prompt,
+.reader-comment,
+.reader-find,
+.reader-selection-menu,
+.reader-speech {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--raised);
+  box-shadow: var(--shadow-panel);
+}
+.palette,
+.settings-sheet,
+.export-sheet {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sheet);
+  background: var(--raised);
+  box-shadow: var(--shadow-sheet);
+  overflow: hidden;
+  outline: none;
+}
+
+/* The name over a group of rows is the same small grey line on every screen. */
+.section,
+.group h4,
+.welcome-section h2,
+.palette-section,
+.library-collections h2,
+.library-detail h3 {
+  font-size: var(--small);
+  font-weight: 500;
+  color: var(--muted);
+}

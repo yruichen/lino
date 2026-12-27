@@ -127,6 +127,9 @@ test('the blank row adds a row, Delete clears a cell, and pasted cells fill the 
     press(body, 'Delete');
     await settleDOM();
     assert.equal(editor.read(), 'a,b\n,2\n,x\n');
+    // Select All keeps the window's text unselected, and changes nothing.
+    assert.equal(press(body, 'a', { ctrlKey: true }), false);
+    assert.equal(editor.read(), 'a,b\n,2\n,x\n');
 
     const paste = new fixture.dom.window.Event('paste', { bubbles: true, cancelable: true }) as ClipboardEvent;
     Object.defineProperty(paste, 'clipboardData', { value: { getData: () => '7\t8\t9\r\n10\t11\t12\r\n' } });

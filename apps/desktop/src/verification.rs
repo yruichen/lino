@@ -94,6 +94,12 @@ impl Host {
     /// Captures what the window shows: its chosen tab, which other files opened at launch
     /// may have replaced since the first document appeared.
     pub fn take_snapshot(&self, id: TabId) {
+        // A library that `--show` asked for is what the picture is of.
+        let id = self
+            .tabs
+            .iter()
+            .find(|(_, tab)| tab.library)
+            .map_or(id, |(library, _)| *library);
         let id = self
             .tabs
             .get(&id)
@@ -139,7 +145,7 @@ impl Host {
         let mut passed: Vec<Value> = message["passed"].as_array().cloned().unwrap_or_default();
         let mut failed: Vec<Value> = message["failed"].as_array().cloned().unwrap_or_default();
         if message["suite"] == json!("reading") {
-            // The second run ends on the preprint its Papers page opened in front; the
+            // The second run ends on the preprint the Library opened in front; the
             // menus are checked with this tab chosen again.
             self.select_tab(id);
             let path = self.tabs.get(&id).and_then(|tab| tab.reading.clone());
@@ -243,8 +249,8 @@ impl Host {
                     open && quotes(&edited) == 2,
                 );
             } else {
-                // The Papers page: the preprint it read is remembered in the data folder,
-                // nothing new is beside it, and its row opened it in a reading tab.
+                // The Library window: the preprint it read is remembered in the data
+                // folder, nothing new is beside it, and its row opened it in this window.
                 let preprint = path
                     .as_deref()
                     .and_then(std::path::Path::parent)
@@ -263,9 +269,23 @@ impl Host {
                     .map(|entries| entries.count())
                     .unwrap_or_default();
                 check("nothing-is-written-beside-an-identified-pdf", beside == 1);
+                let frame =
+                    |id: Option<TabId>| id.and_then(|id| self.tabs.get(&id)).map(|tab| tab.frame);
+                let opened = frame(self.reading_tab_of(&preprint));
                 check(
-                    "papers-row-opens-a-reading-tab",
-                    self.reading_tab_of(&preprint).is_some(),
+                    "library-paper-opens-in-the-documents-window",
+                    opened.is_some() && opened == frame(Some(id)),
+                );
+                let library = frame(self.library_tab());
+                check(
+                    "library-window-holds-no-document",
+                    library.is_some_and(|library| {
+                        Some(library) != opened
+                            && self
+                                .frames
+                                .get(&library)
+                                .is_some_and(|frame| frame.tabs.len() == 1 && frame.spare.is_none())
+                    }),
                 );
             }
             println!("{}", json!({ "passed": passed, "failed": failed }));

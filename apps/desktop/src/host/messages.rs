@@ -41,6 +41,13 @@ impl Host {
             });
         }
     }
+    /// A save changed what the Library lists, such as a note's flashcards or a PDF's
+    /// highlights: its window reads them again.
+    pub fn lists_changed(&self) {
+        if let Some(library) = self.library_tab() {
+            self.shell(library, "listsChanged()");
+        }
+    }
     pub fn eval(&self, id: TabId, script: &str) {
         if let Some(doc) = self.tabs.get(&id) {
             let _ = doc.page.evaluate_script(script);
@@ -219,6 +226,17 @@ impl Host {
                     self.menu(Some(id), menu);
                 }
             }
+            // A key press the page left alone, which on Linux the menus never see.
+            "shortcut" => {
+                if let Some(menu) = message["keys"]
+                    .as_str()
+                    .and_then(|keys| self.menus.shortcut(keys))
+                {
+                    self.menu(Some(id), &menu);
+                }
+            }
+            // Settings ▸ Updates and the status line: check, restart or open the release.
+            "updates" => self.update_message(message["action"].as_str().unwrap_or_default()),
             "presentation" => self.save_presentation(message["value"].clone()),
             "painted" => self.tab_painted(id),
             "reading-state" => self.save_reading(id, &message["state"]),
@@ -229,9 +247,18 @@ impl Host {
                     self.quote_in_note(id, text, page);
                 }
             }
+            "open-library" => self.open_library(id, message["view"].as_str().unwrap_or("all")),
+            "library-shown" => self.library_shown(id),
+            // The Library window's part of the reading suite, whose page reports it.
+            "verify-library" if self.options.verifying => {
+                for page in self.tabs.keys().filter(|page| **page != id) {
+                    self.eval(*page, &format!("window.verifiedLibrary = {message}"));
+                }
+            }
             "open-note" => self.toggle_note(id),
             "note-shown" => self.note_visibility(id, message["shown"] == json!(true)),
-            kind if kind.starts_with("paper-") => {
+            // The Review page's notes are read with the papers' lists.
+            kind if kind.starts_with("paper-") || kind == "card-notes" => {
                 self.paper_message(id, kind, message);
             }
             "drawn" => {
@@ -291,6 +318,12 @@ impl Host {
                     self.open_here(id, PathBuf::from(path));
                 }
             }
+            "lists-changed" => self.lists_changed(),
+            "open-review" => {
+                if let Some(path) = message["path"].as_str() {
+                    self.open_review(id, PathBuf::from(path));
+                }
+            }
             "open-entry" => self.open_entry(id, message["path"].as_str().unwrap_or_default()),
             "list" => self.list(id, message["path"].as_str().unwrap_or_default()),
             "backlinks" => self.backlinks(id),
@@ -326,6 +359,13 @@ impl Host {
                 }
             }
             "choose-folder" => self.choose_folder(id),
+            "place-latex-project" => {
+                if let (Some(name), Some(template)) =
+                    (message["name"].as_str(), message["template"].as_str())
+                {
+                    self.place_latex_project(id, name, template);
+                }
+            }
             "switch-folder" => {
                 if let Some(root) = message["root"].as_str() {
                     self.open_folder(id, std::path::Path::new(root));

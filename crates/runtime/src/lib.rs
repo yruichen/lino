@@ -18,9 +18,9 @@ mod recovery;
 mod scheduler;
 mod sessions;
 mod shutdown;
-mod updates;
+pub mod updates;
 
-pub use compile::{profile_named, CompileJob};
+pub use compile::{profile_named, CompileJob, LastBuild, PdfPositions};
 pub use composition::DocumentRuntime;
 pub use external::DocumentWatch;
 pub use projects::LatexProject;

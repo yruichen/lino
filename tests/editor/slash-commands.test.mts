@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { setupDOM } from './dom.mts';
-import { CompletionContext, type Completion, type CompletionResult } from '@codemirror/autocomplete';
+import {
+  CompletionContext,
+  completionStatus,
+  currentCompletions,
+  type Completion,
+  type CompletionResult,
+} from '@codemirror/autocomplete';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { EditorState } from '@codemirror/state';
 import type { EditorCommand } from '@lino/protocol/editor-host';
@@ -99,6 +105,36 @@ test('choosing an item removes the /… and runs its command; the date is writte
     pick('Today’s date');
     assert.equal(view.state.doc.toString(), `Notes\n\n# Plan\n\n${today()}`);
     assert.deepEqual(ran, ['heading-1'], 'the date runs no command');
+  } finally {
+    editor.destroy();
+    mount.remove();
+  }
+});
+
+test('typing / in the editor opens the menu, and ; opens the snippets', async () => {
+  const mount = fixture.mount();
+  const editor = new MarkdownEditor(mount, 'Text.\n\n', () => {});
+  try {
+    const view = editor.view;
+    view.focus();
+    const type = (text: string) => {
+      const end = view.state.doc.length;
+      view.dispatch({
+        changes: { from: end, insert: text },
+        selection: { anchor: end + text.length },
+        userEvent: 'input.type',
+      });
+    };
+    const settle = () => new Promise(resolve => setTimeout(resolve, 400));
+    type('/');
+    await settle();
+    assert.equal(completionStatus(view.state), 'active');
+    assert.equal(currentCompletions(view.state).length, SLASH_ITEMS.length);
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: 'Text.\n\n' } });
+    type(';');
+    await settle();
+    assert.equal(completionStatus(view.state), 'active');
+    assert.ok(currentCompletions(view.state).some(option => option.label === ';table'));
   } finally {
     editor.destroy();
     mount.remove();

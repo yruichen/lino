@@ -130,6 +130,13 @@ fn older_settings_get_writing_saving_and_latex_defaults_and_delays_stay_in_range
         "open_in",
         "library_path",
         "snippets",
+        "interface_text",
+        "animations",
+        "show_status_bar",
+        "start_with",
+        "code_font",
+        "line_numbers",
+        "app_icon",
     ] {
         assert!(fields.remove(key).is_some(), "{key}");
     }
@@ -156,6 +163,11 @@ fn older_settings_get_writing_saving_and_latex_defaults_and_delays_stay_in_range
     assert_eq!(values.open_in, "tab");
     assert_eq!(values.library_path, "");
     assert!(values.snippets.is_empty());
+    assert_eq!(values.interface_text, "standard");
+    assert!(values.animations && values.show_status_bar && values.line_numbers);
+    assert_eq!(values.start_with, "welcome");
+    assert_eq!(values.code_font, "");
+    assert_eq!(values.app_icon, "system");
     let bytes = fs::read(&path).unwrap();
     for invalid in [
         |v: &mut lino_protocol::EditorPreferences| v.auto_save_delay = 0,
@@ -164,6 +176,10 @@ fn older_settings_get_writing_saving_and_latex_defaults_and_delays_stay_in_range
         |v: &mut lino_protocol::EditorPreferences| v.indent_unit = "3".into(),
         |v: &mut lino_protocol::EditorPreferences| v.open_in = "pane".into(),
         |v: &mut lino_protocol::EditorPreferences| v.library_path = "a\nb.bib".into(),
+        |v: &mut lino_protocol::EditorPreferences| v.interface_text = "small".into(),
+        |v: &mut lino_protocol::EditorPreferences| v.start_with = "nothing".into(),
+        |v: &mut lino_protocol::EditorPreferences| v.code_font = "Menlo\n".into(),
+        |v: &mut lino_protocol::EditorPreferences| v.app_icon = "tinted".into(),
         |v: &mut lino_protocol::EditorPreferences| v.snippets = vec![snippet("a b", "markdown")],
         |v: &mut lino_protocol::EditorPreferences| v.snippets = vec![snippet("sig", "html")],
         |v: &mut lino_protocol::EditorPreferences| {

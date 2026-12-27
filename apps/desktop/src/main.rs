@@ -3,6 +3,8 @@
 //! runtime in this process.
 //! Document rules stay in the runtime and the editor; the host owns windows, menus,
 //! dialogs, files and message routing.
+#[cfg(target_os = "macos")]
+mod app_icon;
 mod assets;
 mod bibliography;
 mod documents;
@@ -12,6 +14,7 @@ mod host;
 mod i18n;
 mod latex;
 mod library;
+mod library_window;
 mod menus;
 #[cfg(target_os = "macos")]
 mod page_clicks;
@@ -23,12 +26,13 @@ mod resources;
 #[cfg(target_os = "macos")]
 mod snapshot;
 mod theme;
+mod updates;
 mod verification;
 mod welcome;
 
-use host::{Host, Options, TabId};
 #[cfg(target_os = "macos")]
-use host::{Initial, Placement};
+use host::Placement;
+use host::{Host, Options, TabId};
 use lino_runtime::DocumentRuntime;
 use std::{
     collections::{HashMap, HashSet},
@@ -82,6 +86,8 @@ pub enum UserEvent {
     PrintLoaded(WindowId),
     PrintMessage(WindowId, String),
     PrintPage(WindowId, Result<Vec<u8>, String>),
+    /// An update check or download, by task number, reported progress or ended.
+    Update(u64, updates::UpdateEvent),
 }
 
 /// Where the app keeps settings, drafts and folders, in the platform's data and cache
@@ -92,6 +98,19 @@ const DATA_FOLDER: &str = match option_env!("LINO_RELEASE") {
     Some(_) => "Lino Desktop",
     None => "Lino Dev",
 };
+
+/// The sidebar a launch starts with: its width and whether it shows, on the folder's
+/// page, where the open document's project is. The Library, Find in Folder and the other
+/// pages are for the moment; the windows and tabs opened while Lino runs keep them. (The
+/// Outline page moved to the inspector, so it still says to show that.)
+fn fresh_launch(mut presentation: serde_json::Value) -> serde_json::Value {
+    if let Some(fields) = presentation.as_object_mut() {
+        if fields.get("page").and_then(|page| page.as_str()) != Some("outline") {
+            fields.remove("page");
+        }
+    }
+    presentation
+}
 
 fn option(arguments: &[String], name: &str) -> Option<PathBuf> {
     arguments
@@ -145,7 +164,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     runtime.configure_papers(&data.join("papers.json"));
     let presentation = std::fs::read(data.join("window.json"))
         .ok()
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+        .map(fresh_launch)
         .unwrap_or_default();
 
     let verifying = arguments.iter().any(|argument| argument == "--verify");
@@ -199,6 +219,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let verify_reading = files
         .first()
         .is_some_and(|file| lino_runtime::reading::readable(file));
+    // A downloaded update waits with the caches: clearing it only costs downloading again.
+    let update_folder = match option(&arguments, "--data-dir") {
+        Some(_) => data.join("Updates"),
+        None => dirs::cache_dir()
+            .map(|dir| dir.join(DATA_FOLDER).join("Updates"))
+            .unwrap_or_else(|| data.join("Updates")),
+    };
+    let updates = updates::Updates::new(
+        &data,
+        update_folder,
+        &preferences.values,
+        !verifying && snapshot.is_none(),
+    );
     let mut host = Host {
         runtime,
         proxy,
@@ -209,6 +242,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         next_tab: 0,
         active: None,
         latex_recent: None,
+        document_recent: None,
         closing: HashSet::new(),
         data,
         presentation,
@@ -232,6 +266,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         builds: HashMap::new(),
         next_build: 0,
         arrival: None,
+        review_arrival: None,
         print_requests: Vec::new(),
         reading_writes: Default::default(),
         next_reading_write: 0,
@@ -240,6 +275,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         notes_attaching: HashSet::new(),
         quitting: false,
         exit: false,
+        updates,
     };
     // What opens is decided once launching ends: macOS hands over files opened from Finder
     // before then.
@@ -273,7 +309,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     if let Some(frame) = host.frames.get(&window_id) {
                         host.active = Some(frame.active);
                         host.fit_menus();
+                        host.check_for_updates_if_due();
                     }
+                    // With a fixed theme no window hears that the Mac's appearance changed.
+                    #[cfg(target_os = "macos")]
+                    app_icon::show(&host.preferences.values.app_icon);
                 }
                 WindowEvent::ThemeChanged(_) => {
                     for page in host
@@ -282,7 +322,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         .map(|frame| frame.pages())
                         .unwrap_or_default()
                     {
-                        host.apply_preferences(page);
+                        host.follow_system_theme(page);
                     }
                 }
                 _ => {}
@@ -291,7 +331,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Event::Reopen {
                 has_visible_windows: false,
                 ..
-            } => host.pending.push((Placement::Window, Initial::Welcome)),
+            } => host.pending.push((Placement::Window, host.empty_start())),
             Event::UserEvent(event) => match event {
                 UserEvent::Page(id, body) => host.page_message(id, &body),
                 UserEvent::Menu(menu) => host.menu(None, &menu),
@@ -321,6 +361,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 UserEvent::PrintLoaded(id) => host.print_loaded(id),
                 UserEvent::PrintMessage(id, body) => host.print_message(id, &body),
                 UserEvent::PrintPage(id, page) => host.print_page(id, page),
+                UserEvent::Update(generation, event) => host.update_event(generation, event),
             },
             _ => {}
         }
@@ -338,6 +379,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         if host.exit {
             host.runtime.keep_papers();
+            host.finish_updates();
             *control_flow = ControlFlow::Exit;
         }
     });

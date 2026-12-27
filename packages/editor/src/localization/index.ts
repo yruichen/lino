@@ -58,12 +58,25 @@ export function onLocaleChange(listener: (locale: Locale) => void): () => void {
 export function tFor<K extends MessageKey>(language: Locale, key: K, ...args: MessageArguments<K>): string {
   // Runtime guards also cover stale callers; a missing key or parameter remains
   // identifiable instead of displaying undefined or silently removing content.
-  const template: string = translations[language]?.[key] || en[key] || key;
+  const template: string = platformKeys(translations[language]?.[key] || en[key] || key);
   const parameters = args[0] as Record<string, string | number> | undefined;
   return template.replace(/\{([^}]+)\}/g, (token, name: string) => {
     if (!parameters || !Object.hasOwn(parameters, name)) return token;
     const value = parameters[name];
     return typeof value === 'number' ? formatNumber(language, value) : value;
+  });
+}
+const mac = typeof navigator === 'undefined' || !/Linux|Win/.test(navigator.platform);
+/** Messages write shortcuts with the Mac's symbols; on Linux and Windows they read as
+ * Ctrl, Alt and Shift, so a hint names the keys the person actually presses. */
+export function platformKeys(text: string, onMac = mac): string {
+  if (onMac) return text;
+  return text.replace(/[⌃⌥⇧⌘]+([-\s]?)/g, (modifiers: string, after: string) => {
+    const names: string[] = [];
+    if (/[⌃⌘]/.test(modifiers)) names.push('Ctrl');
+    if (modifiers.includes('⌥')) names.push('Alt');
+    if (modifiers.includes('⇧')) names.push('Shift');
+    return names.join('+') + (after || '+');
   });
 }
 export function t<K extends MessageKey>(key: K, ...args: MessageArguments<K>): string {

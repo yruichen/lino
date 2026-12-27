@@ -40,6 +40,11 @@ pub enum Initial {
     Welcome,
     Open(PathBuf),
     Restore(String),
+    /// The Library window, on the folder at `root` (see library_window.rs).
+    Library {
+        root: Option<String>,
+        view: String,
+    },
 }
 
 /// Where a requested document opens.
@@ -120,11 +125,16 @@ pub struct Tab {
     pub close_when_open: bool,
     /// Shows the welcome page once its new document is in place.
     pub welcome: bool,
-    /// The number an untitled document goes by ("Untitled 2"), taken when it opens and
-    /// kept until it has a file; 0 before it opens.
+    /// The file on its way into the tab, which goes by its name from the start: the
+    /// document says what it is called only once it is in place.
+    pub coming: Option<PathBuf>,
+    /// The number an untitled document goes by ("Untitled 2"), taken when its tab is asked
+    /// for and kept until it has a file; 0 for a spare page and for a file.
     pub untitled: u32,
     /// The PDF this tab reads. A reading tab has no editor document.
     pub reading: Option<PathBuf>,
+    /// The Library window's one tab, which never holds a document.
+    pub library: bool,
     /// The watched file and its watcher; replaced when the document's file changes.
     pub watch: Option<(String, String, DocumentWatch)>,
     pub external: String,
@@ -158,6 +168,9 @@ pub struct ProjectBuild {
     pub job: Option<Arc<lino_runtime::CompileJob>>,
     /// What the preview last showed, for documents of the project opened later.
     pub shown: Option<Value>,
+    /// Links between source and PDF for a PDF an earlier run of Lino left, until a
+    /// compile here replaces it.
+    pub recalled: Option<lino_runtime::PdfPositions>,
 }
 
 pub struct Options {
@@ -193,8 +206,11 @@ pub struct Host {
     pub next_tab: TabId,
     /// The shown tab of the focused window.
     pub active: Option<TabId>,
-    /// The LaTeX document last shown, in any window: a bibliography's Cite writes there.
+    /// The paper (LaTeX) or note (Markdown) last shown, in any window: a bibliography's
+    /// Cite writes there.
     pub latex_recent: Option<TabId>,
+    /// The window holding documents that was last active: what the Library opens goes there.
+    pub document_recent: Option<WindowId>,
     /// Windows closing tab by tab; cancelling any tab's close keeps the rest.
     pub closing: HashSet<WindowId>,
     pub data: PathBuf,
@@ -218,6 +234,8 @@ pub struct Host {
     /// A file asked for at a line (from the PDF or the project's structure): the line is
     /// shown once the file opens.
     pub arrival: Option<(PathBuf, u32)>,
+    /// A note opened from the Review page: its review starts once it opens.
+    pub review_arrival: Option<PathBuf>,
     pub print_requests: Vec<crate::print::PrintRequest>,
     /// Reading state writes beside PDFs, one at a time, latest first.
     pub reading_writes: crate::reading::ReadingWrites,
@@ -229,6 +247,7 @@ pub struct Host {
     pub notes_attaching: HashSet<TabId>,
     pub quitting: bool,
     pub exit: bool,
+    pub updates: crate::updates::Updates,
 }
 
 pub fn script_string(value: &str) -> String {

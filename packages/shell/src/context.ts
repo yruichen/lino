@@ -1,5 +1,6 @@
 import { lino } from './state.ts';
 import { t } from './i18n.ts';
+import { menuArrives } from './motion.ts';
 
 // Right-click menus for images, maths, diagrams, code, tables and CSV files' tables: the same commands per
 // Right-click menus for images, maths, diagrams, code, tables and review marks: the same commands per
@@ -155,7 +156,9 @@ function place(menu: HTMLElement, x: number, y: number): void {
   // Keep the whole menu on screen, opening up or left near the edges.
   const { width, height } = menu.getBoundingClientRect();
   menu.style.left = `${Math.max(4, Math.min(x, innerWidth - width - 4))}px`;
-  menu.style.top = `${Math.max(4, y + height > innerHeight - 4 ? y - height : y)}px`;
+  const up = y + height > innerHeight - 4;
+  menu.style.top = `${Math.max(4, up ? y - height : y)}px`;
+  menuArrives(menu, up ? 'below' : 'above');
   open = menu;
 }
 

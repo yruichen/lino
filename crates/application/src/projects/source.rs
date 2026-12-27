@@ -526,12 +526,23 @@ pub(super) fn plain(title: &str) -> String {
                     while chars.peek().is_some_and(|next| next.is_whitespace()) {
                         chars.next();
                     }
+                    if let Some(letter) = letter(&name) {
+                        // `{\L}ukasz`: `\L`, `\ss`, `\o` and `\aa` stand for letters.
+                        text.push_str(letter);
+                    } else if let Some(mark) = letter_accent(&name) {
+                        // `\v{c}`, `\c c`, `\H{o}`: the letter with its mark, as in `Dvořák`.
+                        chars.next_if_eq(&'{');
+                        if let Some(letter) = accented(&mut chars) {
+                            text.push(letter);
+                            text.push(mark);
+                        }
+                    }
                 } else if let Some(next) = chars.next() {
                     match accent(next) {
                         // `\"u` and `\"{u}`: the letter with its accent, as in `Gödel`.
                         Some(mark) => {
                             chars.next_if_eq(&'{');
-                            if let Some(letter) = chars.next_if(|letter| letter.is_alphabetic()) {
+                            if let Some(letter) = accented(&mut chars) {
                                 text.push(letter);
                                 text.push(mark);
                             }
@@ -547,6 +558,63 @@ pub(super) fn plain(title: &str) -> String {
         }
     }
     text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The letter an accent goes on: a plain letter, or `\i` and `\j`, the dotless forms
+/// written under an accent as in `\'{\i}`, which read as `i` and `j` with it.
+fn accented(chars: &mut std::iter::Peekable<std::str::Chars>) -> Option<char> {
+    if let Some(letter) = chars.next_if(|letter| letter.is_alphabetic()) {
+        return Some(letter);
+    }
+    let mut ahead = chars.clone();
+    if ahead.next() != Some('\\') {
+        return None;
+    }
+    let letter = ahead.next().filter(|letter| matches!(letter, 'i' | 'j'))?;
+    if ahead.peek().is_some_and(char::is_ascii_alphabetic) {
+        return None;
+    }
+    chars.next();
+    chars.next();
+    Some(letter)
+}
+
+/// Commands that stand for a letter of their own.
+fn letter(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "ss" => "ß",
+        "o" => "ø",
+        "O" => "Ø",
+        "l" => "ł",
+        "L" => "Ł",
+        "aa" => "å",
+        "AA" => "Å",
+        "ae" => "æ",
+        "AE" => "Æ",
+        "oe" => "œ",
+        "OE" => "Œ",
+        "i" => "ı",
+        "j" => "ȷ",
+        "textendash" => "–",
+        "textemdash" => "—",
+        "dots" | "ldots" | "textellipsis" => "…",
+        _ => return None,
+    })
+}
+
+/// The combining mark a letter accent command puts on the next letter.
+fn letter_accent(name: &str) -> Option<char> {
+    Some(match name {
+        "c" => '\u{327}',
+        "v" => '\u{30C}',
+        "H" => '\u{30B}',
+        "u" => '\u{306}',
+        "k" => '\u{328}',
+        "r" => '\u{30A}',
+        "d" => '\u{323}',
+        "b" => '\u{331}',
+        _ => return None,
+    })
 }
 
 /// The combining mark a symbol accent command puts on the next letter.

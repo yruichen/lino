@@ -250,6 +250,10 @@ test('the card on a mark accepts, rejects or resolves it, and Add Comment wraps 
     editor.select(text().indexOf('this'), text().length);
     editor.command('add-comment');
     assert(text().endsWith('Next.{>><<}'));
+    // A selected space is only a place: the comment goes after it, with nothing marked.
+    editor.select(4, 5);
+    editor.command('add-comment');
+    assert(text().startsWith('Keep {>><<}{==colour==}'));
   } finally {
     editor.destroy();
   }

@@ -613,6 +613,9 @@ export class CsvGrid {
       this.host.showMenu(box.left, box.bottom);
     } else if (event.key === ' ' && !mod && !this.host.readOnly()) {
       this.startEdit(this.active, ' ');
+    } else if (mod && event.key.toLowerCase() === 'a' && !event.altKey && !event.shiftKey) {
+      // The table has one active cell, not a range: Select All would otherwise select the
+      // whole window's text, the outline and the buttons with it.
     } else handled = false;
     if (handled) event.preventDefault();
   }

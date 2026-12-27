@@ -140,6 +140,13 @@ test('a rendered export becomes an EPUB 3 book: one chapter for each top heading
   // Formulas are MathML alone: KaTeX's own HTML is left out.
   assert.equal(first.getElementsByTagName('math').length, 1);
   assert.equal(first.querySelectorAll('.katex-html').length, 0);
+  // The formula shows once: its TeX source is an annotation, not loose text after it.
+  const formula = first.getElementsByTagName('math')[0];
+  assert.deepEqual(
+    [...formula.childNodes].map(node => node.nodeName),
+    ['semantics'],
+  );
+  assert.equal(formula.getElementsByTagName('annotation')[0].getAttribute('encoding'), 'application/x-tex');
   // A checked task reads as a mark, and tables lose the export's scroll box.
   assert.match(first.documentElement.textContent!, /☑ done/);
   assert.equal(first.getElementsByTagName('input').length, 0);

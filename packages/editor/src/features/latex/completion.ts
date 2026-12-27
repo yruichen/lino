@@ -41,6 +41,13 @@ export interface LatexSymbols {
   /** Whether the lists above are the whole project, so a key they lack is undefined: every
    * `.bib` it names was read, and its main file is known. */
   complete?: { citations: boolean; labels: boolean };
+  /** The main file's preamble when this document is a file it reads in, for the macros
+   * and theorem names defined there. */
+  preamble?: string;
+  /** The text of each file the main file reads in, when this document is the main file. */
+  included?: { path: string; text: string }[];
+  /** What each label printed as in the last compile, like `3.1`. */
+  numbers?: Record<string, string>;
 }
 
 const COMMANDS: [string, string?][] = [
@@ -175,11 +182,13 @@ export function referenceInsertion(
   const open = from === to && (kind === 'ref' ? REFERENCE : CITATION).exec(line.text.slice(0, from - line.from));
   if (open) {
     // The rest of the key under the cursor goes too, up to the list's next separator.
-    const after = /^[^,}\s]*/.exec(line.text.slice(from - line.from))![0].length;
+    const rest = line.text.slice(from - line.from);
+    const after = /^[^,}\s]*/.exec(rest)![0].length;
     const start = keyStart(open[1], from);
+    const insert = /^\s*[,}]/.test(rest.slice(after)) ? key : `${key}}`;
     return {
-      changes: { from: start, to: from + after, insert: key },
-      selection: EditorSelection.cursor(start + key.length),
+      changes: { from: start, to: from + after, insert },
+      selection: EditorSelection.cursor(start + insert.length),
     };
   }
   const insert = `\\${kind}{${key}}`;
@@ -217,7 +226,19 @@ export function latexCompletionSource(symbols: () => LatexSymbols, fromLibrary: 
           ? [...documentKeys(text, 'label'), ...symbols().labels]
           : [...documentKeys(text, 'bibitem'), ...symbols().citations],
       );
-      const options: Completion[] = [...keys].map(key => ({ label: key, type: reference ? 'variable' : 'text' }));
+      // A key alone rarely says which paper it is: show who wrote it and when. (A title card
+      // beside the list has no room next to the PDF and would cover the other keys.)
+      const entries = new Map((citation ? (symbols().entries ?? []) : []).map(entry => [entry.key, entry]));
+      const options: Completion[] = [...keys].map(key => {
+        const entry = entries.get(key);
+        const detail = [entry?.author, entry?.year].filter(Boolean).join(' ');
+        return {
+          label: key,
+          type: reference ? 'variable' : 'text',
+          apply: keyApply(key),
+          ...(detail ? { detail } : {}),
+        };
+      });
       if (citation) {
         const known = new Set([...keys].map(key => key.toLowerCase()));
         const section = { name: t('bibliography.myLibrary'), rank: 1 };
@@ -228,12 +249,8 @@ export function latexCompletionSource(symbols: () => LatexSymbols, fromLibrary: 
             detail: entry.title ?? undefined,
             type: 'text',
             section,
-            apply: (view, _completion, from, to) => {
-              view.dispatch({
-                changes: { from, to, insert: entry.key },
-                selection: EditorSelection.cursor(from + entry.key.length),
-                userEvent: 'input.complete',
-              });
+            apply: (view, completion, from, to) => {
+              keyApply(entry.key)(view, completion, from, to);
               fromLibrary(entry.key);
             },
           });
@@ -256,6 +273,24 @@ export function latexCompletionSource(symbols: () => LatexSymbols, fromLibrary: 
     }
     const command = context.matchBefore(/\\[a-zA-Z]*$/);
     return command ? { from: command.from, options: commandOptions, validFor: /^\\[a-zA-Z]*$/ } : null;
+  };
+}
+
+/** Choosing a key replaces the one under the cursor and, when its braces were left open
+ * (`\cite{vas|` at the end of a sentence), closes them, so the words typed next don't
+ * land inside the citation. */
+function keyApply(key: string) {
+  return (view: EditorView, _completion: Completion, from: number, to: number) => {
+    const line = view.state.doc.lineAt(to);
+    const rest = view.state.doc.sliceString(to, line.to);
+    const end = to + /^[^,}\s]*/.exec(rest)![0].length;
+    const open = !/^\s*[,}]/.test(view.state.doc.sliceString(end, line.to));
+    const insert = open ? `${key}}` : key;
+    view.dispatch({
+      changes: { from, to: end, insert },
+      selection: EditorSelection.cursor(from + insert.length),
+      userEvent: 'input.complete',
+    });
   };
 }
 

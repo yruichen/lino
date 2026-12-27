@@ -92,6 +92,9 @@ impl Default for NavigationSnapshot {
         }
     }
 }
+/// The files Quick Open lists before anything is typed.
+const BROWSED_FILES: usize = 40;
+
 #[derive(Clone, Serialize)]
 pub struct QuickFile {
     pub path: String,
@@ -322,12 +325,15 @@ impl DocumentRuntime {
             .and_then(|path| navigation_path(Path::new(path)).ok())
             .map(|path| path.to_string_lossy().into_owned());
         let current = current_path.as_deref().or(current);
-        if query.trim().is_empty() {
-            let files = snapshot
+        // Before anything is typed: the recent files, then the rest of the folder.
+        let browsing = query.trim().is_empty();
+        let mut recent_files: Vec<QuickFile> = vec![];
+        if browsing {
+            recent_files = snapshot
                 .recent
                 .iter()
                 .filter(|p| Some(p.as_str()) != current)
-                .take(40)
+                .take(BROWSED_FILES)
                 .map(|path| QuickFile {
                     path: path.clone(),
                     name: Path::new(path)
@@ -339,10 +345,12 @@ impl DocumentRuntime {
                     location: String::new(),
                 })
                 .collect();
-            return Ok(QuickResults {
-                files,
-                ..Default::default()
-            });
+            if scope.is_none() {
+                return Ok(QuickResults {
+                    files: recent_files,
+                    ..Default::default()
+                });
+            }
         }
         let roots = if let Some(scope) = scope {
             let canonical = navigation_path(scope).map_err(storage_error)?;
@@ -423,7 +431,13 @@ impl DocumentRuntime {
             result.truncated |= index.truncated;
             result.skipped += index.skipped;
             for file in &index.files {
-                if seen.insert(file.path.clone()) {
+                if browsing {
+                    if Some(file.path.as_str()) != current
+                        && !recent_files.iter().any(|recent| recent.path == file.path)
+                    {
+                        ranked.push((0, 0, file.clone()));
+                    }
+                } else if seen.insert(file.path.clone()) {
                     if let Some(score) =
                         file_score(query, &file.name, &file.title, &display_path(file))
                     {
@@ -453,10 +467,11 @@ impl DocumentRuntime {
                 .then(a.1.cmp(&b.1))
                 .then(a.2.path.cmp(&b.2.path))
         });
-        result.files = ranked
+        let limit = if browsing { BROWSED_FILES } else { 100 };
+        result.files = recent_files
             .into_iter()
-            .take(100)
-            .map(|(_, _, file)| file)
+            .chain(ranked.into_iter().map(|(_, _, file)| file))
+            .take(limit)
             .collect();
         result.cancelled = cancelled.load(Ordering::Relaxed);
         Ok(result)

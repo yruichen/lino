@@ -28,6 +28,22 @@ pub struct LatexProjectView {
     /// copies it into the project. Empty when there is no library or the project reads it.
     #[serde(default)]
     pub library: Vec<LatexCitation>,
+    /// The main file's preamble, up to `\begin{document}`, when this document is another
+    /// file it reads in: the macros and theorem names a chapter uses are defined there.
+    /// Empty when this document is the main file.
+    #[serde(default)]
+    pub preamble: String,
+    /// The text of each file the main file reads in, when this document is the main
+    /// file: the paper's words are counted across them. Empty otherwise.
+    #[serde(default)]
+    pub included: Vec<LatexIncludedText>,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct LatexIncludedText {
+    pub path: String,
+    pub text: String,
 }
 
 /// How the main file was found.

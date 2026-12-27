@@ -176,8 +176,8 @@ export function slashCompletionSource(run: (command: EditorCommand) => boolean) 
 // A language-data source rather than an `override`, so citation and note suggestions
 // still work beside it.
 export function slashCommands(run: (command: EditorCommand) => boolean): Extension {
-  return [
-    EditorState.languageData.of(() => [{ autocomplete: slashCompletionSource(run) }]),
-    autocompletion({ icons: false }),
-  ];
+  // One source for the editor's life: autocompletion tells sources apart by identity, and
+  // a new one on every lookup would restart forever without ever showing the menu.
+  const source = slashCompletionSource(run);
+  return [EditorState.languageData.of(() => [{ autocomplete: source }]), autocompletion({ icons: false })];
 }

@@ -56,10 +56,10 @@ function writeApp(root, app, binary, release) {
   fs.mkdirSync(path.join(contents, 'MacOS'), { recursive: true });
   fs.mkdirSync(path.join(contents, 'Resources'), { recursive: true });
   fs.copyFileSync(binary, path.join(contents, 'MacOS/lino-desktop'));
-  require('./icon.cjs').writeAppIcon(
-    path.join(root, 'assets/brand/lino.png'),
-    path.join(contents, 'Resources/AppIcon.icns'),
-  );
+  const { writeAppIcon } = require('./icon.cjs');
+  writeAppIcon(path.join(root, 'assets/brand/lino.png'), path.join(contents, 'Resources/AppIcon.icns'));
+  // The running app shows this one in the Dock while the Mac is dark.
+  writeAppIcon(path.join(root, 'assets/brand/lino-dark.png'), path.join(contents, 'Resources/AppIconDark.icns'));
   // The licenses of everything the app is built from travel inside it.
   require('./licenses.cjs').writeLicenses(root, path.join(contents, 'Resources/Licenses'));
   const { version } = require(path.join(root, 'package.json'));

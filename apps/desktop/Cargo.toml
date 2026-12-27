@@ -22,6 +22,10 @@ dirs = "7.0.0"
 arboard = { version = "3.7.0", default-features = false, features = ["image-data"] }
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "tiff"] }
 
+# PDF export and printing on Linux: WebKitGTK, which wry already builds on, prints the page.
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = "3.0.0"
+
 # Page snapshots for visual verification (`--snapshot`), taken by WebKit so floating panels are
 # included, and the native PDF and print pipeline: WebKit draws each paginated page, PDFKit joins them.
 [target.'cfg(target_os = "macos")'.dependencies]

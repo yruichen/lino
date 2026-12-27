@@ -63,15 +63,20 @@
       ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await sleep(100);
 
-    // A LaTeX document's sidebar shows its project: Structure takes Outline's place.
-    check('structure-replaces-outline', await wait(() => button('#sidebar .action', 'Structure')));
-    button('#sidebar .action', 'Structure')?.click();
+    // A LaTeX document's inspector shows its project: Structure takes Outline's place.
+    const inspecting = document.body.classList.contains('inspecting');
+    window.shell.command('show-outline');
+    check('structure-replaces-outline', await wait(() => button('#inspector .inspector-tab', 'Structure')));
     check(
       'outline-lists-sections',
-      await wait(() => ['One', 'Two', 'Three'].every(title => button('#sidebar .row .label', title))),
+      await wait(() => ['One', 'Two', 'Three'].every(title => button('#inspector .row .label', title))),
     );
-    [...document.querySelectorAll('#sidebar .row')].find(row => row.textContent === 'Three')?.click();
+    [...document.querySelectorAll('#inspector .row')]
+      .find(row => row.querySelector('.label')?.textContent === 'Three')
+      ?.click();
     check('outline-click-moves-to-the-section', await wait(() => status().includes('Ln 9')));
+    // The panes below are measured as the reader left them.
+    if (!inspecting) window.shell.command('toggle-inspector');
 
     content().focus();
     key('b');
@@ -83,7 +88,7 @@
 
     // The unresolved reference is a warning, listed and marked on its line.
     const warning = document.querySelector('.preview-problem.warning');
-    check('warning-is-listed', warning?.querySelector('.preview-line')?.textContent === '10');
+    check('warning-is-listed', warning?.querySelector('.preview-line')?.textContent === 'Line 10');
     check(
       'warning-marks-its-line',
       await wait(() => document.querySelector('.cm-latex-warning')?.textContent.includes('The third page')),
@@ -137,7 +142,7 @@
     check('save-compiles-again', await wait(() => state().includes('busy'), 8000));
     check('error-is-reported', (await compiled(120000)) && state().includes('error'));
     const problem = document.querySelector('.preview-problem.error');
-    check('error-names-its-line', problem?.querySelector('.preview-line')?.textContent === '7');
+    check('error-names-its-line', problem?.querySelector('.preview-line')?.textContent === 'Line 7');
     check('error-marks-its-line', await wait(() => document.querySelector('.cm-latex-error')));
     check(
       'failed-compile-keeps-the-last-pdf',
@@ -161,7 +166,17 @@
 
     // The engine is the reader's choice in Settings.
     window.shell.command('settings:latex');
-    button('.settings .segmented button', 'pdfLaTeX')?.click();
+    const engine = () =>
+      [...document.querySelectorAll('.settings-sheet select')].find(select =>
+        [...select.options].some(option => option.value === 'pdflatex'),
+      );
+    const chooseEngine = name => {
+      const select = engine();
+      if (!select) return;
+      select.value = name;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    chooseEngine('pdflatex');
     await sleep(300);
     content().focus();
     key('b');
@@ -169,7 +184,8 @@
 
     // With compiling after a pause on, typing alone compiles.
     window.shell.command('settings:latex');
-    const pause = () => document.querySelector('.settings input.switch[aria-label="Compile after a pause in typing"]');
+    const pause = () =>
+      document.querySelector('.settings-sheet input.switch[aria-label="Compile after a pause in typing"]');
     pause()?.click();
     await sleep(300);
     window.lino.navigateLine(4);
@@ -180,11 +196,8 @@
     pause()?.click();
     check('pause-setting-turns-off', await wait(() => pause() && !pause().checked));
     await sleep(300);
-    button('.settings .segmented button', 'XeLaTeX')?.click();
-    check(
-      'engine-setting-goes-back',
-      await wait(() => button('.settings .segmented button', 'XeLaTeX')?.classList.contains('chosen')),
-    );
+    chooseEngine('xelatex');
+    check('engine-setting-goes-back', await wait(() => engine()?.value === 'xelatex'));
     await sleep(300);
     document.querySelector('.settings-close')?.click();
     await window.lino.command('undo');

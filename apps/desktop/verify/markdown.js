@@ -1,8 +1,9 @@
 // `--verify`: drives the real window through the sidebar, typing, saving, tabs, Quick Open,
 // the outline, Settings and the command palette, then reports to the host, which also
-// checks the saved file on disk. Uses a fixture folder holding Writing.md, Ideas.md and
-// archive.zip, launched on Writing.md; never run against personal documents. This script
-// runs in the first tab's page, which stays on Writing.md; other tabs are other pages.
+// checks the saved file on disk. Uses a fixture folder holding Writing.md (short enough to
+// show whole, with a heading "Find your way back"), Ideas.md and archive.zip, launched on
+// Writing.md; never run against personal documents. This script runs in the first tab's
+// page, which stays on Writing.md; other tabs are other pages.
 (async () => {
   const passed = [];
   const failed = [];
@@ -20,7 +21,7 @@
   };
   const shell = message => window.ipc.postMessage(JSON.stringify({ ...message, channel: 'shell' }));
   const labels = selector => [...document.querySelectorAll(selector)].map(element => element.textContent.trim());
-  const title = () => document.querySelector('.document-title')?.firstChild?.textContent ?? '';
+  const title = () => document.querySelector('.document-title .label')?.textContent ?? '';
   const tabs = () => labels('.tabs .tab-label').join(',');
   const shown = () => !document.body.classList.contains('background');
   const status = () => document.getElementById('status').textContent;
@@ -52,12 +53,17 @@
     shell({ kind: 'menu', id: 'save' });
     check('save-writes-and-clears-edited', await wait(() => status().includes('Saved')));
 
+    // Every name the strip gives its tabs from here on, however briefly.
+    const named = new Set();
+    new MutationObserver(() => labels('.tabs .tab-label').forEach(name => named.add(name))).observe(
+      document.getElementById('toolbar'),
+      { childList: true, subtree: true, characterData: true },
+    );
+
     // A file opened from the sidebar takes a new tab, which hides this one.
     [...document.querySelectorAll('#sidebar .row')].find(row => row.textContent.includes('Ideas.md'))?.click();
-    check(
-      'sidebar-click-opens-a-new-tab',
-      await wait(() => tabs() === 'Writing.md,Ideas.md' && !shown()),
-    );
+    check('sidebar-click-opens-a-new-tab', await wait(() => tabs() === 'Writing.md,Ideas.md' && !shown()));
+    check('an-opening-file-goes-by-its-own-name', [...named].join(',') === 'Writing.md,Ideas.md');
 
     // Quick Open on a file that is already open shows its tab instead of adding one.
     window.shell.command('quick-open');
@@ -81,25 +87,37 @@
       await wait(() => !document.querySelector('.tabs') && title() === 'Writing.md' && shown()),
     );
 
-    button('#sidebar .action', 'Outline')?.click();
-    check(
-      'outline-lists-headings',
-      await wait(() => labels('#sidebar .row .label').includes('Find your way back')),
-    );
-    [...document.querySelectorAll('#sidebar .row')].find(row => row.textContent.includes('Find your way back'))?.click();
+    // The outline is the inspector's first tab, at the window's right edge.
+    window.shell.command('show-outline');
+    check('outline-lists-headings', await wait(() => labels('#inspector .row .label').includes('Find your way back')));
+    [...document.querySelectorAll('#inspector .row')]
+      .find(row => row.textContent.includes('Find your way back'))
+      ?.click();
     check(
       'outline-click-moves-to-the-heading',
-      await wait(() => document.querySelector('#sidebar .row.selected')?.textContent.includes('Find your way back')),
+      await wait(() => document.querySelector('#inspector .row.selected')?.textContent.includes('Find your way back')),
     );
+    window.shell.command('toggle-inspector');
+    check('inspector-hides', await wait(() => !document.body.classList.contains('inspecting')));
 
     window.shell.command('settings:general');
-    button('.settings .segmented button', 'Compact')?.click();
+    button('.settings-sheet .segmented button', 'Compact')?.click();
     check('settings-density-applies', await wait(() => document.documentElement.dataset.density === 'compact'));
-    button('.settings .segmented button', 'Comfortable')?.click();
+    button('.settings-sheet .segmented button', 'Comfortable')?.click();
     check('settings-density-restores', await wait(() => document.documentElement.dataset.density === 'comfortable'));
+    const statusShows = () => document.getElementById('status').getBoundingClientRect().height > 0;
+    const statusSwitch = () => document.querySelector('.settings-sheet .switch[aria-label="Show the status bar"]');
+    statusSwitch()?.click();
+    check('settings-status-bar-hides', await wait(() => !statusShows()));
+    statusSwitch()?.click();
+    check('settings-status-bar-returns', await wait(statusShows));
     document.querySelector('.settings-close')?.click();
-    check('settings-closes', !document.querySelector('.settings'));
+    check('settings-closes', !document.querySelector('.settings-sheet'));
 
+    // A new profile opens in the Focus layout, with the sidebar hidden; showing a sidebar
+    // page brings it back.
+    window.shell.command('show-files');
+    check('sidebar-shows', await wait(() => !document.body.classList.contains('collapsed')));
     window.shell.command('command-palette');
     const commands = document.querySelector('.palette-input');
     commands.value = '>toggle sidebar';
@@ -113,7 +131,10 @@
     window.dispatchEvent(
       new CustomEvent('lino:host-event', { detail: { kind: 'context-menu', context: 'table', x: 500, y: 300 } }),
     );
-    check('right-click-menu-shows-table-commands', labels('.context-menu .menu-item').some(label => label.startsWith('Add Row')));
+    check(
+      'right-click-menu-shows-table-commands',
+      labels('.context-menu .menu-item').some(label => label.startsWith('Add Row')),
+    );
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     check('right-click-menu-closes', !document.querySelector('.context-menu'));
 
@@ -128,10 +149,11 @@
     document.dispatchEvent(new MouseEvent('mouseup', { clientX: before + 60, bubbles: true }));
     check('sidebar-edge-resizes', await wait(() => sidebar.getBoundingClientRect().width > before + 40));
 
-    button('#sidebar .action', 'Files')?.click();
+    window.shell.command('show-files');
 
-    // The Files page's right-click menus make, rename and copy items through the host,
-    // and the listing read back from disk shows the result.
+    // The folder's right-click menus make, rename and copy items through the host, and
+    // the listing read back from disk shows the result. The folder's files are listed
+    // under the sidebar's Notes section, so no folder here is named after a section.
     const row = name =>
       [...document.querySelectorAll('#sidebar .row')].find(
         element => element.querySelector('.label')?.textContent === name,
@@ -158,7 +180,10 @@
     };
     await wait(() => row('Ideas.md'));
     rightClick(document.querySelector('#sidebar .rows'));
-    check('files-blank-menu-offers-new-items', items().join(',') === 'New File…,New Folder…,Show in Finder');
+    check(
+      'files-blank-menu-offers-new-items',
+      items().join(',') === 'New File…,New Folder…,New LaTeX Project…,Show in Finder',
+    );
     choose('New Folder…');
     check(
       'new-folder-asks-for-a-name',
@@ -174,8 +199,8 @@
       ),
     );
     choose('Rename…');
-    await answer('Notes');
-    check('rename-replaces-the-row', await wait(() => row('Notes') && !row('Drafts')));
+    await answer('Chapters');
+    check('rename-replaces-the-row', await wait(() => row('Chapters') && !row('Drafts')));
     rightClick(row('Ideas.md'));
     choose('Duplicate…');
     check(
@@ -185,10 +210,12 @@
     await answer('Ideas copy.md');
     check('duplicate-is-listed', await wait(() => row('Ideas copy.md')));
     // A new file without an extension becomes a Markdown document in its folder and opens.
-    rightClick(row('Notes'));
+    rightClick(row('Chapters'));
     choose('New File…');
+    named.clear();
     await answer('plan');
     check('new-file-opens-in-a-new-tab', await wait(() => tabs() === 'Writing.md,plan.md' && !shown()));
+    check('a-new-file-goes-by-its-own-name', [...named].join(',') === 'Writing.md,plan.md');
     check('new-file-is-listed-in-its-folder', await wait(() => row('plan.md')));
     [...document.querySelectorAll('.tabs .tab')]
       .find(tab => tab.textContent.includes('plan.md'))
@@ -213,6 +240,10 @@
       'quick-new-tabs-choose-the-last-at-once',
       await wait(() => strip().length === 4 && strip().at(-1).classList.contains('active')),
     );
+    check(
+      'new-tabs-are-numbered-from-the-start',
+      new Set(strip().map(tab => tab.querySelector('.tab-label').textContent)).size === 4,
+    );
     for (const tab of strip().slice(1)) tab.querySelector('.tab-close')?.click();
     check('quick-new-tabs-close-while-opening', await wait(() => !document.querySelector('.tabs') && shown()));
     // The page as the host sends it: Start, then the recent files; New Document and
@@ -227,7 +258,7 @@
     window.shell.welcome(welcome);
     check(
       'welcome-lists-start-and-recent',
-      labels('.welcome-row .label').join(',') === 'New Document,Open File…,Open Folder…,Ideas.md',
+      labels('.welcome-row .label').join(',') === 'New Document,New LaTeX Project…,Open File…,Open Folder…,Ideas.md',
     );
     check('welcome-takes-the-keyboard', document.activeElement?.classList.contains('welcome'));
     button('.welcome-row .label', 'New Document')?.click();
@@ -248,7 +279,7 @@
     );
 
     // A reload finishes in the editor before the next document command is taken.
-    await wait(() => !document.querySelector('.status-action'));
+    check('reload-clears-the-notice', await wait(() => !document.querySelector('.status-action')));
     await sleep(500);
     shell({ kind: 'menu', id: 'export-html' });
     check('html-export-finishes', await wait(() => status().includes('Exported'), 10000));

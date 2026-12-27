@@ -3,8 +3,9 @@
 import type { EditorPreferences } from '@lino/protocol/generated/EditorPreferences';
 import type { ThemeDefinition } from '@lino/protocol/generated/ThemeDefinition';
 import { baseName, post, setPreference, state } from '../state.ts';
-import { t } from '../i18n.ts';
-import { button, buttons, group, row, segmented, set } from './controls.ts';
+import { mac, t } from '../i18n.ts';
+import { textButton as button } from '../controls.ts';
+import { buttons, group, row, segmented, set } from './controls.ts';
 
 export function appearance(value: EditorPreferences): HTMLElement[] {
   const themes = document.createElement('div');
@@ -42,6 +43,24 @@ export function appearance(value: EditorPreferences): HTMLElement[] {
           theme => set('theme', theme),
         ),
       ),
+      // Only macOS has a Dock.
+      ...(mac
+        ? [
+            row(
+              t('settings.appIcon', 'App icon'),
+              segmented(
+                [
+                  ['light', t('settings.light', 'Light')],
+                  ['dark', t('settings.dark', 'Dark')],
+                  ['system', t('settings.appearanceAuto', 'Automatic')],
+                ],
+                value.app_icon,
+                icon => set('app_icon', icon),
+              ),
+              t('settings.appIconDetail', 'In the Dock while Lino is open. Automatic follows the Mac’s appearance.'),
+            ),
+          ]
+        : []),
     ]),
     group(t('settings.theme', 'Theme'), [
       row('', themes, undefined, true),
@@ -135,14 +154,14 @@ function themeEditor(value: EditorPreferences): HTMLElement[] {
   const theme = value.custom_themes.find(theme => theme.id === value.theme_family);
   if (!theme) return [];
   const name = document.createElement('input');
-  name.className = 'text-input';
+  name.className = 'field text-input';
   name.value = theme.name;
   name.addEventListener('change', () => {
     const next = name.value.trim();
     if (next) editTheme(theme.id, edited => renameTheme(edited, next));
   });
   const fonts = document.createElement('input');
-  fonts.className = 'text-input wide';
+  fonts.className = 'field text-input wide';
   fonts.value = theme.font_families.join(', ');
   fonts.addEventListener('change', () => {
     const families = fonts.value

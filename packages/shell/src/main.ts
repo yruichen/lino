@@ -1,3 +1,5 @@
+import '@fontsource-variable/instrument-sans/wght.css';
+import '@fontsource-variable/instrument-sans/wght-italic.css';
 import { hostEventName } from '@lino/protocol/webkit';
 import type { EditorHostEvent } from '@lino/protocol/editor-host';
 import { Palette } from './palette.ts';
@@ -39,21 +41,27 @@ import {
   toggleNote,
   readingCommand,
   readingFailed,
+  readingKept,
   readingNotKept,
   readingShown,
   noteFocused,
   toggleBookmark,
   setReadingStatus,
 } from './reading.ts';
+import { findInLibrary, focusLibrary, libraryChanged, openLibrary, renderLibrary } from './library.ts';
 import { paperFileIdentified, paperFileReady, paperList, paperStatusFailed } from './papers.ts';
 import { highlightList } from './highlights.ts';
-import { cardNotes, reviewCounted } from './review.ts';
+import { cardNotes } from './review.ts';
 import { folderResults } from './folder-search.ts';
-import { commands, zoomPane, type CommandActions } from './commands.ts';
+import { commands, documentKind, zoomPane, type CommandActions } from './commands.ts';
+import type { DocumentKind } from './icons.ts';
 import { findInFolder, savePresentation, setPage, toggleSidebar } from './presentation.ts';
 import { renderToolbar } from './titlebar.ts';
+import { forwardShortcuts } from './shortcuts.ts';
 import { renderStatus } from './status.ts';
+import './controls.css';
 import './styles.css';
+import './library.css';
 
 // One page for the whole window: sidebar, title bar, the editor and a status
 // line, with Quick Open and Settings drawn over them.
@@ -88,10 +96,35 @@ function applyTheme(): void {
   const colors = state.palette?.[dark ? 'dark' : 'light'];
   const root = document.documentElement;
   // Only the roles the chrome draws with; the palette also names editor-only colours such as `selection`.
-  for (const role of ['bg', 'sidebar', 'text', 'muted', 'border', 'accent'])
+  for (const role of ['bg', 'sidebar', 'surface', 'text', 'muted', 'border', 'accent'])
     if (colors?.[role]) root.style.setProperty(`--${role}`, colors[role]);
   root.style.colorScheme = dark ? 'dark' : 'light';
+  root.dataset.appearance = dark ? 'dark' : 'light';
   root.dataset.density = values()?.interface_density ?? 'comfortable';
+  root.dataset.text = values()?.interface_text ?? 'standard';
+  // Read by the editor's stylesheet too, which animates its own panels.
+  root.dataset.motion = values()?.animations === false ? 'off' : 'on';
+  // In the default theme the caret writes in the ink of the document in view; the others have
+  // a caret colour of their own.
+  if ((values()?.theme_family ?? 'paper') === 'paper') root.dataset.kind = windowKind();
+  else delete root.dataset.kind;
+}
+/** Whose ink the page writes in. The Papers window is all PDFs. */
+function windowKind(): DocumentKind {
+  if (state.library) return 'pdf';
+  switch (documentKind()) {
+    case 'reading':
+      return 'pdf';
+    case 'latex':
+      return 'latex';
+    case 'bibliography':
+      return 'references';
+    case 'table':
+    case 'text':
+      return 'text';
+    case 'markdown':
+      return 'note';
+  }
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => changed());
 
@@ -99,6 +132,12 @@ let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
 function render(): void {
   applyTheme();
+  if (state.library) {
+    renderLibrary();
+    settings.refresh();
+    palette.refresh();
+    return;
+  }
   document.body.classList.toggle('collapsed', state.collapsed);
   document.documentElement.style.setProperty('--sidebar-width', `${state.sidebarWidth}px`);
   renderSidebar({ quickOpen: () => palette.show(false), setPage });
@@ -121,6 +160,7 @@ window.addEventListener(hostEventName, event => {
       state.document = detail;
       if (sessionChanged) {
         state.headings = [];
+        state.headingToken = '';
         state.currentHeading = null;
         outlineOwner = undefined;
       }
@@ -136,9 +176,9 @@ window.addEventListener(hostEventName, event => {
     case 'statistics':
       state.words = detail.counts.words;
       state.selection = detail.selection;
+      state.projectWords = !!detail.project;
       state.reviews = detail.reviews ?? 0;
       state.reviewItems = detail.reviewItems ?? [];
-      reviewCounted(detail.flashcards);
       renderStatus();
       if (outlineWanted() || state.inspectorTab === 'review') renderInspector();
       break;
@@ -185,6 +225,13 @@ let layoutApplied: string | undefined;
 Object.assign(window, {
   shell: {
     update({ sidebarView, ...partial }: Partial<typeof state> & { sidebarView?: SidebarView | null }): void {
+      // Update progress arrives often and touches only the status line and Settings.
+      if (!sidebarView && Object.keys(partial).length === 1 && partial.updates !== undefined) {
+        state.updates = partial.updates;
+        renderStatus();
+        settings.refresh();
+        return;
+      }
       // Switching tabs sends the strip, the shared sidebar view and the presentation; when
       // the sidebar's shape is unchanged only the title bar and the sidebar rows redraw.
       const light = Object.keys(partial).every(key =>
@@ -213,7 +260,8 @@ Object.assign(window, {
       if (partial.presentation) {
         const remembered = partial.presentation;
         if (remembered.width) state.sidebarWidth = Math.min(420, Math.max(200, remembered.width));
-        // The Outline page became the inspector's first tab.
+        // The Outline page became the inspector's first tab. A new window or tab keeps the
+        // page one is on; the host forgets it between launches (see where it reads it).
         if (remembered.page === 'outline') {
           state.page = 'files';
           state.inspector = true;
@@ -227,13 +275,15 @@ Object.assign(window, {
         clearTimeout(noticeTimer);
         noticeTimer = setTimeout(() => {
           state.notice = '';
-          renderStatus();
+          if (state.library) renderLibrary();
+          else renderStatus();
         }, 4000);
       }
       if (partial.current !== undefined || partial.external !== undefined) closeContextMenu();
       if (sidebarView) sidebarHost.applyView(sidebarView);
       // The editor offers the project's labels and citation keys as they are read.
       if ('project' in partial) shareSymbols();
+      if (light && state.library) return;
       if (light && shape() === before) {
         // The Project page counts each file's errors and warnings from the compile.
         const counts = 'compile' in partial && projectShown() && state.page === 'files';
@@ -252,7 +302,12 @@ Object.assign(window, {
       if (command.startsWith('zoom-') || command === 'find') zoomPane(command);
       else readingCommand(command);
     },
+    readingKept,
     readingNotKept,
+    openLibrary,
+    focusLibrary,
+    findInLibrary,
+    listsChanged: libraryChanged,
     focusReader,
     noteAttached,
     toggleNote,
@@ -286,7 +341,6 @@ Object.assign(window, {
       else if (id === 'show-files') setPage('files');
       else if (id === 'show-outline') showInspector('outline');
       else if (id === 'toggle-inspector') toggleInspector();
-      else if (id === 'show-papers') setPage('papers');
       else if (id === 'find-in-folder') findInFolder();
       else if (id === 'compile') compileLatex();
       // Any other palette command by id, such as `--show add-by-doi`.
@@ -325,7 +379,7 @@ Object.assign(window, {
     },
     listing: (relative: string, entries: Entry[], truncated: boolean) =>
       sidebarHost.listing(relative, entries, truncated),
-    refresh: () => sidebarHost.refresh(),
+    refresh: () => (state.library ? libraryChanged() : sidebarHost.refresh()),
     backlinks: (session: string, links: Backlink[]) => {
       if (receiveBacklinks(session, links) && outlineWanted()) renderInspector();
     },
@@ -356,6 +410,7 @@ function load(): Promise<void> {
 }
 // A page starts in the background until the host chooses its tab.
 document.body.classList.add('background');
+forwardShortcuts();
 render();
 post({ kind: 'ready' });
 void load().catch(error => post({ kind: 'error', message: String(error) }));

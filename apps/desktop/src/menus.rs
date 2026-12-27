@@ -10,11 +10,15 @@ use muda::{
 use std::cell::{Cell, RefCell};
 
 pub struct Menus {
-    // macOS and Windows attach the bar to the app and window; Linux does not attach it yet.
+    // macOS and Windows attach the bar to the app and window; on Linux each page is a
+    // window of its own, which a bar would never reach, so the page sends its keys.
     #[cfg_attr(target_os = "linux", allow(dead_code))]
     pub bar: Menu,
     pub compact: CheckMenuItem,
     pub word_count: CheckMenuItem,
+    /// Checks for updates, or restarts into one that is downloaded.
+    updates: MenuItem,
+    updates_labels: [String; 2],
     /// Items that belong to one kind of document; the active tab's kind enables them.
     compile: MenuItem,
     /// Markdown's commands; those in `LATEX_MARKUP_COMMANDS` stay on for LaTeX, which
@@ -37,6 +41,10 @@ pub struct Menus {
     dock_fixed: usize,
     recent: RefCell<Vec<String>>,
     clear_recent: String,
+    /// Every item with a shortcut. On Linux each page is a window of its own, so the
+    /// menus' shortcuts never reach them there; the page sends its keys here instead
+    /// (`shortcut`).
+    shortcuts: Vec<(Accelerator, MenuItem)>,
 }
 
 /// Editor commands the menus send through the page, which keeps them away from a
@@ -60,7 +68,53 @@ pub enum Tools {
     Reading,
 }
 
+/// A shortcut as the page names a key press: `Ctrl+Alt+Shift+KeyP`, with the
+/// modifiers in that order and the key's code as `KeyboardEvent.code` gives it.
+pub fn shortcut_name(accelerator: &Accelerator) -> String {
+    let modifiers = accelerator.modifiers();
+    let mut name = String::new();
+    for (modifier, word) in [
+        (Modifiers::CONTROL, "Ctrl+"),
+        (Modifiers::ALT, "Alt+"),
+        (Modifiers::SHIFT, "Shift+"),
+        (Modifiers::META, "Meta+"),
+    ] {
+        if modifiers.contains(modifier) {
+            name.push_str(word);
+        }
+    }
+    name + &accelerator.key().to_string()
+}
+
 impl Menus {
+    /// The key presses the menus answer, for the page to keep from the page's own use.
+    pub fn shortcut_names(&self) -> Vec<String> {
+        let mut names: Vec<String> = self
+            .shortcuts
+            .iter()
+            .map(|(accelerator, _)| shortcut_name(accelerator))
+            .collect();
+        names.sort();
+        names.dedup();
+        names
+    }
+    /// The menu item a key press chooses, as its menu would: an enabled item, and the
+    /// app's own command before a Format item with the same keys (Ctrl+B compiles LaTeX).
+    pub fn shortcut(&self, name: &str) -> Option<String> {
+        let mut matches: Vec<&MenuItem> = self
+            .shortcuts
+            .iter()
+            .filter(|(accelerator, item)| shortcut_name(accelerator) == name && item.is_enabled())
+            .map(|(_, item)| item)
+            .collect();
+        matches.sort_by_key(|item| item.id().0.starts_with(EDITOR_PREFIX));
+        matches.first().map(|item| item.id().0.clone())
+    }
+    /// Check for Updates becomes Restart to Update once an update is downloaded.
+    pub fn fit_updates(&self, ready: bool) {
+        self.updates
+            .set_text(&self.updates_labels[usize::from(ready)]);
+    }
     /// Fits the menus to the active document: LaTeX compiles, saves its PDF and formats
     /// with TeX markup; Markdown formats, switches source mode and exports; a bibliography
     /// only switches between its library and its source; a PDF being read has none of these.
@@ -270,8 +324,13 @@ mod dock {
 
 pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result<Menus> {
     let l = |key: &str, fallback: &str| t(locale, key, fallback, &[]);
+    let shortcuts = RefCell::new(Vec::new());
     let item = |id: &str, key: &str, fallback: &str, accelerator: Option<Accelerator>| {
-        MenuItem::with_id(id, l(key, fallback), true, accelerator)
+        let entry = MenuItem::with_id(id, l(key, fallback), true, accelerator);
+        if let Some(accelerator) = accelerator {
+            shortcuts.borrow_mut().push((accelerator, entry.clone()));
+        }
+        entry
     };
     let bar = Menu::new();
     // Formatting goes along, for mail and word processors; the whole note when nothing is
@@ -290,6 +349,11 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
         "Settings…",
         key(false, Code::Comma),
     );
+    let updates_labels = [
+        l("updates.checkMenu", "Check for Updates…"),
+        l("updates.restartMenu", "Restart to Update"),
+    ];
+    let updates = MenuItem::with_id("check-updates", &updates_labels[0], true, None);
     #[cfg(target_os = "macos")]
     bar.append(&Submenu::with_items(
         "Lino",
@@ -303,6 +367,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
                     ..Default::default()
                 }),
             ),
+            &updates,
             &separator(),
             &settings,
             &separator(),
@@ -363,7 +428,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
                 "Quick Open",
                 key(false, Code::KeyP),
             ),
-            &item("my-library", "library.title", "My Library", None),
+            &item("my-library", "library.title", "My References", None),
             &separator(),
             &item("save", "menu.save", "Save", key(false, Code::KeyS)),
             &item("save-as", "menu.saveAs", "Save As…", key(true, Code::KeyS)),
@@ -390,7 +455,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
         ],
     )?;
     #[cfg(not(target_os = "macos"))]
-    file.append_items(&[&separator(), &settings, &separator(), &quit])?;
+    file.append_items(&[&separator(), &settings, &updates, &separator(), &quit])?;
     bar.append(&file)?;
     // Text tools every editable document has; a document without them ignores them.
     let text_item = |command: &str, key: &str, fallback: &str| {
@@ -550,6 +615,9 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             true,
             accelerator,
         );
+        if let Some(accelerator) = accelerator {
+            shortcuts.borrow_mut().push((accelerator, entry.clone()));
+        }
         markdown.borrow_mut().push(entry.clone());
         entry
     };
@@ -700,7 +768,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
                 "Toggle Inspector",
                 alt_key(Code::KeyI),
             ),
-            &item("show-papers", "reading.papers", "Papers", None),
+            &item("show-library", "reading.papers", "Papers", None),
             &compact,
             &separator(),
             &toggle_source,
@@ -777,7 +845,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
     bar.append(&window)?;
     #[cfg(target_os = "macos")]
     window.set_as_windows_menu_for_nsapp();
-    // Right-clicking the Dock icon: new and open, My Library, then the recent files.
+    // Right-clicking the Dock icon: new and open, My References, then the recent files.
     let dock = Submenu::with_items(
         "Lino",
         true,
@@ -786,7 +854,7 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
             &item("new-window", "menu.newWindow", "New Window", None),
             &item("open", "menu.open", "Open…", None),
             &item("open-folder", "workspace.openFolder", "Open Folder…", None),
-            &item("my-library", "library.title", "My Library", None),
+            &item("my-library", "library.title", "My References", None),
             &separator(),
         ],
     )?;
@@ -822,6 +890,9 @@ pub fn build(compact: bool, show_word_count: bool, locale: &str) -> muda::Result
         dock,
         recent: RefCell::new(vec![]),
         clear_recent: l("menu.clearRecent", "Clear Menu"),
+        shortcuts: shortcuts.into_inner(),
+        updates,
+        updates_labels,
     };
     menus.fit(Tools::Markdown);
     Ok(menus)

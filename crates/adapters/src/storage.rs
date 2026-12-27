@@ -7,7 +7,6 @@ use std::{
     path::{Path, PathBuf},
     sync::Mutex,
 };
-use tempfile::NamedTempFile;
 
 #[derive(Default)]
 struct Registry {
@@ -287,7 +286,7 @@ impl FileStorage {
             }
             drop(writable);
         }
-        let mut temp = NamedTempFile::new_in(parent).map_err(io_error)?;
+        let mut temp = crate::platform::new_file_in(parent).map_err(io_error)?;
         if let Some(original) = &original {
             crate::platform::preserve_metadata(original, temp.as_file()).map_err(io_error)?;
         }
@@ -348,6 +347,31 @@ mod tests {
             .unwrap();
         assert_eq!(fs::read(&path).unwrap(), bytes);
         assert_eq!(fs::read_dir(directory.path()).unwrap().count(), 1);
+    }
+    /// A new file (a Save As, an export) gets the mode any app's new file gets, not the
+    /// owner-only mode of a scratch file, and a saved one keeps its own.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn new_files_get_the_usual_mode_and_saved_ones_keep_theirs() {
+        use std::os::unix::fs::PermissionsExt;
+        let umask = fs::read_to_string("/proc/self/status")
+            .unwrap()
+            .lines()
+            .find_map(|line| line.strip_prefix("Umask:"))
+            .map(|value| u32::from_str_radix(value.trim(), 8).unwrap())
+            .unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let storage = FileStorage::default();
+        let path = directory.path().join("export.html");
+        let (file, _) = storage.register(&path).unwrap();
+        let (version, _) = storage.commit_bytes(file, None, b"<p>hi</p>").unwrap();
+        let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&path), 0o666 & !umask);
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o640)).unwrap();
+        storage
+            .commit_bytes(file, Some(version), b"<p>again</p>")
+            .unwrap();
+        assert_eq!(mode(&path), 0o640);
     }
     #[test]
     fn same_size_external_change_is_detected_and_not_overwritten() {

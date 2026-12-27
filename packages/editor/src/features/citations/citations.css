@@ -10,7 +10,8 @@
 .cm-editor .cm-tooltip.cm-tooltip-hover:has(.ot-citation-card) {
   border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
   border-radius: 8px;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+  background: var(--ot-raised);
+  box-shadow: var(--ot-shadow-panel);
 }
 .ot-citation-card {
   max-width: 420px;

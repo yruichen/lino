@@ -68,11 +68,14 @@
   color: var(--ot-error);
   overflow-wrap: anywhere;
 }
+/* Equations and diagrams sit on the page itself, as in print; the frame shows under the
+   pointer, which says they open for editing. */
 .ot-preview-math:has(.katex-display),
 .ot-preview-diagram {
-  background: var(--ot-panel);
-  border-radius: 10px;
-  padding: 18px;
+  background: transparent;
+  border-color: transparent;
+  border-radius: 8px;
+  padding: 10px 12px;
 }
 .ot-preview-image {
   border: 0;
@@ -148,7 +151,7 @@
     box-shadow 120ms ease;
 }
 .ot-preview:hover {
-  border-color: color-mix(in srgb, var(--ot-focus) 58%, var(--ot-border));
+  border-color: var(--ot-border);
 }
 .ot-preview-block {
   width: min(100%, 720px);

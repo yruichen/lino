@@ -126,6 +126,17 @@ class Lookup {
   }
 }
 
+const lookups = new WeakMap<LatexSymbols, Lookup>();
+
+/** Whether the project was read whole and has no such citation or label. */
+export function undefinedKey(doc: Text, symbols: LatexSymbols | undefined, kind: 'cite' | 'ref', key: string): boolean {
+  if (!symbols) return false;
+  let lookup = lookups.get(symbols);
+  if (!lookup) lookups.set(symbols, (lookup = new Lookup(symbols)));
+  const known = lookup.find(doc, { kind, key, from: 0, to: 0 });
+  return known.checked && !known.defined;
+}
+
 /** Sent when the project's symbols change, so marks are drawn again. */
 export const symbolsChanged = StateEffect.define<null>();
 

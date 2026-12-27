@@ -5,7 +5,8 @@ export async function render(input: RenderInput): Promise<RenderResult> {
   mermaid.initialize({
     startOnLoad: false,
     securityLevel: 'strict',
-    theme: input.dark ? 'dark' : 'default',
+    // Greys that belong to the page, not Mermaid's lilac.
+    theme: input.dark ? 'dark' : 'neutral',
     htmlLabels: false,
     maxTextSize: 50_000,
     maxEdges: 500,

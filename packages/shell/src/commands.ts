@@ -11,7 +11,8 @@ import {
   isTable,
   isText,
 } from './preview.ts';
-import { lino, post } from './state.ts';
+import { findInLibrary } from './library.ts';
+import { lino, post, state } from './state.ts';
 import { t } from './i18n.ts';
 import { csvCommands } from './context.ts';
 import {
@@ -39,8 +40,14 @@ export interface CommandActions {
 
 export const editorCommand = (id: string) => () => void lino()?.command(id);
 const hostCommand = (id: string) => () => post({ kind: 'menu', id });
-// Zoom and Find act on the pane with the keyboard: the editor, or a PDF being read.
-export const zoomPane = (id: string) => (readingShown() && !noteFocused() ? readingCommand(id) : editorCommand(id)());
+const libraryCommand = (view: string) => () => post({ kind: 'open-library', view });
+// Zoom and Find act on the pane with the keyboard: the editor, or a PDF being read. Find
+// in the Papers window searches its list.
+export const zoomPane = (id: string) => {
+  if (state.library) return findInLibrary();
+  if (readingShown() && !noteFocused()) readingCommand(id);
+  else editorCommand(id)();
+};
 const zoomCommand = (id: string) => () => zoomPane(id);
 // A document's kind decides its tools: Markdown formats and previews in place; LaTeX stays
 // source and compiles to the PDF beside it; a bibliography is a library over its source;
@@ -66,6 +73,7 @@ const editing = new Set([
   'save-as',
   'find',
   'replace',
+  'goto-line',
   'undo',
   'redo',
   'sort-lines',
@@ -84,8 +92,22 @@ const editing = new Set([
   'split-selection-lines',
   'paste-plain',
 ]);
+/** What the Papers window offers: with no document, only what opens, finds or sets something. */
+const inLibrary = new Set([
+  'new',
+  'open',
+  'open-folder',
+  'quick-open',
+  'my-library',
+  'settings',
+  'show-library',
+  'show-highlights',
+  'show-flashcards-due',
+  'find',
+]);
 export const commands = (actions: CommandActions): Command[] =>
   everyCommand(actions).filter(command => {
+    if (state.library) return inLibrary.has(command.id);
     const kind = documentKind();
     const note = kind === 'reading' && noteShown();
     if (command.mode && command.mode !== kind && !(note && command.mode === 'markdown')) return false;
@@ -103,7 +125,7 @@ const everyCommand = (actions: CommandActions): Command[] => [
   { id: 'save', title: t('menu.save', 'Save'), shortcut: '⌘S', run: hostCommand('save') },
   { id: 'save-as', title: t('menu.saveAs', 'Save As…'), shortcut: '⇧⌘S', run: hostCommand('save-as') },
   { id: 'quick-open', title: t('workspace.quick', 'Quick Open'), shortcut: '⌘P', run: () => actions.quickOpen() },
-  { id: 'my-library', title: t('library.title', 'My Library'), run: hostCommand('my-library') },
+  { id: 'my-library', title: t('library.title', 'My References'), run: hostCommand('my-library') },
   { id: 'settings', title: t('menu.settings', 'Settings'), shortcut: '⌘,', run: () => actions.settings() },
   {
     id: 'toggle-sidebar',
@@ -125,12 +147,13 @@ const everyCommand = (actions: CommandActions): Command[] => [
     shortcut: '⌥⌘I',
     run: toggleInspector,
   },
-  { id: 'show-papers', title: t('reading.showPapers', 'Show Papers'), run: () => setPage('papers') },
-  { id: 'show-highlights', title: t('library.showHighlights', 'Show Highlights'), run: () => setPage('highlights') },
-  { id: 'show-review', title: t('library.showReview', 'Show Flashcards Due'), run: () => setPage('review') },
+  { id: 'show-library', title: t('library.show', 'Show Papers'), run: libraryCommand('all') },
+  { id: 'show-highlights', title: t('library.showHighlights', 'Show Highlights'), run: libraryCommand('highlights') },
+  { id: 'show-flashcards-due', title: t('library.showReview', 'Show Flashcards Due'), run: libraryCommand('review') },
   // In a PDF's tab, Find searches the PDF unless the keyboard is in its note.
   { id: 'find', title: t('menu.find', 'Find'), shortcut: '⌘F', run: zoomCommand('find') },
   { id: 'replace', title: t('menu.replace', 'Find and Replace'), run: editorCommand('replace') },
+  { id: 'goto-line', title: t('menu.goToLine', 'Go to Line…'), shortcut: '⌥⌘G', run: editorCommand('goto-line') },
   {
     id: 'find-in-folder',
     title: t('search.findInFolder', 'Find in Folder…'),
@@ -226,7 +249,7 @@ const everyCommand = (actions: CommandActions): Command[] => [
   ...latexCommands(actions),
   {
     id: 'toggle-library',
-    title: t('bibliography.toggle', 'Show Library or Source'),
+    title: t('bibliography.toggle', 'Show References or Source'),
     shortcut: '⌘/',
     mode: 'bibliography',
     run: editorCommand('toggle-source'),
@@ -354,6 +377,20 @@ const markdownCommands = (): Command[] => [
   { id: 'highlight', title: t('format.highlight', 'Highlight'), run: editorCommand('highlight') },
   { id: 'inline-code', title: t('format.inlineCode', 'Inline Code'), run: editorCommand('inline-code') },
   { id: 'link', title: t('format.link', 'Link'), run: editorCommand('link') },
+  // Linux has no menu bar: what the Format and Review menus hold elsewhere is here too.
+  {
+    id: 'superscript',
+    title: t('format.superscript', 'Superscript'),
+    shortcut: '⌃⌘=',
+    run: editorCommand('superscript'),
+  },
+  { id: 'subscript', title: t('format.subscript', 'Subscript'), shortcut: '⌃⌘-', run: editorCommand('subscript') },
+  {
+    id: 'math-inline',
+    title: t('format.mathInline', 'Inline Formula'),
+    shortcut: '⌃⌘M',
+    run: editorCommand('math-inline'),
+  },
   ...[1, 2, 3, 4, 5, 6].map(level => ({
     id: `heading-${level}`,
     title: t('format.headingLevel', `Heading ${level}`, level),
@@ -363,11 +400,25 @@ const markdownCommands = (): Command[] => [
   { id: 'bullet-list', title: t('format.bulletList', 'Bulleted List'), run: editorCommand('bullet-list') },
   { id: 'ordered-list', title: t('format.orderedList', 'Numbered List'), run: editorCommand('ordered-list') },
   { id: 'task-list', title: t('format.taskList', 'Task List'), run: editorCommand('task-list') },
+  {
+    id: 'toggle-task',
+    title: t('format.toggleTask', 'Toggle Task Completion'),
+    shortcut: '⇧⌘L',
+    run: editorCommand('toggle-task'),
+  },
+  { id: 'indent', title: t('format.indent', 'Increase Indent'), shortcut: '⌘]', run: editorCommand('indent') },
+  { id: 'outdent', title: t('format.outdent', 'Decrease Indent'), shortcut: '⌘[', run: editorCommand('outdent') },
   { id: 'blockquote', title: t('format.blockquote', 'Quote'), run: editorCommand('blockquote') },
   { id: 'code-block', title: t('format.codeBlock', 'Code Block'), run: editorCommand('code-block') },
   { id: 'insert-table', title: t('format.insertTable', 'Insert Table'), run: editorCommand('insert-table') },
   { id: 'math-block', title: t('format.mathBlock', 'Math Block'), run: editorCommand('math-block') },
   { id: 'insert-diagram', title: t('format.diagram', 'Diagram'), run: editorCommand('insert-diagram') },
+  {
+    id: 'image-import',
+    title: t('format.imageImport', 'Import Image File…'),
+    shortcut: '⇧⌘I',
+    run: editorCommand('image-import'),
+  },
   { id: 'horizontal-rule', title: t('format.rule', 'Horizontal Rule'), run: editorCommand('horizontal-rule') },
   { id: 'insert-footnote', title: t('format.footnote', 'Footnote'), run: editorCommand('insert-footnote') },
   { id: 'insert-toc', title: t('format.toc', 'Table of Contents'), run: editorCommand('insert-toc') },
@@ -380,6 +431,13 @@ const markdownCommands = (): Command[] => [
     run: editorCommand('review-flashcards'),
   },
   // Review: suggestions and comments written as review marks.
+  {
+    id: 'suggest-edits',
+    title: t('review.suggest', 'Suggest Edits'),
+    shortcut: '⇧⌘E',
+    mode: 'markdown',
+    run: editorCommand('suggest-edits'),
+  },
   {
     id: 'add-comment',
     title: t('review.addComment', 'Add Comment'),
@@ -553,6 +611,7 @@ const markdownCommands = (): Command[] => [
   { id: 'export-epub', title: t('export.epub', 'Export EPUB…'), run: hostCommand('export-epub') },
   { id: 'export-pdf', title: t('export.pdf', 'Export PDF…'), run: hostCommand('export-pdf') },
   { id: 'export-latex', title: t('export.latex', 'Export LaTeX…'), run: hostCommand('export-latex') },
+  { id: 'print', title: t('export.print', 'Print…'), shortcut: '⌥⌘P', run: hostCommand('print') },
 ];
 
 /** Read Aloud in the PDF reader, where the system has a voice: each offered when it applies. */

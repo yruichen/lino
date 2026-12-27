@@ -18,6 +18,21 @@ function load(): Promise<Library> {
   return library;
 }
 
+/** Where PDF.js finds the data it reads only for some documents: the CMaps that CJK
+ * text needs, the standard 14 fonts that PDFs may name without embedding, and the
+ * decoders for JPEG 2000 and JBIG2 scans. The app serves them beside the page
+ * (apps/desktop/build.rs); without them such a page draws blank. */
+function resources(data: Uint8Array): Parameters<Library['getDocument']>[0] {
+  const base = (folder: string): string => new URL(`pdfjs/${folder}/`, location.href).href;
+  return {
+    data,
+    cMapUrl: base('cmaps'),
+    standardFontDataUrl: base('standard_fonts'),
+    wasmUrl: base('wasm'),
+    iccUrl: base('iccs'),
+  };
+}
+
 /** Frees a document's worker-side state. */
 function release(document: PDFDocumentProxy): void {
   void document.loadingTask.destroy();
@@ -52,7 +67,7 @@ export async function identityAt(url: string): Promise<string> {
   let pdf: PDFDocumentProxy | undefined;
   try {
     const data = new Uint8Array(await (await fetch(url)).arrayBuffer());
-    pdf = await pdfjs.getDocument({ data }).promise;
+    pdf = await pdfjs.getDocument(resources(data)).promise;
     return await identityOf(pdf);
   } catch {
     return '';
@@ -445,6 +460,7 @@ export class PdfView {
     } catch {
       // A page whose text cannot be read is still drawn; it only cannot be selected.
     }
+    steadySelection(layer);
   }
 
   /** Brings the first rectangle into view and marks them for a moment. */
@@ -476,7 +492,7 @@ export class PdfView {
   async show(data: Uint8Array, at?: { index: number; fraction: number }): Promise<void> {
     const token = ++this.loading;
     const pdfjs = await load();
-    const next = await pdfjs.getDocument({ data }).promise;
+    const next = await pdfjs.getDocument(resources(data)).promise;
     const pages = await Promise.all(Array.from({ length: next.numPages }, (_, index) => next.getPage(index + 1)));
     if (token !== this.loading) return release(next);
     const anchor = at
@@ -702,4 +718,154 @@ export class PdfView {
         if (slot.drawn !== this.scale) void this.draw(slot);
     }, SETTLE);
   }
+}
+
+// Dragging across the gaps between runs of text would otherwise land on the page itself,
+// and the selection would leap to the text before it: from the start of a line to the
+// heading above. PDF.js's own viewer keeps a block at the end of each page's text that,
+// while one selects, fills the page under the text and follows the selection's moving
+// end, so a drag over a gap keeps to where it is. This is that, for these pages.
+const textLayers = new Map<HTMLElement, HTMLElement>();
+
+function steadySelection(layer: HTMLElement): void {
+  const end = document.createElement('div');
+  end.className = 'endOfContent';
+  layer.append(end);
+  layer.addEventListener('mousedown', event => {
+    layer.classList.add('selecting');
+    if (event.target === layer || event.target === end) selectFromGap(event, layer);
+  });
+  textLayers.set(layer, end);
+  watchSelection();
+}
+
+interface Caret {
+  node: Node;
+  offset: number;
+}
+
+/** The text position nearest a point on a page: in the run of text level with it, at the
+ * run's start when the point is before it and its end when after, else on the nearest line. */
+function caretNear(layer: HTMLElement, x: number, y: number): Caret | undefined {
+  let best: { node: Text; rect: DOMRect; score: number } | undefined;
+  const walker = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+    const rect = node.parentElement?.getBoundingClientRect();
+    if (!rect || !node.data.trim() || rect.height === 0) continue;
+    const across = x < rect.left ? rect.left - x : x > rect.right ? x - rect.right : 0;
+    const down = y < rect.top ? rect.top - y : y > rect.bottom ? y - rect.bottom : 0;
+    // Another line counts far more than the same line's distance across.
+    const score = down * 1000 + across;
+    if (!best || score < best.score) best = { node, rect, score };
+  }
+  if (!best) return undefined;
+  const { node, rect } = best;
+  if (x <= rect.left) return { node, offset: 0 };
+  if (x >= rect.right) return { node, offset: node.length };
+  const range = document.caretRangeFromPoint?.(x, rect.top + rect.height / 2);
+  if (range && range.startContainer === node) return { node, offset: range.startOffset };
+  return { node, offset: x - rect.left < rect.right - x ? 0 : node.length };
+}
+
+/** Where a moving pointer selects to: the text under it, else the nearest text on the page
+ * under it, else nowhere new. */
+function caretAt(x: number, y: number, fallback: HTMLElement): Caret | undefined {
+  const layer = document.elementFromPoint(x, y)?.closest<HTMLElement>('.textLayer') ?? fallback;
+  const range = document.caretRangeFromPoint?.(x, y);
+  const end = textLayers.get(layer);
+  if (range && layer.contains(range.startContainer) && range.startContainer.nodeType === Node.TEXT_NODE) {
+    if (!end?.contains(range.startContainer)) return { node: range.startContainer, offset: range.startOffset };
+  }
+  return caretNear(layer, x, y);
+}
+
+// A drag that starts in the blank space beside a line, rather than on its letters, would
+// begin at the end of the page's text, so selecting a heading from just left of it took in
+// everything after it. Such a drag starts at the nearest letter instead, and the selection
+// follows the pointer from there.
+function selectFromGap(event: MouseEvent, layer: HTMLElement): void {
+  if (event.button !== 0 || event.detail > 1 || event.shiftKey) return;
+  const start = caretNear(layer, event.clientX, event.clientY);
+  const selection = document.getSelection();
+  if (!start || !selection) return;
+  event.preventDefault();
+  selection.collapse(start.node, start.offset);
+  const move = (next: MouseEvent) => {
+    if (!(next.buttons & 1)) return stop();
+    const focus = caretAt(next.clientX, next.clientY, layer);
+    if (focus) selection.setBaseAndExtent(start.node, start.offset, focus.node, focus.offset);
+  };
+  const stop = () => {
+    document.removeEventListener('mousemove', move);
+    document.removeEventListener('mouseup', stop);
+  };
+  document.addEventListener('mousemove', move);
+  document.addEventListener('mouseup', stop);
+}
+
+let watching = false;
+function watchSelection(): void {
+  if (watching) return;
+  watching = true;
+  const reset = (end: HTMLElement, layer: HTMLElement) => {
+    if (!layer.isConnected) return void textLayers.delete(layer);
+    layer.append(end);
+    end.style.width = '';
+    end.style.height = '';
+    end.style.userSelect = '';
+    layer.classList.remove('selecting');
+  };
+  const resetAll = () => textLayers.forEach(reset);
+  let pointerDown = false;
+  let previous: Range | undefined;
+  document.addEventListener('pointerdown', () => (pointerDown = true));
+  document.addEventListener('pointerup', () => {
+    pointerDown = false;
+    resetAll();
+  });
+  window.addEventListener('blur', () => {
+    pointerDown = false;
+    resetAll();
+  });
+  document.addEventListener('keyup', () => {
+    if (!pointerDown) resetAll();
+  });
+  document.addEventListener('selectionchange', () => {
+    const selection = document.getSelection();
+    if (!selection || selection.rangeCount === 0) return resetAll();
+    const active = new Set<HTMLElement>();
+    for (let index = 0; index < selection.rangeCount; index++) {
+      const range = selection.getRangeAt(index);
+      if (range.collapsed && !pointerDown) continue;
+      for (const layer of textLayers.keys()) if (range.intersectsNode(layer)) active.add(layer);
+    }
+    for (const [layer, end] of textLayers) {
+      if (active.has(layer)) layer.classList.add('selecting');
+      else reset(end, layer);
+    }
+    if (!active.size) return;
+    const range = selection.getRangeAt(0);
+    const fromStart =
+      !!previous &&
+      (range.compareBoundaryPoints(Range.END_TO_END, previous) === 0 ||
+        range.compareBoundaryPoints(Range.START_TO_END, previous) === 0);
+    let anchor: Node | null = fromStart ? range.startContainer : range.endContainer;
+    if (anchor?.nodeType === Node.TEXT_NODE) anchor = anchor.parentNode;
+    if (!fromStart && range.endOffset === 0 && anchor) {
+      do {
+        while (anchor && !anchor.previousSibling) anchor = anchor.parentNode;
+        anchor = anchor?.previousSibling ?? null;
+      } while (anchor && !anchor.childNodes.length);
+    }
+    const parent = anchor?.parentElement;
+    const layer = parent?.closest<HTMLElement>('.textLayer');
+    const end = layer ? textLayers.get(layer) : undefined;
+    if (anchor && parent && layer && end && anchor !== end) {
+      end.style.width = layer.style.width;
+      end.style.height = layer.style.height;
+      end.style.userSelect = 'text';
+      parent.insertBefore(end, fromStart ? anchor : anchor.nextSibling);
+    }
+    previous = range.cloneRange();
+  });
 }

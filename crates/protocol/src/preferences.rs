@@ -100,6 +100,21 @@ pub struct EditorPreferences {
     pub window_layout: String,
     #[serde(default = "comfortable_density")]
     pub interface_density: String,
+    /// Settings written before these seven keep the window, launch and source as they were.
+    #[serde(default = "standard_text")]
+    pub interface_text: String,
+    #[serde(default = "on")]
+    pub animations: bool,
+    #[serde(default = "on")]
+    pub show_status_bar: bool,
+    #[serde(default = "welcome_page")]
+    pub start_with: String,
+    #[serde(default)]
+    pub code_font: String,
+    #[serde(default = "on")]
+    pub line_numbers: bool,
+    #[serde(default = "system_icon")]
+    pub app_icon: String,
     /// The TeX engine LaTeX documents compile with, unless one names its own.
     #[serde(default = "xelatex")]
     pub latex_engine: String,
@@ -156,6 +171,18 @@ fn xelatex() -> String {
 }
 fn comfortable_density() -> String {
     "comfortable".into()
+}
+fn standard_text() -> String {
+    "standard".into()
+}
+fn on() -> bool {
+    true
+}
+fn welcome_page() -> String {
+    "welcome".into()
+}
+fn system_icon() -> String {
+    "system".into()
 }
 fn project_layout() -> String {
     "project".into()

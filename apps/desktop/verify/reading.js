@@ -1,9 +1,12 @@
 // `--verify` on a PDF: drives the real window through reading. The PDF opens in a tab of
-// its own; the sidebar's Outline lists the PDF's contents and an entry leads to its page;
+// its own; the inspector lists the PDF's contents and an entry leads to its page;
 // ⌘D bookmarks the page in view under its section's name; zoom follows the menu; Save does
 // nothing. The host then checks the place and bookmark were kept beside the PDF and the PDF
 // itself is unchanged. Run it again on the same copy: the PDF reopens where reading stopped.
-// Uses a PDF with sections Introduction, Method and Results (a copy, never personal files).
+// Uses a PDF with sections Introduction, Method and Results (a copy, never personal files):
+// paper.pdf from tests/fixtures/reading/paper.tex typeset twice with pdfLaTeX, in a folder
+// that also holds Preprints/ with preprint.pdf from preprint.tex; My References (the
+// `library_path` setting) is a copy of tests/fixtures/reading/library.bib.
 (async () => {
   const passed = [];
   const failed = [];
@@ -24,7 +27,8 @@
   const indicator = () => document.querySelector('.page-indicator')?.textContent ?? '';
   const pageInView = () => Number(indicator().split('/')[0]);
   const marked = () => document.querySelector('#toolbar .icon-button.marked') !== null;
-  const rows = () => [...document.querySelectorAll('#sidebar .row')];
+  // The PDF's contents, bookmarks and highlights are the inspector's first tab.
+  const rows = () => [...document.querySelectorAll('#inspector .row')];
   const paper = () => document.querySelector('.reader-paper:not([hidden])')?.textContent ?? '';
   const paperButton = name =>
     [...document.querySelectorAll('.reader-paper button')].find(button => button.textContent === name);
@@ -52,47 +56,33 @@
         'note-reopens-beside-the-pdf',
         await wait(() => document.body.classList.contains('note-beside') && document.querySelector('#editor .cm-line')),
       );
-      // The folder's Papers page: this PDF (in My Library, read, with a note and a
-      // highlight) and a preprint in a subfolder that names only its arXiv identifier.
-      window.shell.command('show-papers');
-      const paperRows = () => [...document.querySelectorAll('#sidebar .row.paper-row')];
-      const paperRow = text => paperRows().find(row => row.querySelector('.label')?.textContent.includes(text));
-      check('papers-lists-the-folders-pdfs', await wait(() => paperRows().length === 2));
-      const read = paperRow('A Synthetic Paper');
+      // Papers opens in a window of its own, whose page runs library.js and hands its
+      // results over. The last thing it does is open the preprint, which comes here.
+      [...document.querySelectorAll('#sidebar .action')].find(item => item.textContent.trim() === 'Papers').click();
+      check('library-opens-its-window', await wait(() => window.verifiedLibrary, 40000));
+      passed.push(...(window.verifiedLibrary?.passed ?? []));
+      failed.push(...(window.verifiedLibrary?.failed ?? []));
       check(
-        'papers-shows-entry-place-note-and-highlights',
-        Boolean(read) &&
-          read.querySelector('.paper-who')?.textContent === 'Test 2024' &&
-          /p\. \d+/.test(read.querySelector('.paper-marks')?.textContent ?? '') &&
-          read.querySelector('.paper-highlights') !== null &&
-          read.querySelector('.paper-marks svg') !== null,
-      );
-      check(
-        'papers-identifies-the-unread-pdf',
-        await wait(() => paperRow('preprint')?.title.includes('arXiv:2101.00001 — not in My Library'), 10000),
-      );
-      const choose = filter => document.querySelector(`.paper-filters button[data-filter="${filter}"]`)?.click();
-      const shown = () => paperRows().map(row => row.querySelector('.label')?.textContent ?? '');
-      choose('missing');
-      check('papers-filter-not-in-library', await wait(() => shown().join() === 'preprint'));
-      choose('notes');
-      check('papers-filter-notes', await wait(() => shown().join() === 'A Synthetic Paper'));
-      choose('all');
-      await wait(() => paperRows().length === 2);
-      paperRow('preprint').click();
-      check(
-        'papers-row-opens-the-pdf',
+        'paper-opens-beside-the-documents',
         await wait(() => document.querySelector('.tabs')?.textContent.includes('preprint.pdf') ?? false, 6000),
       );
+      // Its tab comes into view, so this one moves out of view; choosing this tab again
+      // brings the note beside the PDF back for the host's checks of the menus.
+      const inBackground = () => document.body.classList.contains('background');
+      check('papers-row-pdf-comes-into-view', await wait(inBackground, 10000));
+      [...document.querySelectorAll('.tabs .tab')]
+        .find(tab => tab.textContent.includes('paper.pdf'))
+        ?.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true }));
+      await wait(() => !inBackground());
     } else {
       check('status-shows-the-page', status().includes('PDF') && status().includes('Page 1 of'));
-      // The PDF names its DOI; My Library lacks it. Adding goes online only when pressed,
+      // The PDF names its DOI; My References lacks it. Adding goes online only when pressed,
       // so the suite hands the host the entry a look-up would have previewed.
       check(
         'paper-is-identified-by-its-doi',
         await wait(() => paper().includes('10.5555/lino.reading.2024') && paper().includes('Not in library.bib'), 8000),
       );
-      check('paper-offers-adding', Boolean(paperButton('Add to My Library…')));
+      check('paper-offers-adding', Boolean(paperButton('Add to My References…')));
       shell({
         kind: 'paper-add',
         key: 'test2024',

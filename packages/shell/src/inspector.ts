@@ -1,11 +1,19 @@
 import { icon } from './icons.ts';
-import { RowList, type Row } from './rows.ts';
+import { rowHeight, RowList, type Row } from './rows.ts';
 import { changed, lino, state, type InspectorTab } from './state.ts';
 import { showMenu } from './context.ts';
-import { t } from './i18n.ts';
+import { t, wordCount } from './i18n.ts';
 import { backlinkRows, requestBacklinks } from './links.ts';
+import { panelArrives } from './motion.ts';
 import { savePresentation } from './presentation.ts';
-import { projectShown, structureEmpty, structureFilter, structureMoved, structureRows } from './project.ts';
+import {
+  projectComing,
+  projectShown,
+  structureEmpty,
+  structureFilter,
+  structureMoved,
+  structureRows,
+} from './project.ts';
 import {
   goToHighlight,
   goToPage,
@@ -25,8 +33,6 @@ import {
 // remembers whether it shows and which tab, as the sidebar does.
 const element = document.getElementById('inspector')!;
 const list = new RowList();
-/** The distance between list rows, which the stylesheet sets for each density. */
-const rowHeight = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--row-step')) || 34;
 
 /** Whether the inspector is in view: chosen, and with a document or PDF to inspect. */
 export const inspectorShown = (): boolean => state.inspector && (state.document !== null || readingShown());
@@ -36,14 +42,17 @@ const reviewsApply = (): boolean => state.document?.documentKind === 'markdown' 
 const shownTab = (): InspectorTab => (reviewsApply() ? state.inspectorTab : 'outline');
 
 export function showInspector(tab: InspectorTab): void {
+  const hidden = !state.inspector;
   state.inspector = true;
   state.inspectorTab = tab;
   changed();
+  if (hidden) panelArrives(element, 'right');
   savePresentation();
 }
 export function toggleInspector(): void {
   state.inspector = !state.inspector;
   changed();
+  if (state.inspector) panelArrives(element, 'right');
   savePresentation();
 }
 
@@ -159,7 +168,7 @@ function outlineRows(): Row[] {
         words.className = 'section-words';
         words.textContent = heading.words.toLocaleString();
         element.append(words);
-        element.title = `${title}\n${t('navigation.words', '%ld words', heading.words.toLocaleString())}`;
+        element.title = `${title}\n${wordCount(heading.words)}`;
       }
     },
     activate() {
@@ -246,7 +255,7 @@ export function renderInspector(): void {
   header.className = 'inspector-header';
   const outline = readingShown()
     ? t('reading.bookmarks', 'Bookmarks')
-    : projectShown()
+    : projectShown() || projectComing()
       ? t('latex.structure', 'Structure')
       : t('writing.outline', 'Outline');
   header.append(tabButton('outline', outline, null));
@@ -289,7 +298,9 @@ export function renderInspector(): void {
     requestBacklinks();
     const links = backlinkRows();
     list.set([...outlineRows(), ...links], rowHeight());
-    if (!state.headings.length) body.push(note(t('analysis.empty', 'No headings in this document.')));
+    // Only once the editor has read them: a page just opened does not say it has none.
+    if (!state.headings.length && state.headingToken)
+      body.push(note(t('analysis.empty', 'No headings in this document.')));
     if (state.headings.length || links.length) body.push(list.element);
   }
   // A field being typed in, such as the structure's filter, keeps the keyboard.

@@ -25,23 +25,46 @@ const fonts = [
   'Menlo',
 ];
 
-export function writing(value: EditorPreferences): HTMLElement[] {
-  const font = document.createElement('input');
-  font.className = 'text-input';
-  font.placeholder = t('settings.themeFont', 'Theme font');
-  font.value = value.body_font;
-  font.setAttribute('list', 'setting-fonts');
+const codeFonts = [
+  'SF Mono',
+  'Menlo',
+  'Monaco',
+  'JetBrains Mono',
+  'Fira Code',
+  'Source Code Pro',
+  'IBM Plex Mono',
+  'Cascadia Code',
+  'Consolas',
+];
+
+/** A font by its name, with a few suggestions; empty leaves the choice to `placeholder`. */
+function fontField(
+  id: string,
+  current: string,
+  placeholder: string,
+  suggestions: string[],
+  choose: (name: string) => void,
+): HTMLElement {
+  const input = document.createElement('input');
+  input.className = 'field text-input';
+  input.placeholder = placeholder;
+  input.value = current;
+  input.setAttribute('list', id);
   const list = document.createElement('datalist');
-  list.id = 'setting-fonts';
-  for (const name of fonts) list.append(new Option(name));
-  font.addEventListener('change', () => set('body_font', font.value.trim()));
-  const fontField = document.createElement('div');
-  fontField.append(font, list);
+  list.id = id;
+  for (const name of suggestions) list.append(new Option(name));
+  input.addEventListener('change', () => choose(input.value.trim()));
+  const field = document.createElement('div');
+  field.append(input, list);
+  return field;
+}
+
+export function writing(value: EditorPreferences): HTMLElement[] {
   const size = document.createElement('input');
   size.type = 'number';
   size.min = '10';
   size.max = '40';
-  size.className = 'number-input';
+  size.className = 'field number-input';
   size.value = String(value.font_size);
   size.addEventListener('change', () => {
     const points = Math.round(Number(size.value));
@@ -70,7 +93,23 @@ export function writing(value: EditorPreferences): HTMLElement[] {
   );
   return [
     group(t('settings.text', 'Text'), [
-      row(t('settings.bodyFont', 'Body font'), fontField),
+      row(
+        t('settings.bodyFont', 'Body font'),
+        fontField('setting-fonts', value.body_font, t('settings.themeFont', 'Theme font'), fonts, name =>
+          set('body_font', name),
+        ),
+      ),
+      row(
+        t('settings.codeFont', 'Code font'),
+        fontField(
+          'setting-code-fonts',
+          value.code_font,
+          t('settings.codeFontDefault', 'System monospaced'),
+          codeFonts,
+          name => set('code_font', name),
+        ),
+        t('settings.codeFontDetail', 'For code, Source mode, LaTeX and BibTeX.'),
+      ),
       switchRow(t('settings.useThemeSize', 'Use the theme’s size'), value.use_theme_font_size, checked =>
         set('use_theme_font_size', checked),
       ),
@@ -149,6 +188,12 @@ export function editing(value: EditorPreferences): HTMLElement[] {
       ),
       switchRow(t('settings.highlightLine', 'Highlight the current line'), value.highlight_current_line, checked =>
         set('highlight_current_line', checked),
+      ),
+      switchRow(
+        t('settings.lineNumbers', 'Line numbers in source files'),
+        value.line_numbers,
+        checked => set('line_numbers', checked),
+        t('settings.lineNumbersDetail', 'For LaTeX, BibTeX and plain text documents.'),
       ),
     ]),
     group(t('settings.indentation', 'Indentation'), [

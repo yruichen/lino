@@ -1,0 +1,369 @@
+/* The Papers window: collections, the list, and the selected item's details. */
+#library {
+  display: none;
+}
+body.library #app > :not(#library) {
+  display: none;
+}
+body.library #library {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / 208px minmax(0, 1fr) 300px;
+  background: var(--frame);
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+#library [hidden] {
+  display: none;
+}
+#library header {
+  flex: none;
+  height: var(--titlebar);
+}
+#library :is(h1, h2, h3, p) {
+  margin: 0;
+}
+
+/* The collections are the sidebar's rows, over the sidebar's foot. */
+.library-nav {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--hairline);
+}
+.library-collections {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 2px var(--inset) 12px;
+}
+/* A heading is a row, with the sidebar's space above it. */
+#library .library-collections h2 {
+  flex: none;
+  margin: 16px var(--edge) 0;
+  line-height: var(--row);
+}
+#library .library-collections h2:first-child {
+  margin-top: 0;
+}
+#library .label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The chevron follows the folder's name here too. */
+#library .folder .label {
+  flex: initial;
+}
+#library .count {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+}
+#library .dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+#library .dot.reading {
+  background: var(--accent);
+}
+#library .dot.to-read {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--muted);
+}
+#library .dot.missing {
+  width: 9px;
+  height: 9px;
+  border: 1.5px dotted var(--muted);
+  background: transparent;
+}
+
+/* The list is the page; its rows are the sidebar's, set in columns. */
+.library-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.library-main > header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 calc(var(--inset) + var(--edge));
+}
+/* A table has one line, under its headings. */
+.library-columns {
+  border-bottom: 1px solid var(--border);
+}
+.library-main h1 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--title);
+  font-weight: 600;
+}
+.library-main .search {
+  flex: 0 1 220px;
+  min-width: 90px;
+}
+/* The headings and every row share one set of columns. */
+.library-columns,
+.row.paper-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 130px) 46px 82px 82px 92px;
+  gap: 12px;
+  align-items: center;
+}
+.library-columns {
+  flex: none;
+  height: var(--row);
+  padding: 0 calc(var(--inset) + var(--edge));
+}
+.library-columns .cell {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  color: var(--muted);
+  font-size: var(--small);
+  text-align: left;
+}
+.library-columns .cell:hover,
+.library-columns .cell[data-sorted] {
+  color: var(--text);
+}
+.library-columns .cell[data-sorted='ascending'] svg {
+  transform: rotate(180deg);
+}
+#library .rows {
+  margin-top: 4px;
+  padding: 0;
+  outline: none;
+}
+.row:is(.library-item, .library-heading) {
+  height: calc(var(--table-row) - 2px);
+}
+.row.library-heading {
+  color: var(--text);
+  font-weight: 500;
+}
+.row.paper-item .cell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.row.paper-item .cell.title {
+  color: var(--text);
+}
+.library-columns .cell.highlights,
+.row.paper-item .cell.highlights {
+  justify-content: flex-end;
+  text-align: right;
+}
+.row.highlight-item .mark {
+  flex: none;
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--mark);
+}
+#library .row.note-item .dot {
+  background: var(--accent);
+}
+#library .row.note-item.done .dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--muted);
+}
+.row.note-item.done .label {
+  color: var(--muted);
+}
+/* The keyboard is in the list: the selected row says so. */
+#library .rows:focus-visible .row.selected {
+  background: color-mix(in srgb, var(--text) 13%, transparent);
+}
+.library-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 0 32px var(--titlebar);
+  color: var(--muted);
+  text-align: center;
+}
+.library-empty p {
+  max-width: 36ch;
+  line-height: 1.5;
+}
+#library .library-note {
+  flex: none;
+  padding: 6px calc(var(--inset) + var(--edge));
+  border-top: 1px solid var(--hairline);
+  color: var(--muted);
+  font-size: var(--small);
+}
+
+.library-details {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--hairline);
+}
+.library-detail {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px calc(var(--inset) + var(--edge)) 24px;
+}
+#library .library-detail h2 {
+  font-size: var(--title);
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+#library .library-detail .byline {
+  margin-top: 4px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+#library .library-detail h3 {
+  margin: 20px 0 6px;
+}
+.library-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 16px;
+}
+/* One fact a line. */
+.library-detail dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  margin: 16px 0 0;
+}
+.library-detail :is(dt, dd) {
+  min-height: var(--row);
+  padding: calc((var(--row) - 1.35em) / 2) 0;
+}
+.library-detail dt {
+  padding-right: 16px;
+  color: var(--muted);
+}
+.library-detail dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.library-detail dd:has(.library-status) {
+  padding: calc((var(--row) - var(--control)) / 2) 0;
+}
+.library-link {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--small);
+}
+.library-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.library-detail blockquote {
+  margin: 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--mark);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+#library .library-detail p.comment {
+  margin-top: 12px;
+  line-height: 1.5;
+}
+.library-passage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 6px 8px 6px 12px;
+  border-left: 3px solid var(--mark);
+  text-align: left;
+  line-height: 1.45;
+}
+.library-passage:hover {
+  background: var(--hover);
+}
+.library-passage .passage {
+  flex: 1 1 100%;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.library-passage .comment {
+  flex: 1;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--small);
+}
+
+/* A narrow window gives up the least telling columns, then puts the details below. */
+@media (max-width: 1300px) {
+  .library-columns,
+  .row.paper-item {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 104px) 40px 74px 82px;
+  }
+  .library-columns .highlights,
+  .row.paper-item .highlights {
+    display: none;
+  }
+}
+@media (max-width: 1080px) {
+  .library-columns,
+  .row.paper-item {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 100px) 40px 74px;
+  }
+  .library-columns .read,
+  .row.paper-item .read {
+    display: none;
+  }
+  body.library #library {
+    grid-template-columns: 200px minmax(0, 1fr) 280px;
+  }
+}
+@media (max-width: 860px) {
+  body.library #library {
+    grid-template: minmax(0, 3fr) minmax(0, 2fr) / 190px minmax(0, 1fr);
+  }
+  .library-nav {
+    grid-row: 1 / 3;
+  }
+  .library-details {
+    border-top: 1px solid var(--hairline);
+    border-left: 0;
+  }
+  .library-details header {
+    display: none;
+  }
+  .library-detail {
+    padding-top: 16px;
+  }
+}
